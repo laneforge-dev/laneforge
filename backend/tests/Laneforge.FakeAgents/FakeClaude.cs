@@ -15,8 +15,13 @@ internal static class FakeClaude
 
         if (args is ["agents", "--json", ..])
         {
-            Send("[]");
+            Send(FakeClaudeTerminal.ActiveAgents());
             return 0;
+        }
+
+        if (Environment.GetEnvironmentVariable(FakeClaudeTerminal.SessionFileVariable) is { Length: > 0 } sessionFile)
+        {
+            return FakeClaudeTerminal.Run(args, sessionFile);
         }
 
         var session = $"fake-session-{Environment.ProcessId}";

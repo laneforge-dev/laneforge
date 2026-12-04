@@ -1,4 +1,5 @@
 using System.Reflection;
+using Laneforge.Cli.Features.Claude;
 
 namespace Laneforge.Cli;
 
@@ -8,6 +9,15 @@ internal static class CliApp
 
     public static async Task<int> RunAsync(string[] args)
     {
+        if (args is ["claude", .. var claudeArguments])
+        {
+            await using var services = new ServiceCollection()
+                .AddLaneforgeCoreServices()
+                .AddlaneforgecliServices()
+                .BuildServiceProvider();
+            return await services.GetRequiredService<ClaudeLauncher>().RunAsync(claudeArguments);
+        }
+
         ConsoleApp.LogError = message => Console.Error.WriteLine(message);
         ConsoleApp.Version = typeof(CliApp).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?

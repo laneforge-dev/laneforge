@@ -9,8 +9,20 @@ namespace Laneforge.Cli.Common.Host;
 [SingletonService]
 internal sealed class HostClient
 {
+    private static readonly TimeSpan LauncherTimeout = TimeSpan.FromSeconds(6);
+
     public Task<IReadOnlyList<AgentSessionContract>> GetAgentsAsync(CancellationToken cancellationToken) =>
         GetAsync(ApiRoutes.Hooks.CliAgents, CliJsonContext.Default.IReadOnlyListAgentSessionContract, cancellationToken);
+
+    public async Task<string?> PostLauncherAsync(ClaudeLauncherContract input, CancellationToken cancellationToken)
+    {
+        var response = await PostHookAsync(
+            ApiRoutes.Hooks.ClaudeCodeLauncher,
+            JsonSerializer.SerializeToUtf8Bytes(input, CliJsonContext.Default.ClaudeLauncherContract),
+            LauncherTimeout,
+            cancellationToken);
+        return response.Status == HookResponseStatus.Delivered ? System.Text.Encoding.UTF8.GetString(response.Body) : null;
+    }
 
     public async Task<HookResponse> PostHookAsync(string route, byte[] body, TimeSpan timeout, CancellationToken cancellationToken)
     {

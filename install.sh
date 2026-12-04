@@ -6,7 +6,7 @@ app_dir="${LANEFORGE_APP_DIR:-$HOME/Applications}"
 bin_dir="${LANEFORGE_BIN_DIR:-$HOME/.local/bin}"
 data_dir="${LANEFORGE_DATA_DIR:-$HOME/.laneforge}"
 app="$app_dir/Laneforge.app"
-launcher="$bin_dir/laneforge"
+old_launcher="$bin_dir/laneforge"
 cli="$bin_dir/laneforge-cli"
 claude_plugin_dir="$data_dir/plugins/claude-code"
 codex_plugin_dir="$data_dir/plugins/codex"
@@ -228,7 +228,7 @@ install() {
 
   mkdir -p "$app_dir" "$bin_dir"
   install_app_bundle "$built"
-  install_file "$root/scripts/laneforge" "$launcher"
+  rm -f "$old_launcher"
   install_file "$root/artifacts/cli/$rid/laneforge-cli" "$cli"
 
   install_claude_plugin
@@ -237,7 +237,7 @@ install() {
   echo ""
   echo "Laneforge is installed:"
   echo "  app      $app"
-  echo "  command  $launcher"
+  echo "  command  $cli"
   case ":$PATH:" in
     *":$bin_dir:"*) ;;
     *)
@@ -247,7 +247,7 @@ install() {
       ;;
   esac
   echo ""
-  echo "Start it with: laneforge"
+  echo "Open Laneforge from $app_dir. Start Claude Code with Laneforge handoff: laneforge-cli claude"
 }
 
 dirty_worktrees() {
@@ -308,9 +308,9 @@ uninstall() {
     echo "Removed $app"
     removed=1
   fi
-  if [ -f "$launcher" ]; then
-    rm -f "$launcher"
-    echo "Removed $launcher"
+  if [ -f "$old_launcher" ]; then
+    rm -f "$old_launcher"
+    echo "Removed $old_launcher"
     removed=1
   fi
   if [ -f "$cli" ]; then
