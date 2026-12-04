@@ -1,6 +1,7 @@
 import { Search, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Kbd } from "@/components/ui/kbd";
+import { keyLabel } from "../lib/keys";
 
 interface SearchFieldProps {
   value: string;
@@ -48,7 +49,7 @@ export function SearchField({ value, onChange, label = "Search files", className
           <X className="size-3.5" aria-hidden="true" />
         </button>
       ) : (
-        <Kbd>⌘F</Kbd>
+        <Kbd>{keyLabel({ key: "F", mod: true })}</Kbd>
       )}
     </label>
   );

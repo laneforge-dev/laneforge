@@ -1,4 +1,5 @@
 import type { Lane, RadarSnapshot } from "../../../api/types/radar";
+import { isUnder, relativeTo } from "../../../lib/paths";
 
 export interface LaneContext {
   repositoryId: string;
@@ -12,7 +13,7 @@ export function findLaneContext(snapshot: RadarSnapshot | undefined, cwd: string
   }
 
   const lane = snapshot.lanes
-    .filter((candidate) => candidate.worktreePath && isUnder(cwd, candidate.worktreePath))
+    .filter((candidate) => candidate.worktreePath && isUnderLane(cwd, candidate.worktreePath))
     .sort((left, right) => (right.worktreePath?.length ?? 0) - (left.worktreePath?.length ?? 0))[0];
   if (!lane) {
     return null;
@@ -36,15 +37,11 @@ export function relativeToLane(context: LaneContext | null, absolutePath: string
     return null;
   }
 
-  const normalizedRoot = stripPrivate(root.replace(/\/+$/, ""));
-  const normalizedPath = stripPrivate(absolutePath);
-  return normalizedPath.startsWith(`${normalizedRoot}/`) ? normalizedPath.slice(normalizedRoot.length + 1) : null;
+  return relativeTo(stripPrivate(root), stripPrivate(absolutePath));
 }
 
-function isUnder(path: string, root: string): boolean {
-  const normalizedRoot = stripPrivate(root.replace(/\/+$/, ""));
-  const normalizedPath = stripPrivate(path.replace(/\/+$/, ""));
-  return normalizedPath === normalizedRoot || normalizedPath.startsWith(`${normalizedRoot}/`);
+function isUnderLane(path: string, root: string): boolean {
+  return isUnder(stripPrivate(path), stripPrivate(root));
 }
 
 function stripPrivate(path: string): string {

@@ -1,10 +1,6 @@
 import type { AgentSession } from "../../api/types/agents";
 import type { Lane } from "../../api/types/radar";
-
-function isUnder(path: string, root: string): boolean {
-  const normalized = root.replace(/\/+$/, "");
-  return path === normalized || path.startsWith(`${normalized}/`);
-}
+import { isUnder } from "../../lib/paths";
 
 export function laneAgent(lane: Lane, sessions: AgentSession[]): AgentSession | null {
   if (!lane.worktreePath || lane.isMainWorktree) {

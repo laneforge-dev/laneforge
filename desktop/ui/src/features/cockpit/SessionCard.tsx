@@ -7,6 +7,7 @@ import type { PendingInput } from "../../api/types/pendingInputs";
 import { Hint } from "../../components/Hint";
 import { StatusDot } from "../../components/StatusDot";
 import { vendorLabel } from "../../lib/format";
+import { keyLabel } from "../../lib/keys";
 import { navigate } from "../../router/useRoute";
 import { sessionState } from "../agents/sessionState";
 import { chatTail, contextPercent } from "./cockpitSessions";
@@ -31,7 +32,7 @@ export function SessionCard({ session, index, repositoryName, pending, events, e
   const entries = useMemo(() => chatTail(events, 12), [events]);
   const context = useMemo(() => contextPercent(events), [events]);
   const title = session.title ?? "Untitled session";
-  const shortcut = index < 9 ? `⌘${index + 1}` : null;
+  const shortcut = index < 9 ? keyLabel({ key: `${index + 1}`, mod: true }) : null;
 
   return (
     <article

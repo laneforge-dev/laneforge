@@ -1,3 +1,5 @@
+import { baseName } from "./paths";
+
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
@@ -44,8 +46,7 @@ export function formatTokens(tokens: number): string {
 }
 
 export function folderName(path: string): string {
-  const trimmed = path.replace(/\/+$/, "");
-  return trimmed.slice(trimmed.lastIndexOf("/") + 1) || trimmed;
+  return baseName(path);
 }
 
 export function vendorLabel(vendor: "ClaudeCode" | "Codex"): string {
