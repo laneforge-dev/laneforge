@@ -10,6 +10,7 @@ internal sealed class RadarRepositoryWatch : IDisposable
 
     private readonly Lock _lock = new();
     private readonly Dictionary<string, FileSystemWatcher> _watchers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, int> _suspensions = new(StringComparer.Ordinal);
     private readonly TimeSpan _debounce;
     private readonly Timer _debounceTimer;
     private readonly Action<string, bool> _onPathChanged;
@@ -48,11 +49,26 @@ internal sealed class RadarRepositoryWatch : IDisposable
                 _watchers.Remove(stalePath);
             }
 
-            foreach (var newPath in paths.Where(path => !_watchers.ContainsKey(path) && Directory.Exists(path)))
+            foreach (var newPath in paths.Where(path =>
+                         !_watchers.ContainsKey(path) && !_suspensions.ContainsKey(path) && Directory.Exists(path)))
             {
                 _watchers[newPath] = CreateWatcher(newPath);
             }
         }
+    }
+
+    public IDisposable Suspend(string path)
+    {
+        lock (_lock)
+        {
+            _suspensions[path] = _suspensions.GetValueOrDefault(path) + 1;
+            if (_watchers.Remove(path, out var watcher))
+            {
+                watcher.Dispose();
+            }
+        }
+
+        return new Suspension(this, path);
     }
 
     public void Dispose()
@@ -67,6 +83,21 @@ internal sealed class RadarRepositoryWatch : IDisposable
 
             _watchers.Clear();
             _debounceTimer.Dispose();
+        }
+    }
+
+    private void Resume(string path)
+    {
+        lock (_lock)
+        {
+            if (_suspensions[path] == 1)
+            {
+                _suspensions.Remove(path);
+            }
+            else
+            {
+                _suspensions[path]--;
+            }
         }
     }
 
@@ -117,6 +148,19 @@ internal sealed class RadarRepositoryWatch : IDisposable
             if (!_disposed)
             {
                 _debounceTimer.Change(_debounce, Timeout.InfiniteTimeSpan);
+            }
+        }
+    }
+
+    private sealed class Suspension(RadarRepositoryWatch watch, string path) : IDisposable
+    {
+        private int _disposed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) == 0)
+            {
+                watch.Resume(path);
             }
         }
     }

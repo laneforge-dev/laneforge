@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Laneforge.Contracts.Features.LiveSessions.Models;
+using Laneforge.Core.Common.FileSystem;
 using Laneforge.Host.Common.Infrastructure.Security;
 using Laneforge.Host.Features.LiveSessions.Options;
 
@@ -49,7 +50,7 @@ internal sealed partial class DiscoveryFileService(
                     LaneforgeJsonContext.Default.DiscoveryFileContract);
             }
 
-            File.Move(temporaryPath, path, overwrite: true);
+            FileMoves.Move(temporaryPath, path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

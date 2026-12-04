@@ -1,3 +1,9 @@
+using Laneforge.Core.Abstraction.Git;
+using Laneforge.Core.Git;
+using Laneforge.Host.Features.Radar.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+
 namespace Laneforge.Host.IntegrationTests.Tests.Radar;
 
 public sealed class RadarEndpointsTests
@@ -138,6 +144,36 @@ public sealed class RadarEndpointsTests
     }
 
     [Fact]
+    public async Task RemoveLane_Should_StopWatchingLaneBeforeRemovingWorktree_When_LaneIsWatched()
+    {
+        using var repository = GitTestRepository.Create();
+        var lanePath = repository.AddWorktree("lane", "lf/lane");
+        repository.WriteFile("watched.txt", "content\n", lanePath);
+        var recorder = new RecordingWorktreeManager();
+        await using var server = await HostTestServer.StartAsync(
+            configureServices: services =>
+            {
+                services.RemoveAll<IGitWorktreeManager>();
+                services.AddSingleton<IGitWorktreeManager>(provider => recorder.Attach(
+                    ActivatorUtilities.CreateInstance<GitWorktreeManager>(provider),
+                    provider.GetRequiredService<RadarWorktreeWatcher>()));
+            },
+            cancellationToken: Token);
+        var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        recorder.RepositoryId = registered.Id;
+        await server.Client.GetStringAsync(HostApi.Route(ApiRoutes.Repositories.Radar, registered.Id), Token);
+
+        using var response = await server.Client.DeleteAsync(
+            $"{HostApi.Route(ApiRoutes.Repositories.LaneById, registered.Id, "branch:lf/lane")}?deleteFromDisk=true",
+            Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        Directory.Exists(lanePath).Should().BeFalse();
+        var watchedAtRemoval = recorder.WatchedPathsAtRemoval.Should().ContainSingle().Subject;
+        watchedAtRemoval.Should().Contain(repository.Path).And.NotContain(lanePath);
+    }
+
+    [Fact]
     public async Task RemoveLane_Should_KeepWorktree_When_DeleteFromDiskIsFalse()
     {
         using var repository = GitTestRepository.Create();
@@ -181,5 +217,42 @@ public sealed class RadarEndpointsTests
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await ProblemResponse.ReadAsync(response, Token)).ErrorCode.Should().Be(ErrorCodes.LaneNotFound);
+    }
+
+    private sealed class RecordingWorktreeManager : IGitWorktreeManager
+    {
+        private IGitWorktreeManager _inner = null!;
+        private RadarWorktreeWatcher _watcher = null!;
+
+        public Guid RepositoryId { get; set; }
+
+        public List<IReadOnlyCollection<string>> WatchedPathsAtRemoval { get; } = [];
+
+        public RecordingWorktreeManager Attach(IGitWorktreeManager innerManager, RadarWorktreeWatcher radarWatcher)
+        {
+            _inner = innerManager;
+            _watcher = radarWatcher;
+            return this;
+        }
+
+        public Task<string> CreateAsync(
+            string repositoryPath,
+            string worktreePath,
+            string branch,
+            string startPoint,
+            CancellationToken cancellationToken) =>
+            _inner.CreateAsync(repositoryPath, worktreePath, branch, startPoint, cancellationToken);
+
+        public Task RemoveAsync(string repositoryPath, string worktreePath, bool force, CancellationToken cancellationToken)
+        {
+            WatchedPathsAtRemoval.Add(_watcher.GetWatchedPaths(RepositoryId));
+            return _inner.RemoveAsync(repositoryPath, worktreePath, force, cancellationToken);
+        }
+
+        public Task DeleteBranchAsync(string repositoryPath, string branch, bool force, CancellationToken cancellationToken) =>
+            _inner.DeleteBranchAsync(repositoryPath, branch, force, cancellationToken);
+
+        public Task PruneAsync(string repositoryPath, CancellationToken cancellationToken) =>
+            _inner.PruneAsync(repositoryPath, cancellationToken);
     }
 }

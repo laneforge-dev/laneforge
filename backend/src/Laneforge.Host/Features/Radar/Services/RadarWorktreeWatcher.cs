@@ -18,20 +18,14 @@ internal sealed class RadarWorktreeWatcher(
 
     public void Watch(Guid repositoryId, IReadOnlyCollection<string> paths)
     {
-        if (!options.Value.WatchFileSystem)
+        if (options.Value.WatchFileSystem)
         {
-            return;
+            GetOrAddWatch(repositoryId).Sync(paths);
         }
-
-        var watch = _watches.GetOrAdd(
-            repositoryId,
-            id => new RadarRepositoryWatch(
-                id,
-                options.Value.WatchDebounce,
-                refreshRequests.Request,
-                contentCache.InvalidatePath));
-        watch.Sync(paths);
     }
+
+    public IDisposable Suspend(Guid repositoryId, string path) =>
+        options.Value.WatchFileSystem ? GetOrAddWatch(repositoryId).Suspend(path) : NoSuspension.Instance;
 
     public void Unwatch(Guid repositoryId)
     {
@@ -49,5 +43,23 @@ internal sealed class RadarWorktreeWatcher(
         }
 
         _watches.Clear();
+    }
+
+    private RadarRepositoryWatch GetOrAddWatch(Guid repositoryId) =>
+        _watches.GetOrAdd(
+            repositoryId,
+            id => new RadarRepositoryWatch(
+                id,
+                options.Value.WatchDebounce,
+                refreshRequests.Request,
+                contentCache.InvalidatePath));
+
+    private sealed class NoSuspension : IDisposable
+    {
+        public static readonly NoSuspension Instance = new();
+
+        public void Dispose()
+        {
+        }
     }
 }
