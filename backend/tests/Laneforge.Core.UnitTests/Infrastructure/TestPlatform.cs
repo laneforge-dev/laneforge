@@ -15,7 +15,7 @@ internal static class TestPlatform
     public static IGitPlatformProfile GitProfile =>
         OperatingSystem.IsWindows() ? new WindowsGitPlatformProfile() : new UnixGitPlatformProfile();
 
-    public static IAgentProcessLauncher Launcher =>
+    public static IAgentProcessLauncher Launcher { get; } =
         OperatingSystem.IsWindows() ? new WindowsAgentProcessLauncher() : new UnixAgentProcessLauncher();
 
     public static IExecutableSearch ExecutableSearch =>

@@ -71,7 +71,7 @@ public sealed class ClaudeCodeAdapterTests
             AgentEventKind.Usage,
             AgentEventKind.Status);
         events.Single(agentEvent => agentEvent.Kind == AgentEventKind.FileChange).FilePath
-            .Should().EndWith("/hello.txt");
+            .Should().EndWith($"{Path.DirectorySeparatorChar}hello.txt");
         File.Exists(Path.Combine(workingDirectory, "hello.txt")).Should().BeTrue();
         run.ExternalSessionId.Should().StartWith("fake-session-");
     }

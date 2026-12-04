@@ -1,0 +1,150 @@
+using System.Collections;
+using static Laneforge.FakeAgents.Protocol;
+
+namespace Laneforge.FakeAgents;
+
+internal static class FakeClaude
+{
+    public static int Run(string[] args)
+    {
+        if (args is ["--version", ..])
+        {
+            Send("2.0.45 (Claude Code)");
+            return 0;
+        }
+
+        if (args is ["agents", "--json", ..])
+        {
+            Send("[]");
+            return 0;
+        }
+
+        var session = $"fake-session-{Environment.ProcessId}";
+        var mode = "";
+        for (var index = 0; index < args.Length; index++)
+        {
+            switch (args[index])
+            {
+                case "--resume" when index + 1 < args.Length:
+                    session = args[++index];
+                    break;
+                case "--permission-mode" when index + 1 < args.Length:
+                    mode = args[++index];
+                    break;
+            }
+        }
+
+        foreach (DictionaryEntry variable in Environment.GetEnvironmentVariables())
+        {
+            var name = (string)variable.Key;
+            if (name.StartsWith("CLAUDE", StringComparison.Ordinal) || name.Contains("CLAUDE_CODE", StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine($"leaked {name}");
+                return 9;
+            }
+        }
+
+        Console.Error.WriteLine("fake claude started");
+        Send($$$$$"""{"type":"system","subtype":"hook_started","hook_id":"h1","session_id":"{{{{{session}}}}}"}""");
+
+        var turn = 0;
+        while (Console.ReadLine() is { } line)
+        {
+            if (line.Contains("control_request", StringComparison.Ordinal))
+            {
+                Send("""{"type":"control_response","response":{"subtype":"success","request_id":"r"}}""");
+                continue;
+            }
+
+            turn++;
+            var prompt = Field(line, "content");
+            Send($$$$$"""{"type":"system","subtype":"init","cwd":"{{{{{Cwd}}}}}","session_id":"{{{{{session}}}}}","model":"fake","permissionMode":"{{{{{mode}}}}}"}""");
+
+            if (prompt.StartsWith("SLOW", StringComparison.Ordinal))
+            {
+                Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"working"}]},"session_id":"{{{{{session}}}}}"}""");
+                Console.ReadLine();
+                Send("""{"type":"control_response","response":{"subtype":"success","request_id":"r"}}""");
+                Send($$$$$"""{"type":"result","subtype":"error_during_execution","is_error":true,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"session_id":"{{{{{session}}}}}"}""");
+                continue;
+            }
+
+            if (prompt.StartsWith("MODE", StringComparison.Ordinal))
+            {
+                prompt = $"{prompt} {mode}";
+            }
+            else if (prompt.StartsWith("REPLAY:", StringComparison.Ordinal))
+            {
+                Console.Out.Write(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ClaudeCode", prompt["REPLAY:".Length..])));
+                continue;
+            }
+            else if (prompt.StartsWith("ASK:", StringComparison.Ordinal))
+            {
+                var command = prompt["ASK:".Length..];
+                Send($$$$$"""{"type":"control_request","request_id":"perm_{{{{{turn}}}}}","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"{{{{{command}}}}}","description":"Run it"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"{{{{{command}}}}}"}],"behavior":"allow","destination":"localSettings"}],"tool_use_id":"toolu_{{{{{turn}}}}}"}}""");
+                var answer = Console.ReadLine() ?? "";
+                if (answer.Contains("\"destination\":\"session\"", StringComparison.Ordinal))
+                {
+                    Reply(session, turn, $"allowed for session: {command}");
+                }
+                else if (answer.Contains("\"behavior\":\"allow\"", StringComparison.Ordinal))
+                {
+                    Reply(session, turn, $"allowed: {command}");
+                }
+                else
+                {
+                    Reply(session, turn, $"denied: {Field(answer, "message")}");
+                }
+
+                continue;
+            }
+            else if (prompt.StartsWith("QUESTION", StringComparison.Ordinal))
+            {
+                Send($$$$$"""{"type":"control_request","request_id":"perm_{{{{{turn}}}}}","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[{"question":"Which color?","header":"Color","multiSelect":false,"options":[{"label":"Red","description":"Warm"},{"label":"Blue","description":"Cool"}]}]},"tool_use_id":"toolu_{{{{{turn}}}}}"}}""");
+                var answer = Console.ReadLine() ?? "";
+                Reply(session, turn, $"answer: {Field(answer, "Which color?")}");
+                continue;
+            }
+            else if (prompt.StartsWith("PLAN", StringComparison.Ordinal))
+            {
+                Send($$$$$"""{"type":"control_request","request_id":"perm_{{{{{turn}}}}}","request":{"subtype":"can_use_tool","tool_name":"ExitPlanMode","input":{"plan":"1. Write the code"},"tool_use_id":"toolu_{{{{{turn}}}}}"}}""");
+                var answer = Console.ReadLine() ?? "";
+                Reply(session, turn, answer.Contains("\"behavior\":\"allow\"", StringComparison.Ordinal)
+                    ? $"plan approved: {Field(answer, "mode")}"
+                    : $"keep planning: {Field(answer, "message")}");
+                continue;
+            }
+            else if (prompt.StartsWith("CANCELASK", StringComparison.Ordinal))
+            {
+                Send($$$$$"""{"type":"control_request","request_id":"perm_{{{{{turn}}}}}","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"ls"},"tool_use_id":"toolu_{{{{{turn}}}}}"}}""");
+                Send($$$$$"""{"type":"control_cancel_request","request_id":"perm_{{{{{turn}}}}}"}""");
+                Reply(session, turn, "cancelled");
+                continue;
+            }
+            else if (prompt.StartsWith("CRASH", StringComparison.Ordinal))
+            {
+                Console.Error.WriteLine("fake claude crashed");
+                return 3;
+            }
+            else if (prompt.StartsWith("WRITE:", StringComparison.Ordinal))
+            {
+                var file = prompt["WRITE:".Length..];
+                File.WriteAllText(file, "written\n");
+                var filePath = Escape(Path.Combine(Directory.GetCurrentDirectory(), file));
+                Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_{{{{{turn}}}}}","name":"Write","input":{"file_path":"{{{{{filePath}}}}}","content":"written"}}]},"session_id":"{{{{{session}}}}}"}""");
+                Send($$$$$"""{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_{{{{{turn}}}}}","content":"File created"}]},"session_id":"{{{{{session}}}}}"}""");
+            }
+
+            Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"echo: {{{{{prompt}}}}}"}]},"session_id":"{{{{{session}}}}}"}""");
+            Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"echo: {{{{{prompt}}}}}","session_id":"{{{{{session}}}}}"}""");
+        }
+
+        return 0;
+    }
+
+    private static void Reply(string session, int turn, string text)
+    {
+        Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"{{{{{text}}}}}"}]},"session_id":"{{{{{session}}}}}"}""");
+        Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"{{{{{text}}}}}","session_id":"{{{{{session}}}}}"}""");
+    }
+}

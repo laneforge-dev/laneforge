@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <UseAppHost>true</UseAppHost>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="../Shared/Fixtures/ClaudeCode/**" Link="ClaudeCode/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Persona Include="fake-claude;fake-codex;fake-codex-logged-in;fake-gh"/>
+    </ItemGroup>
+
+    <Target Name="CopyPersonas" AfterTargets="Build">
+        <Copy SourceFiles="$(TargetDir)$(AssemblyName)$(_NativeExecutableExtension)"
+              DestinationFiles="$(TargetDir)%(Persona.Identity)$(_NativeExecutableExtension)"
+              SkipUnchangedFiles="true"/>
+    </Target>
+
+</Project>

@@ -2,38 +2,33 @@ namespace Laneforge.Tests.Shared;
 
 internal static class FakeAgents
 {
-    private static readonly Lazy<string> ClaudePath = new(() => Prepare("fake-claude.sh"));
+    private static readonly Lazy<string> Directory = new(FindDirectory);
 
-    private static readonly Lazy<string> CodexPath = new(() => Prepare("fake-codex.sh"));
+    public static string Claude => Path("fake-claude");
 
-    private static readonly Lazy<string> CodexLoggedInPath = new(() =>
+    public static string Codex => Path("fake-codex");
+
+    public static string CodexLoggedIn => Path("fake-codex-logged-in");
+
+    public static string GitHubCli => Path("fake-gh");
+
+    private static string Path(string persona) =>
+        System.IO.Path.Combine(Directory.Value, OperatingSystem.IsWindows() ? persona + ".exe" : persona);
+
+    private static string FindDirectory()
     {
-        _ = CodexPath.Value;
-        return Prepare("fake-codex-logged-in.sh");
-    });
-
-    private static readonly Lazy<string> GitHubCliPath = new(() => Prepare("fake-gh.sh"));
-
-    public static string Claude => ClaudePath.Value;
-
-    public static string GitHubCli => GitHubCliPath.Value;
-
-    public static string Codex => CodexPath.Value;
-
-    public static string CodexLoggedIn => CodexLoggedInPath.Value;
-
-    private static string Prepare(string fileName)
-    {
-        var path = System.IO.Path.Combine(AppContext.BaseDirectory, "Fixtures", fileName);
-        if (!OperatingSystem.IsWindows())
+        var output = new DirectoryInfo(AppContext.BaseDirectory);
+        var framework = output.Name;
+        var configuration = output.Parent!.Name;
+        for (var directory = output; directory is not null; directory = directory.Parent)
         {
-            File.SetUnixFileMode(
-                path,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute
-                | UnixFileMode.GroupRead | UnixFileMode.GroupExecute
-                | UnixFileMode.OtherRead | UnixFileMode.OtherExecute);
+            var candidate = System.IO.Path.Combine(directory.FullName, "tests", "Laneforge.FakeAgents", "bin", configuration, framework);
+            if (System.IO.Directory.Exists(candidate))
+            {
+                return candidate;
+            }
         }
 
-        return path;
+        throw new InvalidOperationException("The fake agents are not built.");
     }
 }

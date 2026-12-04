@@ -71,6 +71,7 @@ public sealed class CostsEndpointsTests
         afterMerge.Lanes.Single(bucket => bucket.Label == "merged-lane").Yield.Should().Be(LaneYieldContract.Productive);
 
         repository.Git(null, "revert", "--no-edit", "-m", "1", "HEAD");
+        await AgentApi.StopAsync(server.Client, abandoned.Id, Token);
         repository.Git(null, "worktree", "remove", abandoned.Cwd);
         repository.Git(null, "branch", "-D", "lf/removed-lane");
         var afterRevert = await GetCostsAsync(server.Client);
@@ -268,7 +269,7 @@ public sealed class CostsEndpointsTests
             Token))!;
 
     private static string ClaudeAssistantWithUsage(string sessionId, string cwd, string messageId, long input, long output) =>
-        "{\"type\":\"assistant\",\"cwd\":\"" + cwd + "\",\"sessionId\":\"" + sessionId + "\",\"isSidechain\":false,\"timestamp\":\""
+        "{\"type\":\"assistant\",\"cwd\":\"" + System.Text.Json.JsonEncodedText.Encode(cwd).Value + "\",\"sessionId\":\"" + sessionId + "\",\"isSidechain\":false,\"timestamp\":\""
         + DateTimeOffset.UtcNow.ToString("O", System.Globalization.CultureInfo.InvariantCulture)
         + "\",\"message\":{\"id\":\"" + messageId + "\",\"model\":\"claude-sonnet-5-5\",\"role\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"Sure.\"}],"
         + "\"usage\":{\"input_tokens\":" + input + ",\"output_tokens\":" + output + "}}}\n";
