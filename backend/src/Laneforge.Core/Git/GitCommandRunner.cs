@@ -28,9 +28,11 @@ internal sealed class GitCommandRunner(IGitPlatformProfile platform) : IGitComma
         var startInfo = new ProcessStartInfo("git")
         {
             WorkingDirectory = workingDirectory,
+            RedirectStandardInput = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
+            CreateNoWindow = true,
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };
@@ -48,6 +50,8 @@ internal sealed class GitCommandRunner(IGitPlatformProfile platform) : IGitComma
 
         using var process = Process.Start(startInfo)
                             ?? throw new InvalidOperationException("The git process could not be started.");
+
+        process.StandardInput.Close();
 
         var standardOutputTask = process.StandardOutput.ReadToEndAsync(cancellationToken);
         var standardErrorTask = process.StandardError.ReadToEndAsync(cancellationToken);

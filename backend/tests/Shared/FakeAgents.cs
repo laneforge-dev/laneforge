@@ -12,6 +12,8 @@ internal static class FakeAgents
 
     public static string GitHubCli => Path("fake-gh");
 
+    public static string Arguments => Path("fake-args");
+
     private static string Path(string persona) =>
         System.IO.Path.Combine(Directory.Value, OperatingSystem.IsWindows() ? persona + ".exe" : persona);
 

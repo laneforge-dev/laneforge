@@ -13,7 +13,7 @@ public sealed class ClaudeCodeAdapterTests
     [Fact]
     public void BuildArguments_Should_AddResume_When_ResumeSessionIdIsSet()
     {
-        var arguments = ClaudeCodeAdapter.BuildArguments(new AgentStartRequest("/tmp", AgentModes.Plan, "abc"));
+        var arguments = ClaudeCodeAdapter.BuildArguments(new AgentStartRequest("/tmp", AgentModes.Plan, "abc"), rtkAvailable: false);
 
         arguments.Should().Equal(
             "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--permission-prompt-tool", "stdio",
@@ -30,11 +30,11 @@ public sealed class ClaudeCodeAdapterTests
             ConciseResponses: true,
             CompactCommandOutput: true);
 
-        var arguments = ClaudeCodeAdapter.BuildArguments(request);
+        var arguments = ClaudeCodeAdapter.BuildArguments(request, rtkAvailable: true);
 
         arguments.Should().ContainInOrder(
             "--append-system-prompt",
-            AgentOptimizations.BuildInstructions(true, true),
+            AgentOptimizations.BuildInstructions(true, true, rtkAvailable: true),
             "--resume",
             "abc");
         arguments.Count(argument => argument == "--append-system-prompt").Should().Be(1);

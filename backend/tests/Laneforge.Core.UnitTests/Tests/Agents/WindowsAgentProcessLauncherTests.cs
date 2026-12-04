@@ -42,15 +42,28 @@ public sealed class WindowsAgentProcessLauncherTests
         WindowsCommandLine.Quote("first\r\nsecond\nthird").Should().Be("\"first second third\"");
 
     [Theory]
-    [InlineData("say \"hi\"")]
-    [InlineData("%PATH%")]
-    [InlineData("nul\0char")]
-    public void Quote_Should_Reject_When_CommandShellCannotEscapeArgument(string argument)
+    [InlineData("say \"hi\"", "\"say \"\"hi\"\"\"")]
+    [InlineData(@"a\""b", @"""a\\""""b""")]
+    [InlineData("%PATH%", "\"%%cd:~,%PATH%%cd:~,%\"")]
+    [InlineData("a & b | c ^ <x>", "\"a & b | c ^ <x>\"")]
+    public void Quote_Should_EscapeForCommandShell_When_ArgumentHasSpecialCharacters(string argument, string expected) =>
+        WindowsCommandLine.Quote(argument).Should().Be(expected);
+
+    [Fact]
+    public void Quote_Should_Reject_When_ArgumentContainsNul()
     {
-        var act = () => WindowsCommandLine.Quote(argument);
+        var act = () => WindowsCommandLine.Quote("nul\0char");
 
         act.Should().Throw<ArgumentException>();
     }
+
+    [Fact]
+    public void CreateStartInfo_Should_HideConsoleWindow_When_TargetIsExe() =>
+        _launcher.CreateStartInfo(@"C:\bin\gh.exe", null, []).CreateNoWindow.Should().BeTrue();
+
+    [Fact]
+    public void CreateStartInfo_Should_HideConsoleWindow_When_TargetIsCmdShim() =>
+        _launcher.CreateStartInfo(@"C:\bin\gh.cmd", null, []).CreateNoWindow.Should().BeTrue();
 
     [Theory]
     [InlineData(@"C:\tools\claude.cmd", true)]

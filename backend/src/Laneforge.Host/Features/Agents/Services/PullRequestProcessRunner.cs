@@ -1,13 +1,12 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Text;
 using Laneforge.Host.Abstraction.PullRequests;
 using Laneforge.Host.Features.Agents.Models;
 
 namespace Laneforge.Host.Features.Agents.Services;
 
 [SingletonService(typeof(IPullRequestProcessRunner))]
-internal sealed class PullRequestProcessRunner : IPullRequestProcessRunner
+internal sealed class PullRequestProcessRunner(IAgentProcessLauncher launcher) : IPullRequestProcessRunner
 {
     public async Task<PullRequestProcessResult> RunAsync(
         string executable,
@@ -15,30 +14,16 @@ internal sealed class PullRequestProcessRunner : IPullRequestProcessRunner
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken)
     {
-        var startInfo = new ProcessStartInfo(executable)
-        {
-            WorkingDirectory = workingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        startInfo.Environment["GIT_OPTIONAL_LOCKS"] = "0";
-        startInfo.Environment["LC_ALL"] = "C";
-        startInfo.Environment.Remove("GIT_DIR");
-        startInfo.Environment.Remove("GIT_WORK_TREE");
-        startInfo.Environment.Remove("GIT_INDEX_FILE");
-
         Process? process;
         try
         {
-            process = Process.Start(startInfo);
+            var startInfo = launcher.CreateStartInfo(executable, workingDirectory, arguments);
+            startInfo.Environment["GIT_OPTIONAL_LOCKS"] = "0";
+            startInfo.Environment["LC_ALL"] = "C";
+            startInfo.Environment.Remove("GIT_DIR");
+            startInfo.Environment.Remove("GIT_WORK_TREE");
+            startInfo.Environment.Remove("GIT_INDEX_FILE");
+            process = launcher.Start(startInfo);
         }
         catch (Win32Exception)
         {
@@ -52,6 +37,7 @@ internal sealed class PullRequestProcessRunner : IPullRequestProcessRunner
 
         using (process)
         {
+            process.StandardInput.Close();
             var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
             var error = process.StandardError.ReadToEndAsync(cancellationToken);
             try

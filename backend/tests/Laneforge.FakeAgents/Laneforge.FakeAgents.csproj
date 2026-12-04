@@ -11,7 +11,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Persona Include="fake-claude;fake-codex;fake-codex-logged-in;fake-gh"/>
+        <Persona Include="fake-claude;fake-codex;fake-codex-logged-in;fake-gh;fake-args"/>
     </ItemGroup>
 
     <Target Name="CopyPersonas" AfterTargets="Build">

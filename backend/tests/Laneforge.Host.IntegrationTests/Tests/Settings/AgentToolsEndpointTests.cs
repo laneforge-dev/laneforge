@@ -103,6 +103,31 @@ public sealed class AgentToolsEndpointTests
         (await GetAsync(server))!.CodexPath.Should().Be(FakeAgents.Codex);
     }
 
+    [Fact]
+    public async Task GetAgentTools_Should_ProbeGitHubCli_When_PathIsCmdShim()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Command shims exist on Windows only.");
+        var directory = Directory.CreateTempSubdirectory("laneforge gh shim-").FullName;
+        try
+        {
+            var shim = Path.Combine(directory, "gh.cmd");
+            await File.WriteAllTextAsync(shim, $"@\"{FakeAgents.GitHubCli}\" %*\r\n", Token);
+            await using var server = await HostTestServer.StartAsync(
+                new Dictionary<string, string?> { ["GitHubCliOptions:ExecutablePath"] = shim },
+                Token);
+
+            var tools = await GetAsync(server);
+
+            tools!.GitHubCliPath.Should().Be(shim);
+            tools.GitHubCliVersion.Should().Be("2.63.0");
+            tools.GitHubAuthenticated.Should().BeTrue();
+        }
+        finally
+        {
+            TestDirectory.Delete(directory);
+        }
+    }
+
     private static Task<GetAgentToolsResponse?> GetAsync(HostTestServer server) =>
         server.Client.GetFromJsonAsync(ApiRoutes.Settings.Tools, LaneforgeJsonContext.Default.GetAgentToolsResponse, Token);
 }
