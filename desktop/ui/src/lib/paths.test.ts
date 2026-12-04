@@ -78,6 +78,34 @@ describe("segmentsAfter and pathBefore", () => {
   });
 });
 
+describe("case on windows paths", () => {
+  it("isUnder_should_ignore_case_for_windows_paths", () => {
+    expect(isUnder("c:\\repo\\src", "C:\\Repo\\")).toBe(true);
+    expect(isUnder("C:\\Users\\Me\\Repo\\src", "c:\\users\\me\\repo")).toBe(true);
+    expect(isUnder("\\\\Server\\Share\\Repo", "\\\\server\\share")).toBe(true);
+    expect(isUnder("c:\\repo-2", "C:\\Repo")).toBe(false);
+  });
+
+  it("isUnder_should_keep_case_for_posix_paths", () => {
+    expect(isUnder("/Users/me/Repo/src", "/users/me/repo")).toBe(false);
+    expect(isUnder("/Users/me/repo/src", "/Users/me/repo")).toBe(true);
+  });
+
+  it("markers_should_ignore_case_for_windows_paths", () => {
+    const cwd = "C:\\Users\\Me\\.Laneforge\\Worktrees\\Repo-1\\Login";
+
+    expect(containsSegment(cwd, ".laneforge", "worktrees")).toBe(true);
+    expect(segmentsAfter(cwd, ".laneforge", "worktrees")).toEqual(["Repo-1", "Login"]);
+    expect(pathBefore("C:\\Users\\Me\\Repo\\.Claude\\Worktrees\\x", ".claude", "worktrees")).toBe("C:\\Users\\Me\\Repo");
+    expect(containsSegment("/Users/me/.Laneforge/worktrees/x", ".laneforge", "worktrees")).toBe(false);
+  });
+
+  it("relativeTo_should_keep_original_casing", () => {
+    expect(relativeTo("c:\\repo", "C:\\Repo\\Src\\App.ts")).toBe("Src/App.ts");
+    expect(baseName("C:\\Users\\Me\\Repo")).toBe("Repo");
+  });
+});
+
 describe("isUnder and relativeTo", () => {
   it("isUnder_should_compare_by_segments", () => {
     expect(isUnder("/lanes/repo/login/src", "/lanes/repo/login/")).toBe(true);
