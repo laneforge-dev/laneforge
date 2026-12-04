@@ -12,11 +12,36 @@ internal sealed class HostClient
     public Task<IReadOnlyList<AgentSessionContract>> GetAgentsAsync(CancellationToken cancellationToken) =>
         GetAsync(ApiRoutes.Hooks.CliAgents, CliJsonContext.Default.IReadOnlyListAgentSessionContract, cancellationToken);
 
+    public async Task<HookResponse> PostHookAsync(string route, byte[] body, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        var discovery = await ReadDiscoveryFileAsync(cancellationToken);
+        if (discovery is null)
+        {
+            return HookResponse.Unreachable;
+        }
+
+        using var client = CreateClient(discovery);
+        client.Timeout = timeout;
+        using var content = new ByteArrayContent(body);
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        try
+        {
+            using var response = await client.PostAsync(route, content, cancellationToken);
+            return response.IsSuccessStatusCode
+                ? new HookResponse(HookResponseStatus.Delivered, await response.Content.ReadAsByteArrayAsync(cancellationToken))
+                : HookResponse.Rejected;
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
+                                          && !cancellationToken.IsCancellationRequested)
+        {
+            return HookResponse.Unreachable;
+        }
+    }
+
     private static async Task<T> GetAsync<T>(string route, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
     {
         var discovery = await ReadDiscoveryFileAsync(cancellationToken) ?? throw new HostNotRunningException();
-        using var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{discovery.Port}") };
-        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", discovery.Token);
+        using var client = CreateClient(discovery);
         HttpResponseMessage response;
         try
         {
@@ -45,6 +70,13 @@ internal sealed class HostClient
                 throw new HostRequestFailedException("Laneforge returned an invalid response.");
             }
         }
+    }
+
+    private static HttpClient CreateClient(DiscoveryFileContract discovery)
+    {
+        var client = new HttpClient { BaseAddress = new Uri($"http://127.0.0.1:{discovery.Port}") };
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", discovery.Token);
+        return client;
     }
 
     private static async Task<DiscoveryFileContract?> ReadDiscoveryFileAsync(CancellationToken cancellationToken)

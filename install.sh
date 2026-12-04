@@ -119,6 +119,8 @@ install_claude_plugin() {
   rm -rf "$claude_plugin_dir"
   mkdir -p "$(dirname "$claude_plugin_dir")"
   cp -R "$root/plugins/claude-code" "$claude_plugin_dir"
+  mkdir -p "$claude_plugin_dir/laneforge/bin"
+  install_file "$cli" "$claude_plugin_dir/laneforge/bin/laneforge-cli"
 
   claude plugin marketplace remove laneforge >/dev/null 2>&1 || true
   if claude plugin marketplace add "$claude_plugin_dir" >/dev/null \
@@ -156,6 +158,8 @@ install_codex_plugin() {
   rm -rf "$codex_plugin_dir"
   mkdir -p "$(dirname "$codex_plugin_dir")"
   cp -R "$root/plugins/codex" "$codex_plugin_dir"
+  mkdir -p "$codex_plugin_dir/laneforge/bin"
+  install_file "$cli" "$codex_plugin_dir/laneforge/bin/laneforge-cli"
 
   "$codex" plugin remove "$plugin_id" >/dev/null 2>&1 || true
   "$codex" plugin marketplace remove laneforge >/dev/null 2>&1 || true

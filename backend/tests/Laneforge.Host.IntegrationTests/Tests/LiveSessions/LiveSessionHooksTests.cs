@@ -288,7 +288,7 @@ public sealed class LiveSessionHooksTests
     }
 
     [Fact]
-    public async Task HookScript_Should_PrintBlockDecision_When_MessageIsQueued()
+    public async Task HookCommand_Should_PrintBlockDecision_When_MessageIsQueued()
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HookApi.ReadDiscoveryAsync(server, Token);
@@ -296,10 +296,10 @@ public sealed class LiveSessionHooksTests
         var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
         var input = $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}","hook_event_name":"Stop","stop_hook_active":false}""";
 
-        var started = await HookScript.RunAsync("session-start", input, environment, Token);
+        var started = await RunClaudeHookAsync("session-start", input, environment);
         using var send = await AgentApi.PostMessageAsync(server.Client, session.Id, "From the app", Token);
-        var stop = await HookScript.RunAsync("stop", input, environment, Token);
-        var empty = await HookScript.RunAsync("stop", input, environment, Token);
+        var stop = await RunClaudeHookAsync("stop", input, environment);
+        var empty = await RunClaudeHookAsync("stop", input, environment);
 
         started.Should().Be((0, string.Empty, string.Empty));
         stop.ExitCode.Should().Be(0);
@@ -310,7 +310,7 @@ public sealed class LiveSessionHooksTests
     }
 
     [Fact]
-    public async Task HookScript_Should_ExitTwoWithMessageOnStderr_When_WaitIsWoken()
+    public async Task HookCommand_Should_ExitTwoWithMessageOnStderr_When_WaitIsWoken()
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HookApi.ReadDiscoveryAsync(server, Token);
@@ -318,7 +318,7 @@ public sealed class LiveSessionHooksTests
         var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
         var input = $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}"}""";
 
-        var waiting = HookScript.RunAsync("wait", input, environment, Token);
+        var waiting = RunClaudeHookAsync("wait", input, environment);
         await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.Id == session.Id && candidate.IsConnected, Token);
         using var send = await AgentApi.PostMessageAsync(server.Client, session.Id, "Ping from Laneforge", Token);
         var result = await waiting;
@@ -329,20 +329,20 @@ public sealed class LiveSessionHooksTests
     }
 
     [Fact]
-    public async Task HookScript_Should_DoNothing_When_HostIsNotRunning()
+    public async Task HookCommand_Should_DoNothing_When_HostIsNotRunning()
     {
         var environment = new Dictionary<string, string>
         {
             ["LANEFORGE_HOOK_FILE"] = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"), "hook.json")
         };
 
-        var result = await HookScript.RunAsync("stop", """{"session_id":"s"}""", environment, Token);
+        var result = await RunClaudeHookAsync("stop", """{"session_id":"s"}""", environment);
 
         result.Should().Be((0, string.Empty, string.Empty));
     }
 
     [Fact]
-    public async Task CodexHookScript_Should_PrintBlockDecisionAndStaySilentWithoutHost()
+    public async Task CodexHookCommand_Should_PrintBlockDecisionAndStaySilentWithoutHost()
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HookApi.ReadDiscoveryAsync(server, Token);
@@ -352,14 +352,13 @@ public sealed class LiveSessionHooksTests
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "Codex", "codex-stop-hook.json"),
             Token)).Replace("__SESSION_ID__", externalId, StringComparison.Ordinal);
 
-        var started = await HookScript.RunCodexAsync("session-start", input, environment, Token);
+        var started = await RunCodexHookAsync("session-start", input, environment);
         using var send = await AgentApi.PostMessageAsync(server.Client, session.Id, "From the app", Token);
-        var stop = await HookScript.RunCodexAsync("stop", input, environment, Token);
-        var missing = await HookScript.RunCodexAsync(
+        var stop = await RunCodexHookAsync("stop", input, environment);
+        var missing = await RunCodexHookAsync(
             "stop",
             input,
-            new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()) },
-            Token);
+            new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()) });
 
         started.Should().Be((0, string.Empty, string.Empty));
         stop.ExitCode.Should().Be(0);
@@ -367,6 +366,101 @@ public sealed class LiveSessionHooksTests
         output.Decision.Should().Be("block");
         output.Reason.Should().EndWith("From the app");
         missing.Should().Be((0, string.Empty, string.Empty));
+    }
+
+    [Fact]
+    public async Task HookCommand_Should_DoNothing_When_EventIsUnknown()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        await HookApi.ReadDiscoveryAsync(server, Token);
+        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
+
+        var claude = await RunClaudeHookAsync("unknown", """{"session_id":"s"}""", environment);
+        var codex = await RunCodexHookAsync("wait", """{"session_id":"s"}""", environment);
+
+        claude.Should().Be((0, string.Empty, string.Empty));
+        codex.Should().Be((0, string.Empty, string.Empty));
+    }
+
+    [Fact]
+    public async Task HookCommand_Should_WriteSessionFile_When_SessionStarts()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        var sessionFile = Path.Combine(directory, "session.json");
+        var environment = new Dictionary<string, string>
+        {
+            ["LANEFORGE_HOOK_FILE"] = Path.Combine(directory, "hook.json"),
+            ["LANEFORGE_CLAUDE_SESSION_FILE"] = sessionFile
+        };
+        const string input = """{"session_id":"started","cwd":"/tmp/live-session"}""";
+        try
+        {
+            var result = await RunClaudeHookAsync("session-start", input, environment);
+
+            result.Should().Be((0, string.Empty, string.Empty));
+            (await File.ReadAllTextAsync(sessionFile, Token)).Should().Be(input);
+            if (!OperatingSystem.IsWindows())
+            {
+                File.GetUnixFileMode(sessionFile).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite);
+            }
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
+    public async Task HookCommand_Should_ExitSilently_When_WaitIsSuperseded()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        await HookApi.ReadDiscoveryAsync(server, Token);
+        using var hookClient = await HookApi.CreateClientAsync(server, Token);
+        var (externalId, session) = await CreateObservedSessionAsync(server);
+        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
+
+        var waiting = RunClaudeHookAsync("wait", $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}"}""", environment);
+        await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.Id == session.Id && candidate.IsConnected, Token);
+        var newer = HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeWait, externalId, Token);
+        var result = await waiting;
+        using var release = await AgentApi.PostMessageAsync(server.Client, session.Id, "Release", Token);
+        using var released = await newer;
+
+        result.Should().Be((0, string.Empty, string.Empty));
+        released.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task HookCommand_Should_StopWaiting_When_HostStaysAwayForTheWaitTime()
+    {
+        var environment = new Dictionary<string, string>
+        {
+            ["LANEFORGE_HOOK_FILE"] = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"), "hook.json"),
+            ["LANEFORGE_HOOK_WAIT_SECONDS"] = "0"
+        };
+
+        var result = await RunClaudeHookAsync("wait", """{"session_id":"s"}""", environment);
+
+        result.Should().Be((0, string.Empty, string.Empty));
+    }
+
+    [Fact]
+    public async Task CodexHookCommand_Should_DisconnectSession_When_SessionEnds()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        await HookApi.ReadDiscoveryAsync(server, Token);
+        var (externalId, session) = await CreateObservedCodexSessionAsync(server);
+        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
+        var input = $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}"}""";
+
+        var started = await RunCodexHookAsync("session-start", input, environment);
+        var ended = await RunCodexHookAsync("session-end", input, environment);
+        using var send = await AgentApi.PostMessageAsync(server.Client, session.Id, "Hello?", Token);
+
+        started.Should().Be((0, string.Empty, string.Empty));
+        ended.Should().Be((0, string.Empty, string.Empty));
+        send.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }
 
     [Fact]
@@ -462,6 +556,18 @@ public sealed class LiveSessionHooksTests
     }
 
     private static StringContent JsonContent(string body) => new(body, Encoding.UTF8, "application/json");
+
+    private static Task<(int ExitCode, string Output, string Error)> RunClaudeHookAsync(
+        string hookEvent,
+        string input,
+        IReadOnlyDictionary<string, string> environment) =>
+        CliProcess.RunAsync(["hook", "claude", hookEvent], environment, Token, input);
+
+    private static Task<(int ExitCode, string Output, string Error)> RunCodexHookAsync(
+        string hookEvent,
+        string input,
+        IReadOnlyDictionary<string, string> environment) =>
+        CliProcess.RunAsync(["hook", "codex", hookEvent], environment, Token, input);
 
     private static async Task<Guid> WaitForPendingInputAsync(HostTestServer server) =>
         await Eventually.WaitForAsync(
