@@ -18,6 +18,7 @@ internal sealed partial class AgentSessionManager(
     ILaneforgeDatabase database,
     LaneManager laneManager,
     RadarRefreshRequests radarRefreshRequests,
+    RadarWorktreeWatcher radarWatcher,
     AgentEventPublisher publisher,
     AgentEventPricer pricer,
     BudgetSettingsService budgets,

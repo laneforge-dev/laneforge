@@ -44,7 +44,11 @@ internal sealed partial class AgentSessionManager
         }
         catch
         {
-            await laneManager.RemoveAsync(repository, lane, CancellationToken.None);
+            using (radarWatcher.Suspend(repository.Id, lane.WorktreePath))
+            {
+                await laneManager.RemoveAsync(repository, lane, CancellationToken.None);
+            }
+
             throw;
         }
 

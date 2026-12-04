@@ -38,6 +38,17 @@ public sealed class GitCommandRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_Should_EnableLongPathsWithoutWritingConfig_When_RunningOnWindows()
+    {
+        using var repository = GitTestRepository.Create();
+
+        var output = await _runner.RunAsync(repository.Path, ["config", "--get", "core.longpaths"], [0, 1], CancellationToken.None);
+
+        output.Trim().Should().Be(OperatingSystem.IsWindows() ? "true" : string.Empty);
+        File.ReadAllText(Path.Combine(repository.Path, ".git", "config")).Should().NotContain("longpaths");
+    }
+
+    [Fact]
     public async Task RunAsync_Should_ThrowOperationCanceled_When_TokenIsCanceled()
     {
         using var repository = GitTestRepository.Create();

@@ -11,7 +11,8 @@ internal sealed class RemoveLaneCommandHandler(
     RadarLaneResolver laneResolver,
     AgentSessionManager sessions,
     IGitWorktreeManager worktrees,
-    ConflictRadarService radarService) : ICommandHandler<RemoveLaneCommand>
+    ConflictRadarService radarService,
+    RadarWorktreeWatcher watcher) : ICommandHandler<RemoveLaneCommand>
 {
     private const string BranchLanePrefix = "branch:";
 
@@ -33,7 +34,10 @@ internal sealed class RemoveLaneCommandHandler(
         {
             if (target.WorktreePath is not null)
             {
-                await worktrees.RemoveAsync(repository.Path, target.WorktreePath, force: true, cancellationToken);
+                using (watcher.Suspend(repository.Id, target.WorktreePath))
+                {
+                    await worktrees.RemoveAsync(repository.Path, target.WorktreePath, force: true, cancellationToken);
+                }
             }
 
             if (target.Branch is not null && !string.Equals(target.Branch, repository.BaseBranch, StringComparison.Ordinal))

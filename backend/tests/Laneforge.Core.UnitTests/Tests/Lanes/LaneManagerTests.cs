@@ -114,6 +114,26 @@ public sealed class LaneManagerTests : IDisposable
         (await _database.Lanes.FindAsync(lane.Id, Token)).Should().BeNull();
     }
 
+    [Fact]
+    public async Task CreateAsync_Should_CheckOutFiles_When_LanePathsExceed260Characters()
+    {
+        var relativePath = Path.Combine([.. Enumerable.Repeat(new string('d', 60), 4), "deep.txt"]);
+        _repository.WriteFile(relativePath, "deep");
+        _repository.Git(null, "-c", "core.longpaths=true", "add", "--all");
+        _repository.Git(null, "-c", "core.longpaths=true", "commit", "--quiet", "--message", "Deep");
+        var repository = await AddRepositoryAsync();
+
+        var lane = await _manager.CreateAsync(repository, "deep", Token);
+
+        var deepFile = Path.Combine(lane.WorktreePath, relativePath);
+        deepFile.Length.Should().BeGreaterThan(260);
+        File.ReadAllText(deepFile).Should().Be("deep");
+
+        await _manager.RemoveAsync(repository, lane, Token);
+
+        Directory.Exists(lane.WorktreePath).Should().BeFalse();
+    }
+
     public void Dispose()
     {
         _database.Dispose();
