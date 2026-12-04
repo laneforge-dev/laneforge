@@ -122,9 +122,9 @@ export function AppRail({ route }: AppRailProps) {
     <nav
       aria-label="Main"
       onKeyDown={handleSidebarKeyDown}
-      className="sticky top-0 flex h-full w-[var(--rail-width)] flex-none flex-col gap-1 overflow-x-hidden overflow-y-auto border-r border-line bg-[color-mix(in_srgb,var(--surface)_72%,var(--bg))] px-2.5 py-3.5 max-[720px]:w-[var(--rail-width-compact)] max-[720px]:items-center max-[720px]:px-1.5"
+      className="sticky top-0 flex h-full w-[var(--rail-width)] flex-none flex-col gap-1 overflow-hidden border-r border-line bg-[color-mix(in_srgb,var(--surface)_72%,var(--bg))] px-2.5 py-3.5 max-[720px]:w-[var(--rail-width-compact)] max-[720px]:items-center max-[720px]:px-1.5"
     >
-      <div className="grid w-full min-w-0 max-w-full gap-0.5">
+      <div className="grid w-full min-w-0 max-w-full flex-none gap-0.5">
         <RailLink
           label="Cockpit"
           icon={LayoutGrid}
@@ -163,8 +163,10 @@ export function AppRail({ route }: AppRailProps) {
             onSelect={() => navigate({ name: "radar", repositoryId: null })}
           />
         </RailGroup>
+      </div>
 
-        {repoGroups.length > 0 && (
+      {repoGroups.length > 0 && (
+        <div className="-mx-2.5 min-h-0 flex-initial overflow-x-hidden overflow-y-auto px-2.5 max-[720px]:hidden">
           <RailGroup label="Repositories" expanded={isOpen("repos")} onToggle={() => toggle("repos")} hideOnCompact>
             {repoGroups.map((group) => (
               <RailRepoGroup
@@ -183,8 +185,10 @@ export function AppRail({ route }: AppRailProps) {
               />
             ))}
           </RailGroup>
-        )}
+        </div>
+      )}
 
+      <div className="grid w-full min-w-0 max-w-full flex-none gap-0.5">
         <RailGroup label="Usage" expanded={isOpen("usage")} onToggle={() => toggle("usage")}>
           <RailLink
             label="Costs"
@@ -202,7 +206,7 @@ export function AppRail({ route }: AppRailProps) {
         </RailGroup>
       </div>
 
-      <div className="mt-auto grid gap-0.5 pt-2.5">
+      <div className="mt-auto grid flex-none gap-0.5 pt-2.5">
         <RailLink
           label="Settings"
           icon={Settings}
