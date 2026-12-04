@@ -21,10 +21,10 @@ internal sealed class HostTestServer : IAsyncDisposable
         Client = CreateClient(Token);
         ClaudeProjectsPath = configuration["ObservedSessionsOptions:ClaudeProjectsPath"]!;
         CodexSessionsPath = configuration["ObservedSessionsOptions:CodexSessionsPath"]!;
-        HookDiscoveryFilePath = configuration["LiveSessionOptions:DiscoveryFilePath"]!;
+        DiscoveryFilePath = configuration["LiveSessionOptions:DiscoveryFilePath"]!;
     }
 
-    public string HookDiscoveryFilePath { get; }
+    public string DiscoveryFilePath { get; }
 
     public string ClaudeProjectsPath { get; }
 

@@ -50,7 +50,7 @@ public sealed class RadarCommandTests
             var result = await CliTest.RunAsync(["radar", "--repo", path]);
 
             result.ExitCode.Should().Be(1);
-            result.Error.Should().Contain("not inside a supported git repository");
+            result.Error.Should().Be($"The folder '{path}' is not inside a git repository.{Environment.NewLine}");
         }
         finally
         {
@@ -78,6 +78,18 @@ public sealed class RadarCommandTests
 
         result.ExitCode.Should().Be(1);
         result.Error.Should().Be($"The base branch 'nope' does not exist.{Environment.NewLine}");
+    }
+
+    [Fact]
+    public async Task Radar_Should_ReturnOne_When_NoDefaultBaseBranchExists()
+    {
+        using var repository = GitTestRepository.Create("trunk");
+
+        var result = await CliTest.RunAsync(["radar", "--repo", repository.Path, "--json"]);
+
+        result.ExitCode.Should().Be(1);
+        result.Output.Should().BeEmpty();
+        result.Error.Should().Be($"Neither 'main' nor 'master' exists. Pass the base branch explicitly.{Environment.NewLine}");
     }
 
     [Fact]

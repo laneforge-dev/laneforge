@@ -11,10 +11,10 @@ public sealed class LiveSessionHooksTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
-    public async Task HookDiscoveryFile_Should_BeOwnerOnlyAndRemovedOnStop_When_HostRuns()
+    public async Task DiscoveryFile_Should_BeOwnerOnlyAndRemovedOnStop_When_HostRuns()
     {
         var server = await HostTestServer.StartAsync(cancellationToken: Token);
-        var path = server.HookDiscoveryFilePath;
+        var path = server.DiscoveryFilePath;
         var discovery = await HookApi.ReadDiscoveryAsync(server, Token);
 
         discovery.Port.Should().Be(server.Port);
@@ -59,6 +59,47 @@ public sealed class LiveSessionHooksTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         agents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task CliAgentsCommand_Should_PrintAgentsFromRunningHost()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        await HookApi.ReadDiscoveryAsync(server, Token);
+        var (_, session) = await CreateObservedSessionAsync(server);
+        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
+
+        var result = await CliProcess.RunAsync(["agents", "--json"], environment, Token);
+
+        result.ExitCode.Should().Be(0, result.Error);
+        result.Error.Should().BeEmpty();
+        var agents = JsonSerializer.Deserialize(result.Output, LaneforgeJsonContext.Default.IReadOnlyListAgentSessionContract)!;
+        agents.Select(agent => agent.Id).Should().Contain(session.Id);
+    }
+
+    [Fact]
+    public async Task CliAgentsCommand_Should_ReportHostError_When_TokenIsStale()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var discovery = await HookApi.ReadDiscoveryAsync(server, Token);
+        var path = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N") + ".json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        await File.WriteAllTextAsync(
+            path,
+            JsonSerializer.Serialize(discovery with { Token = "stale" }, LaneforgeJsonContext.Default.DiscoveryFileContract),
+            Token);
+        try
+        {
+            var result = await CliProcess.RunAsync(["agents"], new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = path }, Token);
+
+            result.ExitCode.Should().Be(1);
+            result.Output.Should().BeEmpty();
+            result.Error.Should().Be("Laneforge returned 401 Unauthorized." + Environment.NewLine);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]
@@ -252,7 +293,7 @@ public sealed class LiveSessionHooksTests
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HookApi.ReadDiscoveryAsync(server, Token);
         var (externalId, session) = await CreateObservedSessionAsync(server);
-        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.HookDiscoveryFilePath };
+        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
         var input = $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}","hook_event_name":"Stop","stop_hook_active":false}""";
 
         var started = await HookScript.RunAsync("session-start", input, environment, Token);
@@ -274,7 +315,7 @@ public sealed class LiveSessionHooksTests
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HookApi.ReadDiscoveryAsync(server, Token);
         var (externalId, session) = await CreateObservedSessionAsync(server);
-        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.HookDiscoveryFilePath };
+        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
         var input = $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}"}""";
 
         var waiting = HookScript.RunAsync("wait", input, environment, Token);
@@ -306,7 +347,7 @@ public sealed class LiveSessionHooksTests
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HookApi.ReadDiscoveryAsync(server, Token);
         var (externalId, session) = await CreateObservedCodexSessionAsync(server);
-        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.HookDiscoveryFilePath };
+        var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
         var input = (await File.ReadAllTextAsync(
             Path.Combine(AppContext.BaseDirectory, "Fixtures", "Codex", "codex-stop-hook.json"),
             Token)).Replace("__SESSION_ID__", externalId, StringComparison.Ordinal);

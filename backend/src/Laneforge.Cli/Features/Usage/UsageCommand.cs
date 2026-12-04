@@ -1,4 +1,4 @@
-namespace Laneforge.Cli.Commands;
+namespace Laneforge.Cli.Features.Usage;
 
 [RegisterCommands]
 internal sealed class UsageCommand

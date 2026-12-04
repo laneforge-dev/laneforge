@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Laneforge.Core.Abstraction.Common;
 
 namespace Laneforge.Host.Common.Behaviours;
 
@@ -20,7 +21,7 @@ internal sealed partial class LoggingBehaviour<TMessage, TResponse>(
             LogSuccess(MessageName, stopwatch.Elapsed.TotalMilliseconds);
             return response;
         }
-        catch (Exception exception) when (exception is LaneforgeException or ValidationException)
+        catch (Exception exception) when (exception is ILaneforgeException or ValidationException)
         {
             LogRejected(MessageName, exception.Message);
             throw;

@@ -6,12 +6,12 @@ using Laneforge.Host.Features.LiveSessions.Options;
 namespace Laneforge.Host.Features.LiveSessions.BackgroundServices;
 
 [SingletonService(typeof(IHostedService))]
-internal sealed partial class HookDiscoveryFileService(
+internal sealed partial class DiscoveryFileService(
     ServerAddress serverAddress,
     HookToken hookToken,
     IOptions<LiveSessionOptions> options,
     IHostApplicationLifetime lifetime,
-    ILogger<HookDiscoveryFileService> logger) : IHostedService
+    ILogger<DiscoveryFileService> logger) : IHostedService
 {
     private const UnixFileMode OwnerOnly = UnixFileMode.UserRead | UnixFileMode.UserWrite;
 
@@ -45,8 +45,8 @@ internal sealed partial class HookDiscoveryFileService(
             {
                 JsonSerializer.Serialize(
                     stream,
-                    new HookDiscoveryContract(serverAddress.Port, hookToken.Value),
-                    LaneforgeJsonContext.Default.HookDiscoveryContract);
+                    new DiscoveryFileContract(serverAddress.Port, hookToken.Value),
+                    LaneforgeJsonContext.Default.DiscoveryFileContract);
             }
 
             File.Move(temporaryPath, path, overwrite: true);
@@ -73,9 +73,9 @@ internal sealed partial class HookDiscoveryFileService(
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Writing the hook discovery file {Path} failed")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Writing the Discovery file {Path} failed")]
     private partial void LogWriteFailed(string path, Exception exception);
 
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Deleting the hook discovery file {Path} failed")]
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Deleting the Discovery file {Path} failed")]
     private partial void LogDeleteFailed(string path, Exception exception);
 }

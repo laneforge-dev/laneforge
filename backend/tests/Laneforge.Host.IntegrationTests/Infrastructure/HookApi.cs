@@ -14,15 +14,15 @@ internal static class HookApi
         return server.CreateClient(discovery.Token);
     }
 
-    public static async Task<HookDiscoveryContract> ReadDiscoveryAsync(HostTestServer server, CancellationToken cancellationToken) =>
+    public static async Task<DiscoveryFileContract> ReadDiscoveryAsync(HostTestServer server, CancellationToken cancellationToken) =>
         (await Eventually.WaitForAsync(
-            async () => File.Exists(server.HookDiscoveryFilePath)
+            async () => File.Exists(server.DiscoveryFilePath)
                 ? JsonSerializer.Deserialize(
-                    await File.ReadAllTextAsync(server.HookDiscoveryFilePath, cancellationToken),
-                    LaneforgeJsonContext.Default.HookDiscoveryContract)
+                    await File.ReadAllTextAsync(server.DiscoveryFilePath, cancellationToken),
+                    LaneforgeJsonContext.Default.DiscoveryFileContract)
                 : null,
             discovery => discovery is not null,
-            _ => "The hook discovery file did not appear in time.",
+            _ => "The Discovery file did not appear in time.",
             WaitTimeout,
             TimeSpan.FromMilliseconds(50),
             cancellationToken))!;
