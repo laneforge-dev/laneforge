@@ -63,6 +63,11 @@ function Test-Command([string]$Name) {
   [bool](Get-Command $Name -ErrorAction SilentlyContinue)
 }
 
+function Get-CodexCommand {
+  $command = Get-Command codex -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($command) { $command.Source }
+}
+
 function Invoke-Quiet([string]$Command, [string[]]$Arguments) {
   $ErrorActionPreference = 'Continue'
   & $Command @Arguments *> $null
@@ -190,18 +195,24 @@ function Uninstall-ClaudePlugin {
 }
 
 function Install-CodexPlugin {
-  if (-not (Test-Command codex)) {
+  $codex = Get-CodexCommand
+  if (-not $codex) {
     Write-Output 'Skipped the Codex plugin: the codex command was not found. Run .\install.ps1 again after installing Codex.'
     return
   }
 
   Copy-Plugin (Join-Path $root 'plugins\codex') $codexPluginDir
 
-  Invoke-Quiet codex @('plugin', 'remove', $pluginId) | Out-Null
-  Invoke-Quiet codex @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
-  if ((Invoke-Quiet codex @('plugin', 'marketplace', 'add', $codexPluginDir)) -and
-    (Invoke-Quiet codex @('plugin', 'add', $pluginId))) {
-    Write-Output 'Installed the Codex plugin. Review and trust the Laneforge hooks once with /hooks in Codex.'
+  Invoke-Quiet $codex @('plugin', 'remove', $pluginId) | Out-Null
+  Invoke-Quiet $codex @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
+  if ((Invoke-Quiet $codex @('plugin', 'marketplace', 'add', $codexPluginDir)) -and
+    (Invoke-Quiet $codex @('plugin', 'add', $pluginId))) {
+    if (Invoke-Quiet $cli @('codex', 'trust-hooks', $codex, $root)) {
+      Write-Output 'Installed the Codex plugin. Sessions you start from now on can receive messages from Laneforge.'
+    }
+    else {
+      Write-Output 'Installed the Codex plugin. Review and trust the Laneforge hooks with /hooks in Codex.'
+    }
   }
   else {
     Write-Failure 'Installing the Codex plugin failed. Laneforge still works, but terminal Codex sessions stay view only.'
@@ -209,11 +220,15 @@ function Install-CodexPlugin {
 }
 
 function Uninstall-CodexPlugin {
-  if (Test-Command codex) {
-    if (Invoke-Quiet codex @('plugin', 'remove', $pluginId)) {
+  $codex = Get-CodexCommand
+  if ($codex) {
+    if ((Test-Path $cli) -and -not (Invoke-Quiet $cli @('codex', 'untrust-hooks', $codex, $root))) {
+      Write-Output 'Could not remove the Laneforge hook trust entries. Remove them with /hooks in Codex.'
+    }
+    if (Invoke-Quiet $codex @('plugin', 'remove', $pluginId)) {
       Write-Output 'Removed the Codex plugin'
     }
-    Invoke-Quiet codex @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
+    Invoke-Quiet $codex @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
   }
   Remove-PluginDir $codexPluginDir
 }
@@ -343,13 +358,13 @@ function Uninstall-Laneforge([string]$DataMode) {
     Write-Output "Removed $appDir"
     $removed = $true
   }
+  Uninstall-ClaudePlugin
+  Uninstall-CodexPlugin
   if (Test-Path $cli) {
     Remove-Item -Force $cli
     Write-Output "Removed $cli"
     $removed = $true
   }
-  Uninstall-ClaudePlugin
-  Uninstall-CodexPlugin
   if (-not $removed) { Write-Output 'Laneforge was not installed.' }
 
   if (-not (Test-Path $dataDir)) { return }

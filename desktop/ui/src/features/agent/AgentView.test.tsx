@@ -114,8 +114,8 @@ describe("AgentView", () => {
 
     render(<AgentView id="agent-1" />);
 
-    expect(await screen.findByText(/plugin for Codex/)).toBeInTheDocument();
-    expect(screen.getByText(/trust its hooks with \/hooks/)).toBeInTheDocument();
+    expect(await screen.findByText(/plugin for Codex.*send messages/)).toBeInTheDocument();
+    expect(screen.queryByText(/trust its hooks with \/hooks/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Message the terminal session")).not.toBeInTheDocument();
   });
 
