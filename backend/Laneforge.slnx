@@ -8,6 +8,7 @@
     </Folder>
     <Folder Name="/tests/">
         <Project Path="tests/Laneforge.Core.UnitTests/Laneforge.Core.UnitTests.csproj" />
+        <Project Path="tests/Laneforge.FakeAgents/Laneforge.FakeAgents.csproj" />
         <Project Path="tests/Laneforge.Cli.IntegrationTests/Laneforge.Cli.IntegrationTests.csproj" />
         <Project Path="tests/Laneforge.Host.IntegrationTests/Laneforge.Host.IntegrationTests.csproj" />
         <Project Path="tests/Laneforge.SourceGenerators.UnitTests/Laneforge.SourceGenerators.UnitTests.csproj" />

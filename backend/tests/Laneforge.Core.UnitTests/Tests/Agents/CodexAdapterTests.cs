@@ -51,7 +51,7 @@ public sealed class CodexAdapterTests
             AgentEventKind.Text,
             AgentEventKind.Usage,
             AgentEventKind.Status);
-        events.Single(agentEvent => agentEvent.Kind == AgentEventKind.FileChange).FilePath.Should().EndWith("/hello.txt");
+        events.Single(agentEvent => agentEvent.Kind == AgentEventKind.FileChange).FilePath.Should().EndWith($"{Path.DirectorySeparatorChar}hello.txt");
         events.Single(agentEvent => agentEvent.Kind == AgentEventKind.Usage).Should().Match<AgentEvent>(usage =>
             usage.InputTokens == 100 && usage.OutputTokens == 20 && usage.CostUsd == null);
         File.Exists(Path.Combine(workingDirectory, "hello.txt")).Should().BeTrue();
