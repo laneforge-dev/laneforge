@@ -22,8 +22,8 @@ export class UiServer {
     const port = new URL(url).port;
     const log: string[] = [];
     const child = spawn(
-      path.join(paths.uiRoot, "node_modules", ".bin", "vite"),
-      ["--host", "127.0.0.1", "--port", port, "--strictPort"],
+      process.execPath,
+      [path.join(paths.uiRoot, "node_modules", "vite", "bin", "vite.js"), "--host", "127.0.0.1", "--port", port, "--strictPort"],
       {
         cwd: paths.uiRoot,
         stdio: ["ignore", "pipe", "pipe"],
