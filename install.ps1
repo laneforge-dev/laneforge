@@ -137,8 +137,24 @@ function Install-File([string]$Source, [string]$Destination) {
   Move-Item -Force $temporary $Destination
 }
 
+function Stop-PluginHooks([string]$PluginDir) {
+  $prefix = $PluginDir.TrimEnd('\') + '\'
+  Get-Process -Name 'laneforge-cli' -ErrorAction SilentlyContinue | Where-Object {
+    $_.Path -and $_.Path.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)
+  } | ForEach-Object {
+    Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue
+    $_.WaitForExit(5000) | Out-Null
+  }
+}
+
+function Remove-PluginDir([string]$PluginDir) {
+  if (-not (Test-Path $PluginDir)) { return }
+  Stop-PluginHooks $PluginDir
+  Remove-Item -Recurse -Force $PluginDir
+}
+
 function Copy-Plugin([string]$Source, [string]$Destination) {
-  if (Test-Path $Destination) { Remove-Item -Recurse -Force $Destination }
+  Remove-PluginDir $Destination
   New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Destination) | Out-Null
   Copy-Item -Recurse $Source $Destination
   $pluginBin = Join-Path $Destination 'laneforge\bin'
@@ -170,7 +186,7 @@ function Uninstall-ClaudePlugin {
     Write-Output 'Removed the Claude Code plugin'
   }
   Invoke-Quiet claude @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
-  if (Test-Path $claudePluginDir) { Remove-Item -Recurse -Force $claudePluginDir }
+  Remove-PluginDir $claudePluginDir
 }
 
 function Install-CodexPlugin {
@@ -199,7 +215,7 @@ function Uninstall-CodexPlugin {
     }
     Invoke-Quiet codex @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
   }
-  if (Test-Path $codexPluginDir) { Remove-Item -Recurse -Force $codexPluginDir }
+  Remove-PluginDir $codexPluginDir
 }
 
 function Install-App([string]$Setup) {
