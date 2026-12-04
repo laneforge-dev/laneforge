@@ -60,7 +60,7 @@ namespace Laneforge.Host.Common.Infrastructure.Json;
 [JsonSerializable(typeof(ClaudeStopHookOutputContract))]
 [JsonSerializable(typeof(CodexHookInputContract))]
 [JsonSerializable(typeof(CodexStopHookOutputContract))]
-[JsonSerializable(typeof(HookDiscoveryContract))]
+[JsonSerializable(typeof(DiscoveryFileContract))]
 [JsonSerializable(typeof(PendingInputContract))]
 [JsonSerializable(typeof(IReadOnlyList<PendingInputContract>))]
 [JsonSerializable(typeof(AnswerPendingInputRequest))]

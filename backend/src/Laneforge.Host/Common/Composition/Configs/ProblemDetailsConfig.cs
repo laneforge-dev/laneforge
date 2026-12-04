@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Laneforge.Core.Agents.Exceptions;
+using Laneforge.Core.Git.Exceptions;
 using Laneforge.Core.Lanes.Exceptions;
 using Laneforge.Core.Store.Exceptions;
 
@@ -47,7 +48,7 @@ internal static class ProblemDetailsConfig
                 Detail = "One or more fields are invalid."
             },
             ErrorCodes.ValidationFailed),
-        LaneforgeException laneforgeException => (
+        LaneforgeHostException laneforgeException => (
             new ProblemDetails
             {
                 Status = (int)laneforgeException.StatusCode,
@@ -71,6 +72,10 @@ internal static class ProblemDetailsConfig
                 Detail = invalidLaneName.Message
             },
             ErrorCodes.LaneInvalidName),
+        RepositoryFolderNotFoundException folderNotFound => BadRequest("Folder not found", folderNotFound, ErrorCodes.RepositoryPathNotFound),
+        NotAGitRepositoryException notGit => BadRequest("Not a git repository", notGit, ErrorCodes.RepositoryNotGit),
+        BareRepositoryException bare => BadRequest("Bare repository", bare, ErrorCodes.RepositoryBare),
+        BaseBranchNotFoundException baseBranch => BadRequest("Base branch not found", baseBranch, ErrorCodes.RepositoryBaseBranchNotFound),
         AgentExecutableNotFoundException executableNotFound => (
             new ProblemDetails
             {
@@ -104,4 +109,13 @@ internal static class ProblemDetailsConfig
             },
             ErrorCodes.UnexpectedError)
     };
+
+    private static (ProblemDetails ProblemDetails, string ErrorCode) BadRequest(string title, Exception exception, string errorCode) => (
+        new ProblemDetails
+        {
+            Status = StatusCodes.Status400BadRequest,
+            Title = title,
+            Detail = exception.Message
+        },
+        errorCode);
 }

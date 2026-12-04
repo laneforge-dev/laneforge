@@ -1,4 +1,4 @@
-namespace Laneforge.Cli;
+namespace Laneforge.Cli.Features.Radar.Models;
 
 internal sealed record RadarOutput(
     string BaseBranch,

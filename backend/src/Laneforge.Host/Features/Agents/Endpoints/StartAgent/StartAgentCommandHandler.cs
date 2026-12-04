@@ -4,7 +4,7 @@ using Laneforge.Host.Features.Agents.Extensions;
 using Laneforge.Host.Features.Agents.Services;
 using Laneforge.Host.Features.Costs.Exceptions;
 using Laneforge.Host.Features.Costs.Services;
-using Laneforge.Host.Features.Repositories.Exceptions;
+using Laneforge.Core.Git.Exceptions;
 using Laneforge.Host.Features.Repositories.Extensions;
 using Laneforge.Host.Features.Settings.Services;
 

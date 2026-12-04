@@ -5,7 +5,7 @@ using Laneforge.Contracts.Features.Costs.Models;
 namespace Laneforge.Host.Features.Costs.Exceptions;
 
 internal sealed class BudgetExceededException(BudgetPeriodContract period, double limitUsd)
-    : LaneforgeException(
+    : LaneforgeHostException(
         "Budget exceeded",
         string.Create(
             CultureInfo.InvariantCulture,

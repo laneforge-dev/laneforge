@@ -8,6 +8,7 @@
         <ProjectReference Include="../../src/Laneforge.Contracts/Laneforge.Contracts.csproj"/>
         <ProjectReference Include="../../src/Laneforge.Core/Laneforge.Core.csproj"/>
         <ProjectReference Include="../../src/Laneforge.Host/Laneforge.Host.csproj"/>
+        <ProjectReference Include="../../src/Laneforge.Cli/Laneforge.Cli.csproj" ReferenceOutputAssembly="false"/>
     </ItemGroup>
 
     <ItemGroup>

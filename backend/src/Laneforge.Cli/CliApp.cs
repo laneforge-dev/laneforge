@@ -14,7 +14,14 @@ internal static class CliApp
             .InformationalVersion;
 
         var app = ConsoleApp.Create();
-        app.ConfigureServices(services => services.AddLaneforgeCoreServices());
+        app.ConfigureGlobalOptions((ref builder) =>
+            new CliGlobalOptions(builder.AddGlobalOption<bool>("--json", "Print JSON")));
+        app.ConfigureServices((context, _, services) => services
+            .AddSingleton((CliGlobalOptions)context.GlobalOptions!)
+            .AddSingleton(TerminalStreams.Console)
+            .AddLaneforgeCoreServices()
+            .AddlaneforgecliServices());
+        app.UseFilter<CliErrorFilter>();
         await app.RunAsync(args);
         if (Environment.ExitCode != UsageErrorExitCode)
         {
