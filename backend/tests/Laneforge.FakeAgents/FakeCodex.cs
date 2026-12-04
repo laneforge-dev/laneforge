@@ -41,6 +41,23 @@ internal static class FakeCodex
                         ? $$$$$"""{"id":{{{{{id}}}}},"result":{"account":null,"requiresOpenaiAuth":true}}"""
                         : $$$$$"""{"id":{{{{{id}}}}},"result":{"account":{"type":"{{{{{account}}}}}"},"requiresOpenaiAuth":true}}""");
                     break;
+                case "hooks/list":
+                    if (Environment.GetEnvironmentVariable("FAKE_CODEX_HOOKS_FAIL") == "1")
+                    {
+                        Send($$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32000,"message":"hooks unavailable"}}""");
+                        break;
+                    }
+
+                    Send($$$$$"""{"id":{{{{{id}}}}},"result":{"data":[{"cwd":"{{{{{Cwd}}}}}","hooks":[{"key":"laneforge@laneforge:hooks/hooks.json:session_start:0:0","pluginId":"laneforge@laneforge","currentHash":"sha256:start/sha256:content","trustStatus":"untrusted"},{"key":"laneforge@laneforge:hooks/hooks.json:stop:0:0","pluginId":"laneforge@laneforge","currentHash":"sha256:stop/sha256:content","trustStatus":"modified"},{"key":"laneforge@laneforge:hooks/hooks.json:session_end:0:0","pluginId":"laneforge@laneforge","currentHash":"sha256:end/sha256:content","trustStatus":"trusted"},{"key":"other@market:hooks/hooks.json:stop:0:0","pluginId":"other@market","currentHash":"sha256:other/sha256:content","trustStatus":"untrusted"}],"warnings":[],"errors":[]}]}}""");
+                    break;
+                case "config/batchWrite":
+                    if (Environment.GetEnvironmentVariable("FAKE_CODEX_REQUEST_FILE") is { Length: > 0 } requestFile)
+                    {
+                        File.WriteAllText(requestFile, line);
+                    }
+
+                    Send($$$$$"""{"id":{{{{{id}}}}},"result":{"status":"ok","filePath":"/tmp/config.toml","overriddenMetadata":null}}""");
+                    break;
                 case "thread/start":
                     Send($$$$$"""{"id":{{{{{id}}}}},"result":{"model":"gpt-5-codex","thread":{"id":"{{{{{thread}}}}}","cwd":"{{{{{Cwd}}}}}"},"sandbox":"{{{{{Field(line, "sandbox")}}}}}","approvalPolicy":"{{{{{Field(line, "approvalPolicy")}}}}}"}}""");
                     Send($$$$$"""{"method":"thread/started","params":{"thread":{"id":"{{{{{thread}}}}}"}}}""");

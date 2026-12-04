@@ -165,7 +165,11 @@ install_codex_plugin() {
   "$codex" plugin marketplace remove laneforge >/dev/null 2>&1 || true
   if "$codex" plugin marketplace add "$codex_plugin_dir" >/dev/null \
     && "$codex" plugin add "$plugin_id" >/dev/null; then
-    echo "Installed the Codex plugin. Review and trust the Laneforge hooks once with /hooks in Codex."
+    if "$cli" codex trust-hooks "$codex" "$root" >/dev/null 2>&1; then
+      echo "Installed the Codex plugin. Sessions you start from now on can receive messages from Laneforge."
+    else
+      echo "Installed the Codex plugin. Review and trust the Laneforge hooks with /hooks in Codex."
+    fi
   else
     echo "Installing the Codex plugin failed. Laneforge still works, but terminal Codex sessions stay view only." >&2
   fi
@@ -174,6 +178,9 @@ install_codex_plugin() {
 uninstall_codex_plugin() {
   codex="$(codex_command || true)"
   if [ -n "$codex" ]; then
+    if [ -x "$cli" ] && ! "$cli" codex untrust-hooks "$codex" "$root" >/dev/null 2>&1; then
+      echo "Could not remove the Laneforge hook trust entries. Remove them with /hooks in Codex."
+    fi
     if "$codex" plugin remove "$plugin_id" >/dev/null 2>&1; then
       echo "Removed the Codex plugin"
     fi
@@ -313,13 +320,13 @@ uninstall() {
     echo "Removed $old_launcher"
     removed=1
   fi
+  uninstall_claude_plugin
+  uninstall_codex_plugin
   if [ -f "$cli" ]; then
     rm -f "$cli"
     echo "Removed $cli"
     removed=1
   fi
-  uninstall_claude_plugin
-  uninstall_codex_plugin
   [ "$removed" -eq 1 ] || echo "Laneforge was not installed."
 
   if [ ! -d "$data_dir" ]; then

@@ -141,7 +141,7 @@ export function AgentView({ id }: AgentViewProps) {
           <p className="text-muted-foreground">
             {session.vendor === "ClaudeCode"
               ? "View only. Install the Laneforge plugin for Claude Code (./install.sh) to send messages to sessions you start in a terminal."
-              : "View only. Install the Laneforge plugin for Codex (./install.sh), then trust its hooks with /hooks in Codex."}
+              : "View only. Install the Laneforge plugin for Codex (./install.sh) to send messages to sessions you start in a terminal."}
           </p>
           <ContinueButton session={session} />
         </div>
