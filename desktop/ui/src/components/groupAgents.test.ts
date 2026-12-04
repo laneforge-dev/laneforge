@@ -32,6 +32,14 @@ describe("groupAgents on Windows", () => {
     expect(groups[0]).toMatchObject({ key: "repo:r1", name: "repo" });
   });
 
+  it("groupAgents_should_group_windows_agents_with_different_casing", () => {
+    const groups = groupAgents([session("a", "c:\\users\\ME\\Repo\\src"), session("b", "C:\\Users\\me\\REPO\\.Claude\\Worktrees\\x")], [repository], noLimits);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ key: "repo:r1", name: "repo" });
+    expect(repositoryRoot("C:\\Users\\Me\\.Laneforge\\Worktrees\\Repo-1\\Login")).toBe("laneforge:Repo-1");
+  });
+
   it("groupAgents_should_name_unknown_windows_folders_and_lanes", () => {
     const groups = groupAgents(
       [session("a", "D:\\work\\other\\"), session("b", `C:\\Users\\me\\.laneforge\\worktrees\\lane-${"a".repeat(32)}\\login`)],
