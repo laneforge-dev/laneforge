@@ -31,6 +31,7 @@ internal static class ServiceCollectionRenderer
             .Replace(ClassNamePlaceholder, identifier + "ServiceCollectionExtensions")
             .Replace(MethodNamePlaceholder, "Add" + identifier + "Services")
             .Replace(RegistrationsPlaceholder, registrations.ToString().TrimEnd())
-            .Replace(BindMethodsPlaceholder, bindMethods.ToString());
+            .Replace(BindMethodsPlaceholder, bindMethods.ToString())
+            .Replace("\r\n", "\n");
     }
 }

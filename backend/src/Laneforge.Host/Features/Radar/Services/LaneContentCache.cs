@@ -178,5 +178,5 @@ internal sealed class LaneContentCache(IOptions<RadarOptions> options) : ILaneCo
     private static string Key(string kind, string repositoryPath, string commit, string path) =>
         string.Join('\n', kind, repositoryPath, commit, path);
 
-    private static string WorktreeKey(string fullPath) => string.Join('\n', WorktreeKind, fullPath);
+    private static string WorktreeKey(string fullPath) => string.Join('\n', WorktreeKind, Path.GetFullPath(fullPath));
 }

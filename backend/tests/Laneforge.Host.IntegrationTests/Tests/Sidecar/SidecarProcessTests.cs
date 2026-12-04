@@ -15,7 +15,7 @@ public sealed class SidecarProcessTests
     public async Task HostProcess_Should_PrintPortHandshakeServeAndExit_When_StandardInputCloses()
     {
         var rootPath = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
-        var startInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Laneforge.Host"))
+        var startInfo = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, OperatingSystem.IsWindows() ? "Laneforge.Host.exe" : "Laneforge.Host"))
         {
             RedirectStandardInput = true,
             RedirectStandardOutput = true,

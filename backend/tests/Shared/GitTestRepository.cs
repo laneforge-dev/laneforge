@@ -23,7 +23,7 @@ internal sealed class GitTestRepository : IDisposable
         Directory.CreateDirectory(repositoryPath);
 
         RunGit(repositoryPath, "init", "--quiet", "--initial-branch", baseBranch);
-        var canonicalPath = RunGit(repositoryPath, "rev-parse", "--show-toplevel").Trim();
+        var canonicalPath = TopLevel(repositoryPath);
 
         var repository = new GitTestRepository(rootPath, canonicalPath);
         repository.WriteFile("README.md", "# Test\n");
@@ -56,21 +56,21 @@ internal sealed class GitTestRepository : IDisposable
     {
         var worktreePath = System.IO.Path.Combine(_rootPath, "worktrees", folderName);
         Git(null, "worktree", "add", "--quiet", "-b", newBranch, worktreePath, startPoint);
-        return RunGit(worktreePath, "rev-parse", "--show-toplevel").Trim();
+        return TopLevel(worktreePath);
     }
 
     public string AddNestedWorktree(string relativeFolder, string newBranch)
     {
         var worktreePath = System.IO.Path.Combine(Path, relativeFolder);
         Git(null, "worktree", "add", "--quiet", "-b", newBranch, worktreePath);
-        return RunGit(worktreePath, "rev-parse", "--show-toplevel").Trim();
+        return TopLevel(worktreePath);
     }
 
     public string AddDetachedWorktree(string folderName, string startPoint = "HEAD")
     {
         var worktreePath = System.IO.Path.Combine(_rootPath, "worktrees", folderName);
         Git(null, "worktree", "add", "--quiet", "--detach", worktreePath, startPoint);
-        return RunGit(worktreePath, "rev-parse", "--show-toplevel").Trim();
+        return TopLevel(worktreePath);
     }
 
     public string Git(string? worktreePath, params string[] arguments) => RunGit(worktreePath ?? Path, arguments);
@@ -79,12 +79,15 @@ internal sealed class GitTestRepository : IDisposable
     {
         try
         {
-            Directory.Delete(_rootPath, recursive: true);
+            TestDirectory.Delete(_rootPath);
         }
         catch (IOException)
         {
         }
     }
+
+    private static string TopLevel(string workingDirectory) =>
+        System.IO.Path.GetFullPath(RunGit(workingDirectory, "rev-parse", "--show-toplevel").Trim());
 
     private static string RunGit(string workingDirectory, params string[] arguments)
     {
