@@ -2,13 +2,22 @@
 set -eu
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-triple="$(rustc -vV | sed -n 's/^host: //p')"
+rid="${1:-${RID:-}}"
 
-case "$triple" in
-  aarch64-apple-darwin) rid="osx-arm64" ;;
-  x86_64-apple-darwin) rid="osx-x64" ;;
-  *) echo "Unsupported target $triple" >&2; exit 1 ;;
-esac
+if [ -z "$rid" ]; then
+  triple="$(rustc -vV | sed -n 's/^host: //p')"
+  case "$triple" in
+    aarch64-apple-darwin) rid="osx-arm64" ;;
+    x86_64-apple-darwin) rid="osx-x64" ;;
+    *) echo "Unsupported target $triple" >&2; exit 1 ;;
+  esac
+else
+  case "$rid" in
+    osx-arm64) triple="aarch64-apple-darwin" ;;
+    osx-x64) triple="x86_64-apple-darwin" ;;
+    *) echo "Unsupported runtime $rid" >&2; exit 1 ;;
+  esac
+fi
 
 out="$root/artifacts/sidecar/$rid"
 cd "$root/backend"
