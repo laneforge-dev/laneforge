@@ -8,9 +8,35 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      os: ${{ steps.os.outputs.os }}
+      desktop: ${{ steps.os.outputs.desktop }}
+    steps:
+      - id: os
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = "push" ]; then
+            echo 'os=["ubuntu-latest","windows-latest","macos-15"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'os=["ubuntu-latest","windows-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+          echo 'desktop=["macos-15","windows-latest"]' >> "$GITHUB_OUTPUT"
+
   backend:
-    runs-on: macos-15
+    needs: platforms
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -19,8 +45,124 @@ jobs:
       - run: dotnet build backend/Laneforge.slnx
       - run: dotnet test --solution backend/Laneforge.slnx --no-build
 
+  ui:
+    needs: platforms
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/ui/pnpm-lock.yaml
+      - run: pnpm --dir desktop/ui install --frozen-lockfile
+      - run: pnpm --dir desktop/ui test
+      - run: pnpm --dir desktop/ui build
+
+  e2e:
+    needs: platforms
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/ui/pnpm-lock.yaml
+      - run: pnpm --dir desktop/ui install --frozen-lockfile
+      - if: runner.os == 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install --with-deps chromium
+      - if: runner.os != 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install chromium
+      - run: pnpm --dir desktop/ui test:e2e
+
+  e2e-real:
+    needs: platforms
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/ui/pnpm-lock.yaml
+      - run: pnpm --dir desktop/ui install --frozen-lockfile
+      - if: runner.os == 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install --with-deps chromium
+      - if: runner.os != 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install chromium
+      - run: pnpm --dir desktop/ui test:e2e:real
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-real-results-${{ matrix.os }}
+          path: desktop/ui/test-results/e2e-real
+
+  scripts:
+    needs: platforms
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax
+        shell: bash
+        run: |
+          git ls-files '*.sh' | while read -r file; do
+            sh -n "$file" || exit 1
+          done
+      - name: PowerShell syntax
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in git ls-files '*.ps1') {
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$parseErrors) | Out-Null
+            foreach ($parseError in $parseErrors) {
+              Write-Output "::error file=$file,line=$($parseError.Extent.StartLineNumber)::$($parseError.Message)"
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }
+
   desktop:
-    runs-on: macos-15
+    needs: platforms
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.platforms.outputs.desktop) }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
       - name: Design snapshot matches its release tag
@@ -36,52 +178,12 @@ jobs:
           cache: pnpm
           cache-dependency-path: desktop/ui/pnpm-lock.yaml
       - run: pnpm --dir desktop/ui install --frozen-lockfile
-      - run: pnpm --dir desktop/ui test
       - run: pnpm --dir desktop/ui build
       - name: Stub sidecar binaries for cargo check
         run: |
+          host="$(rustc -vV | sed -n 's/^host: //p')"
+          suffix=""
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
           mkdir -p desktop/shell/binaries
-          touch "desktop/shell/binaries/laneforge-host-$(rustc -vV | sed -n 's/^host: //p')" desktop/shell/binaries/libe_sqlite3.dylib
+          touch "desktop/shell/binaries/laneforge-host-$host$suffix" desktop/shell/binaries/libe_sqlite3.dylib desktop/shell/binaries/e_sqlite3.dll
       - run: cargo check --manifest-path desktop/shell/Cargo.toml
-      - run: sh -n install.sh scripts/*.sh plugins/claude-code/laneforge/scripts/*.sh plugins/codex/laneforge/scripts/*.sh
-
-  e2e:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: desktop/ui/pnpm-lock.yaml
-      - run: pnpm --dir desktop/ui install --frozen-lockfile
-      - run: pnpm --dir desktop/ui exec playwright install --with-deps chromium
-      - run: pnpm --dir desktop/ui test:e2e
-
-  e2e-real:
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 10.0.x
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 10.34.9
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: desktop/ui/pnpm-lock.yaml
-      - run: pnpm --dir desktop/ui install --frozen-lockfile
-      - run: pnpm --dir desktop/ui exec playwright install chromium
-      - run: pnpm --dir desktop/ui test:e2e:real
-      - if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-real-results
-          path: desktop/ui/test-results/e2e-real

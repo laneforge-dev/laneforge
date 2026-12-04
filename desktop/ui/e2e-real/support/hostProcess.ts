@@ -23,13 +23,17 @@ export class HostProcess {
   static async start(sandbox: Sandbox, uiOrigin: string): Promise<HostProcess> {
     const token = crypto.randomUUID().replaceAll("-", "");
     const log: string[] = [];
-    const dotnet = execFileSync("/usr/bin/which", ["dotnet"], { encoding: "utf8" }).trim();
+    const windows = process.platform === "win32";
+    const dotnet = execFileSync(windows ? "where.exe" : "/usr/bin/which", ["dotnet"], { encoding: "utf8" }).split(/\r?\n/)[0].trim();
+    const systemPath = windows ? (process.env.PATH ?? "") : "/usr/bin:/bin:/usr/sbin:/sbin";
     const child = spawn(dotnet, [paths.hostAssembly], {
       cwd: sandbox.root,
       stdio: ["pipe", "pipe", "pipe"],
       env: {
+        ...(windows ? { SystemRoot: process.env.SystemRoot, TEMP: process.env.TEMP, TMP: process.env.TMP } : {}),
         HOME: sandbox.home,
-        PATH: `${sandbox.toolsBin}:/usr/bin:/bin:/usr/sbin:/sbin`,
+        USERPROFILE: sandbox.home,
+        PATH: `${sandbox.toolsBin}${path.delimiter}${systemPath}`,
         TMPDIR: process.env.TMPDIR ?? "/tmp",
         DOTNET_ROOT: path.dirname(realpathSync(dotnet)),
         DOTNET_NOLOGO: "1",
