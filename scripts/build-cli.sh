@@ -2,7 +2,7 @@
 set -eu
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-rid="${RID:-osx-arm64}"
+rid="${1:-${RID:-osx-arm64}}"
 output="$root/artifacts/cli/$rid"
 
 cd "$root/backend"
