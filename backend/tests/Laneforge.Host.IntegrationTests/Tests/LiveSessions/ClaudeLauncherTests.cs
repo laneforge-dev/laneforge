@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Laneforge.Host.IntegrationTests.Tests.LiveSessions;
 
@@ -37,6 +38,40 @@ public sealed class ClaudeLauncherTests : IDisposable
     [Fact]
     public async Task Claude_Should_HandIdleSessionToLaneforgeAndResumeItOnEnter()
     {
+        await HandOffAndResumeAsync(Environment);
+    }
+
+    [Fact]
+    public async Task Claude_Should_StopSessionWithCtrlC_When_HandedOffOnWindows()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The Ctrl+C stop runs only on Windows.");
+
+        var output = await HandOffAndResumeAsync(Environment);
+
+        output.Should().Contain("fake claude interrupted");
+    }
+
+    [Fact]
+    public async Task Claude_Should_KillSessionAndRestoreConsoleMode_When_ClaudeIgnoresCtrlC()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "The Ctrl+C stop runs only on Windows.");
+
+        var output = await HandOffAndResumeAsync(discoveryFile =>
+        {
+            var environment = Environment(discoveryFile);
+            environment["FAKE_CLAUDE_IGNORE_INTERRUPT"] = "1";
+            return environment;
+        });
+
+        output.Should().Contain("fake claude ignored interrupt");
+        var modes = Regex.Matches(output, "fake claude console mode (-?\\d+)").Select(match => match.Groups[1].Value).ToArray();
+        modes.Should().HaveCount(2);
+        modes[0].Should().NotBe("0").And.NotBe("-1");
+        modes[1].Should().Be(modes[0]);
+    }
+
+    private async Task<string> HandOffAndResumeAsync(Func<string, Dictionary<string, string>> environment)
+    {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HookApi.ReadDiscoveryAsync(server, Token);
         var externalId = Guid.NewGuid().ToString();
@@ -47,7 +82,7 @@ public sealed class ClaudeLauncherTests : IDisposable
         var session = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == externalId, Token);
         await using var cli = InteractiveCliProcess.Start(
             ["claude", "--session-id", externalId],
-            Environment(server.DiscoveryFilePath),
+            environment(server.DiscoveryFilePath),
             _workDirectory);
         await cli.WaitForOutputAsync(text => text.Contains($"fake claude terminal {externalId}"), Token);
 
@@ -73,6 +108,7 @@ public sealed class ClaudeLauncherTests : IDisposable
         await cli.WriteLineAsync("exit 7");
 
         (await cli.WaitForExitAsync(Token)).Should().Be(7);
+        return cli.Output;
     }
 
     [Fact]

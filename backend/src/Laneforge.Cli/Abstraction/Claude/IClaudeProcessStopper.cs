@@ -4,5 +4,5 @@ namespace Laneforge.Cli.Abstraction.Claude;
 
 internal interface IClaudeProcessStopper
 {
-    bool Stop(Process process);
+    Task<bool> StopAsync(Process process);
 }

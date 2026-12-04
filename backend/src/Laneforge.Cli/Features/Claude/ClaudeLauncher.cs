@@ -26,6 +26,7 @@ internal sealed class ClaudeLauncher(
     private readonly Lock _gate = new();
     private Process? _child;
     private volatile bool _terminating;
+    private volatile bool _stopping;
 
     public async Task<int> RunAsync(IReadOnlyList<string> arguments)
     {
@@ -147,7 +148,8 @@ internal sealed class ClaudeLauncher(
                     && active.Any(agent => agent.IsIdleSession(session, child.Id))
                     && !cancellationToken.IsCancellationRequested && !_terminating)
                 {
-                    return stopper.Stop(child) ? session : null;
+                    _stopping = true;
+                    return await stopper.StopAsync(child) ? session : null;
                 }
 
                 await Task.Delay(PollInterval, cancellationToken);
@@ -179,6 +181,7 @@ internal sealed class ClaudeLauncher(
             return new TerminalResult(1, null);
         }
 
+        _stopping = false;
         await Console.Out.WriteLineAsync("Claude session moved to Laneforge. Press Enter to bring it back here.");
         if (await Console.In.ReadLineAsync() is null)
         {
@@ -213,7 +216,7 @@ internal sealed class ClaudeLauncher(
     {
         lock (_gate)
         {
-            context.Cancel = _child is not null;
+            context.Cancel = _child is not null || _stopping;
         }
     }
 
@@ -225,7 +228,7 @@ internal sealed class ClaudeLauncher(
             if (_child is { } child)
             {
                 context.Cancel = true;
-                stopper.Stop(child);
+                _ = stopper.StopAsync(child);
             }
         }
     }

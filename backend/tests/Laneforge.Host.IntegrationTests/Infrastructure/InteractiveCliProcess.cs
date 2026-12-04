@@ -38,6 +38,7 @@ internal sealed class InteractiveCliProcess : IAsyncDisposable
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
+            CreateNoWindow = true,
             WorkingDirectory = workingDirectory
         };
         startInfo.ArgumentList.Add(CliProcess.CliPath);
