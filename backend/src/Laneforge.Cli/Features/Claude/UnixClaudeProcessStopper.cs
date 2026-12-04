@@ -11,7 +11,7 @@ internal sealed partial class UnixClaudeProcessStopper : IClaudeProcessStopper
 {
     private const int TerminateSignal = 15;
 
-    public bool Stop(Process process) => Kill(process.Id, TerminateSignal) == 0;
+    public Task<bool> StopAsync(Process process) => Task.FromResult(Kill(process.Id, TerminateSignal) == 0);
 
     [LibraryImport("libc", EntryPoint = "kill")]
     private static partial int Kill(int pid, int signal);

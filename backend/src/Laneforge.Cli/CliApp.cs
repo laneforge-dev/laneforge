@@ -18,6 +18,11 @@ internal static class CliApp
             return await services.GetRequiredService<ClaudeLauncher>().RunAsync(claudeArguments);
         }
 
+        if (OperatingSystem.IsWindows() && args is [WindowsConsole.InterruptCommand, var pid])
+        {
+            return int.TryParse(pid, out var id) && WindowsConsole.SendInterrupt(id) ? 0 : 1;
+        }
+
         ConsoleApp.LogError = message => Console.Error.WriteLine(message);
         ConsoleApp.Version = typeof(CliApp).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?

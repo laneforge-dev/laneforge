@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using static Laneforge.FakeAgents.Protocol;
 
 namespace Laneforge.FakeAgents;
@@ -6,6 +7,7 @@ namespace Laneforge.FakeAgents;
 internal static class FakeClaudeTerminal
 {
     public const string SessionFileVariable = "LANEFORGE_CLAUDE_SESSION_FILE";
+    private const string IgnoreInterruptVariable = "FAKE_CLAUDE_IGNORE_INTERRUPT";
 
     private static readonly string AgentsDirectory = Path.Combine(Path.GetTempPath(), "laneforge-fake-claude-agents");
 
@@ -28,6 +30,29 @@ internal static class FakeClaudeTerminal
             $$"""{"pid":{{Environment.ProcessId}},"sessionId":"{{session}}","status":"idle","cwd":"{{Cwd}}"}""");
         File.Move(registration + ".new", registration, true);
         File.WriteAllText(sessionFile, $$"""{"session_id":"{{session}}","cwd":"{{Cwd}}"}""");
+        var ignoreInterrupt = Environment.GetEnvironmentVariable(IgnoreInterruptVariable) == "1";
+        using var interrupt = PosixSignalRegistration.Create(PosixSignal.SIGINT, context =>
+        {
+            context.Cancel = true;
+            if (ignoreInterrupt)
+            {
+                Console.Error.WriteLine("fake claude ignored interrupt");
+                return;
+            }
+
+            Console.Error.WriteLine("fake claude interrupted");
+            File.Delete(registration);
+            Environment.Exit(130);
+        });
+        if (OperatingSystem.IsWindows())
+        {
+            Console.Error.WriteLine($"fake claude console mode {FakeConsoleMode.Read()}");
+            if (ignoreInterrupt)
+            {
+                FakeConsoleMode.Write(0);
+            }
+        }
+
         Console.Error.WriteLine($"fake claude terminal {session} [{string.Join(",", args.Select(argument => $"\"{Escape(argument)}\""))}]");
 
         while (Console.ReadLine() is { } line)
