@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping improve Laneforge. The current release supports macOS 13 and later; Windows support is planned.
+Thanks for helping improve Laneforge. Laneforge supports macOS 13 and later and Windows 11 (x64).
 
 ## Before you start
 
@@ -23,6 +23,25 @@ Start the full development app:
 ```bash
 ./scripts/dev.sh
 ```
+
+On Windows, use the PowerShell twins:
+
+```powershell
+.\install.ps1
+.\scripts\dev.ps1
+```
+
+Every script has a `.sh` version for macOS and a `.ps1` version for Windows with the same behavior:
+
+| Script | Purpose |
+|---|---|
+| `install.sh` / `install.ps1` | Build and install the app, `laneforge-cli`, and the agent plugins (`--uninstall` / `-Uninstall` removes them) |
+| `scripts/dev.sh` / `scripts/dev.ps1` | Start the full development app with a throwaway database |
+| `scripts/build-cli.sh` / `scripts/build-cli.ps1` | Publish `laneforge-cli` for a runtime identifier |
+| `scripts/build-sidecar.sh` / `scripts/build-sidecar.ps1` | Publish the Native AOT host sidecar for the Tauri bundle |
+| `scripts/sync-design.sh` / `scripts/sync-design.ps1` | Update the `laneforge-design` snapshot to a tag |
+
+Shell scripts are checked out with LF line endings and `.ps1` scripts with CRLF; see `.gitattributes`. On Windows, the Native AOT build needs the Visual Studio C++ build tools.
 
 Use pnpm for `desktop/ui`; do not use npm or Yarn. RTK is part of the maintainer's coding-agent workflow, not a contributor dependency. Run the commands in this guide directly.
 

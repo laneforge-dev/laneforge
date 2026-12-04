@@ -9,7 +9,7 @@
 - `src/Laneforge.Cli`: Native AOT `laneforge-cli` command-line tool built on ConsoleAppFramework, using Core and Contracts directly.
 - `tests/`: unit, source-generator and host integration tests using real temporary Git repositories.
 - Central package versions live in `Directory.Packages.props`.
-- Managed worktrees live under `~/.laneforge/worktrees`; local state lives in `~/.laneforge/laneforge.db`. `scripts/dev.sh` uses a throwaway database in its temp folder instead, so development data is wiped on every run.
+- Managed worktrees live under `~/.laneforge/worktrees`; local state lives in `~/.laneforge/laneforge.db`. `scripts/dev.sh` and `scripts/dev.ps1` use a throwaway database in its temp folder instead, so development data is wiped on every run.
 
 ## Existing implementations
 

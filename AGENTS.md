@@ -1,6 +1,6 @@
 # Laneforge
 
-Laneforge is a local-only macOS desktop app for monitoring and controlling Claude Code and Codex agents across isolated Git worktrees.
+Laneforge is a local-only desktop app for macOS and Windows for monitoring and controlling Claude Code and Codex agents across isolated Git worktrees.
 
 ## Essentials
 
@@ -23,7 +23,7 @@ Run checks relevant to the changed area after each change. Before a requested co
 - Real E2E (real host, fake agents): `rtk pnpm --dir desktop/ui test:e2e:real` (see [real E2E tests](docs/agents/e2e-real.md))
 - UI build/typecheck: `rtk pnpm --dir desktop/ui build`
 - Rust shell: `rtk cargo check --manifest-path desktop/shell/Cargo.toml`
-- Full development app: `rtk sh scripts/dev.sh`
+- Full development app: `rtk sh scripts/dev.sh` (Windows: `rtk pwsh -File scripts/dev.ps1`)
 
 ## Detailed guidance
 

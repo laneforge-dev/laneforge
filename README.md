@@ -127,6 +127,28 @@ Start Claude Code with `laneforge-cli claude [args]` to hand an idle terminal se
 
 Run `./install.sh` again to update. Run `./install.sh --uninstall` to remove the app and choose whether to retain local data.
 
+### Windows
+
+Laneforge runs on Windows 11 (x64). Build and install it from source in PowerShell:
+
+```powershell
+git clone https://github.com/laneforge-dev/laneforge.git
+cd laneforge
+.\install.ps1
+```
+
+If PowerShell blocks scripts, run `powershell -ExecutionPolicy Bypass -File .\install.ps1`.
+
+The installer needs no admin rights and creates:
+
+- `%LOCALAPPDATA%\Laneforge`, with a Start menu entry and an uninstaller
+- `%USERPROFILE%\.local\bin\laneforge-cli.exe`
+- `%USERPROFILE%\.laneforge` for local data and agent worktrees
+
+It also installs the Claude Code and Codex plugins when those tools are present. Run `.\install.ps1` again to update. Run `.\install.ps1 -Uninstall` to remove the app and choose whether to retain local data.
+
+A release build ships as the per-user installer `Laneforge_<version>_x64-setup.exe`. It is not code-signed yet, so Microsoft Defender SmartScreen may show "Windows protected your PC". Select **More info**, then **Run anyway**. Uninstalling the app keeps `%USERPROFILE%\.laneforge`.
+
 ## How it works
 
 ```text
@@ -149,6 +171,8 @@ Start the full development app:
 ```bash
 ./scripts/dev.sh
 ```
+
+On Windows, run `.\scripts\dev.ps1` in PowerShell.
 
 Run the main checks:
 
