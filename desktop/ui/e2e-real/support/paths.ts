@@ -1,11 +1,16 @@
 import path from "node:path";
 
 const uiRoot = path.resolve(import.meta.dirname, "..", "..");
+const fakeBin = path.resolve(uiRoot, "e2e-real", "fixtures", "bin");
+
+export function fakeTool(name: "claude" | "codex" | "gh"): string {
+  return path.join(fakeBin, process.platform === "win32" ? `${name}.cmd` : name);
+}
 
 export const paths = {
   uiRoot,
   repoRoot: path.resolve(uiRoot, "..", ".."),
-  fakeBin: path.resolve(uiRoot, "e2e-real", "fixtures", "bin"),
+  fakeBin,
   hostProject: path.resolve(uiRoot, "..", "..", "backend", "src", "Laneforge.Host", "Laneforge.Host.csproj"),
   hostAssembly: path.resolve(uiRoot, "..", "..", "backend", "src", "Laneforge.Host", "bin", "Debug", "net10.0", "Laneforge.Host.dll")
 };

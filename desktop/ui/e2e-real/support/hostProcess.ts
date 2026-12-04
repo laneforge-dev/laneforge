@@ -2,7 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { realpathSync } from "node:fs";
 import path from "node:path";
-import { paths } from "./paths";
+import { fakeTool, paths } from "./paths";
 import type { Sandbox } from "./sandbox";
 
 const readyTimeoutMs = 60_000;
@@ -41,7 +41,7 @@ export class HostProcess {
         LANEFORGE_TOKEN: token,
         LANEFORGE_E2E_GH_LOG: sandbox.ghLog,
         SidecarOptions__AllowedOrigins__0: uiOrigin,
-        GitHubCliOptions__ExecutablePath: path.join(paths.fakeBin, "gh"),
+        GitHubCliOptions__ExecutablePath: fakeTool("gh"),
         ObservedSessionsOptions__ScanInterval: "00:00:00.500",
         RadarOptions__PollInterval: "00:00:02",
         RadarOptions__WatchDebounce: "00:00:00.200",

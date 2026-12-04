@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { git } from "./git";
-import { paths } from "./paths";
+import { fakeTool } from "./paths";
 
 export class Sandbox {
   readonly root: string;
@@ -28,7 +28,7 @@ export class Sandbox {
   }
 
   static create(): Sandbox {
-    const sandbox = new Sandbox(realpathSync(mkdtempSync(path.join(tmpdir(), "laneforge-e2e-"))));
+    const sandbox = new Sandbox(realpathSync.native(mkdtempSync(path.join(tmpdir(), "laneforge-e2e-"))));
     sandbox.createHome();
     sandbox.createToolsBin();
     sandbox.createRepository();
@@ -56,7 +56,8 @@ export class Sandbox {
 
   private createToolsBin(): void {
     mkdirSync(this.toolsBin, { recursive: true });
-    symlinkSync(path.join(paths.fakeBin, "gh"), path.join(this.toolsBin, "gh"));
+    const gh = fakeTool("gh");
+    symlinkSync(gh, path.join(this.toolsBin, path.basename(gh)));
   }
 
   private createRepository(): void {
