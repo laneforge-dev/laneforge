@@ -33,7 +33,7 @@ materialize() {
   tag=$1
   dest=$2
   work=$(mktemp -d)
-  GIT_TERMINAL_PROMPT=0 git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo_url" "$work/src"
+  GIT_TERMINAL_PROMPT=0 git -c core.autocrlf=false -c advice.detachedHead=false clone --quiet --depth 1 --branch "$tag" "$repo_url" "$work/src"
   rm -rf "$dest"
   mkdir -p "$dest"
   cp -R "$work/src/css" "$work/src/fonts" "$dest/"
