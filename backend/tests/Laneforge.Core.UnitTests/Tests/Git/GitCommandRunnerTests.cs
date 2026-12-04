@@ -15,6 +15,18 @@ public sealed class GitCommandRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_Should_GiveGitAnEmptyClosedStandardInput()
+    {
+        using var repository = GitTestRepository.Create();
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+
+        var output = await _runner.RunAsync(repository.Path, ["hash-object", "--stdin"], timeout.Token);
+
+        output.Trim().Should().Be("e69de29bb2d1d6434b8b29ae775ad8c2e48c5391");
+    }
+
+    [Fact]
     public async Task RunAsync_Should_ThrowDirectoryNotFound_When_FolderDoesNotExist()
     {
         var missing = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
