@@ -11,8 +11,7 @@
 <p align="center">
   <a href="https://github.com/laneforge-dev/laneforge/actions/workflows/ci.yml"><img src="https://github.com/laneforge-dev/laneforge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="Apache-2.0 license"></a>
-  <a href="#requirements"><img src="https://img.shields.io/badge/platform-macOS%2013%2B-black.svg" alt="macOS 13 or later"></a>
-  <a href="#requirements"><img src="https://img.shields.io/badge/Windows-coming%20soon-5c2d91.svg" alt="Windows support coming soon"></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/platform-macOS%2013%2B%20%7C%20Windows%20x64-black.svg" alt="macOS 13 or later and Windows x64"></a>
   <a href="https://laneforge.dev"><img src="https://img.shields.io/badge/website-laneforge.dev-3b82f6.svg" alt="Laneforge website"></a>
 </p>
 
@@ -27,7 +26,7 @@
 
 Laneforge is a local-only desktop app for running, monitoring, and controlling parallel AI coding agents. Each managed agent gets an isolated Git branch and worktree. Sessions started in terminals and other apps appear alongside them.
 
-The current release supports macOS 13 and later on Apple Silicon and Intel Macs. Windows support is on the way.
+Early access supports macOS 13 and later on Apple Silicon and Intel Macs, and Windows on x64.
 
 ## What Laneforge does
 
@@ -93,7 +92,7 @@ _Screenshots use the repository's design-reference mockups and illustrative data
 
 ## Requirements
 
-Laneforge v1 currently runs on macOS 13 or later on Apple Silicon and Intel Macs. Windows support is planned and in progress.
+Laneforge early access runs on macOS 13 or later on Apple Silicon and Intel Macs, and on Windows x64.
 
 | Required tool | Purpose |
 |---|---|
@@ -104,7 +103,7 @@ Laneforge v1 currently runs on macOS 13 or later on Apple Silicon and Intel Macs
 | pnpm | UI dependencies and builds |
 | Claude Code or Codex | Agent execution |
 
-`./install.sh` checks these tools and prints the missing installation steps.
+`./install.sh` on macOS and `.\install.ps1` on Windows check these tools and print the missing installation steps.
 
 ## Install
 
