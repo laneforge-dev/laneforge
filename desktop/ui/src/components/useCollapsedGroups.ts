@@ -20,6 +20,7 @@ function write(storageKey: string, collapsed: Set<string>): void {
 export interface CollapsedGroups {
   collapsed: Set<string>;
   toggle: (key: string) => void;
+  expand: (keys: string[]) => void;
   collapseAll: (keys: string[]) => void;
   expandAll: () => void;
 }
@@ -37,6 +38,18 @@ export function useCollapsedGroups(storageKey: string): CollapsedGroups {
       return next;
     });
 
+  const expand = (keys: string[]) =>
+    setCollapsed((current) => {
+      if (!keys.some((key) => current.has(key))) {
+        return current;
+      }
+
+      const next = new Set(current);
+      keys.forEach((key) => next.delete(key));
+      write(storageKey, next);
+      return next;
+    });
+
   const replace = (next: Set<string>) => {
     write(storageKey, next);
     setCollapsed(next);
@@ -45,6 +58,7 @@ export function useCollapsedGroups(storageKey: string): CollapsedGroups {
   return {
     collapsed,
     toggle,
+    expand,
     collapseAll: (keys) => replace(new Set(keys)),
     expandAll: () => replace(new Set())
   };

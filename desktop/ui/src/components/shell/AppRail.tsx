@@ -1,5 +1,5 @@
 import { Bot, CircleDollarSign, Inbox, LayoutGrid, Radar, Settings, Zap } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { AgentSession } from "../../api/types/agents";
 import type { Repository } from "../../api/types/repositories";
@@ -29,12 +29,32 @@ interface AppRailProps {
 
 const railLimits = { groups: 8, sessionsPerGroup: 8 };
 
+function activeGroupsFor(route: Route, repoGroups: ReturnType<typeof groupAgents>, activeSessionId: string | null): string[] {
+  switch (route.name) {
+    case "agents":
+    case "needs-you":
+    case "radar":
+    case "diff":
+    case "revision":
+      return ["agents"];
+    case "costs":
+    case "optimization":
+      return ["usage"];
+    case "agent": {
+      const group = repoGroups.find((candidate) => candidate.sessions.some((session) => session.id === activeSessionId));
+      return group ? ["repos", group.key] : ["repos"];
+    }
+    default:
+      return [];
+  }
+}
+
 export function AppRail({ route }: AppRailProps) {
   const agents = useStore(agentsStore);
   const repositories = useStore(repositoriesStore);
   const pendingInputs = useStore(pendingInputsStore);
   const host = useStore(hostStore);
-  const { collapsed, toggle } = useCollapsedGroups("laneforge.rail.collapsed");
+  const { collapsed, toggle, expand } = useCollapsedGroups("laneforge.rail.collapsed");
   const activeSessionId = route.name === "agent" ? route.id : null;
   const pending = useMemo(() => pendingBySession(pendingInputs), [pendingInputs]);
   const repoGroups = useMemo(
@@ -88,10 +108,15 @@ export function AppRail({ route }: AppRailProps) {
     const name = folderName(session.cwd);
     return { repositoryId: session.repositoryId, id: `branch:lf/${name}`, label: `lf/${name}`, branch: `lf/${name}` };
   };
-  const onRadar = route.name === "radar" || route.name === "diff" || route.name === "revision";
   const isOpen = (key: string) => !collapsed.has(key);
-  const repoOpen = (key: string) =>
-    isOpen(key) || repoGroups.some((group) => group.key === key && group.sessions.some((session) => session.id === activeSessionId));
+  const routeKey = JSON.stringify(route);
+  const activeGroupKeys = activeGroupsFor(route, repoGroups, activeSessionId).join("\n");
+
+  useLayoutEffect(() => {
+    if (activeGroupKeys) {
+      expand(activeGroupKeys.split("\n"));
+    }
+  }, [routeKey, activeGroupKeys]);
 
   return (
     <nav
@@ -112,7 +137,7 @@ export function AppRail({ route }: AppRailProps) {
           <p role="status" className="px-2.5 text-[11px] text-warn max-[720px]:sr-only">Reconnecting…</p>
         )}
 
-        <RailGroup label="Agents" expanded={isOpen("agents") || route.name === "agents" || route.name === "needs-you" || onRadar} onToggle={() => toggle("agents")}>
+        <RailGroup label="Agents" expanded={isOpen("agents")} onToggle={() => toggle("agents")}>
           <RailLink
             label="Agents"
             icon={Bot}
@@ -140,7 +165,7 @@ export function AppRail({ route }: AppRailProps) {
         </RailGroup>
 
         {repoGroups.length > 0 && (
-          <RailGroup label="Repositories" expanded={isOpen("repos") || activeSessionId !== null} onToggle={() => toggle("repos")} hideOnCompact>
+          <RailGroup label="Repositories" expanded={isOpen("repos")} onToggle={() => toggle("repos")} hideOnCompact>
             {repoGroups.map((group) => (
               <RailRepoGroup
                 key={group.key}
@@ -148,7 +173,7 @@ export function AppRail({ route }: AppRailProps) {
                 sessions={group.sessions}
                 pending={pending}
                 activeId={activeSessionId}
-                expanded={repoOpen(group.key)}
+                expanded={isOpen(group.key)}
                 onToggle={() => toggle(group.key)}
                 repository={repositories.find((candidate) => `repo:${candidate.id}` === group.key)}
                 laneFor={laneFor}
@@ -160,7 +185,7 @@ export function AppRail({ route }: AppRailProps) {
           </RailGroup>
         )}
 
-        <RailGroup label="Usage" expanded={isOpen("usage") || route.name === "costs" || route.name === "optimization"} onToggle={() => toggle("usage")}>
+        <RailGroup label="Usage" expanded={isOpen("usage")} onToggle={() => toggle("usage")}>
           <RailLink
             label="Costs"
             icon={CircleDollarSign}

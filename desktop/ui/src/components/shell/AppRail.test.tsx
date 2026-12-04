@@ -92,6 +92,50 @@ describe("AppRail", () => {
     expect(window.localStorage.getItem("laneforge.rail.collapsed")).toContain("usage");
   });
 
+  it("collapses_a_group_that_contains_the_active_route", () => {
+    renderRail({ name: "agents" });
+
+    const agents = screen.getByRole("button", { name: "Agents section" });
+    fireEvent.click(agents);
+
+    expect(agents).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("collapses_a_repository_that_contains_the_active_session", () => {
+    renderRail({ name: "agent", id: "agent-2" });
+
+    const repo = screen.getByRole("button", { name: /^api\s*2\s*sessions/ });
+    fireEvent.click(repo);
+
+    expect(repo).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("expands_a_collapsed_group_when_starting_inside_it", () => {
+    window.localStorage.setItem("laneforge.rail.collapsed", JSON.stringify(["usage"]));
+
+    renderRail({ name: "costs" });
+
+    expect(screen.getByRole("button", { name: "Usage section" })).toHaveAttribute("aria-expanded", "true");
+    expect(window.localStorage.getItem("laneforge.rail.collapsed")).not.toContain("usage");
+  });
+
+  it("expands_a_collapsed_group_when_navigating_into_it", () => {
+    const { rerender } = render(
+      <TooltipProvider>
+        <AppRail route={{ name: "settings" }} />
+      </TooltipProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Usage section" }));
+
+    rerender(
+      <TooltipProvider>
+        <AppRail route={{ name: "costs" }} />
+      </TooltipProvider>
+    );
+
+    expect(screen.getByRole("button", { name: "Usage section" })).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("moves_focus_with_arrow_keys", () => {
     renderRail();
 
