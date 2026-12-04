@@ -1,5 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { keyLabel } from "../../lib/keys";
 import { chatCommands, type ChatCommandName } from "./chatCommands";
 
 interface ChatHelpDialogProps {
@@ -18,13 +19,15 @@ const categories: Record<ChatCommandName, string> = {
   help: "Info"
 };
 
-const keys: [string, string][] = [
-  ["↩", "Send the message"],
-  ["⇧↩", "New line"],
-  ["↑", "Edit your last message (empty box)"],
-  ["esc", "Stop the current turn"],
-  ["⌘.", "Stop the current turn"]
-];
+function keys(): [string, string][] {
+  return [
+    ["↩", "Send the message"],
+    [keyLabel({ key: "↩", shift: true }), "New line"],
+    ["↑", "Edit your last message (empty box)"],
+    ["esc", "Stop the current turn"],
+    [keyLabel({ key: ".", mod: true }), "Stop the current turn"]
+  ];
+}
 
 const rowClass = "grid grid-cols-[13ch_minmax(0,1fr)_auto] items-center gap-3 border-b border-line py-3 last:border-b-0";
 
@@ -47,7 +50,7 @@ export function ChatHelpDialog({ open, onOpenChange }: ChatHelpDialogProps) {
               <small className="text-muted-foreground">{categories[command.name]}</small>
             </div>
           ))}
-          {keys.map(([key, description]) => (
+          {keys().map(([key, description]) => (
             <div key={description + key} className={rowClass}>
               <kbd className="font-mono text-muted-foreground">{key}</kbd>
               <span>{description}</span>

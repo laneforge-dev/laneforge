@@ -1,3 +1,5 @@
+import { currentPlatform, keyLabel, type Platform } from "../lib/keys";
+
 export type AppCommandId =
   | "cockpit"
   | "agents"
@@ -43,12 +45,12 @@ export const appCommands: Record<AppCommandId, AppCommand> = {
   "go-forward": { id: "go-forward", label: "Forward", shortcut: { key: "]" } }
 };
 
-export function shortcutLabel(shortcut: AppShortcut | undefined): string {
+export function shortcutLabel(shortcut: AppShortcut | undefined, platform: Platform = currentPlatform()): string {
   if (!shortcut) {
     return "";
   }
 
-  return `${shortcut.alt ? "⌥" : ""}${shortcut.shift ? "⇧" : ""}⌘${shortcut.key.toUpperCase()}`;
+  return keyLabel({ key: shortcut.key.toUpperCase(), mod: true, shift: shortcut.shift, alt: shortcut.alt }, platform);
 }
 
 export function commandShortcutLabel(id: AppCommandId): string {

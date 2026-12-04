@@ -1,5 +1,6 @@
 import type { AgentSession } from "../api/types/agents";
 import type { Repository } from "../api/types/repositories";
+import { baseName, isUnder, pathBefore, segments, segmentsAfter, trimSeparators } from "../lib/paths";
 import { isRunningAgent, recentAgents } from "./recentAgents";
 
 export interface AgentGroup {
@@ -11,25 +12,17 @@ export interface AgentGroup {
 export const groupLimit = 5;
 export const sessionsPerGroup = 3;
 
-const worktreeMarkers = ["/.claude/worktrees/", "/.laneforge/worktrees/"];
-
-function lastSegment(path: string): string {
-  const trimmed = path.replace(/\/+$/, "");
-  return trimmed.slice(trimmed.lastIndexOf("/") + 1) || trimmed;
-}
+const claudeWorktrees = [".claude", "worktrees"];
+const laneforgeWorktrees = [".laneforge", "worktrees"];
 
 export function repositoryRoot(cwd: string): string {
-  const laneforge = cwd.indexOf("/.laneforge/worktrees/");
-  if (laneforge >= 0) {
-    return `laneforge:${cwd.slice(laneforge + "/.laneforge/worktrees/".length).split("/")[0]}`;
+  const lane = segmentsAfter(cwd, ...laneforgeWorktrees)?.[0];
+  if (lane) {
+    return `laneforge:${lane}`;
   }
 
-  const marker = worktreeMarkers.find((candidate) => cwd.includes(candidate));
-  return marker ? cwd.slice(0, cwd.indexOf(marker)) : cwd.replace(/\/+$/, "");
-}
-
-function trimSlashes(path: string): string {
-  return path.replace(/\/+$/, "");
+  const inClaudeWorktree = Boolean(segmentsAfter(cwd, ...claudeWorktrees)?.length);
+  return (inClaudeWorktree ? pathBefore(cwd, ...claudeWorktrees) : null) ?? trimSeparators(cwd);
 }
 
 function repositoryForRoot(root: string, repositories: Map<string, Repository>): Repository | undefined {
@@ -40,10 +33,7 @@ function repositoryForRoot(root: string, repositories: Map<string, Repository>):
   }
 
   return all
-    .filter((repository) => {
-      const path = trimSlashes(repository.path);
-      return root === path || root.startsWith(`${path}/`);
-    })
+    .filter((repository) => isUnder(root, repository.path))
     .sort((a, b) => b.path.length - a.path.length)[0];
 }
 
@@ -55,7 +45,7 @@ function groupOf(session: AgentSession, repositories: Map<string, Repository>): 
     return { key: `repo:${repository.id}`, name: repository.name };
   }
 
-  return { key: `path:${root}`, name: root.startsWith("laneforge:") ? root.slice("laneforge:".length).replace(/-[0-9a-f]{32}$/, "") : lastSegment(root) };
+  return { key: `path:${root}`, name: root.startsWith("laneforge:") ? root.slice("laneforge:".length).replace(/-[0-9a-f]{32}$/, "") : baseName(root) };
 }
 
 export interface GroupLimits {
@@ -118,7 +108,8 @@ function disambiguate(groups: AgentGroup[]): AgentGroup[] {
       return group;
     }
 
-    const parent = lastSegment(group.key.slice("path:".length).replace(/\/[^/]*$/, ""));
+    const root = group.key.slice("path:".length);
+    const parent = root.startsWith("laneforge:") ? root : segments(root).at(-2);
     return parent ? { ...group, name: `${group.name} (${parent})` } : group;
   });
 }

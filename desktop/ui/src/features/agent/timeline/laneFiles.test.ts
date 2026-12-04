@@ -29,4 +29,13 @@ describe("laneFiles", () => {
     expect(relativeToLane(context, "/lanes/repo/login/src/a.ts")).toBe("src/a.ts");
     expect(relativeToLane(context, "/elsewhere/a.ts")).toBeNull();
   });
+
+  it("laneFiles_should_handle_windows_worktree_paths", () => {
+    const windows = snapshot({ lanes: [lane({ worktreePath: "C:\\lanes\\repo\\login\\" }), lane({ id: "branch:main", name: "main", worktreePath: "C:\\repo", isMainWorktree: true })] });
+    const context = findLaneContext(windows, "C:\\lanes\\repo\\login\\src");
+
+    expect(context?.lane.id).toBe("branch:lf/login");
+    expect(relativeToLane(context, "C:\\lanes\\repo\\login\\src\\a.ts")).toBe("src/a.ts");
+    expect(relativeToLane(context, "C:\\lanes\\repo\\login-2\\a.ts")).toBeNull();
+  });
 });

@@ -1,6 +1,7 @@
 import type { AgentSession } from "../../api/types/agents";
 import type { RadarSnapshot } from "../../api/types/radar";
 import { folderName } from "../../lib/format";
+import { isUnder } from "../../lib/paths";
 
 export function laneBranch(session: AgentSession, radar: Record<string, RadarSnapshot>): string {
   if (session.repositoryId && session.laneId) {
@@ -11,7 +12,7 @@ export function laneBranch(session: AgentSession, radar: Record<string, RadarSna
   }
 
   for (const snapshot of Object.values(radar)) {
-    const lane = snapshot.lanes.find((candidate) => candidate.worktreePath && session.cwd.startsWith(candidate.worktreePath));
+    const lane = snapshot.lanes.find((candidate) => candidate.worktreePath && isUnder(session.cwd, candidate.worktreePath));
     if (lane) {
       return lane.branch ?? lane.name;
     }

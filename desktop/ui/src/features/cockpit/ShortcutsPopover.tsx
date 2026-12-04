@@ -1,12 +1,16 @@
+import { Keyboard } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Hint } from "../../components/Hint";
+import { currentPlatform, keyLabel } from "../../lib/keys";
 
-const shortcuts = [
-  ["Jump to session", "⌘1–9"],
-  ["Next session", "J"],
-  ["Previous session", "K"],
-  ["Leave chat", "Esc"]
-];
+function shortcuts(): [string, string][] {
+  return [
+    ["Jump to session", keyLabel({ key: "1–9", mod: true })],
+    ["Next session", "J"],
+    ["Previous session", "K"],
+    ["Leave chat", "Esc"]
+  ];
+}
 
 export function ShortcutsPopover() {
   return (
@@ -19,7 +23,7 @@ export function ShortcutsPopover() {
           popoverTarget="cockpit-shortcuts"
           className="font-mono text-[15px]"
         >
-          ⌘
+          {currentPlatform() === "mac" ? "⌘" : <Keyboard aria-hidden="true" />}
         </Button>
       </Hint>
       <div
@@ -29,7 +33,7 @@ export function ShortcutsPopover() {
       >
         <h3 className="mb-2">Keyboard shortcuts</h3>
         <ul className="m-0 grid list-none gap-2 p-0">
-          {shortcuts.map(([label, key]) => (
+          {shortcuts().map(([label, key]) => (
             <li key={label} className="flex items-baseline justify-between gap-4">
               <span>{label}</span>
               <kbd className="font-mono tracking-[.04em] text-muted-foreground">{key}</kbd>
