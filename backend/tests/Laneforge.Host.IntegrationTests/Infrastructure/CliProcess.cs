@@ -4,7 +4,7 @@ namespace Laneforge.Host.IntegrationTests.Infrastructure;
 
 internal static class CliProcess
 {
-    private static readonly string CliPath = FindCli();
+    public static string CliPath { get; } = FindCli();
 
     public static async Task<(int ExitCode, string Output, string Error)> RunAsync(
         string[] arguments,

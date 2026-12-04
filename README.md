@@ -114,15 +114,16 @@ Laneforge currently builds from source.
 git clone https://github.com/laneforge-dev/laneforge.git
 cd laneforge
 ./install.sh
-laneforge
+open ~/Applications/Laneforge.app
 ```
 
 The installer creates:
 
 - `~/Applications/Laneforge.app`
-- `~/.local/bin/laneforge`
 - `~/.local/bin/laneforge-cli`
 - `~/.laneforge` for local data and agent worktrees
+
+Start Claude Code with `laneforge-cli claude [args]` to hand an idle terminal session to Laneforge and bring it back with Enter.
 
 Run `./install.sh` again to update. Run `./install.sh --uninstall` to remove the app and choose whether to retain local data.
 
