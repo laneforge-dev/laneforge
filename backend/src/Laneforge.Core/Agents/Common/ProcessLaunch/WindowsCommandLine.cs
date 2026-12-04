@@ -1,7 +1,10 @@
+using System.Text;
+
 namespace Laneforge.Core.Agents.Common.ProcessLaunch;
 
 internal static class WindowsCommandLine
 {
+    private const string EscapedPercent = "%%cd:~,%";
     private static readonly string[] CommandScriptExtensions = [".cmd", ".bat"];
 
     public static bool RequiresCommandShell(string executablePath) =>
@@ -12,15 +15,35 @@ internal static class WindowsCommandLine
 
     internal static string Quote(string argument)
     {
-        if (argument.IndexOfAny(['"', '%', '\0']) >= 0)
+        if (argument.Contains('\0'))
         {
-            throw new ArgumentException(
-                "Arguments passed through cmd.exe must not contain double quotes, percent signs or NUL characters.",
-                nameof(argument));
+            throw new ArgumentException("Arguments passed through cmd.exe must not contain NUL characters.", nameof(argument));
         }
 
-        var value = argument.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' ');
-        var trailingBackslashes = value.Length - value.TrimEnd('\\').Length;
-        return $"\"{value}{new string('\\', trailingBackslashes)}\"";
+        var builder = new StringBuilder(argument.Length + 2).Append('"');
+        var backslashes = 0;
+        foreach (var character in argument.Replace("\r\n", " ").Replace('\r', ' ').Replace('\n', ' '))
+        {
+            switch (character)
+            {
+                case '\\':
+                    backslashes++;
+                    builder.Append(character);
+                    continue;
+                case '"':
+                    builder.Append('\\', backslashes).Append("\"\"");
+                    break;
+                case '%':
+                    builder.Append(EscapedPercent);
+                    break;
+                default:
+                    builder.Append(character);
+                    break;
+            }
+
+            backslashes = 0;
+        }
+
+        return builder.Append('\\', backslashes).Append('"').ToString();
     }
 }

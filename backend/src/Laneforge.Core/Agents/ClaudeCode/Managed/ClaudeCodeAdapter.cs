@@ -24,7 +24,7 @@ internal sealed class ClaudeCodeAdapter(
         var startInfo = launcher.CreateStartInfo(
             executableLocator.Resolve(ExecutableName, options.Value.ExecutablePath),
             request.WorkingDirectory,
-            BuildArguments(request));
+            BuildArguments(request, request.CompactCommandOutput && AgentOptimizations.IsRtkAvailable(executableLocator)));
 
         foreach (var name in startInfo.Environment.Keys.Where(IsInheritedClaudeVariable).ToArray())
         {
@@ -37,11 +37,12 @@ internal sealed class ClaudeCodeAdapter(
         return Task.FromResult<IAgentRun>(new ClaudeCodeRun(process, options.Value.StopTimeout, request.ResumeSessionId));
     }
 
-    internal static IReadOnlyList<string> BuildArguments(AgentStartRequest request)
+    internal static IReadOnlyList<string> BuildArguments(AgentStartRequest request, bool rtkAvailable)
     {
         var instructions = AgentOptimizations.BuildInstructions(
             request.ConciseResponses,
-            request.CompactCommandOutput);
+            request.CompactCommandOutput,
+            rtkAvailable);
         return
         [
             "-p",

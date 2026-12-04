@@ -19,15 +19,17 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
     };
 
     private readonly CodexOptions _options;
+    private readonly string? _instructions;
     private readonly CodexEventParser _parser = new();
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> _pending = new();
     private readonly ConcurrentDictionary<string, JsonElement> _pendingApprovals = new(StringComparer.Ordinal);
     private long _nextRequestId;
 
-    public CodexRun(Process process, CodexOptions options)
+    public CodexRun(Process process, CodexOptions options, string? instructions)
         : base(process, options.StopTimeout)
     {
         _options = options;
+        _instructions = instructions;
         StartPump();
     }
 
@@ -54,8 +56,7 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
                         request.WorkingDirectory,
                         request.Mode,
                         threadId,
-                        request.ConciseResponses,
-                        request.CompactCommandOutput), cancellationToken);
+                        _instructions), cancellationToken);
                 }
                 catch (InvalidOperationException exception) when (IsActiveWriterConflict(exception))
                 {
@@ -64,8 +65,7 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
                         request.WorkingDirectory,
                         request.Mode,
                         threadId,
-                        request.ConciseResponses,
-                        request.CompactCommandOutput), cancellationToken);
+                        _instructions), cancellationToken);
                 }
             }
             else
@@ -74,8 +74,7 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
                     id,
                     request.WorkingDirectory,
                     request.Mode,
-                    request.ConciseResponses,
-                    request.CompactCommandOutput), cancellationToken);
+                    _instructions), cancellationToken);
             }
 
             var started = JsonLine.TryRead(result, CodexJsonContext.Default.ThreadStartResult);

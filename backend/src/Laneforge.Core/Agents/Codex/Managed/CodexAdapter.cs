@@ -26,6 +26,12 @@ internal sealed class CodexAdapter(
 
         var process = launcher.Start(startInfo)
                       ?? throw new InvalidOperationException("The Codex process could not be started.");
-        return Task.FromResult<IAgentRun>(new CodexRun(process, options.Value));
+        return Task.FromResult<IAgentRun>(new CodexRun(
+            process,
+            options.Value,
+            AgentOptimizations.BuildInstructions(
+                request.ConciseResponses,
+                request.CompactCommandOutput,
+                request.CompactCommandOutput && AgentOptimizations.IsRtkAvailable(executableLocator))));
     }
 }

@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using System.Diagnostics;
-using System.Text;
 using System.Text.RegularExpressions;
 using Laneforge.Host.Features.Settings.Models;
 using Laneforge.Host.Features.Settings.Options;
@@ -8,7 +7,7 @@ using Laneforge.Host.Features.Settings.Options;
 namespace Laneforge.Host.Features.Settings.Services;
 
 [SingletonService]
-internal sealed partial class ToolProbe(IOptions<GitHubCliOptions> options)
+internal sealed partial class ToolProbe(IOptions<GitHubCliOptions> options, IAgentProcessLauncher launcher)
 {
     public async Task<string?> ReadVersionAsync(string? executablePath, CancellationToken cancellationToken)
     {
@@ -36,24 +35,10 @@ internal sealed partial class ToolProbe(IOptions<GitHubCliOptions> options)
 
     private async Task<ToolProbeResult> RunAsync(string executable, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
     {
-        var startInfo = new ProcessStartInfo(executable)
-        {
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8
-        };
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
         Process? process;
         try
         {
-            process = Process.Start(startInfo);
+            process = launcher.Start(launcher.CreateStartInfo(executable, null, arguments));
         }
         catch (Win32Exception)
         {
