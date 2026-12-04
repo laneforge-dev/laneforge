@@ -91,9 +91,25 @@ pub fn stop(app: &AppHandle) {
     if let (Some(terminated), Some(pid)) = (terminated, pid) {
         if terminated.recv_timeout(STOP_TIMEOUT).is_err() {
             eprintln!("[{SIDECAR_NAME}] did not exit within {STOP_TIMEOUT:?}, killing process {pid}");
-            let _ = std::process::Command::new("/bin/kill").arg("-9").arg(pid.to_string()).status();
+            force_kill(pid);
         }
     }
+}
+
+#[cfg(not(windows))]
+fn force_kill(pid: u32) {
+    let _ = std::process::Command::new("/bin/kill").arg("-9").arg(pid.to_string()).status();
+}
+
+#[cfg(windows)]
+fn force_kill(pid: u32) {
+    use std::os::windows::process::CommandExt;
+
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let _ = std::process::Command::new("taskkill")
+        .args(["/F", "/PID", &pid.to_string()])
+        .creation_flags(CREATE_NO_WINDOW)
+        .status();
 }
 
 #[cfg(debug_assertions)]
@@ -133,4 +149,33 @@ fn on_terminated(app: &AppHandle, code: Option<i32>) {
         .title("Laneforge stopped working")
         .body("The local Laneforge host exited. Restart the app to continue.")
         .show();
+}
+
+#[cfg(test)]
+mod tests {
+    use std::process::{Child, Command};
+    use std::time::{Duration, Instant};
+
+    use super::force_kill;
+
+    fn long_running() -> Child {
+        if cfg!(windows) {
+            Command::new("ping").args(["-n", "60", "127.0.0.1"]).spawn().unwrap()
+        } else {
+            Command::new("sleep").arg("60").spawn().unwrap()
+        }
+    }
+
+    #[test]
+    fn force_kill_should_end_process_when_it_is_still_running() {
+        let mut child = long_running();
+
+        force_kill(child.id());
+
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while child.try_wait().unwrap().is_none() {
+            assert!(Instant::now() < deadline, "process {} is still running", child.id());
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
 }

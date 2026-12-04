@@ -1,23 +1,34 @@
 mod commands;
 mod handshake;
+#[cfg(target_os = "macos")]
 mod menu;
 mod sidecar;
 mod token;
 mod tray;
+#[cfg(windows)]
+mod webview;
 mod window;
 
 use tauri::{RunEvent, WindowEvent};
 
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| window::show(app)))
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_dialog::init())
         .manage(sidecar::HostState::default())
-        .invoke_handler(tauri::generate_handler![commands::host_connection])
+        .invoke_handler(tauri::generate_handler![commands::host_connection]);
+
+    #[cfg(target_os = "macos")]
+    let builder = builder
         .menu(|app| menu::build(app))
-        .on_menu_event(|app, event| menu::forward(app, event.id().as_ref()))
+        .on_menu_event(|app, event| menu::forward(app, event.id().as_ref()));
+
+    builder
         .setup(|app| {
+            #[cfg(windows)]
+            webview::configure(app.handle())?;
             tray::create(app.handle())?;
             sidecar::start(app.handle())?;
             Ok(())
