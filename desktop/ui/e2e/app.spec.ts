@@ -195,6 +195,40 @@ test("keeps the minimum supported window free of page-level overflow", async ({ 
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
+test("keeps usage and settings visible while many repositories scroll", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  await mockHost(page);
+  const repositories = [1, 2, 3, 4].map((index) => ({ ...repository, id: `repo-${index}`, name: `repository-${index}`, path: `/Users/test/repository-${index}` }));
+  const agents = repositories.flatMap((candidate) =>
+    [1, 2, 3, 4, 5, 6].map((index) => ({
+      ...agent,
+      id: `${candidate.id}-agent-${index}`,
+      repositoryId: candidate.id,
+      laneId: null,
+      cwd: candidate.path,
+      title: `${candidate.name} session ${index}`
+    }))
+  );
+  await page.route(`${apiBase}/api/repos`, (route) => fulfillJson(route, repositories));
+  await page.route(`${apiBase}/api/agents`, (route) => fulfillJson(route, agents));
+  await page.route(/\/api\/repos\/[^/]+\/radar$/, (route) =>
+    fulfillJson(route, { ...radar, repositoryId: new URL(route.request().url()).pathname.split("/")[3], lanes: [] })
+  );
+  await page.goto("/");
+
+  const rail = page.getByRole("navigation", { name: "Main" });
+  const lastSession = rail.getByRole("button", { name: "repository-4 session 6", exact: true });
+  await expect(lastSession).toBeAttached();
+  await expect(rail.getByRole("button", { name: "Costs" })).toBeInViewport();
+  await expect(rail.getByRole("button", { name: "Settings" })).toBeInViewport();
+  await lastSession.scrollIntoViewIfNeeded();
+
+  await expect(lastSession).toBeInViewport();
+  await expect(rail.getByRole("button", { name: "Costs" })).toBeInViewport();
+  await expect(rail.getByRole("button", { name: "Settings" })).toBeInViewport();
+  await expect(rail.getByRole("button", { name: "Cockpit" })).toBeInViewport();
+});
+
 test("opens a sidebar lane menu beside the right-click position", async ({ page }) => {
   await mockHost(page);
   await page.goto("/");

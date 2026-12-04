@@ -1,4 +1,5 @@
 import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import type { PendingInput } from "../../api/types/pendingInputs";
@@ -92,6 +93,50 @@ describe("AppRail", () => {
     expect(window.localStorage.getItem("laneforge.rail.collapsed")).toContain("usage");
   });
 
+  it("collapses_a_group_that_contains_the_active_route", () => {
+    renderRail({ name: "agents" });
+
+    const agents = screen.getByRole("button", { name: "Agents section" });
+    fireEvent.click(agents);
+
+    expect(agents).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("collapses_a_repository_that_contains_the_active_session", () => {
+    renderRail({ name: "agent", id: "agent-2" });
+
+    const repo = screen.getByRole("button", { name: /^api\s*2\s*sessions/ });
+    fireEvent.click(repo);
+
+    expect(repo).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("expands_a_collapsed_group_when_starting_inside_it", () => {
+    window.localStorage.setItem("laneforge.rail.collapsed", JSON.stringify(["usage"]));
+
+    renderRail({ name: "costs" });
+
+    expect(screen.getByRole("button", { name: "Usage section" })).toHaveAttribute("aria-expanded", "true");
+    expect(window.localStorage.getItem("laneforge.rail.collapsed")).not.toContain("usage");
+  });
+
+  it("expands_a_collapsed_group_when_navigating_into_it", () => {
+    const { rerender } = render(
+      <TooltipProvider>
+        <AppRail route={{ name: "settings" }} />
+      </TooltipProvider>
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Usage section" }));
+
+    rerender(
+      <TooltipProvider>
+        <AppRail route={{ name: "costs" }} />
+      </TooltipProvider>
+    );
+
+    expect(screen.getByRole("button", { name: "Usage section" })).toHaveAttribute("aria-expanded", "true");
+  });
+
   it("moves_focus_with_arrow_keys", () => {
     renderRail();
 
@@ -100,6 +145,50 @@ describe("AppRail", () => {
     fireEvent.keyDown(cockpit, { key: "ArrowDown" });
 
     expect(screen.getByRole("button", { name: "Agents section" })).toHaveFocus();
+  });
+
+  it("keeps_the_repository_arrow_without_an_actions_button_on_hover", async () => {
+    renderRail();
+    const repo = screen.getByRole("button", { name: /^api\s*2\s*sessions/ });
+
+    await userEvent.hover(repo);
+
+    expect(repo.querySelector("svg")).toBeInTheDocument();
+    expect(screen.queryAllByRole("button", { name: /More actions/ })).toHaveLength(0);
+  });
+
+  it("opens_repository_actions_when_right_clicking_a_repository", () => {
+    renderRail();
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: /^api\s*2\s*sessions/ }));
+
+    expect(screen.getByRole("menuitem", { name: "Remove repository…" })).toBeInTheDocument();
+  });
+
+  it("opens_repository_actions_from_the_keyboard_and_restores_focus_on_escape", async () => {
+    const user = userEvent.setup();
+    renderRail();
+    const repo = screen.getByRole("button", { name: /^api\s*2\s*sessions/ });
+    repo.focus();
+
+    await user.keyboard("{Shift>}{F10}{/Shift}");
+
+    expect(screen.getByRole("menuitem", { name: "Remove repository…" })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(repo).toHaveFocus();
+  });
+
+  it("opens_session_actions_with_the_context_menu_key", async () => {
+    const user = userEvent.setup();
+    renderRail();
+    screen.getByRole("button", { name: "Refactor login" }).focus();
+
+    await user.keyboard("{ContextMenu}");
+
+    expect(screen.getByRole("menu")).toBeInTheDocument();
   });
 
   it("opens_archive_action_when_right_clicking_an_observed_session", () => {
