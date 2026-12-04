@@ -1,0 +1,20 @@
+namespace Laneforge.Contracts.Features.PendingInputs.Models;
+
+public sealed record PendingInputContract(
+    Guid Id,
+    Guid SessionId,
+    PendingInputKindContract Kind,
+    PendingInputSourceContract Source,
+    PendingInputStatusContract Status,
+    string Title,
+    string? Detail,
+    string? Reason,
+    string? ToolName,
+    string? ToolUseId,
+    string? ToolInput,
+    IReadOnlyList<PendingInputQuestionContract> Questions,
+    bool CanAllowForSession,
+    bool IsSubagent,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset? ResolvedAt,
+    PendingInputDecisionContract? Decision);

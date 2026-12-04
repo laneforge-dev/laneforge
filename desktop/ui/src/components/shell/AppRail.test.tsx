@@ -1,0 +1,127 @@
+import { createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import type { PendingInput } from "../../api/types/pendingInputs";
+import type { Route } from "../../router/route";
+import { pendingInputsStore } from "../../state/pendingInputs";
+import { agentsStore, repositoriesStore } from "../../state/stores";
+import { session } from "../../test/fixtures";
+import { AppRail } from "./AppRail";
+
+const repository = { id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", registeredAt: "2026-11-01T00:00:00Z" };
+
+function pendingInput(sessionId: string): PendingInput {
+  return {
+    id: "input-1",
+    sessionId,
+    kind: "Approval",
+    source: "Managed",
+    status: "Open",
+    title: "Run tests?",
+    detail: null,
+    reason: null,
+    toolName: "Bash",
+    toolUseId: null,
+    toolInput: null,
+    questions: [],
+    canAllowForSession: true,
+    isSubagent: false,
+    createdAt: "2026-11-23T10:00:00Z",
+    resolvedAt: null,
+    decision: null
+  };
+}
+
+function renderRail(route: Route = { name: "cockpit" }) {
+  render(
+    <TooltipProvider>
+      <AppRail route={route} />
+    </TooltipProvider>
+  );
+}
+
+describe("AppRail", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    repositoriesStore.set([repository]);
+    agentsStore.set({
+      "agent-1": session({ id: "agent-1", title: "Refactor login", cwd: "/code/api" }),
+      "agent-2": session({ id: "agent-2", title: "Fix retries", cwd: "/code/api", status: "Running" })
+    });
+    pendingInputsStore.set([pendingInput("agent-1")]);
+  });
+
+  afterEach(() => {
+    agentsStore.set({});
+    repositoriesStore.set([]);
+    pendingInputsStore.set([]);
+  });
+
+  it("shows_main_navigation_and_needs_you_count", () => {
+    renderRail();
+
+    expect(screen.getByRole("button", { name: "Cockpit" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: /Needs you\s*1\s*waiting/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Radar" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Optimization" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
+  });
+
+  it("groups_sessions_by_repository_and_marks_waiting_repos", () => {
+    renderRail();
+
+    expect(screen.getByRole("button", { name: /^api\s*2\s*sessions, 1 need you/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Refactor login" })).toBeInTheDocument();
+  });
+
+  it("navigates_and_marks_the_active_session", () => {
+    renderRail({ name: "agent", id: "agent-2" });
+
+    expect(screen.getByRole("button", { name: "Fix retries" })).toHaveAttribute("aria-current", "page");
+    fireEvent.click(screen.getByRole("button", { name: "Refactor login" }));
+    expect(window.location.hash).toBe("#/agent/agent-1");
+  });
+
+  it("collapses_a_group_and_remembers_it", () => {
+    renderRail({ name: "settings" });
+
+    const usage = screen.getByRole("button", { name: "Usage section" });
+    fireEvent.click(usage);
+
+    expect(usage).toHaveAttribute("aria-expanded", "false");
+    expect(window.localStorage.getItem("laneforge.rail.collapsed")).toContain("usage");
+  });
+
+  it("moves_focus_with_arrow_keys", () => {
+    renderRail();
+
+    const cockpit = screen.getByRole("button", { name: "Cockpit" });
+    cockpit.focus();
+    fireEvent.keyDown(cockpit, { key: "ArrowDown" });
+
+    expect(screen.getByRole("button", { name: "Agents section" })).toHaveFocus();
+  });
+
+  it("opens_archive_action_when_right_clicking_an_observed_session", () => {
+    agentsStore.set({
+      observed: session({ id: "observed", kind: "Observed", title: "Terminal work", laneId: null, isLive: true })
+    });
+    renderRail();
+
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Terminal work" }));
+
+    expect(screen.getByRole("menuitem", { name: "Archive session" })).toBeInTheDocument();
+  });
+
+  it("suppresses_the_native_menu_when_a_session_has_no_safe_action", () => {
+    agentsStore.set({
+      managed: session({ id: "managed", title: "Busy agent", repositoryId: null, laneId: null, status: "Running", isLive: true })
+    });
+    renderRail();
+    const event = createEvent.contextMenu(screen.getByRole("button", { name: "Busy agent" }));
+
+    fireEvent(screen.getByRole("button", { name: "Busy agent" }), event);
+
+    expect(event.defaultPrevented).toBe(true);
+  });
+});

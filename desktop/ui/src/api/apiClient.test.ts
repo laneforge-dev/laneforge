@@ -1,0 +1,117 @@
+import { describe, expect, it, vi } from "vitest";
+import { ApiClient } from "./apiClient";
+import { ApiError } from "./apiError";
+
+describe("ApiClient", () => {
+  it("request_should_send_bearer_token_and_json_body", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ id: "r1" }), { status: 201 }));
+    const client = new ApiClient({ port: 5123, token: "secret" }, fetcher as unknown as typeof fetch);
+
+    await client.registerRepository({ path: "/repo" });
+
+    expect(fetcher).toHaveBeenCalledWith("http://127.0.0.1:5123/api/repos", {
+      method: "POST",
+      headers: { Authorization: "Bearer secret", "Content-Type": "application/json" },
+      body: JSON.stringify({ path: "/repo" })
+    });
+  });
+
+  it("request_should_throw_api_error_with_code_and_fields_when_host_rejects", async () => {
+    const problem = {
+      title: "Validation failed",
+      detail: "One or more fields are invalid.",
+      errorCode: "Validation.Failed",
+      errors: { LaneName: ["Lane name must be lowercase."] }
+    };
+    const fetcher = vi.fn(async () => new Response(JSON.stringify(problem), { status: 400 }));
+    const client = new ApiClient({ port: 1, token: "t" }, fetcher as unknown as typeof fetch);
+
+    const error = await client.startAgent({ vendor: "ClaudeCode", repositoryId: "r", laneName: "X", prompt: "p" }).catch((e) => e);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(400);
+    expect(error.errorCode).toBe("Validation.Failed");
+    expect(error.fieldError("laneName")).toBe("Lane name must be lowercase.");
+  });
+
+  it("request_should_return_undefined_when_response_is_no_content", async () => {
+    const fetcher = vi.fn(async () => new Response(null, { status: 204 }));
+    const client = new ApiClient({ port: 1, token: "t" }, fetcher as unknown as typeof fetch);
+
+    await expect(client.removeRepository("r1")).resolves.toBeUndefined();
+  });
+
+  it("lane_routes_should_encode_lane_ids_with_slashes", async () => {
+    const fetcher = vi.fn(async () => new Response("{}", { status: 200 }));
+    const client = new ApiClient({ port: 1, token: "t" }, fetcher as unknown as typeof fetch);
+
+    await client.getLaneFile("r1", "branch:lf/login", "src/a b.ts");
+
+    expect((fetcher.mock.calls[0] as unknown[])[0]).toBe("http://127.0.0.1:1/api/repos/r1/lanes/branch%3Alf%2Flogin/file?path=src%2Fa%20b.ts");
+  });
+
+  it("revision_file_routes_should_use_commits_or_stashes_segment", async () => {
+    const fetcher = vi.fn(async () => new Response("{}", { status: 200 }));
+    const client = new ApiClient({ port: 1, token: "t" }, fetcher as unknown as typeof fetch);
+
+    await client.getLaneRevisionFile("r1", "branch:lf/login", "commit", "a".repeat(40), "src/a.ts");
+    await client.getLaneRevisionFile("r1", "branch:lf/login", "stash", "b".repeat(40), "src/a.ts");
+
+    const urls = fetcher.mock.calls.map((call) => (call as unknown[])[0]);
+    expect(urls).toEqual([
+      `http://127.0.0.1:1/api/repos/r1/lanes/branch%3Alf%2Flogin/commits/${"a".repeat(40)}/file?path=src%2Fa.ts`,
+      `http://127.0.0.1:1/api/repos/r1/lanes/branch%3Alf%2Flogin/stashes/${"b".repeat(40)}/file?path=src%2Fa.ts`
+    ]);
+  });
+
+  it("new_routes_should_target_backend_endpoints", async () => {
+    const fetcher = vi.fn(async () => new Response("{}", { status: 200 }));
+    const client = new ApiClient({ port: 1, token: "t" }, fetcher as unknown as typeof fetch);
+
+    await client.archiveAgent("a1");
+    await client.unarchiveAgent("a1");
+    await client.getRepositoryBranches("r1");
+    await client.getPendingInputs();
+    await client.getPendingInputs({ state: "resolved", limit: 5 });
+    await client.applyCostInsight("verboseResponses");
+    await client.getCosts({ from: "f", to: "t", tzOffset: 60, vendor: "Codex" });
+
+    const calls = fetcher.mock.calls.map((call) => {
+      const [url, init] = call as unknown as [string, RequestInit];
+      return `${init.method} ${url.replace("http://127.0.0.1:1", "")}`;
+    });
+    expect(calls).toEqual([
+      "POST /api/agents/a1/archive",
+      "POST /api/agents/a1/unarchive",
+      "GET /api/repos/r1/branches",
+      "GET /api/pending-inputs",
+      "GET /api/pending-inputs?state=resolved&limit=5",
+      "POST /api/costs/insights/verboseResponses/apply",
+      "GET /api/costs?from=f&to=t&tzOffset=60&vendor=Codex"
+    ]);
+  });
+
+  it("start_agent_should_send_optional_base_branch_and_omitted_vendor", async () => {
+    const fetcher = vi.fn(async () => new Response("{}", { status: 201 }));
+    const client = new ApiClient({ port: 1, token: "t" }, fetcher as unknown as typeof fetch);
+
+    await client.startAgent({ repositoryId: "r", laneName: "x", prompt: "p", baseBranch: "develop" });
+
+    const [, init] = fetcher.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ repositoryId: "r", laneName: "x", prompt: "p", baseBranch: "develop" });
+  });
+
+  it("event_tail_routes_should_page_backwards_with_before", async () => {
+    const fetcher = vi.fn(async () => new Response("[]", { status: 200 }));
+    const client = new ApiClient({ port: 1, token: "t" }, fetcher as unknown as typeof fetch);
+
+    await client.getAgentEventTail("a1", 40);
+    await client.getAgentEventsBefore("a1", 120, 40);
+
+    const urls = fetcher.mock.calls.map((call) => (call as unknown[])[0]);
+    expect(urls).toEqual([
+      "http://127.0.0.1:1/api/agents/a1/events?before=0&limit=40",
+      "http://127.0.0.1:1/api/agents/a1/events?before=120&limit=40"
+    ]);
+  });
+});

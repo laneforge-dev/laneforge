@@ -1,0 +1,24 @@
+.app {
+  display: flex;
+  height: 100%;
+}
+
+.app__main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+}
+
+.toast {
+  border-radius: var(--r-md) !important;
+  border: 1px solid var(--line-strong) !important;
+  background: var(--surface) !important;
+  color: var(--text) !important;
+  font-family: var(--font-ui) !important;
+  box-shadow: var(--shadow) !important;
+}

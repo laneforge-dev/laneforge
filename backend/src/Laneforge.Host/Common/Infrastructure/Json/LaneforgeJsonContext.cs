@@ -1,0 +1,71 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Laneforge.Contracts.Features.Agents.Endpoints.ChangeAgentMode;
+using Laneforge.Contracts.Features.Agents.Endpoints.ContinueAgent;
+using Laneforge.Contracts.Features.Agents.Endpoints.CreatePullRequest;
+using Laneforge.Contracts.Features.Agents.Endpoints.SendAgentMessage;
+using Laneforge.Contracts.Features.Agents.Endpoints.StartAgent;
+using Laneforge.Contracts.Features.Costs.Endpoints.UpdateBudgets;
+using Laneforge.Contracts.Features.Costs.Models;
+using Laneforge.Contracts.Features.Events.Models;
+using Laneforge.Contracts.Features.Health.Endpoints.GetHealth;
+using Laneforge.Contracts.Features.LiveSessions.Models;
+using Laneforge.Contracts.Features.PendingInputs.Endpoints.AnswerPendingInput;
+using Laneforge.Contracts.Features.PendingInputs.Models;
+using Laneforge.Contracts.Features.Radar.Endpoints.GetLaneDiff;
+using Laneforge.Contracts.Features.Radar.Endpoints.GetLaneFile;
+using Laneforge.Contracts.Features.Radar.Endpoints.GetLaneHistory;
+using Laneforge.Contracts.Features.Settings.Endpoints.GetAgentTools;
+using Laneforge.Contracts.Features.Settings.Endpoints.UpdateSettings;
+using Laneforge.Contracts.Features.Settings.Models;
+using Laneforge.Contracts.Features.Repositories.Endpoints.GetRepositories;
+using Laneforge.Contracts.Features.Repositories.Endpoints.GetRepositoryBranches;
+using Laneforge.Contracts.Features.Repositories.Endpoints.RegisterRepository;
+
+namespace Laneforge.Host.Common.Infrastructure.Json;
+
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, UseStringEnumConverter = true)]
+[JsonSerializable(typeof(GetHealthResponse))]
+[JsonSerializable(typeof(IReadOnlyList<GetRepositoriesResponse>))]
+[JsonSerializable(typeof(GetRepositoryBranchesResponse))]
+[JsonSerializable(typeof(RegisterRepositoryRequest))]
+[JsonSerializable(typeof(RegisterRepositoryResponse))]
+[JsonSerializable(typeof(RadarSnapshotContract))]
+[JsonSerializable(typeof(IReadOnlyList<LaneContract>))]
+[JsonSerializable(typeof(GetLaneDiffResponse))]
+[JsonSerializable(typeof(GetLaneFileResponse))]
+[JsonSerializable(typeof(GetLaneHistoryResponse))]
+[JsonSerializable(typeof(LaneRevisionFileContract))]
+[JsonSerializable(typeof(SettingsContract))]
+[JsonSerializable(typeof(UpdateSettingsRequest))]
+[JsonSerializable(typeof(GetAgentToolsResponse))]
+[JsonSerializable(typeof(ReadyEventContract))]
+[JsonSerializable(typeof(StartAgentRequest))]
+[JsonSerializable(typeof(SendAgentMessageRequest))]
+[JsonSerializable(typeof(ContinueAgentRequest))]
+[JsonSerializable(typeof(CreatePullRequestRequest))]
+[JsonSerializable(typeof(CreatePullRequestResponse))]
+[JsonSerializable(typeof(ChangeAgentModeRequest))]
+[JsonSerializable(typeof(AgentSessionContract))]
+[JsonSerializable(typeof(IReadOnlyList<AgentSessionContract>))]
+[JsonSerializable(typeof(AgentEventContract))]
+[JsonSerializable(typeof(IReadOnlyList<AgentEventContract>))]
+[JsonSerializable(typeof(CostSummaryContract))]
+[JsonSerializable(typeof(BudgetSettingsContract))]
+[JsonSerializable(typeof(BudgetStatusContract[]))]
+[JsonSerializable(typeof(UpdateBudgetsRequest))]
+[JsonSerializable(typeof(ClaudeHookInputContract))]
+[JsonSerializable(typeof(ClaudeLauncherContract))]
+[JsonSerializable(typeof(ClaudePendingInputHookContract))]
+[JsonSerializable(typeof(ClaudeStopHookOutputContract))]
+[JsonSerializable(typeof(CodexHookInputContract))]
+[JsonSerializable(typeof(CodexStopHookOutputContract))]
+[JsonSerializable(typeof(HookDiscoveryContract))]
+[JsonSerializable(typeof(PendingInputContract))]
+[JsonSerializable(typeof(IReadOnlyList<PendingInputContract>))]
+[JsonSerializable(typeof(AnswerPendingInputRequest))]
+[JsonSerializable(typeof(ProblemDetails))]
+[JsonSerializable(typeof(string))]
+[JsonSerializable(typeof(string[]))]
+[JsonSerializable(typeof(Dictionary<string, string[]>))]
+internal sealed partial class LaneforgeJsonContext : JsonSerializerContext;

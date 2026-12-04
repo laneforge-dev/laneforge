@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>laneforge-cli</AssemblyName>
+        <RootNamespace>Laneforge.Cli</RootNamespace>
+        <PublishAot>true</PublishAot>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <IsAotCompatible>true</IsAotCompatible>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ConsoleAppFramework" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.Cli.IntegrationTests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Laneforge.Contracts/Laneforge.Contracts.csproj" />
+        <ProjectReference Include="../Laneforge.Core/Laneforge.Core.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Contracts.Features.Agents.Models" />
+        <Using Include="Laneforge.Core.Abstraction.Git" />
+        <Using Include="Laneforge.Core.Git" />
+        <Using Include="Laneforge.Core.Radar" />
+        <Using Include="Laneforge.Core.Radar.Models" />
+        <Using Include="Laneforge.DependencyInjection" />
+        <Using Include="Microsoft.Extensions.DependencyInjection" />
+        <Using Include="ConsoleAppFramework" />
+        <Using Include="System.Text.Json" />
+    </ItemGroup>
+
+</Project>

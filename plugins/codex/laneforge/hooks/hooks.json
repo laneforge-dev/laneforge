@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${PLUGIN_ROOT}/scripts/laneforge-codex-hook.sh\" session-start", "timeout": 10 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${PLUGIN_ROOT}/scripts/laneforge-codex-hook.sh\" stop", "timeout": 10 }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "sh \"${PLUGIN_ROOT}/scripts/laneforge-codex-hook.sh\" session-end", "timeout": 3 }
+        ]
+      }
+    ]
+  }
+}

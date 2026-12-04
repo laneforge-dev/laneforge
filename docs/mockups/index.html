@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Laneforge mockups</title>
+  <link rel="stylesheet" href="shared/tokens.css">
+  <link rel="stylesheet" href="shared/components.css">
+  <script src="shared/preferences.js"></script>
+</head>
+<body class="catalog">
+  <aside class="catalog-sidebar">
+    <div class="catalog-brand"><span class="brand-mark">L</span><div><strong>Laneforge</strong><small>UI reference</small></div></div>
+    <nav id="catalog-nav" aria-label="Mockup pages">
+      <p>Pages</p>
+      <a href="pages/overview.html" data-page="overview">Cockpit</a>
+      <a href="pages/radar.html" data-page="radar">Spatial Radar</a>
+      <a href="pages/agents.html" data-page="agents">Agents</a>
+      <a href="pages/agent-session.html" data-page="agent-session">Agent session</a>
+      <a href="pages/needs-you.html" data-page="needs-you">Needs you</a>
+      <a href="pages/costs.html" data-page="costs">Costs</a>
+      <a href="pages/optimization.html" data-page="optimization">Optimization <span class="badge">New</span></a>
+      <a href="pages/diff.html" data-page="diff">Diff</a>
+      <a href="pages/settings.html" data-page="settings">Settings</a>
+      <p>Overlays</p>
+      <a href="pages/new-agent.html" data-page="new-agent">New agent</a>
+      <a href="pages/command-menu.html" data-page="command-menu">Command menu</a>
+      <a href="pages/create-pr.html" data-page="create-pr">Create PR</a>
+      <a href="pages/safety-confirmation.html" data-page="safety-confirmation">Safety confirmation</a>
+      <a href="pages/chat-commands.html" data-page="chat-commands">Chat commands</a>
+      <a href="pages/transient-ui.html" data-page="transient-ui">Transient UI</a>
+    </nav>
+  </aside>
+  <main class="catalog-preview">
+    <header><div><strong id="preview-title">Cockpit</strong><small>Each screen is a standalone file</small></div><div class="catalog-actions"><label class="font-picker">Theme<select data-preference="palette" aria-label="Theme preset"></select></label><label class="font-picker">UI<select data-preference="uiFont" aria-label="UI font"></select></label><label class="font-picker">Code<select data-preference="codeFont" aria-label="Code font"></select></label><a id="open-page" class="button" href="pages/overview.html" target="_blank">Open page</a><button class="button theme-button" data-theme-toggle type="button"><span data-theme-icon aria-hidden="true"></span><span data-theme-label>Theme</span></button></div></header>
+    <iframe id="preview" src="pages/overview.html" title="Laneforge mockup preview"></iframe>
+  </main>
+  <script src="shared/components.js"></script>
+</body>
+</html>

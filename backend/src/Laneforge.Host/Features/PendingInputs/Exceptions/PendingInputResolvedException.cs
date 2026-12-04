@@ -1,0 +1,10 @@
+using System.Net;
+
+namespace Laneforge.Host.Features.PendingInputs.Exceptions;
+
+internal sealed class PendingInputResolvedException(Guid pendingInputId)
+    : LaneforgeException(
+        "Already answered",
+        $"The request '{pendingInputId}' was already answered or closed.",
+        ErrorCodes.PendingInputResolved,
+        HttpStatusCode.Conflict);

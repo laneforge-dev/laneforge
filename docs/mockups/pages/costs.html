@@ -1,0 +1,154 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Costs</title><link rel="stylesheet" href="../shared/tokens.css"><link rel="stylesheet" href="../shared/components.css"><link rel="stylesheet" href="../shared/pages.css"><script src="../shared/preferences.js"></script></head><body>
+<div class="app"><lf-rail active="costs"></lf-rail><main class="content"><header class="topbar"><div><h2>Costs</h2><p data-cost-subtitle>Spend across repositories, agents, and models</p></div><div class="segmented" data-cost-range aria-label="Period"><span>Today</span><span class="active">7 days</span><span>30 days</span></div></header><div class="page usage-page">
+<div class="page-toolbar"><div class="segmented" data-cost-agent aria-label="Agent filter"><span class="active">All agents</span><span>Claude</span><span>Codex</span></div></div>
+<section class="kpi-strip kpi-4" aria-label="Key figures">
+<div class="kpi"><small>Spend</small><strong data-kpi-spend></strong><span data-kpi-spend-delta></span></div>
+<div class="kpi"><small>Budget pace</small><strong data-kpi-budget></strong><span class="kpi-detail" data-kpi-budget-detail></span><div class="progress"><i data-kpi-budget-bar></i></div></div>
+<div class="kpi"><small>Cost per merged lane</small><strong data-kpi-merged></strong><span class="kpi-detail" data-kpi-merged-detail></span></div>
+<div class="kpi"><small>Abandoned lanes</small><strong data-kpi-abandoned></strong><span class="kpi-detail" data-kpi-abandoned-detail></span></div>
+</section>
+<section class="card trend-card" aria-labelledby="trend-title">
+<div class="trend-head"><h3 id="trend-title" data-trend-title>Daily spend</h3><small data-trend-summary></small></div>
+<div class="trend-chart" data-trend-chart></div>
+<div class="trend-axis" data-trend-axis></div>
+</section>
+<section class="breakdowns" aria-label="Breakdowns">
+<div class="card breakdown"><h3>By agent</h3><div data-breakdown="agent"></div></div>
+<div class="card breakdown"><h3>By model</h3><div data-breakdown="model"></div></div>
+<div class="card breakdown"><h3>By task type</h3><div data-breakdown="task"></div></div>
+</section>
+<a class="savings-link" href="optimization.html"><span class="dot good"></span><span data-savings-copy></span><span class="savings-link-cta">Optimization →</span></a>
+<section aria-labelledby="repos-title">
+<div class="section-head"><h3 id="repos-title">Repositories</h3><small data-repo-count></small></div>
+<div class="card usage-table">
+<div class="usage-head" aria-hidden="true"><span>Session</span><span>Agent</span><span>Model</span><span>Tokens</span><span>Cost</span><span>Outcome</span></div>
+<div data-usage-repos></div>
+</div>
+</section>
+</div></main></div>
+<script src="../shared/components.js"></script><script>
+const chevron = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
+const costData = {
+  "Today": {
+    previous: 9.90, previousLabel: "yesterday", budget: 120, budgetLabel: "weekly budget", projected: "pace on track",
+    trendTitle: "Hourly spend", bars: [18, 28, 22, 44, 68, 91, 52, 37], axis: ["09", "11", "13", "15", "17", "19", "21", "23"], savings: "$1.90 potential savings today",
+    sessions: [
+      ["laneforge", "Reduce startup latency", "Claude", "Claude Sonnet", 210, 3.18, "Open", "Debugging"],
+      ["laneforge", "Polish cost insights", "Codex", "GPT-5.6", 96, 1.41, "Merged", "Coding"],
+      ["laneforge", "Update README showcase", "Claude", "Claude Haiku", 40, 0.27, "Open", "Docs"],
+      ["api-gateway", "OAuth refresh regression", "Codex", "GPT-5.6", 180, 3.92, "Open", "Testing"],
+      ["api-gateway", "Harden database retries", "Codex", "GPT-5.6", 64, 1.20, "Open", "Coding"],
+      ["website", "Build website showcase", "Claude", "Claude Sonnet", 92, 1.86, "Merged", "Coding"]
+    ]
+  },
+  "7 days": {
+    previous: 88.37, previousLabel: "previous 7 days", budget: 120, budgetLabel: "weekly budget", projected: "projected $103.20",
+    trendTitle: "Daily spend", bars: [42, 63, 36, 74, 51, 88, 69], axis: ["Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"], savings: "$9.00/week potential savings",
+    sessions: [
+      ["laneforge", "Reduce startup latency", "Claude", "Claude Sonnet", 1200, 18.72, "Open", "Debugging"],
+      ["laneforge", "Polish cost insights", "Codex", "GPT-5.6", 410, 8.42, "Merged", "Coding"],
+      ["laneforge", "Fix SDK handshake", "Codex", "GPT-5.6", 160, 3.43, "Merged", "Debugging"],
+      ["laneforge", "Update README showcase", "Claude", "Claude Haiku", 180, 1.27, "Open", "Docs"],
+      ["api-gateway", "OAuth refresh regression", "Codex", "GPT-5.6", 690, 14.38, "Open", "Testing"],
+      ["api-gateway", "Login redesign spike", "Claude", "Claude Sonnet", 390, 7.93, "Abandoned", "Exploration"],
+      ["api-gateway", "Harden database retries", "Codex", "GPT-5.6", 280, 5.81, "Open", "Coding"],
+      ["website", "Build website showcase", "Claude", "Claude Sonnet", 350, 7.18, "Merged", "Coding"],
+      ["website", "Upgrade Cloudflare adapter", "Claude", "Claude Haiku", 240, 5.32, "Merged", "Review"]
+    ]
+  },
+  "30 days": {
+    previous: 323.52, previousLabel: "previous 30 days", budget: 360, budgetLabel: "monthly budget", projected: "projected $312.40",
+    trendTitle: "Daily spend · 30 days", bars: [31, 42, 38, 55, 49, 61, 45, 72, 66, 58, 81, 74, 69, 88, 63, 77, 92, 71, 64, 79, 83, 68, 75, 91, 86, 73, 82, 95, 78, 70], axis: ["Oct 31", "Nov 7", "Nov 14", "Nov 21", "Nov 30"], savings: "$41.60/month potential savings",
+    sessions: [
+      ["laneforge", "Reduce startup latency", "Claude", "Claude Sonnet", 3100, 48.10, "Open", "Debugging"],
+      ["laneforge", "Polish cost insights", "Codex", "GPT-5.6", 1900, 31.44, "Merged", "Coding"],
+      ["laneforge", "Document plugin contract", "Claude", "Claude Sonnet", 1400, 24.80, "Merged", "Docs"],
+      ["laneforge", "Update README showcase", "Claude", "Claude Haiku", 1600, 22.74, "Open", "Docs"],
+      ["laneforge", "Fix SDK handshake", "Codex", "GPT-5.6", 820, 12.18, "Merged", "Debugging"],
+      ["api-gateway", "OAuth refresh regression", "Codex", "GPT-5.6", 2400, 38.92, "Open", "Testing"],
+      ["api-gateway", "Harden database retries", "Codex", "GPT-5.6", 1300, 21.06, "Open", "Coding"],
+      ["api-gateway", "Login redesign spike", "Claude", "Claude Sonnet", 1100, 19.20, "Abandoned", "Exploration"],
+      ["api-gateway", "Add rate-limit headers", "Codex", "GPT-5.6", 700, 12.30, "Merged", "Coding"],
+      ["website", "Build website showcase", "Claude", "Claude Sonnet", 1500, 26.40, "Merged", "Coding"],
+      ["website", "Upgrade Cloudflare adapter", "Claude", "Claude Haiku", 1200, 15.92, "Merged", "Review"],
+      ["internal-tools", "Release script cleanup", "Codex", "GPT-5.6", 640, 11.64, "Abandoned", "Coding"]
+    ]
+  }
+};
+let activeRange = "7 days";
+let activeAgent = "All agents";
+const openRepos = new Set(["laneforge", "api-gateway"]);
+const money = (value) => `$${value.toFixed(2)}`;
+const tokens = (value) => value >= 1000 ? `${(value / 1000).toFixed(1)}M` : `${value}K`;
+const sum = (rows) => rows.reduce((total, row) => total + row[5], 0);
+const groupBy = (rows, index) => {
+  const groups = new Map();
+  rows.forEach((row) => groups.set(row[index], [...(groups.get(row[index]) || []), row]));
+  return [...groups].map(([name, items]) => ({ name, items, cost: sum(items) })).sort((a, b) => b.cost - a.cost);
+};
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const outcomeClass = { Merged: "merged", Open: "open", Abandoned: "abandoned" };
+function breakdownHtml(groups, total) {
+  return groups.map(({ name, cost }) => {
+    const share = total ? Math.round((cost / total) * 100) : 0;
+    return `<div class="share-row"><span>${name}</span><strong>${money(cost)}</strong><small>${share}%</small><div class="share-bar"><i style="width:${share}%"></i></div></div>`;
+  }).join("");
+}
+function rowHtml([, title, agent, model, tokenCount, cost, outcome]) {
+  return `<a class="usage-row" href="agent-session.html"><strong class="usage-title">${title}</strong><span class="usage-agent">${agent}</span><span class="usage-model">${model}</span><span class="usage-tokens">${tokens(tokenCount)}</span><strong class="usage-cost">${money(cost)}</strong><span class="outcome ${outcomeClass[outcome]}">${outcome}</span></a>`;
+}
+function render() {
+  const data = costData[activeRange];
+  const rows = data.sessions.filter((row) => activeAgent === "All agents" || row[2] === activeAgent);
+  const total = sum(rows);
+  const share = total / sum(data.sessions);
+  const previous = data.previous * share;
+  const change = Math.round(((total - previous) / previous) * 100);
+  const merged = rows.filter((row) => row[6] === "Merged");
+  const abandoned = rows.filter((row) => row[6] === "Abandoned");
+  const budgetShare = Math.round((total / data.budget) * 100);
+  document.querySelector("[data-cost-subtitle]").textContent = `${activeAgent} · ${plural(rows.length, "session")} · ${plural(new Set(rows.map((row) => row[0])).size, "repository").replace("repositorys", "repositories")}`;
+  document.querySelector("[data-kpi-spend]").textContent = money(total);
+  const delta = document.querySelector("[data-kpi-spend-delta]");
+  delta.className = `delta ${change > 0 ? "neg" : "pos"}`;
+  delta.textContent = `${change > 0 ? "↑" : "↓"} ${Math.abs(change)}% vs ${data.previousLabel}`;
+  document.querySelector("[data-kpi-budget]").textContent = `${budgetShare}%`;
+  document.querySelector("[data-kpi-budget-detail]").textContent = `of $${data.budget} ${data.budgetLabel} · ${data.projected}`;
+  document.querySelector("[data-kpi-budget-bar]").style.width = `${Math.min(budgetShare, 100)}%`;
+  document.querySelector("[data-kpi-merged]").textContent = merged.length ? money(total / merged.length) : "—";
+  document.querySelector("[data-kpi-merged-detail]").textContent = `${plural(merged.length, "lane")} merged to main`;
+  document.querySelector("[data-kpi-abandoned]").textContent = money(sum(abandoned));
+  document.querySelector("[data-kpi-abandoned-detail]").textContent = abandoned.length ? `${plural(abandoned.length, "lane")} closed without merge` : "No abandoned lanes";
+  const barTotal = data.bars.reduce((a, b) => a + b, 0);
+  const values = data.bars.map((bar) => (total * bar) / barTotal);
+  const peak = Math.max(...values);
+  const average = total / values.length;
+  const chart = document.querySelector("[data-trend-chart]");
+  chart.style.setProperty("--avg", `${(average / peak) * 100}%`);
+  chart.innerHTML = values.map((value, index) => `<i style="height:${(value / peak) * 100}%" title="${data.axis.length === values.length ? `${data.axis[index]} · ` : ""}${money(value)}"><b>${money(value)}</b></i>`).join("") + `<span class="trend-avg" aria-hidden="true"></span>`;
+  document.querySelector("[data-trend-title]").textContent = data.trendTitle;
+  document.querySelector("[data-trend-summary]").textContent = `Peak ${money(peak)} · average ${money(average)}`;
+  document.querySelector("[data-trend-axis]").innerHTML = data.axis.map((label) => `<small>${label}</small>`).join("");
+  document.querySelector('[data-breakdown="agent"]').innerHTML = breakdownHtml(groupBy(rows, 2), total);
+  document.querySelector('[data-breakdown="model"]').innerHTML = breakdownHtml(groupBy(rows, 3), total);
+  document.querySelector('[data-breakdown="task"]').innerHTML = breakdownHtml(groupBy(rows, 7), total);
+  document.querySelector("[data-savings-copy]").textContent = data.savings;
+  const repos = groupBy(rows, 0);
+  document.querySelector("[data-repo-count]").textContent = repos.length;
+  document.querySelector("[data-usage-repos]").innerHTML = repos.map(({ name, items, cost }) => {
+    const open = openRepos.has(name);
+    const sorted = [...items].sort((a, b) => b[5] - a[5]);
+    return `<section class="usage-repo"><button type="button" class="repo-group-toggle toggle-button" data-repo="${name}" aria-expanded="${open}" aria-controls="usage-${name}">${chevron}<strong>${name}</strong><small>${plural(items.length, "session")}</small><span class="usage-repo-total"><strong>${money(cost)}</strong><small>${Math.round((cost / total) * 100)}%</small></span></button><div class="usage-rows" id="usage-${name}"${open ? "" : " hidden"}>${sorted.map(rowHtml).join("")}</div></section>`;
+  }).join("");
+  document.querySelectorAll("[data-repo]").forEach((button) => button.addEventListener("click", () => {
+    const repo = button.dataset.repo;
+    const open = button.getAttribute("aria-expanded") !== "true";
+    if (open) openRepos.add(repo); else openRepos.delete(repo);
+    button.setAttribute("aria-expanded", String(open));
+    document.getElementById(button.getAttribute("aria-controls")).hidden = !open;
+  }));
+}
+document.querySelector("[data-cost-range]").addEventListener("change", (event) => { activeRange = event.detail.value; render(); });
+document.querySelector("[data-cost-agent]").addEventListener("change", (event) => { activeAgent = event.detail.value; render(); });
+render();
+</script></body></html>

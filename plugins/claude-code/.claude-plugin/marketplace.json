@@ -1,0 +1,12 @@
+{
+  "name": "laneforge",
+  "owner": { "name": "Laneforge" },
+  "description": "The Laneforge plugin for Claude Code.",
+  "plugins": [
+    {
+      "name": "laneforge",
+      "source": "./laneforge",
+      "description": "Lets the Laneforge app send your messages into Claude Code sessions you started in a terminal."
+    }
+  ]
+}

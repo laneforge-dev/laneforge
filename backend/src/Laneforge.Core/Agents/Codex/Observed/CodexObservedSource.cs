@@ -1,0 +1,122 @@
+using System.Text.Json.Serialization.Metadata;
+using Laneforge.Core.Agents.Codex;
+using Laneforge.Core.Agents.Codex.Protocol.Items;
+using Laneforge.Core.Agents.Codex.Protocol.Rollout;
+using Laneforge.Core.Agents.Json;
+using Laneforge.Core.Agents.Observed.Models;
+using Laneforge.Core.Agents.Observed.Options;
+
+namespace Laneforge.Core.Agents.Observed;
+
+internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> options)
+    : ObservedSessionSourceBase<CodexRolloutLine, CodexObservedState>
+{
+    public override AgentVendor Vendor => AgentVendor.Codex;
+
+    protected override string RootPath => options.Value.CodexSessionsPath;
+
+    protected override JsonTypeInfo<CodexRolloutLine> LineTypeInfo => CodexJsonContext.Default.CodexRolloutLine;
+
+    protected override IEnumerable<string> EnumerateCandidateFiles(string root) =>
+        Directory.EnumerateFiles(root, "rollout-*.jsonl", SearchOption.AllDirectories);
+
+    protected override void Apply(CodexObservedState state, CodexRolloutLine line)
+    {
+        switch (line)
+        {
+            case CodexRolloutSessionMeta { Payload: { IsGuardianReview: true } }:
+                // Codex's automatic approval reviewer writes its own rollouts; they are not user sessions.
+                state.IsGuardianReview = true;
+                state.SessionId = null;
+                break;
+            case CodexRolloutSessionMeta { Payload: { } meta } when !state.IsGuardianReview:
+                state.SessionId = meta.Id ?? state.SessionId;
+                state.Cwd = meta.Cwd ?? state.Cwd;
+                break;
+            case CodexRolloutTurnContext { Payload: { } context }:
+                state.Cwd = context.Cwd ?? state.Cwd;
+                state.Model = context.Model ?? state.Model;
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutTokenCount { Info: { } info } }:
+                if (TokenCountUsage(state, info, ObservedTimestamp.Parse(line.Timestamp)) is { } usage)
+                {
+                    state.Events.Add(new AgentEvent(
+                        AgentEventKind.Usage,
+                        InputTokens: usage.InputTokens + usage.CachedInputTokens,
+                        OutputTokens: usage.OutputTokens,
+                        Usage: usage));
+                }
+
+                break;
+            case CodexRolloutResponseItem { Payload: RolloutMessageItem message }:
+                state.Events.AddRange(MessageEvents(message));
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutItemCompleted { Item: { } item } }
+                when item is not (AgentMessageItem or UserMessageItem or ReasoningItem):
+                state.Events.AddRange(CodexEventParser.Item(item));
+                break;
+        }
+    }
+
+    protected override ObservedLogChunk Build(CodexObservedState state) =>
+        new(state.SessionId, state.Cwd, null, null, state.Events);
+
+    private static AgentUsage? TokenCountUsage(CodexObservedState state, RolloutTokenInfo info, DateTimeOffset? occurredAt)
+    {
+        if (info.Total is { } total)
+        {
+            if (state.PreviousTotal is { } previous && total.TotalTokens == previous.TotalTokens)
+            {
+                return null;
+            }
+
+            state.PreviousTotal = total;
+        }
+
+        var last = info.Last;
+        if (last is null || (last.InputTokens ?? 0) + (last.OutputTokens ?? 0) == 0)
+        {
+            return null;
+        }
+
+        return CodexUsage.Create(
+            state.Model,
+            last.InputTokens ?? 0,
+            last.CachedInputTokens ?? 0,
+            last.OutputTokens ?? 0,
+            last.ReasoningOutputTokens ?? 0,
+            last.InputTokens,
+            info.ModelContextWindow,
+            occurredAt);
+    }
+
+    private static IEnumerable<AgentEvent> MessageEvents(RolloutMessageItem message)
+    {
+        if (message.Role is not ("user" or "assistant") || message.Content is not { } content)
+        {
+            return [];
+        }
+
+        var isUser = message.Role == "user";
+        var textType = isUser ? "input_text" : "output_text";
+        var kind = isUser ? AgentEventKind.Prompt : AgentEventKind.Text;
+        var texts = content
+            .Where(part => part.Type == textType)
+            .Select(part => part.Text);
+        if (isUser)
+        {
+            var liveMessages = texts.SelectMany(LiveMessageMarker.Extract).ToArray();
+            if (liveMessages.Length > 0)
+            {
+                return [.. liveMessages.Select(text => new AgentEvent(AgentEventKind.Prompt, Text: text))];
+            }
+        }
+
+        return
+        [
+            .. texts
+                .Where(text => isUser ? ObservedPromptFilter.IsUserPrompt(text) : !string.IsNullOrEmpty(text))
+                .Select(text => new AgentEvent(kind, Text: text))
+        ];
+    }
+}

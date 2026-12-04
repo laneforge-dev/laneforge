@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet build backend/Laneforge.slnx
+      - run: dotnet test --solution backend/Laneforge.slnx --no-build
+
+  desktop:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Design snapshot matches its release tag
+        run: sh scripts/sync-design.sh --verify
+      - name: Design snapshot uses the latest release tag
+        run: sh scripts/sync-design.sh --check
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/ui/pnpm-lock.yaml
+      - run: pnpm --dir desktop/ui install --frozen-lockfile
+      - run: pnpm --dir desktop/ui test
+      - run: pnpm --dir desktop/ui build
+      - name: Stub sidecar binaries for cargo check
+        run: |
+          mkdir -p desktop/shell/binaries
+          touch "desktop/shell/binaries/laneforge-host-$(rustc -vV | sed -n 's/^host: //p')" desktop/shell/binaries/libe_sqlite3.dylib
+      - run: cargo check --manifest-path desktop/shell/Cargo.toml
+      - run: sh -n install.sh scripts/*.sh plugins/claude-code/laneforge/scripts/*.sh plugins/codex/laneforge/scripts/*.sh
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/ui/pnpm-lock.yaml
+      - run: pnpm --dir desktop/ui install --frozen-lockfile
+      - run: pnpm --dir desktop/ui exec playwright install --with-deps chromium
+      - run: pnpm --dir desktop/ui test:e2e
+
+  e2e-real:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.9
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/ui/pnpm-lock.yaml
+      - run: pnpm --dir desktop/ui install --frozen-lockfile
+      - run: pnpm --dir desktop/ui exec playwright install chromium
+      - run: pnpm --dir desktop/ui test:e2e:real
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-real-results
+          path: desktop/ui/test-results/e2e-real

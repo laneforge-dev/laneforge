@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>netstandard2.0</TargetFramework>
+        <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
+        <IsRoslynComponent>true</IsRoslynComponent>
+        <NoWarn>$(NoWarn);RS2000;RS2008</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp" PrivateAssets="all"/>
+        <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" PrivateAssets="all"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Common/Templates/ServiceCollectionExtensions.cs.template"
+                          LogicalName="Laneforge.SourceGenerators.Templates.ServiceCollectionExtensions.cs.template"
+                          WithCulture="false"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.SourceGenerators.UnitTests"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Collections.Immutable"/>
+        <Using Include="System.Text"/>
+        <Using Include="Laneforge.SourceGenerators.Common.Diagnostics"/>
+        <Using Include="Laneforge.SourceGenerators.Common.Enums"/>
+        <Using Include="Laneforge.SourceGenerators.Common.Models"/>
+        <Using Include="Laneforge.SourceGenerators.Common.Symbols"/>
+        <Using Include="Laneforge.SourceGenerators.Common.Templates"/>
+        <Using Include="Microsoft.CodeAnalysis"/>
+        <Using Include="Microsoft.CodeAnalysis.CSharp"/>
+        <Using Include="Microsoft.CodeAnalysis.CSharp.Syntax"/>
+        <Using Include="Microsoft.CodeAnalysis.Text"/>
+    </ItemGroup>
+
+</Project>

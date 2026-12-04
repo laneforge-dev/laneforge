@@ -1,0 +1,131 @@
+using System.Text.Json.Serialization.Metadata;
+using Laneforge.Core.Agents.ClaudeCode;
+using Laneforge.Core.Agents.ClaudeCode.Protocol.Content;
+using Laneforge.Core.Agents.ClaudeCode.Protocol.Transcript;
+using Laneforge.Core.Agents.Json;
+using Laneforge.Core.Agents.Observed.Models;
+using Laneforge.Core.Agents.Observed.Options;
+
+namespace Laneforge.Core.Agents.Observed;
+
+internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions> options)
+    : ObservedSessionSourceBase<ClaudeTranscriptEntry, ClaudeCodeObservedState>
+{
+    public override AgentVendor Vendor => AgentVendor.ClaudeCode;
+
+    protected override string RootPath => options.Value.ClaudeProjectsPath;
+
+    protected override JsonTypeInfo<ClaudeTranscriptEntry> LineTypeInfo => ClaudeCodeJsonContext.Default.ClaudeTranscriptEntry;
+
+    protected override IEnumerable<string> EnumerateCandidateFiles(string root) =>
+        Directory.EnumerateDirectories(root)
+            .SelectMany(projectFolder => Directory.EnumerateFiles(projectFolder, "*.jsonl", SearchOption.TopDirectoryOnly));
+
+    protected override void Apply(ClaudeCodeObservedState state, ClaudeTranscriptEntry entry)
+    {
+        state.SessionId = entry.SessionId ?? state.SessionId;
+        state.Cwd = entry.Cwd ?? state.Cwd;
+        state.Branch = string.IsNullOrWhiteSpace(entry.GitBranch) ? state.Branch : entry.GitBranch;
+        if (entry is ClaudeTranscriptAssistant { IsApiError: false } usageEntry
+            && ClaudeCodeContent.Usage(usageEntry.Message, ObservedTimestamp.Parse(entry.Timestamp)) is { } usage)
+        {
+            AddUsage(state, usage with { Branch = state.Branch });
+        }
+
+        if (entry.IsSidechain == true)
+        {
+            return;
+        }
+
+        switch (entry)
+        {
+            case ClaudeTranscriptUser user:
+                state.Events.AddRange(UserEvents(user));
+                break;
+            case ClaudeTranscriptAssistant assistant:
+                state.Events.AddRange(ClaudeCodeContent.Assistant(assistant.Message, assistant.IsApiError));
+                break;
+            case ClaudeTranscriptCostState { TotalCostUsd: { } cost }:
+                state.TotalCost = cost;
+                break;
+            case ClaudeTranscriptCustomTitle title:
+                state.CustomTitle = title.CustomTitle ?? state.CustomTitle;
+                break;
+            case ClaudeTranscriptAgentName name:
+                state.AgentName = name.AgentName ?? state.AgentName;
+                break;
+        }
+    }
+
+    protected override ObservedLogChunk Build(ClaudeCodeObservedState state) =>
+        new(state.SessionId, state.Cwd, state.CustomTitle ?? state.AgentName, state.TotalCost, state.Events);
+
+    private static void AddUsage(ClaudeCodeObservedState state, AgentUsage usage)
+    {
+        var usageEvent = new AgentEvent(
+            AgentEventKind.Usage,
+            InputTokens: usage.InputTokens,
+            OutputTokens: usage.OutputTokens,
+            Usage: usage);
+
+        if (usage.MessageId is { } messageId && messageId == state.LastUsageMessageId && state.LastUsageIndex >= 0)
+        {
+            var first = state.Events[state.LastUsageIndex].Usage;
+            state.Events[state.LastUsageIndex] = usageEvent with
+            {
+                Usage = usage with
+                {
+                    OccurredAt = first?.OccurredAt ?? usage.OccurredAt,
+                    Branch = first?.Branch ?? usage.Branch
+                }
+            };
+            return;
+        }
+
+        state.LastUsageMessageId = usage.MessageId;
+        state.LastUsageIndex = state.Events.Count;
+        state.Events.Add(usageEvent);
+    }
+
+    private static IEnumerable<AgentEvent> UserEvents(ClaudeTranscriptUser user)
+    {
+        if (user.Message?.Content is not { } content)
+        {
+            return [];
+        }
+
+        var liveMessages = LiveMessages(content);
+        if (liveMessages.Count > 0)
+        {
+            return liveMessages;
+        }
+
+        if (user.IsMeta == true)
+        {
+            return [];
+        }
+
+        if (content.Blocks is not { } blocks)
+        {
+            return ObservedPromptFilter.IsUserPrompt(content.Text) ? [new AgentEvent(AgentEventKind.Prompt, Text: content.Text)] : [];
+        }
+
+        List<AgentEvent> events =
+        [
+            .. blocks
+                .OfType<ClaudeTextBlock>()
+                .Select(block => block.Text)
+                .Where(ObservedPromptFilter.IsUserPrompt)
+                .Select(text => new AgentEvent(AgentEventKind.Prompt, Text: text))
+        ];
+        events.AddRange(ClaudeCodeContent.ToolResults(user.Message));
+        return events;
+    }
+
+    private static List<AgentEvent> LiveMessages(ClaudeMessageContent content) =>
+    [
+        .. (content.Blocks is { } blocks ? blocks.OfType<ClaudeTextBlock>().Select(block => block.Text) : [content.Text])
+            .SelectMany(LiveMessageMarker.Extract)
+            .Select(text => new AgentEvent(AgentEventKind.Prompt, Text: text))
+    ];
+}

@@ -1,0 +1,18 @@
+#!/bin/sh
+if [ -n "$LANEFORGE_E2E_GH_LOG" ]; then
+  printf '%s\n' "$*" >> "$LANEFORGE_E2E_GH_LOG"
+fi
+if [ "$1" = "--version" ]; then
+  echo "gh version 2.83.0 (2026-11-01)"
+  exit 0
+fi
+if [ "$1" = "auth" ] && [ "$2" = "status" ]; then
+  echo "Logged in to github.com account laneforge-e2e" >&2
+  exit 0
+fi
+if [ "$1" = "pr" ] && [ "$2" = "create" ]; then
+  echo "https://github.com/laneforge-e2e/demo-app/pull/1"
+  exit 0
+fi
+echo "unsupported gh call: $*" >&2
+exit 1

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.Contracts/Laneforge.Contracts.csproj"/>
+        <ProjectReference Include="../../src/Laneforge.Core/Laneforge.Core.csproj"/>
+        <ProjectReference Include="../../src/Laneforge.Host/Laneforge.Host.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="System.Net"/>
+        <Using Include="System.Net.Http.Json"/>
+        <Using Include="Laneforge.Contracts.Common"/>
+        <Using Include="Laneforge.Contracts.Features.Agents.Models"/>
+        <Using Include="Laneforge.Contracts.Features.Radar.Models"/>
+        <Using Include="Laneforge.Host.Common.Infrastructure.Json"/>
+        <Using Include="Laneforge.Host.IntegrationTests.Infrastructure"/>
+    </ItemGroup>
+
+</Project>

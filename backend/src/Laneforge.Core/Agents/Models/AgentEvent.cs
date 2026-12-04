@@ -1,0 +1,20 @@
+namespace Laneforge.Core.Agents.Models;
+
+internal sealed record AgentEvent(
+    AgentEventKind Kind,
+    string? Text = null,
+    string? ToolName = null,
+    string? ToolUseId = null,
+    string? ToolInput = null,
+    string? FilePath = null,
+    AgentSessionStatus? Status = null,
+    string? ExternalSessionId = null,
+    double? CostUsd = null,
+    double? TotalCostUsd = null,
+    long? InputTokens = null,
+    long? OutputTokens = null,
+    bool IsError = false,
+    AgentUsage? Usage = null,
+    CostSource? CostSource = null,
+    string? RequestId = null,
+    PendingInputRequest? InputRequest = null);

@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cockpit</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <link rel="stylesheet" href="../shared/pages.css">
+<script src="../shared/preferences.js"></script></head>
+<body>
+<div class="app">
+  <lf-rail active="overview"></lf-rail>
+  <main class="content cockpit-content">
+    <header class="topbar">
+      <div><h2>Cockpit</h2><p data-cockpit-summary></p></div>
+      <div class="actions"><button type="button" class="ghost shortcuts-button" popovertarget="cockpit-shortcuts" aria-label="Keyboard shortcuts" data-tooltip="Keyboard shortcuts">⌘</button><a class="button primary" href="new-agent.html">New agent</a></div>
+      <div class="shortcuts-popover" id="cockpit-shortcuts" popover><h3>Keyboard shortcuts</h3><ul class="shortcut-list"><li><span>Jump to session</span><kbd class="shortcut">⌘1–9</kbd></li><li><span>Next session</span><kbd class="shortcut">J</kbd></li><li><span>Previous session</span><kbd class="shortcut">K</kbd></li><li><span>Leave chat</span><kbd class="shortcut">Esc</kbd></li></ul></div>
+    </header>
+    <div class="page cockpit-page">
+      <section class="card cockpit-attention-strip">
+        <div><span class="eyebrow">NEEDS YOU</span><strong>Two sessions are waiting.</strong></div>
+        <button data-jump-session="oauth-refresh" data-tooltip="OAuth test approval"><span class="strip-label">OAuth test approval</span><span>now</span></button>
+        <button data-jump-session="db-retry" data-tooltip="Retry contract decision"><span class="strip-label">Retry contract decision</span><span>6m</span></button>
+      </section>
+      <div class="session-repo-groups" data-session-grid></div>
+    </div>
+  </main>
+</div>
+<script src="../shared/components.js"></script>
+<script>
+const sessionCards = laneSessions
+  .filter((session) => session.status !== "done")
+  .sort((a, b) => Number(Boolean(b.approval)) - Number(Boolean(a.approval)) || b.updated - a.updated);
+
+document.querySelector("[data-cockpit-summary]").textContent = `${sessionCards.length} active · ${sessionCards.filter((session) => session.approval).length} waiting`;
+
+const escapeText = (value) => value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+const messageHtml = ([role, meta, text]) => `<article class="session-message ${role}"><small>${meta}</small><p>${text}</p></article>`;
+const approvalHtml = (approval) => approval ? `<section class="session-approval"><span class="eyebrow">${approval.label}</span><strong>${approval.title}</strong><code>${approval.detail}</code><div class="actions">${approval.actions.map((action, index) => `<button type="button" class="${index === approval.actions.length - 1 ? "primary" : ""}">${action}</button>`).join("")}</div></section>` : "";
+
+const sessionBodyHtml = (session) => `<div class="session-card-body"><div class="session-chat" data-session-chat>${session.messages.map(messageHtml).join("")}<div class="session-tool"><span>✓</span><div class="row-copy"><strong>${session.tool[0]}</strong><small>${session.tool[1]}</small></div></div>${approvalHtml(session.approval)}</div>
+    <form class="session-card-composer"><textarea aria-label="Message ${session.title}" placeholder="Message ${session.agent}"></textarea><div><span>Accept edits · / commands</span><button type="submit" class="primary">Send ↑</button></div></form></div>`;
+
+function scrollChatToNewest(container) {
+  const chat = container.querySelector("[data-session-chat]");
+  chat.scrollTop = chat.scrollHeight;
+}
+
+function setWidthButton(button, wide) {
+  button.setAttribute("aria-pressed", String(wide));
+  button.setAttribute("aria-label", wide ? "Restore" : "Expand to full width");
+  button.dataset.tooltip = wide ? "Restore" : "Expand to full width";
+  button.innerHTML = wide ? icons.minimize : icons.maximize;
+}
+
+function sessionCardHtml(session) {
+  const index = sessionCards.indexOf(session) + 1;
+  return `<article class="card session-card collapsed ${session.approval ? "needs-attention" : ""}" data-session-card="${session.id}" tabindex="-1">
+    <header class="session-card-head"><div class="session-identity"><i class="dot ${session.stateClass === "waiting" ? "waiting" : ""}"></i><div><h3>${session.title}</h3><p>${session.agent} · ${session.repo}</p></div></div><div class="session-card-actions">${index <= 9 ? `<kbd class="shortcut session-key" data-tooltip="Jump to session (⌘${index})">⌘${index}</kbd>` : ""}<span>${session.context}</span><button type="button" class="ghost icon-button" data-card-expand aria-pressed="false" aria-label="Expand to full width" data-tooltip="Expand to full width">${icons.maximize}</button></div></header>
+    <div class="session-card-meta"><span>${session.state}</span></div>
+    ${sessionBodyHtml(session)}
+  </article>`;
+}
+
+const repoStateKey = "laneforge-mockup-cockpit-repos-collapsed";
+let collapsedRepos = [];
+try { collapsedRepos = JSON.parse(localStorage.getItem(repoStateKey) || "[]"); } catch {}
+if (!Array.isArray(collapsedRepos)) collapsedRepos = [];
+
+const repoGroups = [...new Set(sessionCards.map((session) => session.repo))].map((repo) => {
+  const sessions = sessionCards.filter((session) => session.repo === repo);
+  return { repo, sessions, needsYou: sessions.filter((session) => session.approval).length };
+});
+
+function repoToggleHtml({ repo, sessions, needsYou }) {
+  const expanded = !collapsedRepos.includes(repo);
+  return `<button type="button" class="repo-group-toggle toggle-button" data-repo-toggle="${repo}" aria-expanded="${expanded}" aria-controls="repo-grid-${repo}" data-tooltip="${expanded ? "Collapse" : "Expand"} ${repo}">${icons.chevron}<strong>${repo}</strong><small>${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}</small>${needsYou ? `<span class="badge">${needsYou} need you</span>` : ""}</button>`;
+}
+
+const sessionGrid = document.querySelector("[data-session-grid]");
+sessionGrid.innerHTML = repoGroups.map((group) => `<section class="repo-group" data-repo-group="${group.repo}">${repoToggleHtml(group)}<div class="session-card-grid" id="repo-grid-${group.repo}"${collapsedRepos.includes(group.repo) ? " hidden" : ""}>${group.sessions.map(sessionCardHtml).join("")}</div></section>`).join("");
+
+function layoutSessionCards() {
+  sessionGrid.querySelectorAll(".session-card-grid").forEach((grid) => {
+    const styles = getComputedStyle(grid);
+    const row = parseFloat(styles.gridAutoRows);
+    const gap = parseFloat(styles.rowGap);
+    grid.querySelectorAll("[data-session-card]").forEach((card) => {
+      card.style.gridRowEnd = "auto";
+      const span = Math.ceil((card.getBoundingClientRect().height + gap) / (row + gap));
+      card.style.gridRowEnd = `span ${span}`;
+    });
+  });
+}
+
+function setRepoOpen(repo, open) {
+  collapsedRepos = open ? collapsedRepos.filter((item) => item !== repo) : [...new Set([...collapsedRepos, repo])];
+  try { localStorage.setItem(repoStateKey, JSON.stringify(collapsedRepos)); } catch {}
+  const button = document.querySelector(`[data-repo-toggle="${repo}"]`);
+  button.setAttribute("aria-expanded", String(open));
+  button.dataset.tooltip = `${open ? "Collapse" : "Expand"} ${repo}`;
+  document.getElementById(button.getAttribute("aria-controls")).hidden = !open;
+  if (open) layoutSessionCards();
+}
+
+document.querySelectorAll("[data-repo-toggle]").forEach((button) => button.addEventListener("click", () => {
+  setRepoOpen(button.dataset.repoToggle, button.getAttribute("aria-expanded") !== "true");
+}));
+
+document.querySelectorAll("[data-card-expand]").forEach((button) => button.addEventListener("click", () => {
+  const card = button.closest("[data-session-card]");
+  const wide = !card.classList.contains("expanded");
+  card.classList.toggle("expanded", wide);
+  card.classList.toggle("collapsed", !wide);
+  setWidthButton(button, wide);
+  if (wide) scrollChatToNewest(card);
+  layoutSessionCards();
+  if (wide) card.scrollIntoView({ behavior:"smooth", block:"start" });
+}));
+
+document.querySelectorAll(".session-card-composer").forEach((form) => form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const input = form.querySelector("textarea");
+  if (!input.value.trim()) return;
+  const message = document.createElement("article");
+  message.className = "session-message user";
+  message.innerHTML = `<small>YOU · NOW</small><p>${escapeText(input.value)}</p>`;
+  const chat = form.closest("[data-session-card]").querySelector("[data-session-chat]");
+  chat.append(message);
+  input.value = "";
+  chat.scrollTop = chat.scrollHeight;
+  layoutSessionCards();
+}));
+
+const composers = () => sessionCards.map((session) => document.querySelector(`[data-session-card="${session.id}"] textarea`));
+
+function focusComposer(id, scroll = true) {
+  const session = sessionCards.find((item) => item.id === id);
+  if (!session) return;
+  if (collapsedRepos.includes(session.repo)) setRepoOpen(session.repo, true);
+  const card = document.querySelector(`[data-session-card="${id}"]`);
+  card.querySelector("textarea").focus({ preventScroll:true });
+  if (scroll) card.scrollIntoView({ behavior:"smooth", block:"center" });
+}
+
+document.querySelectorAll("[data-jump-session]").forEach((button) => button.addEventListener("click", () => focusComposer(button.dataset.jumpSession)));
+
+document.addEventListener("keydown", (event) => {
+  if (event.metaKey && /^[1-9]$/.test(event.key)) {
+    const session = sessionCards[Number(event.key) - 1];
+    if (!session) return;
+    event.preventDefault();
+    focusComposer(session.id);
+    return;
+  }
+  const typing = event.target.closest?.("input, textarea, select, [contenteditable]");
+  if (typing || event.metaKey || event.ctrlKey || event.altKey) return;
+  const key = event.key.toLowerCase();
+  if (key !== "j" && key !== "k") return;
+  event.preventDefault();
+  const step = key === "j" ? 1 : -1;
+  const next = lastSessionIndex < 0 ? (step > 0 ? 0 : sessionCards.length - 1) : (lastSessionIndex + step + sessionCards.length) % sessionCards.length;
+  focusComposer(sessionCards[next].id);
+});
+
+let lastSessionIndex = -1;
+document.addEventListener("focusin", (event) => {
+  const card = event.target.closest?.("[data-session-card]");
+  if (card) lastSessionIndex = sessionCards.findIndex((session) => session.id === card.dataset.sessionCard);
+});
+
+document.querySelectorAll("[data-session-card]").forEach((card) => {
+  scrollChatToNewest(card);
+  card.addEventListener("focusout", (event) => {
+    if (!card.contains(event.relatedTarget)) scrollChatToNewest(card);
+  });
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") document.activeElement.blur();
+  });
+});
+
+const firstWaiting = sessionCards.find((session) => session.approval);
+if (firstWaiting) focusComposer(firstWaiting.id, false);
+
+requestAnimationFrame(layoutSessionCards);
+document.fonts.ready.then(layoutSessionCards);
+addEventListener("resize", layoutSessionCards);
+</script>
+</body>
+</html>

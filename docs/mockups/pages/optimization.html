@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Optimization</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <link rel="stylesheet" href="../shared/pages.css">
+<script src="../shared/preferences.js"></script></head>
+<body>
+<div class="app">
+  <lf-rail active="optimization"></lf-rail>
+  <main class="content">
+    <header class="topbar">
+      <div><h2>Optimization</h2><p>Spend less without hiding useful engineering work</p></div>
+      <div class="actions"><div class="segmented" data-opt-range aria-label="Period"><span class="active">7 days</span><span>30 days</span></div><a class="button" href="settings.html">Edit defaults</a></div>
+    </header>
+    <div class="page usage-page">
+      <section class="kpi-strip kpi-5" aria-label="Optimization summary">
+        <div class="kpi"><small>Saved</small><strong class="delta pos" data-opt-saved></strong><span class="kpi-detail" data-opt-saved-detail></span></div>
+        <div class="kpi"><small>Potential</small><strong data-opt-potential></strong><span class="kpi-detail" data-opt-potential-detail></span></div>
+        <div class="kpi"><small>Cache hit rate</small><strong data-opt-cache></strong><span class="kpi-detail" data-opt-cache-detail></span></div>
+        <div class="kpi"><small>One-shot edits</small><strong data-opt-oneshot></strong><span class="kpi-detail">edits that needed no retry</span></div>
+        <div class="kpi"><small>Retry cost</small><strong data-opt-retry></strong><span class="kpi-detail" data-opt-retry-detail></span></div>
+      </section>
+      <section aria-labelledby="opportunities-title">
+        <div class="section-head"><h3 id="opportunities-title">Opportunities</h3><small data-opt-opportunity-count></small><span class="section-note" data-opt-opportunity-copy></span></div>
+        <div class="card opportunity-list" data-opt-opportunities></div>
+      </section>
+      <details class="measured">
+        <summary class="section-head disclosure"><h3>Measured results</h3><small data-opt-comparison-count></small><span class="section-note" data-opt-comparison-copy></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></summary>
+        <div class="card">
+          <div class="comparison header"><span>Optimization</span><span>Before</span><span>Now</span><span>Impact</span></div>
+          <div data-opt-comparisons></div>
+        </div>
+      </details>
+    </div>
+  </main>
+</div>
+<script src="../shared/components.js"></script>
+<script>
+const optimizationData = {
+  "7 days": {
+    saved: "$18.40", savedDetail: "paid input −23% · output −17%", potential: "$9.00", potentialDetail: "per week from 2 open findings",
+    cache: "61%", cacheDetail: "of 4.8M input tokens", oneShot: "82%", retry: "$4.10", retryDetail: "6% of spend",
+    comparisonCopy: "Before and after across 18 sessions",
+    opportunityCopy: "Ordered by projected weekly savings",
+    comparisons: [
+      ["Prompt caching", "Repeated repository context", "3.6M", "1.4M", "−61%"],
+      ["Compact command output", "Tests, builds, and git summaries", "384K", "224K", "−42%"],
+      ["Targeted test selection", "Feature-relevant suites only", "19m", "7m", "−63%"],
+      ["Concise progress updates", "Routine commentary and handoffs", "196K", "158K", "−19%"],
+      ["Schema version pinning", "One loaded contract per agent version", "612K", "301K", "−51%"]
+    ],
+    opportunities: [
+      ["waiting", "Exclude generated schemas from broad searches", "api-gateway · 3 agents repeatedly loaded 4.8 MB vendor contracts.", "$6.20/week", "Apply", true],
+      ["waiting", "Reuse startup capability probes", "laneforge · Two sessions discovered identical tool capabilities.", "$2.80/week", "Review", false],
+      ["done", "Compact successful test output", "All repositories · Already enabled.", "Active", "", false]
+    ]
+  },
+  "30 days": {
+    saved: "$74.20", savedDetail: "paid input −31% · output −22%", potential: "$41.60", potentialDetail: "per month from 4 open findings",
+    cache: "68%", cacheDetail: "of 19.4M input tokens", oneShot: "85%", retry: "$14.90", retryDetail: "5% of spend",
+    comparisonCopy: "Before and after across 83 sessions",
+    opportunityCopy: "Ordered by projected monthly savings",
+    comparisons: [
+      ["Prompt caching", "Repeated repository and issue context", "22.8M", "7.3M", "−68%"],
+      ["Schema version pinning", "Vendor contracts loaded once per version", "8.4M", "2.1M", "−75%"],
+      ["Targeted test selection", "Feature-relevant suites only", "164m", "52m", "−68%"],
+      ["Compact command output", "Tests, builds, and git summaries", "2.8M", "1.2M", "−57%"],
+      ["Repository context filters", "Ignored generated and vendored files", "6.2M", "2.9M", "−53%"],
+      ["Concise progress updates", "Routine commentary and handoffs", "1.4M", "982K", "−30%"],
+      ["Shared capability probes", "Agent startup contract discovery", "924K", "418K", "−55%"],
+      ["Diff-first reviews", "Changed files before full repository reads", "4.1M", "2.0M", "−51%"]
+    ],
+    opportunities: [
+      ["waiting", "Deduplicate startup capability probes", "laneforge · Nine sessions repeated identical SDK and tool discovery.", "$14.80/month", "Apply", true],
+      ["waiting", "Scope generated schema searches", "api-gateway · Archived contract versions are still searched.", "$11.40/month", "Review", false],
+      ["waiting", "Reuse stable issue context", "All repositories · Long-running work reloads unchanged acceptance criteria.", "$8.20/month", "Review", false],
+      ["waiting", "Trim verbose benchmark traces", "laneforge · Successful warm-start runs keep full diagnostic output.", "$7.20/month", "Inspect", false],
+      ["done", "Compact successful test output", "All repositories · Saved $18.60 over 30 days without hiding failures.", "Active", "", false]
+    ]
+  }
+};
+
+const comparisonHtml = ([name, detail, before, now, impact]) => `<div class="comparison"><div class="row-copy"><strong>${name}</strong><small>${detail}</small></div><span>${before}</span><span class="better">${now}</span><strong class="delta neg">${impact}</strong></div>`;
+const opportunityHtml = ([state, name, detail, value, action, primary]) => `<div class="row opportunity-row">${state === "done" ? "<span>✓</span>" : "<i class=\"dot waiting\"></i>"}<div class="row-copy"><strong>${name}</strong><small>${detail}</small></div><span class="badge">${value}</span>${action ? `<button${primary ? " class=\"primary\"" : ""}>${action}</button>` : "<span></span>"}</div>`;
+
+function renderOptimization(range) {
+  const data = optimizationData[range];
+  const set = (selector, value) => { document.querySelector(selector).textContent = value; };
+  set("[data-opt-saved]", data.saved);
+  set("[data-opt-saved-detail]", data.savedDetail);
+  set("[data-opt-potential]", data.potential);
+  set("[data-opt-potential-detail]", data.potentialDetail);
+  set("[data-opt-cache]", data.cache);
+  set("[data-opt-cache-detail]", data.cacheDetail);
+  set("[data-opt-oneshot]", data.oneShot);
+  set("[data-opt-retry]", data.retry);
+  set("[data-opt-retry-detail]", data.retryDetail);
+  set("[data-opt-opportunity-copy]", data.opportunityCopy);
+  set("[data-opt-opportunity-count]", data.opportunities.filter(([state]) => state !== "done").length);
+  set("[data-opt-comparison-copy]", data.comparisonCopy);
+  set("[data-opt-comparison-count]", data.comparisons.length);
+  document.querySelector("[data-opt-comparisons]").innerHTML = data.comparisons.map(comparisonHtml).join("");
+  document.querySelector("[data-opt-opportunities]").innerHTML = data.opportunities.map(opportunityHtml).join("");
+}
+
+document.querySelector("[data-opt-range]").addEventListener("change", (event) => renderOptimization(event.detail.value));
+renderOptimization("7 days");
+</script>
+</body>
+</html>

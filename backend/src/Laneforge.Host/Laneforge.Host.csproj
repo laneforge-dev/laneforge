@@ -1,0 +1,58 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>Laneforge.Host</AssemblyName>
+        <PublishAot>true</PublishAot>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <Version>0.1.0</Version>
+        <WarningsNotAsErrors>$(WarningsNotAsErrors);IL3053</WarningsNotAsErrors>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="Mediator.Abstractions"/>
+        <PackageReference Include="Mediator.SourceGenerator">
+            <PrivateAssets>all</PrivateAssets>
+            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+        </PackageReference>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Laneforge.Contracts/Laneforge.Contracts.csproj"/>
+        <ProjectReference Include="../Laneforge.Core/Laneforge.Core.csproj"/>
+        <ProjectReference Include="../Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj"
+                          OutputItemType="Analyzer"
+                          ReferenceOutputAssembly="false"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.Host.IntegrationTests"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Host.Common.Validation"/>
+        <Using Include="Laneforge.Contracts.Common"/>
+        <Using Include="Laneforge.Contracts.Features.Agents.Models"/>
+        <Using Include="Laneforge.Contracts.Features.Radar.Models"/>
+        <Using Include="Laneforge.Core.Abstraction.Agents"/>
+        <Using Include="Laneforge.Core.Agents.Models"/>
+        <Using Include="Laneforge.Core.PendingInputs.Models"/>
+        <Using Include="Laneforge.Core.Radar.Models"/>
+        <Using Include="Laneforge.Core.Abstraction.FileSystem"/>
+        <Using Include="Laneforge.Core.Abstraction.Git"/>
+        <Using Include="Laneforge.Core.Abstraction.Store"/>
+        <Using Include="Laneforge.Core.Store.Queries"/>
+        <Using Include="Laneforge.Core.Store.Models"/>
+        <Using Include="Laneforge.DependencyInjection"/>
+        <Using Include="Laneforge.Host.Abstraction.Common"/>
+        <Using Include="Laneforge.Host.Abstraction.LiveSessions"/>
+        <Using Include="Laneforge.Host.Common.Extensions"/>
+        <Using Include="Laneforge.Host.Common.Infrastructure.Json"/>
+        <Using Include="Laneforge.Host.Common.Shared.Exceptions"/>
+        <Using Include="Mediator"/>
+        <Using Include="Microsoft.AspNetCore.Mvc"/>
+        <Using Include="Microsoft.Extensions.Options"/>
+    </ItemGroup>
+
+</Project>

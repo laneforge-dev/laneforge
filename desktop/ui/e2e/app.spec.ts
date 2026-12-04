@@ -1,0 +1,238 @@
+import { expect, test, type Page, type Route } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+const apiBase = "http://127.0.0.1:4174";
+const repository = {
+  id: "repo-1",
+  name: "laneforge-with-a-name-that-is-far-too-long-for-the-sidebar",
+  path: "/Users/test/laneforge",
+  baseBranch: "main",
+  registeredAt: "2026-11-27T10:00:00Z"
+};
+const agent = {
+  id: "agent-1",
+  kind: "Managed",
+  vendor: "ClaudeCode",
+  repositoryId: repository.id,
+  laneId: "branch:lf/release",
+  externalSessionId: "session-1",
+  cwd: "/Users/test/laneforge/.laneforge/release",
+  mode: "acceptEdits",
+  status: "Running",
+  title: "Prepare public release with a title that is far too long for the sidebar",
+  totalCostUsd: 0.42,
+  costEstimated: false,
+  conciseResponses: true,
+  compactCommandOutput: true,
+  isLive: true,
+  createdAt: "2026-11-27T10:00:00Z",
+  updatedAt: "2026-11-27T10:05:00Z",
+  isConnected: true,
+  queuedMessages: []
+};
+const radar = {
+  repositoryId: repository.id,
+  baseBranch: "main",
+  baseCommit: "b".repeat(40),
+  analyzedAt: "2026-11-27T10:05:00Z",
+  lanes: [
+    {
+      id: "branch:lf/release",
+      name: "lf/release",
+      kind: "Worktree",
+      branch: "lf/release",
+      worktreePath: "/Users/test/laneforge/.laneforge/release",
+      isMainWorktree: false,
+      headCommit: "a".repeat(40),
+      aheadBy: 2,
+      behindBy: 0,
+      hasUncommittedChanges: true,
+      changedFiles: [
+        { path: "desktop/ui/src/app/App.tsx", changeKind: "Modified", committed: true, uncommitted: false },
+        { path: "README.md", changeKind: "Modified", committed: false, uncommitted: true }
+      ],
+      error: null
+    }
+  ],
+  overlaps: [],
+  error: null
+};
+const pending = {
+  id: "pending-1",
+  sessionId: agent.id,
+  kind: "Approval",
+  source: "Managed",
+  status: "Open",
+  title: "Allow the release verification command?",
+  detail: "pnpm test:e2e",
+  reason: null,
+  toolName: "Bash",
+  toolUseId: "tool-1",
+  toolInput: JSON.stringify({ command: "pnpm test:e2e" }),
+  questions: [],
+  canAllowForSession: true,
+  isSubagent: false,
+  createdAt: "2026-11-27T10:06:00Z",
+  resolvedAt: null
+};
+
+async function fulfillJson(route: Route, body: unknown, status = 200) {
+  await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+}
+
+async function mockHost(page: Page, failingPath?: string) {
+  await page.route(`${apiBase}/api/**`, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    expect(request.headers().authorization).toBe("Bearer e2e-token");
+
+    if (url.pathname === failingPath) {
+      await fulfillJson(route, { title: "Host unavailable" }, 503);
+      return;
+    }
+    if (url.pathname === "/api/events") {
+      await route.fulfill({ status: 200, contentType: "text/event-stream", body: ": connected\n\n" });
+      return;
+    }
+    if (url.pathname === "/api/repos") {
+      await fulfillJson(route, [repository]);
+      return;
+    }
+    if (url.pathname === `/api/repos/${repository.id}/radar`) {
+      await fulfillJson(route, radar);
+      return;
+    }
+    if (url.pathname === `/api/repos/${repository.id}/lanes/branch%3Alf%2Frelease/history`) {
+      await fulfillJson(route, {
+        repositoryId: repository.id,
+        laneId: "branch:lf/release",
+        commits: [
+          {
+            sha: "a".repeat(40),
+            subject: "Prepare public release",
+            author: "Laneforge",
+            committedAt: "2026-11-27T10:04:00Z",
+            files: [{ path: "desktop/ui/src/app/App.tsx", changeKind: "Modified" }]
+          }
+        ],
+        uncommitted: [{ path: "README.md", changeKind: "Modified" }],
+        stashes: []
+      });
+      return;
+    }
+    if (url.pathname === "/api/agents") {
+      await fulfillJson(route, [agent]);
+      return;
+    }
+    if (url.pathname === `/api/agents/${agent.id}/events`) {
+      await fulfillJson(route, []);
+      return;
+    }
+    if (url.pathname === "/api/settings" && request.method() === "GET") {
+      await fulfillJson(route, { defaultMode: "acceptEdits", claudePath: null, codexPath: null });
+      return;
+    }
+    if (url.pathname === "/api/settings/tools") {
+      await fulfillJson(route, { claudePath: "/usr/local/bin/claude", codexPath: "/usr/local/bin/codex", codexLogin: "LoggedIn" });
+      return;
+    }
+    if (url.pathname === "/api/pending-inputs") {
+      await fulfillJson(route, [pending]);
+      return;
+    }
+    if (url.pathname === `/api/pending-inputs/${pending.id}/answer`) {
+      await fulfillJson(route, { ...pending, status: "Answered", resolvedAt: "2026-11-27T10:07:00Z" });
+      return;
+    }
+    await fulfillJson(route, { title: `Unhandled E2E route: ${request.method()} ${url.pathname}` }, 404);
+  });
+}
+
+test("navigates the primary release-critical views", async ({ page }) => {
+  await mockHost(page);
+  await page.goto("/");
+
+  await expect(page.getByRole("heading", { name: "Cockpit" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: agent.title })).toBeVisible();
+
+  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Agents" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: agent.title }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Radar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Radar" })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^release/ })).toBeVisible();
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
+  await page.getByRole("button", { name: "Tools", exact: true }).click();
+  await expect(page.getByText("Claude Code executable")).toBeVisible();
+});
+
+test("resolves a pending approval", async ({ page }) => {
+  await mockHost(page);
+  await page.goto("/#/needs-you");
+
+  await expect(page.getByRole("heading", { name: pending.title })).toBeVisible();
+  await page.getByRole("button", { name: "Allow once" }).click();
+  await expect(page.getByRole("heading", { name: "You’re all caught up" })).toBeVisible();
+});
+
+test("surfaces host startup failures", async ({ page }) => {
+  await mockHost(page, "/api/settings");
+  await page.goto("/");
+
+  await expect(page.getByRole("alert")).toContainText("Host unavailable");
+});
+
+test("keeps the minimum supported window free of page-level overflow", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 500 });
+  await mockHost(page);
+  await page.goto("/#/radar/repo-1");
+  await expect(page.getByRole("heading", { name: "Radar" })).toBeVisible();
+
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test("opens a sidebar lane menu beside the right-click position", async ({ page }) => {
+  await mockHost(page);
+  await page.goto("/");
+
+  const lane = page.getByRole("button", { name: agent.title, exact: true }).first();
+  const rail = page.getByRole("navigation", { name: "Main" });
+  const [laneBox, railBox] = await Promise.all([lane.boundingBox(), rail.boundingBox()]);
+  expect(laneBox).not.toBeNull();
+  expect(railBox).not.toBeNull();
+  if (!laneBox || !railBox) return;
+
+  expect(await rail.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  const laneLabel = lane.locator("span").last();
+  expect(await laneLabel.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  await lane.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(agent.title, { timeout: 3_000 });
+
+  const clickPosition = { x: laneBox.x + laneBox.width / 2, y: laneBox.y + laneBox.height / 2 };
+  await page.mouse.click(clickPosition.x, clickPosition.y, { button: "right" });
+
+  const menu = page.getByRole("menu");
+  await expect(menu.getByRole("menuitem", { name: "Remove lane…" })).toBeVisible();
+  const menuBox = await menu.boundingBox();
+  expect(menuBox).not.toBeNull();
+  if (!menuBox) return;
+
+  expect(Math.abs(menuBox.x - (railBox.x + railBox.width + 4))).toBeLessThan(4);
+  expect(Math.abs(menuBox.y - laneBox.y)).toBeLessThan(4);
+});
+
+for (const theme of ["dark", "light"] as const) {
+  test(`has no serious accessibility violations on the cockpit in ${theme} mode`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme });
+    await mockHost(page);
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Cockpit" })).toBeVisible();
+
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  });
+}

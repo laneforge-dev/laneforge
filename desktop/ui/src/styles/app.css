@@ -1,0 +1,28 @@
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "../design/css/tailwind.css";
+@source "../";
+
+@layer base {
+  button,
+  input,
+  textarea,
+  select {
+    border: 0 solid;
+    background-color: transparent;
+  }
+}
+
+@keyframes loading-overlay-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.loading-overlay {
+  animation: loading-overlay-in 150ms ease-out 120ms both;
+}

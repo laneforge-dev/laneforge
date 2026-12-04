@@ -1,0 +1,81 @@
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "codex-cli 0.171.0"
+  exit 0
+fi
+if [ "$1" != "app-server" ]; then
+  echo "expected app-server" >&2
+  exit 2
+fi
+thread="e2e-codex-$$"
+turn=0
+total_in=0
+total_out=0
+emit() {
+  printf '%s\n' "$1"
+}
+field() {
+  printf '%s' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"
+}
+message() {
+  emit '{"method":"item/completed","params":{"threadId":"'"$thread"'","turnId":"'"$1"'","completedAtMs":1,"item":{"type":"agentMessage","id":"msg-'"$turn"'-'"$3"'","text":"'"$2"'"}}}'
+}
+while IFS= read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/^{"id":\([0-9]*\),.*/\1/p')
+  method=$(field "$line" method)
+  case "$method" in
+    initialize)
+      emit '{"id":'"$id"',"result":{"userAgent":"e2e","codexHome":"'"$HOME"'/.codex","platformFamily":"unix","platformOs":"macos"}}'
+      ;;
+    initialized)
+      ;;
+    account/read)
+      emit '{"id":'"$id"',"result":{"account":{"type":"chatgpt"},"requiresOpenaiAuth":true}}'
+      ;;
+    thread/start)
+      emit '{"id":'"$id"',"result":{"model":"gpt-5-codex","thread":{"id":"'"$thread"'","cwd":"'"$(pwd)"'"},"sandbox":"'"$(field "$line" sandbox)"'","approvalPolicy":"'"$(field "$line" approvalPolicy)"'"}}'
+      emit '{"method":"thread/started","params":{"thread":{"id":"'"$thread"'"}}}'
+      ;;
+    thread/resume)
+      thread=$(field "$line" threadId)
+      emit '{"id":'"$id"',"result":{"thread":{"id":"'"$thread"'","cwd":"'"$(pwd)"'"}}}'
+      ;;
+    turn/interrupt)
+      emit '{"id":'"$id"',"result":{}}'
+      ;;
+    turn/start)
+      turn=$((turn + 1))
+      turn_id="turn-$turn"
+      text=$(field "$line" text)
+      emit '{"id":'"$id"',"result":{"turn":{"id":"'"$turn_id"'","items":[],"status":"inProgress"}}}'
+      emit '{"method":"turn/started","params":{"threadId":"'"$thread"'","turn":{"id":"'"$turn_id"'","items":[],"status":"inProgress"}}}'
+      case "$text" in
+        EDIT\ *)
+          rest="${text#EDIT }"
+          file="${rest%% *}"
+          content="${rest#* }"
+          message "$turn_id" "Updating $file." a
+          mkdir -p "$(dirname "$file")"
+          printf '%s\n' "$content" >> "$file"
+          emit '{"method":"item/completed","params":{"threadId":"'"$thread"'","turnId":"'"$turn_id"'","completedAtMs":1,"item":{"type":"fileChange","id":"patch-'"$turn"'","status":"completed","changes":[{"path":"'"$(pwd)/$file"'","kind":{"type":"update"},"diff":"+'"$content"'"}]}}}'
+          git add --all >/dev/null 2>&1
+          git -c user.name="Laneforge E2E" -c user.email="e2e@laneforge.dev" -c commit.gpgsign=false commit --quiet --message "$content" >/dev/null 2>&1
+          message "$turn_id" "Edited $file and committed: $content" b
+          ;;
+        *)
+          message "$turn_id" "Looked into: $text" b
+          ;;
+      esac
+      total_in=$((total_in + 2400))
+      total_out=$((total_out + 300))
+      emit '{"method":"thread/tokenUsage/updated","params":{"threadId":"'"$thread"'","turnId":"'"$turn_id"'","tokenUsage":{"total":{"inputTokens":'"$total_in"',"outputTokens":'"$total_out"',"cachedInputTokens":0,"reasoningOutputTokens":0,"totalTokens":0},"last":{"inputTokens":2400,"outputTokens":300,"cachedInputTokens":0,"reasoningOutputTokens":0,"totalTokens":0}}}}'
+      emit '{"method":"turn/completed","params":{"threadId":"'"$thread"'","turn":{"id":"'"$turn_id"'","items":[],"status":"completed"}}}'
+      ;;
+    *)
+      if [ -n "$id" ]; then
+        emit '{"id":'"$id"',"error":{"code":-32601,"message":"unknown method"}}'
+      fi
+      ;;
+  esac
+done
+exit 0

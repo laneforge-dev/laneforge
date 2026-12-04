@@ -1,0 +1,43 @@
+name: Feature request
+description: Propose an improvement to Laneforge's workflow or capabilities.
+title: "[Feature]: "
+body:
+  - type: checkboxes
+    id: existing
+    attributes:
+      label: Existing proposals
+      options:
+        - label: I searched existing issues and did not find the same proposal.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What workflow is difficult today? Describe the need before the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the experience you would like Laneforge to provide.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Include current workarounds or other approaches you considered.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add mockups or examples when useful. Remove private repository or session data.
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Project fit
+      options:
+        - label: This proposal preserves Laneforge's local-only privacy model.
+          required: true
+        - label: I am willing to help implement this feature.

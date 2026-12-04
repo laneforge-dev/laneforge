@@ -1,0 +1,324 @@
+import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import path from "node:path";
+import type { Page } from "@playwright/test";
+import { test, expect } from "./support/fixtures";
+import { queryRows } from "./support/database";
+import { branches, git, worktreePaths } from "./support/git";
+import { paths } from "./support/paths";
+
+interface SessionRow {
+  id: string;
+  kind: string;
+  vendor: string;
+  lane_id: string | null;
+  status: string;
+  total_cost_usd: number;
+  archived_at: string | null;
+}
+
+interface LaneRow {
+  id: string;
+  branch: string;
+  worktree_path: string;
+}
+
+const docsTask = "EDIT README.md Document the install steps";
+const badgesTask = "EDIT README.md Add build status badges";
+const docsLane = "install-docs";
+const badgesLane = "readme-badges";
+
+test.describe.configure({ mode: "serial" });
+
+let docsAgentUrl = "";
+let badgesAgentUrl = "";
+
+async function openPage(app: Page, name: string): Promise<void> {
+  const rail = app.getByRole("navigation", { name: "Main" });
+  await rail.getByRole("button", { name: new RegExp(`^${name}( \\d+ waiting)?$`) }).click();
+}
+
+test("first launch shows an empty cockpit", async ({ app }) => {
+  await app.goto("/");
+  await expect(app.getByText("No active sessions")).toBeVisible();
+});
+
+test("settings: register a repository and point Laneforge at the agent CLIs", async ({ app, laneforge }) => {
+  await openPage(app, "Settings");
+  await expect(app.getByRole("heading", { name: "Settings", level: 2 })).toBeVisible();
+
+  app.once("dialog", (dialog) => dialog.accept(laneforge.sandbox.repository));
+  await app.getByRole("button", { name: "Add repository" }).first().click();
+  await expect(app.getByText("Repository added")).toBeVisible();
+  await expect(app.getByText(laneforge.sandbox.repository)).toBeVisible();
+
+  const repositories = queryRows<{ path: string; base_branch: string }>(
+    laneforge.sandbox.databasePath,
+    "select path, base_branch from repositories"
+  );
+  expect(repositories).toEqual([{ path: laneforge.sandbox.repository, base_branch: "main" }]);
+
+  await app.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Tools" }).click();
+  await expect(app.getByText("Not found. Install claude or choose its path.")).toBeVisible();
+
+  const claude = app.getByLabel("Claude Code executable");
+  await claude.fill(path.join(paths.fakeBin, "claude"));
+  await claude.press("Enter");
+  await expect(app.getByText("Settings saved").first()).toBeVisible();
+
+  const codex = app.getByLabel("Codex executable");
+  await codex.fill(path.join(paths.fakeBin, "codex"));
+  await codex.press("Enter");
+  await expect(app.getByText("Claude Code 2.1.0 · Codex 0.171.0")).toBeVisible();
+  await expect(app.getByText("Ready", { exact: true })).toBeVisible();
+
+  const settings = queryRows<{ key: string; value: string }>(laneforge.sandbox.databasePath, "select key, value from settings");
+  const stored = JSON.stringify(settings);
+  expect(stored).toContain(path.join(paths.fakeBin, "claude"));
+  expect(stored).toContain(path.join(paths.fakeBin, "codex"));
+});
+
+test("start a Claude Code agent in a new lane", async ({ app, laneforge }) => {
+  const { repository, databasePath } = laneforge.sandbox;
+  await openPage(app, "Cockpit");
+  await app.getByRole("button", { name: "New agent" }).first().click();
+  const dialog = app.getByRole("dialog", { name: "New agent" });
+  await dialog.getByLabel("Task").fill(docsTask);
+  await dialog.getByLabel("Agent").selectOption("ClaudeCode");
+  await dialog.getByLabel("Lane name").fill(docsLane);
+  await expect(dialog.getByLabel("Compact command output")).not.toBeChecked();
+  await dialog.getByRole("button", { name: "Start agent" }).click();
+
+  await expect(app.getByText(`Agent started in lane ${docsLane}`)).toBeVisible();
+  await expect(app).toHaveURL(/#\/agent\//);
+  docsAgentUrl = app.url();
+
+  const conversation = app.getByRole("list", { name: "Conversation" });
+  await expect(conversation.getByText("Edited README.md and committed: Document the install steps")).toBeVisible();
+
+  expect(branches(repository)).toContain(`lf/${docsLane}`);
+  const lane = queryRows<LaneRow>(databasePath, "select id, branch, worktree_path from lanes where branch = ?", `lf/${docsLane}`);
+  expect(lane).toHaveLength(1);
+  expect(worktreePaths(repository)).toContain(lane[0].worktree_path);
+  expect(readFileSync(path.join(lane[0].worktree_path, "README.md"), "utf8")).toContain("Document the install steps");
+  expect(git(lane[0].worktree_path, "log", "-1", "--format=%s")).toBe("Document the install steps");
+  expect(readFileSync(path.join(repository, "README.md"), "utf8")).not.toContain("Document the install steps");
+
+  const sessions = queryRows<SessionRow>(databasePath, "select * from agent_sessions where lane_id = ?", lane[0].id);
+  expect(sessions).toHaveLength(1);
+  expect(sessions[0]).toMatchObject({ kind: "managed", vendor: "claude-code" });
+
+  const rail = app.getByRole("navigation", { name: "Main" });
+  await expect(rail.getByRole("button", { name: /install steps/i })).toBeVisible();
+
+  await openPage(app, "Cockpit");
+  await expect(app.locator("[data-session-card]")).toHaveCount(1);
+
+  await openPage(app, "Agents");
+  await expect(app.getByText(`lf/${docsLane}`)).toBeVisible();
+});
+
+test("chat: a follow-up prompt streams the agent's reply", async ({ app }) => {
+  await app.goto(docsAgentUrl);
+  const input = app.getByLabel("Message the agent");
+  await input.fill("Summarize the change");
+  await input.press("Enter");
+  const conversation = app.getByRole("list", { name: "Conversation" });
+  await expect(conversation.getByText("Summarize the change", { exact: true })).toBeVisible();
+  await expect(conversation.getByText("Reading the lane for: Summarize the change")).toBeVisible();
+  await expect(conversation.getByText("Done thinking about: Summarize the change")).toBeVisible();
+});
+
+test("needs you: allow a command approval once", async ({ app, laneforge }) => {
+  await app.goto(docsAgentUrl);
+  const input = app.getByLabel("Message the agent");
+  await input.fill("ASK pnpm lint");
+  await input.press("Enter");
+
+  await openPage(app, "Needs you");
+  const requests = app.getByLabel("Pending requests");
+  await expect(requests.getByText("pnpm lint").first()).toBeVisible();
+  await requests.getByRole("button", { name: "Allow once" }).click();
+  await expect(requests.getByRole("button", { name: "Allow once" })).toHaveCount(0);
+  await expect(app.getByText(/Allowed · .*install steps/)).toBeVisible();
+  await expect(requests.getByText("Approved and ran: pnpm lint")).toBeVisible();
+
+  await app.goto(docsAgentUrl);
+  await expect(app.getByRole("list", { name: "Conversation" }).getByText("Approved and ran: pnpm lint")).toBeVisible();
+
+  const resolved = queryRows<{ decision: string; tool_name: string }>(
+    laneforge.sandbox.databasePath,
+    "select decision, tool_name from resolved_pending_inputs where tool_name is not null"
+  );
+  expect(resolved).toEqual([{ tool_name: "Bash", decision: "Allow" }]);
+});
+
+test("the agent runs the test suite three times with verbose output", async ({ app }) => {
+  await app.goto(docsAgentUrl);
+  const input = app.getByLabel("Message the agent");
+  await input.fill("VERIFY");
+  await input.press("Enter");
+  await expect(app.getByRole("list", { name: "Conversation" }).getByText("All 3 test runs passed.")).toBeVisible();
+});
+
+test("conflict radar: a parallel Codex lane edits the same file", async ({ app, laneforge }) => {
+  await openPage(app, "Cockpit");
+  await app.getByRole("button", { name: "New agent" }).first().click();
+  const dialog = app.getByRole("dialog", { name: "New agent" });
+  await dialog.getByLabel("Task").fill(badgesTask);
+  await dialog.getByLabel("Agent").selectOption("Codex");
+  await dialog.getByLabel("Lane name").fill(badgesLane);
+  await dialog.getByRole("button", { name: "Start agent" }).click();
+  await expect(app.getByText(`Agent started in lane ${badgesLane}`)).toBeVisible();
+  await expect(app).toHaveURL(/#\/agent\//);
+  badgesAgentUrl = app.url();
+  await expect(app.getByRole("list", { name: "Conversation" }).getByText("Edited README.md and committed: Add build status badges")).toBeVisible();
+  expect(branches(laneforge.sandbox.repository)).toEqual(expect.arrayContaining([`lf/${docsLane}`, `lf/${badgesLane}`]));
+
+  await openPage(app, "Radar");
+  const conflict = app.locator("details").filter({ hasText: "README.md" }).filter({ hasText: "shared file" }).first();
+  await expect(conflict).toBeVisible({ timeout: 30_000 });
+  await expect(conflict).toContainText(docsLane);
+  await expect(conflict).toContainText(badgesLane);
+  await expect(app.getByText("1 high risk")).toBeVisible();
+  if ((await conflict.getAttribute("open")) === null) {
+    await conflict.locator("summary").click();
+  }
+  await expect(conflict.getByRole("button", { name: "Open diff" })).toBeVisible();
+  await expect(conflict.getByText("README.md", { exact: true })).toBeVisible();
+  await conflict.getByRole("button", { name: "Open diff" }).click();
+  await expect(app).toHaveURL(/#\/diff\/.*path=README\.md/);
+  await expect(app.locator(".monaco-diff-editor").getByText("Document the install steps")).toBeVisible();
+});
+
+test("costs and optimization show the session spend and a verbose-output opportunity", async ({ app, laneforge }) => {
+  await openPage(app, "Costs");
+  await expect(app.getByRole("region", { name: "Key figures" }).getByRole("group", { name: "Spend" })).toContainText(/\$\d+\.\d\d/);
+  await expect(app.getByText("No costs yet.")).toHaveCount(0);
+
+  await openPage(app, "Optimization");
+  const opportunity = app.getByText("Command output is verbose");
+  await expect(opportunity).toBeVisible();
+  await app.getByRole("button", { name: "Apply" }).first().click();
+  await expect(app.getByText("Applied to new sessions")).toBeVisible();
+  const compact = queryRows<{ value: string }>(
+    laneforge.sandbox.databasePath,
+    "select value from settings where key = 'agents.compactCommandOutput'"
+  );
+  expect(compact).toEqual([{ value: "true" }]);
+});
+
+test("an applied optimization leaves the opportunities list", async ({ app }) => {
+  await openPage(app, "Optimization");
+  await expect(app.getByText("Command output is verbose")).toHaveCount(0, { timeout: 5_000 });
+});
+
+test("create a pull request from the lane against the local remote", async ({ app, laneforge }) => {
+  await app.goto(docsAgentUrl);
+  await app.getByRole("button", { name: "Create PR…" }).click();
+  const dialog = app.getByRole("dialog", { name: "Create pull request" });
+  await expect(dialog.getByLabel("Title")).not.toHaveValue("");
+  await dialog.getByLabel("Summary").fill("Adds install steps to the README.");
+  await dialog.getByRole("button", { name: "Create PR" }).click();
+  await expect(app.getByText("Pull request created")).toBeVisible();
+  await expect(app.getByText("https://github.com/laneforge-e2e/demo-app/pull/1")).toBeVisible();
+
+  const remoteBranches = git(laneforge.sandbox.remote, "branch", "--format=%(refname:short)");
+  expect(remoteBranches.split("\n")).toContain(`lf/${docsLane}`);
+  expect(git(laneforge.sandbox.remote, "log", "-1", "--format=%s", `lf/${docsLane}`)).toBe("Document the install steps");
+  const ghCalls = readFileSync(laneforge.sandbox.ghLog, "utf8");
+  expect(ghCalls).toMatch(new RegExp(`pr create .*--base main.*--head lf/${docsLane}`));
+});
+
+test("stop the agent and continue it with a new message", async ({ app, laneforge }) => {
+  await app.goto(docsAgentUrl);
+  await app.getByRole("button", { name: "End session" }).click();
+  await expect(app.getByText("Session ended. Send a message to resume it.")).toBeVisible();
+
+  const input = app.getByLabel("Message the agent");
+  await input.fill("Pick up where you left off");
+  await input.press("Enter");
+  await expect(app.getByRole("list", { name: "Conversation" }).getByText("Done thinking about: Pick up where you left off")).toBeVisible();
+
+  const sessionId = docsAgentUrl.split("#/agent/")[1];
+  const rows = queryRows<SessionRow>(laneforge.sandbox.databasePath, "select * from agent_sessions where id = ?", sessionId);
+  expect(rows[0].total_cost_usd).toBeGreaterThan(0);
+});
+
+test("an agent started in a terminal shows up as an observed, view-only session", async ({ app, laneforge }) => {
+  const { repository, claudeProjects } = laneforge.sandbox;
+  const sessionId = "6f1d2c3b-0a9e-4e7d-8c1b-2a3f4e5d6c7b";
+  const folder = path.join(claudeProjects, repository.replaceAll("/", "-"));
+  mkdirSync(folder, { recursive: true });
+  const now = new Date().toISOString();
+  const line = (entry: object) => JSON.stringify({ cwd: repository, sessionId, isSidechain: false, timestamp: now, ...entry });
+  writeFileSync(
+    path.join(folder, `${sessionId}.jsonl`),
+    [
+      line({ type: "user", uuid: "u1", message: { role: "user", content: "Fix the flaky login test" } }),
+      line({ type: "assistant", uuid: "a1", message: { role: "assistant", model: "claude-sonnet-4-5", content: [{ type: "text", text: "Looking at the login test now." }] } })
+    ].join("\n") + "\n"
+  );
+
+  await openPage(app, "Agents");
+  await app.getByRole("radio", { name: /^Observed/ }).click();
+  const observed = app.getByText("Fix the flaky login test").first();
+  await expect(observed).toBeVisible({ timeout: 30_000 });
+  await observed.click();
+  await expect(app.getByText("Looking at the login test now.")).toBeVisible();
+  await expect(app.getByText(/View only\./)).toBeVisible();
+  await expect(app.getByLabel("Message the agent")).toHaveCount(0);
+
+  const rows = queryRows<SessionRow>(laneforge.sandbox.databasePath, "select * from agent_sessions where kind = 'observed'");
+  expect(rows).toHaveLength(1);
+});
+
+test("theme and fonts persist across a reload", async ({ app }) => {
+  await openPage(app, "Settings");
+  await app.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance" }).click();
+  await app.getByRole("radio", { name: "Dark" }).click();
+  await app.locator("#settings-theme").selectOption("nord");
+  await app.locator("#settings-ui-font").selectOption("inter");
+  await app.locator("#settings-code-font").selectOption("plex-mono");
+
+  await app.reload();
+  const root = app.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await expect(root).toHaveAttribute("data-palette", "nord");
+  await expect(root).toHaveAttribute("data-ui-font", "inter");
+  await expect(root).toHaveAttribute("data-code-font", "plex-mono");
+});
+
+test("clean up: end both agents, archive their sessions and remove the lanes", async ({ app, laneforge }) => {
+  const { repository, databasePath } = laneforge.sandbox;
+  for (const url of [docsAgentUrl, badgesAgentUrl]) {
+    await app.goto(url);
+    await app.getByRole("button", { name: "End session" }).click();
+    await expect(app.getByText("Session ended. Send a message to resume it.").first()).toBeVisible();
+    await expect(app.getByRole("button", { name: "End session" })).toHaveCount(0);
+  }
+
+  await openPage(app, "Agents");
+  await app.getByRole("radio", { name: /^Managed/ }).click();
+  for (const title of ["install steps", "build status badges"]) {
+    await app.getByRole("button", { name: new RegExp(`More actions for .*${title}`, "i") }).click();
+    await app.getByRole("menuitem", { name: "Archive" }).click();
+    await expect(app.getByText(new RegExp(`^Archived .*${title}`, "i"))).toBeVisible();
+  }
+
+  await expect
+    .poll(() => queryRows<SessionRow>(databasePath, "select * from agent_sessions where kind = 'managed' and archived_at is not null").length)
+    .toBe(2);
+  await app.getByRole("radio", { name: /^Archived/ }).click();
+  await expect(app.getByText(`lf/${docsLane}`)).toBeVisible();
+  await expect(app.getByText(`lf/${badgesLane}`)).toBeVisible();
+
+  const lanes = queryRows<LaneRow>(databasePath, "select id, branch, worktree_path from lanes");
+  for (const lane of lanes) {
+    git(repository, "worktree", "remove", "--force", lane.worktree_path);
+    git(repository, "branch", "-D", lane.branch);
+    expect(existsSync(lane.worktree_path)).toBe(false);
+  }
+  expect(branches(repository)).toEqual(["main"]);
+  expect(worktreePaths(repository)).toEqual([repository]);
+  expect(git(repository, "status", "--porcelain")).toBe("");
+});

@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agents</title><link rel="stylesheet" href="../shared/tokens.css"><link rel="stylesheet" href="../shared/components.css"><link rel="stylesheet" href="../shared/pages.css"><script src="../shared/preferences.js"></script></head><body>
+<div class="app"><lf-rail active="agents"></lf-rail><main class="content"><header class="topbar"><div><h2>Agents</h2><p>9 sessions · 3 repositories · 2 need you</p></div><div class="actions"><a class="button primary" href="new-agent.html">New agent</a></div></header><div class="page agents-page">
+<div class="page-toolbar"><div class="segmented" data-agents-scope aria-label="Session scope"><span class="active">Managed 6</span><span>Observed 1</span><span>Archived 2</span></div><input class="toolbar-search" type="search" placeholder="Search sessions" aria-label="Search sessions" data-agents-search></div>
+<div class="card agents-table">
+<div class="agents-head"><label class="agent-select"><input type="checkbox" aria-label="Select all visible sessions" data-select-all></label><span aria-hidden="true"></span><span aria-hidden="true">Session</span><span aria-hidden="true">Agent</span><span aria-hidden="true">Branch</span><span aria-hidden="true">Updated</span><span aria-hidden="true">Cost</span><span aria-hidden="true"></span></div>
+<section class="agents-repo"><button type="button" class="repo-group-toggle toggle-button" data-group-toggle aria-expanded="true" aria-controls="agents-api-gateway"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><strong>api-gateway</strong><small data-count>2 sessions</small></button>
+<div class="agents-rows" id="agents-api-gateway">
+<div class="agents-row" data-scope="managed"><label class="agent-select"><input type="checkbox" aria-label="Select OAuth refresh regression"></label><i class="dot waiting"></i><div class="row-copy"><a href="overview.html"><strong>OAuth refresh regression</strong></a><small class="state waiting">Waiting for approval</small></div><span class="agent-name">Codex</span><code class="agent-branch">codex/oauth-refresh</code><small class="agent-updated">now</small><small class="agent-cost">$0.84</small><button type="button" class="ghost agent-more" aria-label="More actions for OAuth refresh regression">⋯</button></div>
+<div class="agents-row" data-scope="managed"><label class="agent-select"><input type="checkbox" aria-label="Select Harden database retries"></label><i class="dot waiting"></i><div class="row-copy"><a href="overview.html"><strong>Harden database retries</strong></a><small class="state waiting">Waiting for decision</small></div><span class="agent-name">Codex</span><code class="agent-branch">codex/db-retry-policy</code><small class="agent-updated">6m</small><small class="agent-cost">$1.12</small><button type="button" class="ghost agent-more" aria-label="More actions for Harden database retries">⋯</button></div>
+</div></section>
+<section class="agents-repo"><button type="button" class="repo-group-toggle toggle-button" data-group-toggle aria-expanded="true" aria-controls="agents-laneforge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><strong>laneforge</strong><small data-count>3 sessions</small></button>
+<div class="agents-rows" id="agents-laneforge">
+<div class="agents-row" data-scope="managed"><label class="agent-select"><input type="checkbox" aria-label="Select Reduce startup latency"></label><i class="dot"></i><div class="row-copy"><a href="overview.html"><strong>Reduce startup latency</strong></a><small class="state">Benchmarking</small></div><span class="agent-name">Claude</span><code class="agent-branch">claude/startup-profiling</code><small class="agent-updated">now</small><small class="agent-cost">$3.18</small><button type="button" class="ghost agent-more" aria-label="More actions for Reduce startup latency">⋯</button></div>
+<div class="agents-row" data-scope="managed"><label class="agent-select"><input type="checkbox" aria-label="Select Update README showcase"></label><i class="dot"></i><div class="row-copy"><a href="overview.html"><strong>Update README showcase</strong></a><small class="state">Writing</small></div><span class="agent-name">Claude</span><code class="agent-branch">claude/readme-showcase</code><small class="agent-updated">3m</small><small class="agent-cost">$0.27</small><button type="button" class="ghost agent-more" aria-label="More actions for Update README showcase">⋯</button></div>
+<div class="agents-row" data-scope="managed"><label class="agent-select"><input type="checkbox" aria-label="Select Polish cost insights"></label><i class="dot idle"></i><div class="row-copy"><a href="agent-session.html"><strong>Polish cost insights</strong></a><small class="state">Tests passed · ready for review</small></div><span class="agent-name">Codex</span><code class="agent-branch">codex/cost-insights</code><small class="agent-updated">26m</small><small class="agent-cost">$0.42</small><button type="button" class="ghost agent-more" aria-label="More actions for Polish cost insights">⋯</button></div>
+<div class="agents-row" data-scope="observed" hidden><label class="agent-select"><input type="checkbox" aria-label="Select Investigate flaky e2e run"></label><i class="dot observed"></i><div class="row-copy"><a href="agent-session.html"><strong>Investigate flaky e2e run</strong></a><small class="state">Running in your terminal · read only</small></div><span class="agent-name">Claude</span><code class="agent-branch">main</code><small class="agent-updated">2m</small><small class="agent-cost">$0.38</small><button type="button" class="ghost agent-more" aria-label="More actions for Investigate flaky e2e run">⋯</button></div>
+<div class="agents-row" data-scope="archived" hidden><label class="agent-select"><input type="checkbox" aria-label="Select Fix SDK handshake"></label><span class="done-mark" aria-label="Archived">✓</span><div class="row-copy"><a href="agent-session.html"><strong>Fix SDK handshake</strong></a><small class="state">Merged · PR #184</small></div><span class="agent-name">Codex</span><code class="agent-branch">codex/sdk-handshake</code><small class="agent-updated">1d</small><small class="agent-cost">$0.42</small><button type="button" class="ghost agent-more" aria-label="More actions for Fix SDK handshake">⋯</button></div>
+</div></section>
+<section class="agents-repo"><button type="button" class="repo-group-toggle toggle-button" data-group-toggle aria-expanded="true" aria-controls="agents-website"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg><strong>website</strong><small data-count>1 session</small></button>
+<div class="agents-rows" id="agents-website">
+<div class="agents-row" data-scope="managed"><label class="agent-select"><input type="checkbox" aria-label="Select Build website showcase"></label><i class="dot idle"></i><div class="row-copy"><a href="agent-session.html"><strong>Build website showcase</strong></a><small class="state">Preview ready</small></div><span class="agent-name">Claude</span><code class="agent-branch">claude/website-showcase</code><small class="agent-updated">43m</small><small class="agent-cost">$0.61</small><button type="button" class="ghost agent-more" aria-label="More actions for Build website showcase">⋯</button></div>
+<div class="agents-row" data-scope="archived" hidden><label class="agent-select"><input type="checkbox" aria-label="Select Upgrade Cloudflare adapter"></label><span class="done-mark" aria-label="Archived">✓</span><div class="row-copy"><a href="agent-session.html"><strong>Upgrade Cloudflare adapter</strong></a><small class="state">Merged · preview deployed</small></div><span class="agent-name">Claude</span><code class="agent-branch">claude/cloudflare-adapter</code><small class="agent-updated">2d</small><small class="agent-cost">$0.58</small><button type="button" class="ghost agent-more" aria-label="More actions for Upgrade Cloudflare adapter">⋯</button></div>
+</div></section>
+<p class="agents-empty" data-agents-empty hidden>No sessions match your search.</p>
+</div>
+<div class="bulk-bar" data-bulk-bar hidden><strong data-bulk-count>0 selected</strong><button type="button" class="ghost" data-bulk-clear>Clear</button><button type="button" data-bulk-clear>Stop</button><button type="button" data-bulk-clear>Archive</button></div>
+</div></main></div><script src="../shared/components.js"></script>
+<script>
+document.querySelectorAll("[data-group-toggle]").forEach((button) => button.addEventListener("click", () => {
+  const open = button.getAttribute("aria-expanded") !== "true";
+  button.setAttribute("aria-expanded", String(open));
+  document.getElementById(button.getAttribute("aria-controls")).hidden = !open;
+}));
+const agentRows = [...document.querySelectorAll(".agents-row")];
+const scopeGroup = document.querySelector("[data-agents-scope]");
+const searchInput = document.querySelector("[data-agents-search]");
+const bulkBar = document.querySelector("[data-bulk-bar]");
+const checkboxes = agentRows.map((row) => row.querySelector("input[type=checkbox]"));
+let scope = "managed";
+const selectAll = document.querySelector("[data-select-all]");
+const visibleBoxes = () => checkboxes.filter((box) => !box.closest(".agents-row").hidden);
+const setChecked = (box, checked) => {
+  box.checked = checked;
+  box.closest(".agents-row").classList.toggle("selected", checked);
+};
+const updateBulk = () => {
+  const visible = visibleBoxes();
+  const selected = visible.filter((box) => box.checked).length;
+  bulkBar.hidden = selected === 0;
+  bulkBar.querySelector("[data-bulk-count]").textContent = `${selected} selected`;
+  selectAll.checked = visible.length > 0 && selected === visible.length;
+  selectAll.indeterminate = selected > 0 && selected < visible.length;
+  selectAll.disabled = visible.length === 0;
+};
+const applyFilters = () => {
+  const query = searchInput.value.trim().toLowerCase();
+  agentRows.forEach((row) => {
+    row.hidden = row.dataset.scope !== scope || (query !== "" && !row.textContent.toLowerCase().includes(query));
+  });
+  document.querySelectorAll(".agents-repo").forEach((group) => {
+    const visible = group.querySelectorAll(".agents-row:not([hidden])").length;
+    group.hidden = visible === 0;
+    group.querySelector("[data-count]").textContent = `${visible} ${visible === 1 ? "session" : "sessions"}`;
+  });
+  document.querySelector("[data-agents-empty]").hidden = agentRows.some((row) => !row.hidden);
+  updateBulk();
+};
+scopeGroup.addEventListener("change", (event) => {
+  scope = event.detail.value.replace(/\s*\d+$/, "").toLowerCase();
+  checkboxes.forEach((box) => setChecked(box, false));
+  applyFilters();
+});
+searchInput.addEventListener("input", () => {
+  checkboxes.forEach((box) => setChecked(box, false));
+  applyFilters();
+});
+selectAll.addEventListener("change", () => {
+  visibleBoxes().forEach((box) => setChecked(box, selectAll.checked));
+  updateBulk();
+});
+checkboxes.forEach((box) => box.addEventListener("change", () => {
+  setChecked(box, box.checked);
+  updateBulk();
+}));
+document.querySelectorAll("[data-bulk-clear]").forEach((button) => button.addEventListener("click", () => {
+  checkboxes.forEach((box) => setChecked(box, false));
+  updateBulk();
+}));
+applyFilters();
+</script></body></html>

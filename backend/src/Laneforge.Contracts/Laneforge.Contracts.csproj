@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <IsAotCompatible>true</IsAotCompatible>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Contracts.Features.Radar.Models"/>
+    </ItemGroup>
+
+</Project>

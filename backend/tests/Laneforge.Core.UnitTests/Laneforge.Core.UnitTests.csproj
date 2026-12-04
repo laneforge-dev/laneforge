@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <NoWarn>$(NoWarn);CA1416</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.Core/Laneforge.Core.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Core.Agents.ClaudeCode"/>
+        <Using Include="Laneforge.Core.Agents.Codex"/>
+        <Using Include="Laneforge.Core.Agents.Models"/>
+        <Using Include="Laneforge.Core.Abstraction.Git"/>
+        <Using Include="Laneforge.Core.Git"/>
+        <Using Include="Laneforge.Core.Git.Models"/>
+        <Using Include="Laneforge.Core.Radar"/>
+        <Using Include="Laneforge.Core.Radar.Models"/>
+        <Using Include="Laneforge.Core.Abstraction.Store"/>
+        <Using Include="Laneforge.Core.Store.Models"/>
+        <Using Include="Laneforge.Core.Store.Queries"/>
+        <Using Include="Laneforge.Core.UnitTests.Infrastructure"/>
+    </ItemGroup>
+
+</Project>

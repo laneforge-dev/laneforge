@@ -1,0 +1,140 @@
+using System.Text.Json;
+using Laneforge.Core.Agents.Json;
+using Laneforge.Host.Features.LiveSessions.Services;
+
+namespace Laneforge.Host.Features.Agents.Extensions;
+
+internal static class AgentContractExtensions
+{
+    extension(AgentSession session)
+    {
+        internal AgentSessionContract ToContract(bool isLive, LiveSessionRegistry liveSessions) =>
+            new(
+                session.Id,
+                session.Kind == AgentSessionKind.Managed ? AgentSessionKindContract.Managed : AgentSessionKindContract.Observed,
+                session.Vendor.ToContract(),
+                session.RepositoryId,
+                session.LaneId,
+                session.ExternalSessionId,
+                session.Cwd,
+                session.Mode,
+                session.Status.ToContract(),
+                session.Title,
+                session.TotalCostUsd,
+                session.CostEstimated,
+                session.ConciseResponses,
+                session.CompactCommandOutput,
+                isLive,
+                session.CreatedAt,
+                session.UpdatedAt,
+                liveSessions.IsConnected(session.Vendor, session.ExternalSessionId),
+                [
+                    .. liveSessions.Queued(session.Vendor, session.ExternalSessionId)
+                        .Select(message => new QueuedAgentMessageContract(message.Id, message.Text, message.CreatedAt))
+                ],
+                session.ArchivedAt,
+                session is { LastVerificationCommand: { } command, LastVerificationPassed: { } passed, LastVerificationAt: { } finishedAt }
+                    ? new AgentVerificationContract(command, passed, finishedAt)
+                    : null);
+    }
+
+    extension(AgentEventRecord record)
+    {
+        internal AgentEventContract ToContract()
+        {
+            var agentEvent = JsonSerializer.Deserialize(record.Payload, AgentEventJsonContext.Default.AgentEvent)
+                             ?? new AgentEvent(AgentEventKind.Error, Text: "Unreadable event.", IsError: true);
+            return new AgentEventContract(
+                record.SessionId,
+                record.Sequence,
+                agentEvent.Kind.ToContract(),
+                record.CreatedAt,
+                agentEvent.Text,
+                agentEvent.ToolName,
+                agentEvent.ToolUseId,
+                agentEvent.ToolInput,
+                agentEvent.FilePath,
+                agentEvent.Status?.ToContract(),
+                agentEvent.ExternalSessionId,
+                agentEvent.CostUsd,
+                agentEvent.TotalCostUsd,
+                agentEvent.InputTokens,
+                agentEvent.OutputTokens,
+                agentEvent.IsError,
+                agentEvent.Usage?.ToContract(),
+                agentEvent.CostSource switch
+                {
+                    CostSource.Reported => CostSourceContract.Reported,
+                    CostSource.Estimated => CostSourceContract.Estimated,
+                    _ => null
+                });
+        }
+    }
+
+    extension(AgentUsage usage)
+    {
+        internal AgentUsageContract ToContract() =>
+            new(
+                usage.Model,
+                usage.InputTokens,
+                usage.CachedInputTokens,
+                usage.CacheWriteTokens,
+                usage.OutputTokens,
+                usage.ReasoningTokens,
+                usage.ContextTokens,
+                usage.ContextWindow,
+                usage.OccurredAt);
+    }
+
+    extension(AgentVendor vendor)
+    {
+        internal AgentVendorContract ToContract() => vendor switch
+        {
+            AgentVendor.ClaudeCode => AgentVendorContract.ClaudeCode,
+            _ => AgentVendorContract.Codex
+        };
+    }
+
+    extension(AgentVendorContract vendor)
+    {
+        internal AgentVendor ToVendor() => vendor switch
+        {
+            AgentVendorContract.ClaudeCode => AgentVendor.ClaudeCode,
+            _ => AgentVendor.Codex
+        };
+    }
+
+    extension(AgentSessionStatus status)
+    {
+        private AgentSessionStatusContract ToContract() => status switch
+        {
+            AgentSessionStatus.Starting => AgentSessionStatusContract.Starting,
+            AgentSessionStatus.Running => AgentSessionStatusContract.Running,
+            AgentSessionStatus.Idle => AgentSessionStatusContract.Idle,
+            AgentSessionStatus.Stopped => AgentSessionStatusContract.Stopped,
+            _ => AgentSessionStatusContract.Failed
+        };
+    }
+
+    extension(AgentEventKind kind)
+    {
+        private AgentEventKindContract ToContract() => kind switch
+        {
+            AgentEventKind.Prompt => AgentEventKindContract.Prompt,
+            AgentEventKind.Text => AgentEventKindContract.Text,
+            AgentEventKind.Thinking => AgentEventKindContract.Thinking,
+            AgentEventKind.ToolUse => AgentEventKindContract.ToolUse,
+            AgentEventKind.ToolResult => AgentEventKindContract.ToolResult,
+            AgentEventKind.FileChange => AgentEventKindContract.FileChange,
+            AgentEventKind.Status => AgentEventKindContract.Status,
+            AgentEventKind.Usage => AgentEventKindContract.Usage,
+            AgentEventKind.Cleared => AgentEventKindContract.Cleared,
+            AgentEventKind.ModeChanged => AgentEventKindContract.ModeChanged,
+            AgentEventKind.Retry => AgentEventKindContract.Retry,
+            AgentEventKind.InputRequested => AgentEventKindContract.InputRequested,
+            AgentEventKind.InputCancelled => AgentEventKindContract.InputCancelled,
+            AgentEventKind.InputResolved => AgentEventKindContract.InputResolved,
+            _ => AgentEventKindContract.Error
+        };
+    }
+}

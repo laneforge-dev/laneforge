@@ -1,0 +1,93 @@
+using System.Net.Http.Headers;
+using Laneforge.Host.Common.Composition;
+using Laneforge.Host.Common.Infrastructure.Security;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Laneforge.Host.IntegrationTests.Infrastructure;
+
+internal sealed class HostTestServer : IAsyncDisposable
+{
+    public const string Token = "integration-test-token";
+
+    private readonly WebApplication _app;
+    private readonly string _rootPath;
+
+    private HostTestServer(WebApplication app, string rootPath, int port, IReadOnlyDictionary<string, string?> configuration)
+    {
+        _app = app;
+        _rootPath = rootPath;
+        Port = port;
+        Client = CreateClient(Token);
+        ClaudeProjectsPath = configuration["ObservedSessionsOptions:ClaudeProjectsPath"]!;
+        CodexSessionsPath = configuration["ObservedSessionsOptions:CodexSessionsPath"]!;
+        HookDiscoveryFilePath = configuration["LiveSessionOptions:DiscoveryFilePath"]!;
+    }
+
+    public string HookDiscoveryFilePath { get; }
+
+    public string ClaudeProjectsPath { get; }
+
+    public string CodexSessionsPath { get; }
+
+    public int Port { get; }
+
+    public HttpClient Client { get; }
+
+    public Uri BaseAddress => new($"http://127.0.0.1:{Port}");
+
+    public static async Task<HostTestServer> StartAsync(
+        IReadOnlyDictionary<string, string?>? settings = null,
+        CancellationToken cancellationToken = default,
+        Action<IServiceCollection>? configureServices = null)
+    {
+        var rootPath = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
+        Dictionary<string, string?> configuration = new(StringComparer.Ordinal)
+        {
+            [SidecarToken.ConfigurationKey] = Token,
+            ["StoreOptions:DatabasePath"] = Path.Combine(rootPath, "laneforge.db"),
+            ["SidecarOptions:ExitWhenStandardInputCloses"] = "false",
+            ["RadarOptions:PollInterval"] = "01:00:00",
+            ["RadarOptions:WatchDebounce"] = "00:00:00.100",
+            ["LaneOptions:WorktreeRoot"] = Path.Combine(rootPath, "worktrees"),
+            ["ClaudeCodeOptions:ExecutablePath"] = FakeAgents.Claude,
+            ["CodexOptions:ExecutablePath"] = FakeAgents.Codex,
+            ["ObservedSessionsOptions:ClaudeProjectsPath"] = Path.Combine(rootPath, "claude-projects"),
+            ["ObservedSessionsOptions:CodexSessionsPath"] = Path.Combine(rootPath, "codex-sessions"),
+            ["ObservedSessionsOptions:ScanInterval"] = "00:00:00.200",
+            ["LiveSessionOptions:DiscoveryFilePath"] = Path.Combine(rootPath, "hook.json"),
+            ["Logging:LogLevel:Default"] = "Warning"
+        };
+        foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+        {
+            configuration[key] = value;
+        }
+
+        var app = LaneforgeApplication.Build([], configuration, configureServices);
+        await app.StartAsync(cancellationToken);
+        var port = app.Services.GetRequiredService<ServerAddress>().Port;
+        return new HostTestServer(app, rootPath, port, configuration);
+    }
+
+    public HttpClient CreateClient(string? token)
+    {
+        var client = new HttpClient { BaseAddress = BaseAddress, Timeout = TimeSpan.FromSeconds(30) };
+        if (token is not null)
+        {
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return client;
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        Client.Dispose();
+        await _app.StopAsync();
+        await _app.DisposeAsync();
+        if (Directory.Exists(_rootPath))
+        {
+            Directory.Delete(_rootPath, recursive: true);
+        }
+    }
+}

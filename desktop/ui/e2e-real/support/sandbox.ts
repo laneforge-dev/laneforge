@@ -1,0 +1,78 @@
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { git } from "./git";
+import { paths } from "./paths";
+
+export class Sandbox {
+  readonly root: string;
+  readonly home: string;
+  readonly repository: string;
+  readonly remote: string;
+  readonly ghLog: string;
+  readonly databasePath: string;
+  readonly worktreeRoot: string;
+  readonly claudeProjects: string;
+  readonly toolsBin: string;
+
+  private constructor(root: string) {
+    this.root = root;
+    this.home = path.join(root, "home");
+    this.repository = path.join(root, "demo-app");
+    this.remote = path.join(root, "remote", "demo-app.git");
+    this.ghLog = path.join(root, "gh.log");
+    this.databasePath = path.join(this.home, ".laneforge", "laneforge.db");
+    this.worktreeRoot = path.join(this.home, ".laneforge", "worktrees");
+    this.claudeProjects = path.join(this.home, ".claude", "projects");
+    this.toolsBin = path.join(root, "tools-bin");
+  }
+
+  static create(): Sandbox {
+    const sandbox = new Sandbox(realpathSync(mkdtempSync(path.join(tmpdir(), "laneforge-e2e-"))));
+    sandbox.createHome();
+    sandbox.createToolsBin();
+    sandbox.createRepository();
+    return sandbox;
+  }
+
+  writeRepositoryFile(relativePath: string, content: string): void {
+    const fullPath = path.join(this.repository, relativePath);
+    mkdirSync(path.dirname(fullPath), { recursive: true });
+    writeFileSync(fullPath, content);
+  }
+
+  dispose(): void {
+    rmSync(this.root, { recursive: true, force: true });
+  }
+
+  private createHome(): void {
+    mkdirSync(path.join(this.home, ".laneforge"), { recursive: true });
+    mkdirSync(this.claudeProjects, { recursive: true });
+    writeFileSync(
+      path.join(this.home, ".gitconfig"),
+      "[user]\n\tname = Laneforge E2E\n\temail = e2e@laneforge.dev\n[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n"
+    );
+  }
+
+  private createToolsBin(): void {
+    mkdirSync(this.toolsBin, { recursive: true });
+    symlinkSync(path.join(paths.fakeBin, "gh"), path.join(this.toolsBin, "gh"));
+  }
+
+  private createRepository(): void {
+    mkdirSync(path.dirname(this.remote), { recursive: true });
+    git(path.dirname(this.remote), "init", "--quiet", "--bare", "--initial-branch", "main", this.remote);
+    mkdirSync(this.repository, { recursive: true });
+    git(this.repository, "init", "--quiet", "--initial-branch", "main");
+    this.writeRepositoryFile("README.md", "# Demo app\n\nA small app used by the Laneforge E2E suite.\n");
+    this.writeRepositoryFile(
+      "package.json",
+      JSON.stringify({ name: "demo-app", private: true, scripts: { test: "vitest run", lint: "eslint ." } }, null, 2) + "\n"
+    );
+    this.writeRepositoryFile("src/app.ts", "export function greet(name: string): string {\n  return `Hello ${name}`;\n}\n");
+    git(this.repository, "add", "--all");
+    git(this.repository, "commit", "--quiet", "--message", "Initial commit");
+    git(this.repository, "remote", "add", "origin", this.remote);
+    git(this.repository, "push", "--quiet", "--set-upstream", "origin", "main");
+  }
+}

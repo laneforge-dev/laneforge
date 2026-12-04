@@ -1,0 +1,28 @@
+namespace Laneforge.Contracts.Features.Costs.Models;
+
+public sealed record CostSummaryContract(
+    DateTimeOffset From,
+    DateTimeOffset To,
+    double? CodexCredits,
+    double TotalUsd,
+    double EstimatedUsd,
+    long Tokens,
+    long CachedInputTokens,
+    long UnpricedTokens,
+    IReadOnlyList<string> UnpricedModels,
+    string? PricesAsOf,
+    IReadOnlyList<CostBucketContract> Days,
+    IReadOnlyList<CostBucketContract> Repositories,
+    IReadOnlyList<CostBucketContract> Lanes,
+    IReadOnlyList<CostBucketContract> Models,
+    IReadOnlyList<CostBucketContract> Agents,
+    IReadOnlyList<CostInsightContract> Insights,
+    IReadOnlyList<BudgetStatusContract> Budgets,
+    BudgetSettingsContract BudgetSettings,
+    IReadOnlyList<OptimizationComparisonContract> Optimizations,
+    CostYieldTotalsContract Yield,
+    IReadOnlyList<CostBucketContract> Hours,
+    IReadOnlyList<CostSessionContract> Sessions,
+    CostPeriodTotalsContract Previous,
+    double RetryCostUsd,
+    double? OneShotEditRate);

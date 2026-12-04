@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <IsAotCompatible>true</IsAotCompatible>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="SQLite.Framework.Bundled"/>
+        <PackageReference Include="SQLite.Framework.SourceGenerator" PrivateAssets="all"/>
+        <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions"/>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions"/>
+        <PackageReference Include="Microsoft.Extensions.Options"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj"
+                          OutputItemType="Analyzer"
+                          ReferenceOutputAssembly="false"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="Pricing/model-prices.json" LogicalName="Laneforge.Core.Pricing.model-prices.json"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.Core.UnitTests"/>
+        <InternalsVisibleTo Include="laneforge-cli"/>
+        <InternalsVisibleTo Include="Laneforge.Cli.IntegrationTests"/>
+        <InternalsVisibleTo Include="Laneforge.Host"/>
+        <InternalsVisibleTo Include="Laneforge.Host.IntegrationTests"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Core.Abstraction.Agents"/>
+        <Using Include="Laneforge.Core.Agents.Models"/>
+        <Using Include="Laneforge.Core.PendingInputs.Models"/>
+        <Using Include="Laneforge.Core.Git.Models"/>
+        <Using Include="Laneforge.Core.Radar.Models"/>
+        <Using Include="Laneforge.Core.Abstraction.FileSystem"/>
+        <Using Include="Laneforge.Core.Abstraction.Git"/>
+        <Using Include="Laneforge.Core.Abstraction.Store"/>
+        <Using Include="Laneforge.Core.Store.Models"/>
+        <Using Include="Laneforge.DependencyInjection"/>
+        <Using Include="Microsoft.Extensions.Options"/>
+    </ItemGroup>
+
+</Project>

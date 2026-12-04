@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.Cli/Laneforge.Cli.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Cli" />
+    </ItemGroup>
+
+</Project>

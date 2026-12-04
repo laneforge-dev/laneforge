@@ -1,0 +1,53 @@
+using System.Collections.Concurrent;
+using Laneforge.Host.Features.Radar.Options;
+using Laneforge.Host.Abstraction.Radar;
+
+namespace Laneforge.Host.Features.Radar.Services;
+
+[SingletonService]
+internal sealed class RadarWorktreeWatcher(
+    RadarRefreshRequests refreshRequests,
+    ILaneContentCache contentCache,
+    IOptions<RadarOptions> options)
+    : IDisposable
+{
+    private readonly ConcurrentDictionary<Guid, RadarRepositoryWatch> _watches = new();
+
+    public IReadOnlyCollection<string> GetWatchedPaths(Guid repositoryId) =>
+        _watches.TryGetValue(repositoryId, out var watch) ? watch.WatchedPaths : [];
+
+    public void Watch(Guid repositoryId, IReadOnlyCollection<string> paths)
+    {
+        if (!options.Value.WatchFileSystem)
+        {
+            return;
+        }
+
+        var watch = _watches.GetOrAdd(
+            repositoryId,
+            id => new RadarRepositoryWatch(
+                id,
+                options.Value.WatchDebounce,
+                refreshRequests.Request,
+                contentCache.InvalidatePath));
+        watch.Sync(paths);
+    }
+
+    public void Unwatch(Guid repositoryId)
+    {
+        if (_watches.TryRemove(repositoryId, out var watch))
+        {
+            watch.Dispose();
+        }
+    }
+
+    public void Dispose()
+    {
+        foreach (var watch in _watches.Values)
+        {
+            watch.Dispose();
+        }
+
+        _watches.Clear();
+    }
+}

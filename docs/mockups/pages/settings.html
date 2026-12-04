@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Settings</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <link rel="stylesheet" href="../shared/pages.css">
+<script src="../shared/preferences.js"></script></head>
+<body>
+  <div class="app">
+    <lf-rail active="settings"></lf-rail>
+    <main class="content">
+      <header class="topbar"><div><h2>Settings</h2><p>Workspace, agents, tools, and limits</p></div></header>
+      <div class="settings-layout">
+        <nav class="settings-nav" aria-label="Settings sections">
+          <button class="active" type="button" data-settings-tab="workspace">Workspace</button>
+          <button type="button" data-settings-tab="agent-defaults">Agent defaults</button>
+          <button type="button" data-settings-tab="tools">Tools</button>
+          <button type="button" data-settings-tab="budgets">Budgets</button>
+          <button type="button" data-settings-tab="appearance">Appearance</button>
+        </nav>
+        <div class="page">
+          <section class="settings-panel" data-settings-panel="workspace">
+            <div class="page-intro"><div><h3>Workspace</h3><p>Repositories Laneforge watches and maps.</p></div><button>Add repository</button></div>
+            <div class="card">
+              <div class="row"><div class="row-copy"><strong>laneforge</strong><small class="mono">~/code/laneforge</small></div><span class="badge good">Watching</span><button class="ghost">Edit</button></div>
+              <div class="row"><div class="row-copy"><strong>website</strong><small class="mono">~/code/website</small></div><span class="badge good">Watching</span><button class="ghost">Edit</button></div>
+            </div>
+            <div class="card soft" style="margin-top:18px"><strong>Repository state is local</strong><p class="subtle">No source code leaves your machine unless an agent tool explicitly sends it.</p></div>
+          </section>
+
+          <section class="settings-panel" data-settings-panel="agent-defaults" hidden>
+            <div class="page-intro"><div><h3>Agent defaults</h3><p>Starting values for new sessions. Each agent can override them.</p></div></div>
+            <div class="card">
+              <div class="row"><div class="row-copy"><strong>Preferred agent</strong><small>Used when a task does not name an agent.</small></div><span></span><select class="settings-control"><option>Codex</option><option>Claude</option></select></div>
+              <div class="row"><div class="row-copy"><strong>Permission mode</strong><small>Controls edits and commands in new sessions.</small></div><span></span><select class="settings-control"><option>Accept edits</option><option>Read only</option><option>Ask every time</option></select></div>
+              <div class="row"><div class="row-copy"><strong>Worktree isolation</strong><small>Create a dedicated branch and worktree for every agent.</small></div><span></span><select class="settings-control"><option>Always</option><option>When repository is dirty</option><option>Never</option></select></div>
+              <div class="row"><div class="row-copy"><strong>Response style</strong><small>Default detail level for routine progress and handoffs.</small></div><span></span><select class="settings-control"><option>Concise</option><option>Balanced</option><option>Detailed</option></select></div>
+            </div>
+          </section>
+
+          <section class="settings-panel" data-settings-panel="tools" hidden>
+            <div class="page-intro"><div><h3>Tools</h3><p>Executables and integrations available to local agents.</p></div><button>Detect tools</button></div>
+            <div class="card">
+              <div class="row"><div class="row-copy"><strong>Codex</strong><small class="mono">/opt/homebrew/bin/codex · 0.74.0</small></div><span class="badge good">Connected</span><button class="ghost">Configure</button></div>
+              <div class="row"><div class="row-copy"><strong>Claude Code</strong><small class="mono">/opt/homebrew/bin/claude · 2.0.45</small></div><span class="badge good">Connected</span><button class="ghost">Configure</button></div>
+              <div class="row"><div class="row-copy"><strong>GitHub CLI</strong><small class="mono">/opt/homebrew/bin/gh · authenticated</small></div><span class="badge good">Ready</span><button class="ghost">Reconnect</button></div>
+              <div class="row"><div class="row-copy"><strong>Command output</strong><small>Compact successful output while preserving failures.</small></div><span></span><select class="settings-control"><option>Compact</option><option>Full</option></select></div>
+            </div>
+          </section>
+
+          <section class="settings-panel" data-settings-panel="budgets" hidden>
+            <div class="page-intro"><div><h3>Budgets</h3><p>Warnings and limits for agent spend.</p></div></div>
+            <div class="metric-strip" style="margin-bottom:18px"><div class="stat"><strong>$72.46</strong><small>spent this week</small></div><div class="stat"><strong>$120.00</strong><small>weekly budget</small></div><div class="stat"><strong>60%</strong><small>used</small></div></div>
+            <div class="card">
+              <div class="row"><div class="row-copy"><strong>Weekly budget</strong><small>Resets every Monday at midnight.</small></div><span></span><label class="field settings-control"><input value="$120.00" aria-label="Weekly budget"></label></div>
+              <div class="row"><div class="row-copy"><strong>Warning threshold</strong><small>Show a warning before the budget is exhausted.</small></div><span></span><select class="settings-control"><option>At 75%</option><option>At 50%</option><option>At 90%</option></select></div>
+              <div class="row"><div class="row-copy"><strong>At the limit</strong><small>Existing agents keep running unless explicitly stopped.</small></div><span></span><select class="settings-control"><option>Block new agents</option><option>Warn only</option></select></div>
+            </div>
+          </section>
+
+          <section class="settings-panel" data-settings-panel="appearance" hidden>
+            <div class="page-intro"><div><h3>Appearance</h3><p>Changes apply right away on every screen.</p></div></div>
+            <div class="card">
+              <div class="row"><div class="row-copy"><strong>Appearance</strong><small>Auto follows the macOS setting.</small></div><span></span><div class="segmented settings-control" data-theme-mode aria-label="Appearance"><span>Light</span><span>Dark</span><span>Auto</span></div></div>
+              <div class="row"><div class="row-copy"><strong>Theme</strong><small>Each theme has a light and a dark variant.</small><small data-theme-credit></small></div><span></span><select class="settings-control" data-preference="palette" aria-label="Theme"></select></div>
+              <div class="row"><div class="row-copy"><strong>UI font</strong><small>Labels, navigation, and messages.</small><p class="appearance-preview">Review 3 changes before the agent continues.</p></div><span></span><select class="settings-control" data-preference="uiFont" aria-label="UI font"></select></div>
+              <div class="row"><div class="row-copy"><strong>Code font</strong><small>Branches, paths, costs, diffs, and code.</small><p class="appearance-preview mono">codex/oauth-refresh · ~/code/laneforge · $12.48 · <span class="delta pos">+42</span> <span class="delta neg">−7</span></p><small data-code-font-note hidden>Iosevka is not bundled. Install it locally; until then the system monospace font is used.</small></div><span></span><select class="settings-control" data-preference="codeFont" aria-label="Code font"></select></div>
+            </div>
+          </section>
+          <div class="settings-save-bar" data-settings-save aria-live="polite" hidden>
+            <strong>Careful — you have unsaved changes.</strong>
+            <button type="button" data-settings-reset>Reset</button>
+            <button class="primary" type="button" data-settings-commit>Save changes</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+  <script src="../shared/components.js"></script>
+  <script>
+    const tabs = [...document.querySelectorAll("[data-settings-tab]")];
+    const panels = [...document.querySelectorAll("[data-settings-panel]")];
+    const controls = [...document.querySelectorAll("[data-settings-panel]:not([data-settings-panel=appearance]) :is(select, input)")];
+    const saveBar = document.querySelector("[data-settings-save]");
+    let savedValues = controls.map((control) => control.value);
+    const updateSaveBar = () => {
+      saveBar.hidden = controls.every((control, index) => control.value === savedValues[index]);
+    };
+    tabs.forEach((tab) => tab.addEventListener("click", () => {
+      tabs.forEach((item) => item.classList.toggle("active", item === tab));
+      panels.forEach((panel) => { panel.hidden = panel.dataset.settingsPanel !== tab.dataset.settingsTab; });
+    }));
+    controls.forEach((control) => {
+      control.addEventListener("change", updateSaveBar);
+      control.addEventListener("input", updateSaveBar);
+    });
+    document.querySelector("[data-settings-reset]").addEventListener("click", () => {
+      controls.forEach((control, index) => { control.value = savedValues[index]; });
+      updateSaveBar();
+    });
+    document.querySelector("[data-settings-commit]").addEventListener("click", () => {
+      savedValues = controls.map((control) => control.value);
+      updateSaveBar();
+    });
+    const modeControl = document.querySelector("[data-theme-mode]");
+    const modeValues = { Light: "light", Dark: "dark", Auto: "" };
+    const syncAppearance = (preferences) => {
+      const modeLabel = Object.keys(modeValues).find((label) => modeValues[label] === (preferences.theme || ""));
+      modeControl.querySelectorAll("button").forEach((button) => {
+        const active = button.textContent.trim() === modeLabel;
+        button.classList.toggle("active", active);
+        button.setAttribute("aria-pressed", String(active));
+      });
+      document.querySelector("[data-theme-credit]").textContent = laneforgeThemes.find((theme) => theme.id === preferences.palette)?.credit || "";
+      document.querySelector("[data-code-font-note]").hidden = preferences.codeFont !== "iosevka";
+    };
+    syncAppearance(currentLaneforgePreferences());
+    modeControl.addEventListener("change", (event) => {
+      if (modeValues[event.detail.value] !== (currentLaneforgePreferences().theme || "")) setLaneforgePreference("theme", modeValues[event.detail.value]);
+    });
+    document.addEventListener("laneforge-preferences-change", (event) => syncAppearance(event.detail));
+    const hashTab = tabs.find((tab) => `#${tab.dataset.settingsTab}` === location.hash);
+    if (hashTab) hashTab.click();
+  </script>
+</body>
+</html>

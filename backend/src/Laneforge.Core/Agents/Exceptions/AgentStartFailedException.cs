@@ -1,0 +1,4 @@
+namespace Laneforge.Core.Agents.Exceptions;
+
+internal sealed class AgentStartFailedException(string message, Exception? innerException = null)
+    : Exception(message, innerException);

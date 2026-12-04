@@ -1,0 +1,105 @@
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "2.1.0 (Claude Code)"
+  exit 0
+fi
+if [ "$1" = "agents" ] && [ "$2" = "--json" ]; then
+  printf '[]\n'
+  exit 0
+fi
+session="e2e-claude-$$"
+mode="default"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --resume) session="$2"; shift 2 ;;
+    --permission-mode) mode="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+model="claude-sonnet-4-5"
+turn=0
+cost="0.00"
+emit() {
+  printf '%s\n' "$1"
+}
+say() {
+  emit '{"type":"assistant","message":{"id":"msg_'"$turn"'_'"$2"'","model":"'"$model"'","role":"assistant","content":[{"type":"text","text":"'"$1"'"}],"usage":{"input_tokens":1200,"output_tokens":80,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}},"session_id":"'"$session"'"}'
+}
+tool_use() {
+  emit '{"type":"assistant","message":{"id":"msg_'"$turn"'_'"$1"'","model":"'"$model"'","role":"assistant","content":[{"type":"tool_use","id":"'"$1"'","name":"'"$2"'","input":'"$3"'}],"usage":{"input_tokens":1500,"output_tokens":40,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}},"session_id":"'"$session"'"}'
+}
+tool_result() {
+  emit '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"'"$1"'","content":"'"$2"'","is_error":false}]},"session_id":"'"$session"'"}'
+}
+finish() {
+  cost=$(awk "BEGIN { printf \"%.2f\", $cost + 0.35 }")
+  emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":1200,"num_turns":1,"total_cost_usd":'"$cost"',"usage":{"input_tokens":2700,"output_tokens":120,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},"result":"'"$1"'","session_id":"'"$session"'"}'
+}
+field() {
+  printf '%s' "$2" | sed -n 's/.*"'"$1"'":"\([^"]*\)".*/\1/p'
+}
+commit_all() {
+  git add --all >/dev/null 2>&1
+  git -c user.name="Laneforge E2E" -c user.email="e2e@laneforge.dev" -c commit.gpgsign=false commit --quiet --message "$1" >/dev/null 2>&1
+}
+while IFS= read -r line; do
+  case "$line" in
+    *control_request*)
+      emit '{"type":"control_response","response":{"subtype":"success","request_id":"r"}}'
+      continue
+      ;;
+  esac
+  turn=$((turn + 1))
+  prompt=$(printf '%s' "$line" | sed -n 's/.*"content":"\([^"]*\)".*/\1/p')
+  emit '{"type":"system","subtype":"init","cwd":"'"$(pwd)"'","session_id":"'"$session"'","model":"'"$model"'","permissionMode":"'"$mode"'","tools":["Bash","Edit","Write","Read"]}'
+  case "$prompt" in
+    EDIT\ *)
+      rest="${prompt#EDIT }"
+      file="${rest%% *}"
+      text="${rest#* }"
+      say "Updating $file." a
+      mkdir -p "$(dirname "$file")"
+      printf '%s\n' "$text" >> "$file"
+      tool_use "toolu_${turn}_edit" Edit '{"file_path":"'"$(pwd)/$file"'","old_string":"","new_string":"'"$text"'"}'
+      tool_result "toolu_${turn}_edit" "The file $file has been updated."
+      commit_all "$text"
+      tool_use "toolu_${turn}_commit" Bash '{"command":"git commit -am \"'"$text"'\"","description":"Commit the change"}'
+      tool_result "toolu_${turn}_commit" "1 file changed"
+      say "Edited $file and committed: $text" b
+      finish "Edited $file and committed: $text"
+      ;;
+    ASK\ *)
+      command="${prompt#ASK }"
+      say "I need to run $command." a
+      emit '{"type":"control_request","request_id":"perm_'"$turn"'","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"'"$command"'","description":"Run the check"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"'"$command"'"}],"behavior":"allow","destination":"localSettings"}],"tool_use_id":"toolu_'"$turn"'_ask"}}'
+      IFS= read -r answer
+      case "$answer" in
+        *'"behavior":"allow"'*)
+          tool_use "toolu_${turn}_ask" Bash '{"command":"'"$command"'","description":"Run the check"}'
+          tool_result "toolu_${turn}_ask" "All checks passed"
+          say "Approved and ran: $command" b
+          finish "Approved and ran: $command"
+          ;;
+        *)
+          say "Skipped $command: $(field message "$answer")" b
+          finish "Skipped $command"
+          ;;
+      esac
+      ;;
+    VERIFY*)
+      output=$(awk 'BEGIN { for (i = 0; i < 160; i++) printf "PASS src/feature-%02d.test.ts (12 tests) 34ms\\n", i }')
+      for run in 1 2 3; do
+        tool_use "toolu_${turn}_test_$run" Bash '{"command":"pnpm test","description":"Run the test suite"}'
+        tool_result "toolu_${turn}_test_$run" "$output"
+      done
+      say "All 3 test runs passed." b
+      finish "All 3 test runs passed."
+      ;;
+    *)
+      say "Reading the lane for: $prompt" a
+      say "Done thinking about: $prompt" b
+      finish "Done thinking about: $prompt"
+      ;;
+  esac
+done
+exit 0

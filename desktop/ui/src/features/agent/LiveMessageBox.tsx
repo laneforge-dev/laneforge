@@ -1,0 +1,70 @@
+import { useState, type FormEvent, type KeyboardEvent } from "react";
+import { toast } from "sonner";
+import type { AgentSession } from "../../api/types/agents";
+import { Button } from "@/components/ui/button";
+import { sendPrompt } from "../../state/actions";
+import { QueuedMessageList } from "./QueuedMessageList";
+
+interface LiveMessageBoxProps {
+  session: AgentSession;
+}
+
+export function LiveMessageBox({ session }: LiveMessageBoxProps) {
+  const [text, setText] = useState("");
+  const [sending, setSending] = useState(false);
+
+  const submit = async (event?: FormEvent) => {
+    event?.preventDefault();
+    const prompt = text.trim();
+    if (prompt === "" || sending) {
+      return;
+    }
+
+    setSending(true);
+    try {
+      await sendPrompt(session.id, prompt);
+      setText("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "The message could not be sent.");
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void submit();
+    }
+  };
+
+  return (
+    <form className="mx-[clamp(16px,2.5vw,32px)] mb-4 flex-none rounded-[var(--r-md)] border border-line-strong bg-raised p-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring" onSubmit={(event) => void submit(event)}>
+      <QueuedMessageList session={session} />
+      <div>
+        <label htmlFor="live-message-input" className="sr-only">
+          Message the terminal session
+        </label>
+        <textarea
+          id="live-message-input"
+          rows={1}
+          value={text}
+          placeholder="Message the agent in its terminal"
+          className="block max-h-60 min-h-[58px] w-full resize-none border-0 bg-transparent text-text outline-none placeholder:text-faint"
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+        />
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[11px] text-muted-foreground">
+            {session.vendor === "Codex"
+              ? "Codex receives queued messages after it finishes its current turn."
+              : "This session runs in a terminal. Laneforge hands your message over when the agent finishes its current turn."}
+          </p>
+          <Button type="submit" variant="default" disabled={sending || text.trim() === ""}>
+            {sending ? "Sending…" : "Send ↑"}
+          </Button>
+        </div>
+      </div>
+    </form>
+  );
+}

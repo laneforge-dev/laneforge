@@ -1,0 +1,70 @@
+export type AppCommandId =
+  | "cockpit"
+  | "agents"
+  | "needs-you"
+  | "radar"
+  | "costs"
+  | "optimization"
+  | "settings"
+  | "new-agent"
+  | "add-repository"
+  | "command-menu"
+  | "toggle-sidebar"
+  | "stop-agent"
+  | "go-back"
+  | "go-forward";
+
+export interface AppShortcut {
+  key: string;
+  shift?: boolean;
+  alt?: boolean;
+}
+
+export interface AppCommand {
+  id: AppCommandId;
+  label: string;
+  shortcut?: AppShortcut;
+}
+
+export const appCommands: Record<AppCommandId, AppCommand> = {
+  cockpit: { id: "cockpit", label: "Cockpit", shortcut: { key: "0" } },
+  agents: { id: "agents", label: "Agents", shortcut: { key: "a", shift: true } },
+  "needs-you": { id: "needs-you", label: "Needs you", shortcut: { key: "i" } },
+  radar: { id: "radar", label: "Radar", shortcut: { key: "r" } },
+  costs: { id: "costs", label: "Costs", shortcut: { key: "c", shift: true } },
+  optimization: { id: "optimization", label: "Optimization" },
+  settings: { id: "settings", label: "Settings", shortcut: { key: "," } },
+  "new-agent": { id: "new-agent", label: "New agent", shortcut: { key: "n" } },
+  "add-repository": { id: "add-repository", label: "Add repository", shortcut: { key: "o", shift: true } },
+  "command-menu": { id: "command-menu", label: "Command menu", shortcut: { key: "k" } },
+  "toggle-sidebar": { id: "toggle-sidebar", label: "Toggle sidebar", shortcut: { key: "s", alt: true } },
+  "stop-agent": { id: "stop-agent", label: "Stop agent", shortcut: { key: "." } },
+  "go-back": { id: "go-back", label: "Back", shortcut: { key: "[" } },
+  "go-forward": { id: "go-forward", label: "Forward", shortcut: { key: "]" } }
+};
+
+export function shortcutLabel(shortcut: AppShortcut | undefined): string {
+  if (!shortcut) {
+    return "";
+  }
+
+  return `${shortcut.alt ? "⌥" : ""}${shortcut.shift ? "⇧" : ""}⌘${shortcut.key.toUpperCase()}`;
+}
+
+export function commandShortcutLabel(id: AppCommandId): string {
+  return shortcutLabel(appCommands[id].shortcut);
+}
+
+export function matchesShortcut(event: KeyboardEvent, shortcut: AppShortcut): boolean {
+  if (!(event.metaKey || event.ctrlKey) || Boolean(shortcut.shift) !== event.shiftKey || Boolean(shortcut.alt) !== event.altKey) {
+    return false;
+  }
+
+  const key = event.code.startsWith("Key") ? event.code.slice(3).toLowerCase() : event.key.toLowerCase();
+  return key === shortcut.key;
+}
+
+export function commandForShortcut(event: KeyboardEvent): AppCommandId | null {
+  const match = Object.values(appCommands).find((command) => command.shortcut && matchesShortcut(event, command.shortcut));
+  return match?.id ?? null;
+}
