@@ -247,7 +247,7 @@ test("stop the agent and continue it with a new message", async ({ app, laneforg
 test("an agent started in a terminal shows up as an observed, view-only session", async ({ app, laneforge }) => {
   const { repository, claudeProjects } = laneforge.sandbox;
   const sessionId = "6f1d2c3b-0a9e-4e7d-8c1b-2a3f4e5d6c7b";
-  const folder = path.join(claudeProjects, repository.replaceAll("/", "-"));
+  const folder = path.join(claudeProjects, repository.replace(/[\\/:]/g, "-"));
   mkdirSync(folder, { recursive: true });
   const now = new Date().toISOString();
   const line = (entry: object) => JSON.stringify({ cwd: repository, sessionId, isSidechain: false, timestamp: now, ...entry });

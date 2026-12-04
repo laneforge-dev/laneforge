@@ -97,9 +97,7 @@ jobs:
       matrix:
         os: ${{ fromJSON(needs.platforms.outputs.os) }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    continue-on-error: ${{ matrix.os == 'windows-latest' }}
-    steps:
+    timeout-minutes: 20    steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:

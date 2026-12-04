@@ -1,6 +1,6 @@
 import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fakeTool, paths } from "./paths";
 import type { Sandbox } from "./sandbox";
@@ -24,8 +24,8 @@ export class HostProcess {
     const token = crypto.randomUUID().replaceAll("-", "");
     const log: string[] = [];
     const windows = process.platform === "win32";
-    const dotnet = execFileSync(windows ? "where.exe" : "/usr/bin/which", ["dotnet"], { encoding: "utf8" }).split(/\r?\n/)[0].trim();
-    const systemPath = windows ? (process.env.PATH ?? "") : "/usr/bin:/bin:/usr/sbin:/sbin";
+    const dotnet = locate("dotnet");
+    const systemPath = windows ? windowsPath() : "/usr/bin:/bin:/usr/sbin:/sbin";
     const child = spawn(dotnet, [paths.hostAssembly], {
       cwd: sandbox.root,
       stdio: ["pipe", "pipe", "pipe"],
@@ -42,6 +42,12 @@ export class HostProcess {
         LANEFORGE_E2E_GH_LOG: sandbox.ghLog,
         SidecarOptions__AllowedOrigins__0: uiOrigin,
         GitHubCliOptions__ExecutablePath: fakeTool("gh"),
+        LANEFORGE_DATA_DIR: path.dirname(sandbox.databasePath),
+        LANEFORGE_HOOK_FILE: path.join(path.dirname(sandbox.databasePath), "hook.json"),
+        StoreOptions__DatabasePath: sandbox.databasePath,
+        LaneOptions__WorktreeRoot: sandbox.worktreeRoot,
+        ObservedSessionsOptions__ClaudeProjectsPath: sandbox.claudeProjects,
+        ObservedSessionsOptions__CodexSessionsPath: path.join(sandbox.home, ".codex", "sessions"),
         ObservedSessionsOptions__ScanInterval: "00:00:00.500",
         RadarOptions__PollInterval: "00:00:02",
         RadarOptions__WatchDebounce: "00:00:00.200",
@@ -64,6 +70,26 @@ export class HostProcess {
     await exited;
     clearTimeout(timer);
   }
+}
+
+function locate(command: string): string {
+  const finder = process.platform === "win32" ? "where.exe" : "/usr/bin/which";
+  return execFileSync(finder, [command], { encoding: "utf8" }).split(/\r?\n/)[0].trim();
+}
+
+function windowsPath(): string {
+  let gitRoot = path.dirname(locate("git"));
+  while (!existsSync(path.join(gitRoot, "usr", "bin", "sh.exe")) && path.dirname(gitRoot) !== gitRoot) {
+    gitRoot = path.dirname(gitRoot);
+  }
+  const systemRoot = process.env.SystemRoot ?? "C:\\Windows";
+  return [
+    path.join(gitRoot, "cmd"),
+    path.join(gitRoot, "bin"),
+    path.join(gitRoot, "usr", "bin"),
+    path.join(systemRoot, "System32"),
+    systemRoot
+  ].join(path.delimiter);
 }
 
 function readHandshake(child: ChildProcess, log: string[]): Promise<number> {
