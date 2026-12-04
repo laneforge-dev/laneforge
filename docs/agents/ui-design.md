@@ -4,7 +4,7 @@ The cross-product design rules live in [`GUIDELINES.md` of `laneforge-dev/lanefo
 
 ## Design package
 
-- Tokens, palettes, base CSS, the Tailwind v4 mapping and fonts are a tagged `laneforge-design` snapshot in `desktop/ui/src/design/`. Change them upstream, release a tag, then run `rtk sh scripts/sync-design.sh <tag>` from the repository root; never edit the snapshot directly.
+- Tokens, palettes, base CSS, the Tailwind v4 mapping and fonts are a tagged `laneforge-design` snapshot in `desktop/ui/src/design/`. Change them upstream, release a tag, then run `rtk sh scripts/sync-design.sh <tag>` (Windows: `rtk pwsh -File scripts/sync-design.ps1 <tag>`) from the repository root; never edit the snapshot directly.
 - Layout and component design reference is `docs/mockups/` (`shared/components.css`, `shared/pages.css`). Its `shared/tokens.css` and `shared/themes.css` are frozen snapshots so the mockups open as files.
 - Appearance (light/dark, palette, fonts) lives in Settings and is stored per device.
 
