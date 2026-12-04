@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./support/fixtures";
 import { queryRows } from "./support/database";
 import { branches, git, worktreePaths } from "./support/git";
-import { paths } from "./support/paths";
+import { fakeTool } from "./support/paths";
 
 interface SessionRow {
   id: string;
@@ -61,20 +61,20 @@ test("settings: register a repository and point Laneforge at the agent CLIs", as
   await expect(app.getByText("Not found. Install claude or choose its path.")).toBeVisible();
 
   const claude = app.getByLabel("Claude Code executable");
-  await claude.fill(path.join(paths.fakeBin, "claude"));
+  await claude.fill(fakeTool("claude"));
   await claude.press("Enter");
   await expect(app.getByText("Settings saved").first()).toBeVisible();
 
   const codex = app.getByLabel("Codex executable");
-  await codex.fill(path.join(paths.fakeBin, "codex"));
+  await codex.fill(fakeTool("codex"));
   await codex.press("Enter");
   await expect(app.getByText("Claude Code 2.1.0 · Codex 0.171.0")).toBeVisible();
   await expect(app.getByText("Ready", { exact: true })).toBeVisible();
 
   const settings = queryRows<{ key: string; value: string }>(laneforge.sandbox.databasePath, "select key, value from settings");
-  const stored = JSON.stringify(settings);
-  expect(stored).toContain(path.join(paths.fakeBin, "claude"));
-  expect(stored).toContain(path.join(paths.fakeBin, "codex"));
+  const stored = JSON.stringify(settings).replace(/\\+/g, "\\");
+  expect(stored).toContain(fakeTool("claude"));
+  expect(stored).toContain(fakeTool("codex"));
 });
 
 test("start a Claude Code agent in a new lane", async ({ app, laneforge }) => {
@@ -247,7 +247,7 @@ test("stop the agent and continue it with a new message", async ({ app, laneforg
 test("an agent started in a terminal shows up as an observed, view-only session", async ({ app, laneforge }) => {
   const { repository, claudeProjects } = laneforge.sandbox;
   const sessionId = "6f1d2c3b-0a9e-4e7d-8c1b-2a3f4e5d6c7b";
-  const folder = path.join(claudeProjects, repository.replaceAll("/", "-"));
+  const folder = path.join(claudeProjects, repository.replace(/[\\/:]/g, "-"));
   mkdirSync(folder, { recursive: true });
   const now = new Date().toISOString();
   const line = (entry: object) => JSON.stringify({ cwd: repository, sessionId, isSidechain: false, timestamp: now, ...entry });

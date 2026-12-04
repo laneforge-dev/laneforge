@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import path from "node:path";
 
 export function git(cwd: string, ...args: string[]): string {
   return execFileSync(
@@ -20,5 +21,5 @@ export function worktreePaths(cwd: string): string[] {
   return git(cwd, "worktree", "list", "--porcelain")
     .split("\n")
     .filter((line) => line.startsWith("worktree "))
-    .map((line) => line.slice("worktree ".length));
+    .map((line) => path.normalize(line.slice("worktree ".length)));
 }
