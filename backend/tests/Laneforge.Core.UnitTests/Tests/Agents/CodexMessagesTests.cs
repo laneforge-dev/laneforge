@@ -44,20 +44,18 @@ public sealed class CodexMessagesTests
     [Fact]
     public void ThreadStartAndResume_Should_WriteEnabledOptimizationInstructions()
     {
-        var expected = AgentOptimizations.BuildInstructions(true, true);
+        var expected = AgentOptimizations.BuildInstructions(true, true, rtkAvailable: true);
         using var start = JsonDocument.Parse(CodexMessages.ThreadStart(
             2,
             "/w",
             AgentModes.Default,
-            conciseResponses: true,
-            compactCommandOutput: true));
+            instructions: expected));
         using var resume = JsonDocument.Parse(CodexMessages.ThreadResume(
             2,
             "/w",
             AgentModes.Default,
             "t1",
-            conciseResponses: true,
-            compactCommandOutput: true));
+            instructions: expected));
 
         start.RootElement.GetProperty("params").GetProperty("developerInstructions").GetString().Should().Be(expected);
         resume.RootElement.GetProperty("params").GetProperty("developerInstructions").GetString().Should().Be(expected);

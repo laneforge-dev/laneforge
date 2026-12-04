@@ -31,6 +31,7 @@ internal sealed class GitCommandRunner(IGitPlatformProfile platform) : IGitComma
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             UseShellExecute = false,
+            CreateNoWindow = true,
             StandardOutputEncoding = Encoding.UTF8,
             StandardErrorEncoding = Encoding.UTF8
         };

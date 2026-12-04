@@ -3,7 +3,6 @@ using System.Text.Json.Serialization.Metadata;
 using Laneforge.Core.Agents.Codex.Protocol.JsonRpc;
 using Laneforge.Core.Agents.Codex.Protocol.Requests;
 using Laneforge.Core.Agents.Json;
-using Laneforge.Core.Agents.Common;
 
 namespace Laneforge.Core.Agents.Codex;
 
@@ -26,12 +25,11 @@ internal static class CodexMessages
         long id,
         string cwd,
         string mode,
-        bool conciseResponses = false,
-        bool compactCommandOutput = false) =>
+        string? instructions = null) =>
         Request(
             id,
             "thread/start",
-            ThreadParams(cwd, mode, null, conciseResponses, compactCommandOutput),
+            ThreadParams(cwd, mode, null, instructions),
             Context.JsonRpcRequestThreadParams);
 
     public static string ThreadResume(
@@ -39,12 +37,11 @@ internal static class CodexMessages
         string cwd,
         string mode,
         string threadId,
-        bool conciseResponses = false,
-        bool compactCommandOutput = false) =>
+        string? instructions = null) =>
         Request(
             id,
             "thread/resume",
-            ThreadParams(cwd, mode, threadId, conciseResponses, compactCommandOutput),
+            ThreadParams(cwd, mode, threadId, instructions),
             Context.JsonRpcRequestThreadParams);
 
     public static string ThreadFork(
@@ -52,12 +49,11 @@ internal static class CodexMessages
         string cwd,
         string mode,
         string threadId,
-        bool conciseResponses = false,
-        bool compactCommandOutput = false) =>
+        string? instructions = null) =>
         Request(
             id,
             "thread/fork",
-            ThreadParams(cwd, mode, threadId, conciseResponses, compactCommandOutput),
+            ThreadParams(cwd, mode, threadId, instructions),
             Context.JsonRpcRequestThreadParams);
 
     public static string TurnStart(long id, string threadId, string prompt) =>
@@ -83,8 +79,7 @@ internal static class CodexMessages
         string cwd,
         string mode,
         string? threadId,
-        bool conciseResponses,
-        bool compactCommandOutput)
+        string? instructions)
     {
         var (sandbox, approvalPolicy) = CodexModes.Map(mode);
         return new ThreadParams(
@@ -92,7 +87,7 @@ internal static class CodexMessages
             cwd,
             sandbox,
             approvalPolicy,
-            AgentOptimizations.BuildInstructions(conciseResponses, compactCommandOutput));
+            instructions);
     }
 
     private static string Request<TParams>(

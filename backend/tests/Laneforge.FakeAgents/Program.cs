@@ -12,6 +12,7 @@ return Path.GetFileNameWithoutExtension(Environment.ProcessPath) switch
     "fake-codex" => FakeCodex.Run(args, Environment.GetEnvironmentVariable("FAKE_CODEX_ACCOUNT")),
     "fake-codex-logged-in" => FakeCodex.Run(args, "chatgpt"),
     "fake-gh" => FakeGitHubCli.Run(args),
+    "fake-args" => FakeArguments.Run(args),
     var name => Fail(name)
 };
 
