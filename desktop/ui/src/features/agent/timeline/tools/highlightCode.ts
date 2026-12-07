@@ -1,7 +1,6 @@
-import { segmentLine } from "./highlightDiff";
+import type { SyntaxSegment } from "@/features/syntax/SyntaxSegment";
+import type { SyntaxTokenizer } from "@/features/syntax/SyntaxTokenizer";
 import type { ReadLine } from "./ReadLine";
-import type { SyntaxSegment } from "./SyntaxSegment";
-import type { SyntaxTokenizer } from "./SyntaxTokenizer";
 
 export function highlightCode(lines: ReadLine[], tokenize: SyntaxTokenizer): SyntaxSegment[][] {
   const result: SyntaxSegment[][] = lines.map((line) => [{ text: line.text, tone: null }]);
@@ -10,9 +9,9 @@ export function highlightCode(lines: ReadLine[], tokenize: SyntaxTokenizer): Syn
     return result;
   }
 
-  const tokens = tokenize(indexes.map((index) => lines[index].text).join("\n"));
+  const segments = tokenize(indexes.map((index) => lines[index].text).join("\n"));
   indexes.forEach((lineIndex, position) => {
-    result[lineIndex] = segmentLine(lines[lineIndex].text, tokens[position] ?? []);
+    result[lineIndex] = segments[position] ?? result[lineIndex];
   });
   return result;
 }

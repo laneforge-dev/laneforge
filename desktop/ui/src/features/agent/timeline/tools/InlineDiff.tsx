@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import type { DiffLine } from "./DiffLine";
 import { highlightDiff } from "./highlightDiff";
 import { LineLimitFooter } from "./LineLimitFooter";
-import { SyntaxText } from "./SyntaxText";
+import { SyntaxText } from "@/features/syntax/SyntaxText";
 import { useLineLimit } from "./useLineLimit";
 import { useSyntaxHighlight } from "./useSyntaxHighlight";
 

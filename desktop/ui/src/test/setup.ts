@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
-vi.mock("@/features/agent/timeline/tools/loadSyntaxTokenizer", () => ({
+vi.mock("@/features/syntax/loadSyntaxTokenizer", () => ({
   loadSyntaxTokenizer: vi.fn(() => Promise.resolve(null))
 }));
 

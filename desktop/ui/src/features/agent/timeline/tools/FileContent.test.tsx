@@ -1,12 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { FileContent } from "./FileContent";
-import { loadSyntaxTokenizer } from "./loadSyntaxTokenizer";
+import { loadSyntaxTokenizer } from "@/features/syntax/loadSyntaxTokenizer";
 
 describe("FileContent", () => {
   it("colours_code_lines_and_keeps_notes_plain", async () => {
     const tokenize = vi.fn((text: string) =>
-      text.split("\n").map((row) => (row.startsWith("const") ? [{ offset: 0, type: "keyword.ts" }, { offset: 5, type: "identifier.ts" }] : [{ offset: 0, type: "" }]))
+      text
+        .split("\n")
+        .map((row) => (row.startsWith("const") ? [{ text: "const", tone: "keyword" as const }, { text: row.slice(5), tone: null }] : [{ text: row, tone: null }]))
     );
     vi.mocked(loadSyntaxTokenizer).mockResolvedValueOnce(tokenize);
 

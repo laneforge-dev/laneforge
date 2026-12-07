@@ -1,6 +1,5 @@
 import * as monaco from "monaco-editor/editor/editor.api";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
-import "monaco-editor/basic-languages/monaco.contribution";
 import { resolvedThemeStore } from "../appearance/appearanceStore";
 import { readTokenColor } from "../appearance/readTokenColor";
 
@@ -29,11 +28,13 @@ export function applyMonacoTheme(): void {
     inherit: true,
     rules: [
       { token: "keyword", foreground: syntax("--syntax-keyword", "#f3a64a") },
+      { token: "function", foreground: syntax("--syntax-function", "#85aee8") },
       { token: "type", foreground: syntax("--syntax-type", "#c4a2ec") },
-      { token: "type.identifier", foreground: syntax("--syntax-type", "#c4a2ec") },
       { token: "string", foreground: syntax("--syntax-string", "#70c99a") },
       { token: "number", foreground: syntax("--syntax-number", "#ef796f") },
-      { token: "comment", foreground: syntax("--syntax-comment", "#a9a49a"), fontStyle: "italic" }
+      { token: "comment", foreground: syntax("--syntax-comment", "#a9a49a"), fontStyle: "italic" },
+      { token: "punctuation", foreground: syntax("--muted", "#a9a49a") },
+      { token: "heading", foreground: syntax("--syntax-keyword", "#f3a64a"), fontStyle: "bold" }
     ],
     colors: {
       "editor.background": bg,
@@ -62,12 +63,4 @@ export function configureMonaco(): typeof monaco {
   }
 
   return monaco;
-}
-
-export function languageFor(path: string): string {
-  const extension = path.slice(path.lastIndexOf(".")).toLowerCase();
-  const language = monaco.languages
-    .getLanguages()
-    .find((candidate) => candidate.extensions?.some((value) => value.toLowerCase() === extension));
-  return language?.id ?? "plaintext";
 }

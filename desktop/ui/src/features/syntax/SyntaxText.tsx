@@ -3,10 +3,13 @@ import type { SyntaxTone } from "./SyntaxTone";
 
 const toneClass: Record<SyntaxTone, string> = {
   keyword: "text-(--syntax-keyword)",
+  function: "text-(--syntax-function)",
   type: "text-(--syntax-type)",
   string: "text-(--syntax-string)",
   number: "text-(--syntax-number)",
-  comment: "text-(--syntax-comment) italic"
+  comment: "text-(--syntax-comment) italic",
+  punctuation: "text-muted-foreground",
+  heading: "text-(--syntax-keyword) font-semibold"
 };
 
 interface SyntaxTextProps {

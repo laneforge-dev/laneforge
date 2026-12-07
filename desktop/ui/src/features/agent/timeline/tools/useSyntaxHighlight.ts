@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { loadSyntaxTokenizer } from "./loadSyntaxTokenizer";
-import type { SyntaxSegment } from "./SyntaxSegment";
-import type { SyntaxTokenizer } from "./SyntaxTokenizer";
+import { loadSyntaxTokenizer } from "@/features/syntax/loadSyntaxTokenizer";
+import type { SyntaxSegment } from "@/features/syntax/SyntaxSegment";
+import type { SyntaxTokenizer } from "@/features/syntax/SyntaxTokenizer";
 
 interface Highlighted<T> {
   lines: T[];

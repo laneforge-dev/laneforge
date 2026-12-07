@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { highlightCode } from "./highlightCode";
 import { LineLimitFooter } from "./LineLimitFooter";
 import { parseReadOutput } from "./readLines";
-import { SyntaxText } from "./SyntaxText";
+import { SyntaxText } from "@/features/syntax/SyntaxText";
 import { useLineLimit } from "./useLineLimit";
 import { useSyntaxHighlight } from "./useSyntaxHighlight";
 

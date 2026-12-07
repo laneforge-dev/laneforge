@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { DiffLine } from "./DiffLine";
 import { InlineDiff } from "./InlineDiff";
-import { loadSyntaxTokenizer } from "./loadSyntaxTokenizer";
+import { loadSyntaxTokenizer } from "@/features/syntax/loadSyntaxTokenizer";
 
 const lines: DiffLine[] = [
   { kind: "add", text: "const added = 1;", oldNumber: null, newNumber: 71 },
@@ -14,7 +14,7 @@ const lines: DiffLine[] = [
 describe("InlineDiff", () => {
   it("colours_tokens_once_the_tokenizer_loads", async () => {
     vi.mocked(loadSyntaxTokenizer).mockResolvedValueOnce((text) =>
-      text.split("\n").map((row) => (row.startsWith("const") ? [{ offset: 0, type: "keyword.ts" }, { offset: 5, type: "identifier.ts" }] : [{ offset: 0, type: "" }]))
+      text.split("\n").map((row) => (row.startsWith("const") ? [{ text: "const", tone: "keyword" }, { text: row.slice(5), tone: null }] : [{ text: row, tone: null }]))
     );
 
     render(<InlineDiff lines={lines} path="src/a.ts" label="Diff of src/a.ts" />);
