@@ -35,30 +35,24 @@ public sealed class AgentSessionStatusTests
     }
 
     [Fact]
-    public async Task SendAgentMessage_Should_KeepRunningUntilLastResult_When_ClaudeTurnIsQueued()
+    public async Task SendAgentMessage_Should_ReturnToIdleAfterEachResult_When_ClaudeTurnIsQueued()
     {
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var session = await AgentApi.StartAsync(server.Client, registered.Id, "queued", "QUEUED", Token);
 
-        await AgentApi.WaitForEventsAsync(
-            server.Client,
-            session.Id,
-            list => list.Count(agentEvent => agentEvent.Kind == AgentEventKindContract.Usage) == 1,
-            Token);
-        var midTurn = await AgentApi.GetSessionAsync(server.Client, session.Id, Token);
-        var midEvents = await AgentApi.GetEventsAsync(server.Client, session.Id, Token);
+        await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => AgentApi.IdleCount(list) == 1, Token);
+        var afterFirst = await AgentApi.GetSessionAsync(server.Client, session.Id, Token);
         using var second = await AgentApi.PostMessageAsync(server.Client, session.Id, "second", Token);
-        var events = await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => AgentApi.IdleCount(list) == 1, Token);
+        var events = await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => AgentApi.IdleCount(list) == 2, Token);
         var final = await AgentApi.GetSessionAsync(server.Client, session.Id, Token);
 
-        midTurn.Status.Should().Be(AgentSessionStatusContract.Running);
-        AgentApi.IdleCount(midEvents).Should().Be(0);
+        afterFirst.Status.Should().Be(AgentSessionStatusContract.Idle);
         second.StatusCode.Should().Be(HttpStatusCode.Accepted);
         events.Count(agentEvent => agentEvent.Kind == AgentEventKindContract.Usage).Should().Be(2);
         events.Where(agentEvent => agentEvent.Kind == AgentEventKindContract.Status).Last().Status.Should().Be(AgentSessionStatusContract.Idle);
         final.Status.Should().Be(AgentSessionStatusContract.Idle);
-        final.Revision.Should().BeGreaterThan(midTurn.Revision);
+        final.Revision.Should().BeGreaterThan(afterFirst.Revision);
     }
 }

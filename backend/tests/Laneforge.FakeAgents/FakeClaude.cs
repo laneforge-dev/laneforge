@@ -129,7 +129,7 @@ internal static class FakeClaude
             else if (prompt.StartsWith("QUEUED", StringComparison.Ordinal))
             {
                 Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"first turn"}]},"session_id":"{{{{{session}}}}}"}""");
-                Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"queued_turn_count":1,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"first turn","session_id":"{{{{{session}}}}}"}""");
+                Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"queued_turn_count":0,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"first turn","session_id":"{{{{{session}}}}}"}""");
                 var queued = Console.ReadLine();
                 while (queued is not null && queued.Contains("control_request", StringComparison.Ordinal))
                 {
@@ -138,7 +138,8 @@ internal static class FakeClaude
                 }
 
                 turn++;
-                Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"queued turn"}]},"session_id":"{{{{{session}}}}}"}""");
+                Send($$$"""{"type":"system","subtype":"init","cwd":"{{{{{Cwd}}}}}","session_id":"{{{{{session}}}}}","model":"fake","permissionMode":"{{{{{mode}}}}}"}""");
+                Send($$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"queued turn"}]},"session_id":"{{{{{session}}}}}"}""");
                 Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"queued_turn_count":0,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"queued turn","session_id":"{{{{{session}}}}}"}""");
                 continue;
             }

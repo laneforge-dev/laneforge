@@ -251,12 +251,10 @@ public sealed class ClaudeCodeEventParserTests
     }
 
     [Theory]
-    [InlineData("\"queued_turn_count\":0,", true)]
-    [InlineData("\"queued_turn_count\":null,", true)]
-    [InlineData("", true)]
-    [InlineData("\"queued_turn_count\":1,", false)]
-    [InlineData("\"queued_turn_count\":3,", false)]
-    public void Parse_Should_ReturnIdleOnlyWithoutQueuedTurns_When_ResultArrives(string queuedField, bool expectIdle)
+    [InlineData("\"queued_turn_count\":0,")]
+    [InlineData("\"queued_turn_count\":1,")]
+    [InlineData("")]
+    public void Parse_Should_ReturnIdle_When_ResultArrivesWithAnyQueuedTurnCount(string queuedField)
     {
         var parser = new ClaudeCodeEventParser();
         parser.Parse(InitLine);
@@ -265,25 +263,46 @@ public sealed class ClaudeCodeEventParserTests
         var events = parser.Parse(line);
 
         events.Select(agentEvent => agentEvent.Kind).Should().Contain(AgentEventKind.Usage);
-        events.Any(agentEvent => agentEvent.Status == AgentSessionStatus.Idle).Should().Be(expectIdle);
+        events.Last().Status.Should().Be(AgentSessionStatus.Idle);
     }
 
     [Fact]
-    public void Parse_Should_ReturnIdleOnlyOnLastResult_When_TurnsAreQueued()
+    public void Parse_Should_AlternateRunningAndIdle_When_ReplayingRealQueuedTurn()
     {
-        var parser = new ClaudeCodeEventParser();
-        parser.Parse(InitLine);
+        var events = Replay("stream-queued.jsonl");
 
-        var first = parser.Parse("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"queued_turn_count\":1,\"session_id\":\"" + SessionId + "\"}");
-        var last = parser.Parse("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"queued_turn_count\":0,\"session_id\":\"" + SessionId + "\"}");
-
-        first.Should().NotContain(agentEvent => agentEvent.Status == AgentSessionStatus.Idle);
-        last.Should().Contain(agentEvent => agentEvent.Status == AgentSessionStatus.Idle);
+        StatusSequence(events).Should().Equal(
+            AgentSessionStatus.Running, AgentSessionStatus.Idle, AgentSessionStatus.Running, AgentSessionStatus.Idle);
+        events.Count(agentEvent => agentEvent.Kind == AgentEventKind.Usage).Should().Be(2);
+        events.Should().NotContain(agentEvent => agentEvent.Kind == AgentEventKind.Error);
     }
 
-    private static List<AgentEvent> Replay(string fixture)
+    [Fact]
+    public void Parse_Should_AlternateRunningAndIdleWithoutError_When_ReplayingRealInterruptedTurnAfterInterrupt()
     {
-        var parser = new ClaudeCodeEventParser();
+        var events = Replay("stream-queued-interrupt.jsonl", interruptRequested: true);
+
+        StatusSequence(events).Should().Equal(
+            AgentSessionStatus.Running, AgentSessionStatus.Idle, AgentSessionStatus.Running, AgentSessionStatus.Idle);
+        events.Should().NotContain(agentEvent => agentEvent.Kind == AgentEventKind.Error);
+    }
+
+    [Fact]
+    public void Parse_Should_ReportErrorOnInterruptedResult_When_NoInterruptWasRequested()
+    {
+        var events = Replay("stream-queued-interrupt.jsonl");
+
+        StatusSequence(events).Should().Equal(
+            AgentSessionStatus.Running, AgentSessionStatus.Idle, AgentSessionStatus.Running, AgentSessionStatus.Idle);
+        events.Count(agentEvent => agentEvent.Kind == AgentEventKind.Error).Should().Be(1);
+    }
+
+    private static AgentSessionStatus?[] StatusSequence(List<AgentEvent> events) =>
+        [.. events.Where(agentEvent => agentEvent.Kind == AgentEventKind.Status).Select(agentEvent => agentEvent.Status)];
+
+    private static List<AgentEvent> Replay(string fixture, bool interruptRequested = false)
+    {
+        var parser = new ClaudeCodeEventParser { InterruptRequested = interruptRequested };
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "ClaudeCode", fixture);
         return [.. File.ReadLines(path).SelectMany(parser.Parse)];
     }
