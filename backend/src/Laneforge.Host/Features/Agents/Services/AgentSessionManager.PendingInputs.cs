@@ -13,7 +13,7 @@ internal sealed partial class AgentSessionManager
             case { Kind: AgentEventKind.InputRequested, InputRequest: { } request }:
                 var pending = await pendingInputs.RegisterAsync(sessionId, PendingInputSource.Managed, request);
                 live.PendingInputs[request.RequestId] = pending.Id;
-                _ = scopes.DeliverAnswerAsync(sessionId, live, pending.Id, request);
+                _ = scopes.Start(() => scopes.DeliverAnswerAsync(sessionId, live, pending.Id, request));
                 return true;
             case { Kind: AgentEventKind.InputCancelled, RequestId: { } requestId }:
                 if (live.PendingInputs.TryRemove(requestId, out var pendingId))
