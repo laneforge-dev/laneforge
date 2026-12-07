@@ -41,10 +41,11 @@ internal sealed partial class AgentSessionManager
                 await ReplaceRunAsync(session.Id);
             }
 
-            if (exception is AgentExecutableNotFoundException
-                or AgentStartFailedException
-                or InvalidOperationException
-                or System.ComponentModel.Win32Exception)
+            if (exception is OperationCanceledException)
+            {
+                await ApplyEventAsync(session.Id, new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Stopped));
+            }
+            else
             {
                 await ApplyEventAsync(session.Id, new AgentEvent(AgentEventKind.Error, Text: exception.Message, IsError: true));
                 await ApplyEventAsync(session.Id, new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Failed));
