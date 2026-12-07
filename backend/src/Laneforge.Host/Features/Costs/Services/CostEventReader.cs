@@ -3,7 +3,7 @@ using Laneforge.Core.Agents.Json;
 
 namespace Laneforge.Host.Features.Costs.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class CostEventReader(ILaneforgeDatabase database, AgentEventPricer pricer)
 {
     public static readonly string UsageKind = AgentEventKindText.ToText(AgentEventKind.Usage);

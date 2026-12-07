@@ -4,7 +4,7 @@ using Laneforge.Core.Git;
 
 namespace Laneforge.Host.Features.Costs.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class LaneYieldService(IGitRepositoryReader git, ILaneforgeDatabase database)
 {
     public async Task<Dictionary<string, CostYieldKind>> ReadAsync(

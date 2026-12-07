@@ -5,7 +5,7 @@ using Laneforge.Host.Abstraction.Settings;
 
 namespace Laneforge.Host.Features.Settings.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class SettingsService(
     ILaneforgeDatabase database,
     AgentExecutableSettings executableSettings,
