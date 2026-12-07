@@ -22,8 +22,10 @@ public sealed class AgentSessionWriterTests : IDisposable
 
     public AgentSessionWriterTests()
     {
-        _database = new LaneforgeDatabase(new LaneforgeDatabaseOptions(
-            Options.Create(new StoreOptions { DatabasePath = Path.Combine(_rootPath, "laneforge.db") })));
+        var options = new LaneforgeDatabaseOptions(
+            Options.Create(new StoreOptions { DatabasePath = Path.Combine(_rootPath, "laneforge.db") }));
+        new DatabaseInitializer(options).Initialize();
+        _database = new LaneforgeDatabase(options);
         _subscription = _broadcaster.Subscribe();
         _writer = new AgentSessionWriter(
             new AgentSessionWriteLocks(),

@@ -4,7 +4,7 @@ using SQLite.Framework.Exceptions;
 
 namespace Laneforge.Core.Store.Sqlite;
 
-[SingletonService(typeof(ILaneforgeDatabase))]
+[ScopedService(typeof(ILaneforgeDatabase))]
 internal sealed class LaneforgeDatabase : SQLiteDatabase, ILaneforgeDatabase
 {
     private const int BusyTimeoutMilliseconds = 30_000;
@@ -17,7 +17,6 @@ internal sealed class LaneforgeDatabase : SQLiteDatabase, ILaneforgeDatabase
         try
         {
             Pragmas.BusyTimeout = BusyTimeoutMilliseconds;
-            LaneforgeSchema.Apply(this);
         }
         catch
         {

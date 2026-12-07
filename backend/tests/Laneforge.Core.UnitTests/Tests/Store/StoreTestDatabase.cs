@@ -59,8 +59,12 @@ internal sealed class StoreTestDatabase : IDisposable
     public static StoreTestDatabase Reopen(string databasePath) =>
         new(Path.GetDirectoryName(databasePath)!, databasePath, ownsRoot: false);
 
-    public static LaneforgeDatabase Open(string databasePath) =>
-        new(new LaneforgeDatabaseOptions(Options.Create(new StoreOptions { DatabasePath = databasePath })));
+    public static LaneforgeDatabase Open(string databasePath)
+    {
+        var options = new LaneforgeDatabaseOptions(Options.Create(new StoreOptions { DatabasePath = databasePath }));
+        new DatabaseInitializer(options).Initialize();
+        return new LaneforgeDatabase(options);
+    }
 
     public static DateTimeOffset At(int minutes) => BaseTime.AddMinutes(minutes);
 

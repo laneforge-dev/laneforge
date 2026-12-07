@@ -61,34 +61,36 @@ public sealed class SaveChangesTests
     }
 
     [Fact]
-    public async Task SaveChangesAsync_Should_SaveOnlyItsOwnFlow_When_AnotherFlowHasPendingChanges()
+    public async Task SaveChangesAsync_Should_SaveOnlyItsOwnInstance_When_AnotherInstanceHasPendingChanges()
     {
         using var database = StoreTestDatabase.Create();
+        using var other = StoreTestDatabase.Open(database.DatabasePath);
         var pending = StoreTestDatabase.NewSession();
         var saved = StoreTestDatabase.NewSession();
-        var staged = new TaskCompletionSource();
-        var release = new TaskCompletionSource();
 
-        var otherFlow = Task.Run(async () =>
-        {
-            database.Sessions.Add(pending);
-            staged.SetResult();
-            await release.Task;
-            await database.SaveChangesAsync(Token);
-        }, Token);
-        await staged.Task.WaitAsync(Token);
+        other.AgentSessions.Add(pending);
+        database.Sessions.Add(saved);
+        await database.SaveChangesAsync(Token);
+        var pendingBeforeOtherSave = await database.Sessions.FindAsync(pending.Id, Token);
+        await other.SaveChangesAsync(Token);
 
-        await Task.Run(async () =>
-        {
-            database.Sessions.Add(saved);
-            await database.SaveChangesAsync(Token);
-        }, Token);
-        var pendingBeforeRelease = await database.Sessions.FindAsync(pending.Id, Token);
-        release.SetResult();
-        await otherFlow.WaitAsync(Token);
-
-        pendingBeforeRelease.Should().BeNull();
+        pendingBeforeOtherSave.Should().BeNull();
         (await database.Sessions.FindAsync(saved.Id, Token)).Should().Be(saved);
         (await database.Sessions.FindAsync(pending.Id, Token)).Should().Be(pending);
+    }
+
+    [Fact]
+    public async Task SaveChangesAsync_Should_SaveChangesFromEveryFlow_When_TheyShareOneInstance()
+    {
+        using var database = StoreTestDatabase.Create();
+        var first = StoreTestDatabase.NewSession();
+        var second = StoreTestDatabase.NewSession();
+
+        await Task.Run(() => database.Sessions.Add(first), Token);
+        database.Sessions.Add(second);
+        await database.SaveChangesAsync(Token);
+
+        (await database.Sessions.FindAsync(first.Id, Token)).Should().Be(first);
+        (await database.Sessions.FindAsync(second.Id, Token)).Should().Be(second);
     }
 }

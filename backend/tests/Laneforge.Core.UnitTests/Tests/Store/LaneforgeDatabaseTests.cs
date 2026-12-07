@@ -1,4 +1,6 @@
+using Laneforge.Core.Store.Options;
 using Laneforge.Core.Store.Sqlite;
+using Microsoft.Extensions.Options;
 using SQLite.Framework;
 
 namespace Laneforge.Core.UnitTests.Tests.Store;
@@ -70,6 +72,38 @@ public sealed class LaneforgeDatabaseTests
         open.Should().Throw<InvalidOperationException>()
             .WithMessage($"*0*{LaneforgeSchema.LatestVersion}*");
     }
+
+    [Fact]
+    public void Constructor_Should_LeaveSchemaUntouched_When_NotInitialized()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var database = new LaneforgeDatabase(CreateOptions(Path.Combine(root, "laneforge.db")));
+
+            database.Pragmas.UserVersion.Should().Be(0);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Initialize_Should_ApplySchemaOnlyOnce_When_CalledAgain()
+    {
+        using var database = StoreTestDatabase.Create();
+        var initializer = new DatabaseInitializer(CreateOptions(database.DatabasePath));
+        initializer.Initialize();
+        Seed(database.DatabasePath, raw => raw.Pragmas.UserVersion = 1);
+
+        var again = () => initializer.Initialize();
+
+        again.Should().NotThrow();
+    }
+
+    private static LaneforgeDatabaseOptions CreateOptions(string databasePath) =>
+        new(Options.Create(new StoreOptions { DatabasePath = databasePath }));
 
     private static void Seed(string databasePath, Action<SQLiteDatabase> seed)
     {
