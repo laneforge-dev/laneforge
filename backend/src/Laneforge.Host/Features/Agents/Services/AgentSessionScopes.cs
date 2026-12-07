@@ -5,7 +5,7 @@ using Laneforge.Host.Features.PendingInputs.Services;
 namespace Laneforge.Host.Features.Agents.Services;
 
 [SingletonService]
-internal sealed class AgentSessionScopes(IServiceScopeFactory scopeFactory, PendingInputService pendingInputs)
+internal sealed class AgentSessionScopes(IServiceScopeFactory scopeFactory, PendingInputStore pendingInputs)
 {
     public async Task RunAsync(Func<AgentSessionManager, Task> action)
     {
@@ -30,7 +30,7 @@ internal sealed class AgentSessionScopes(IServiceScopeFactory scopeFactory, Pend
 
     public async Task DeliverAnswerAsync(Guid sessionId, LiveAgentRun live, Guid pendingId, PendingInputRequest request)
     {
-        var answer = await pendingInputs.WaitForAnswerAsync(pendingId, null, CancellationToken.None);
+        var answer = await pendingInputs.WaitForAnswerAsync(pendingId, CancellationToken.None);
         live.PendingInputs.TryRemove(request.RequestId, out _);
         if (answer is not null)
         {
