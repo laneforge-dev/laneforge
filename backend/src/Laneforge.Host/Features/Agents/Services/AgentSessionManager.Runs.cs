@@ -62,7 +62,7 @@ internal sealed partial class AgentSessionManager
                 new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Starting, ExternalSessionId: externalSessionId));
         }
 
-        await SendToRunAsync(session.Id, run, prompt, AgentSessionStatus.Failed, cancellationToken);
+        await SendToRunAsync(session.Id, run, prompt, AgentSessionStatus.Failed, true, cancellationToken);
     }
 
     private async Task SendToRunAsync(
@@ -70,6 +70,7 @@ internal sealed partial class AgentSessionManager
         IAgentRun run,
         string prompt,
         AgentSessionStatus statusOnFailure,
+        bool replaceRun,
         CancellationToken cancellationToken)
     {
         pendingInputs.ResolveAll(sessionId, PendingInputStatus.AnsweredElsewhere, kind => kind == PendingInputKind.Idle);
@@ -78,18 +79,18 @@ internal sealed partial class AgentSessionManager
         {
             await run.SendAsync(prompt, cancellationToken);
         }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not OperationCanceledException)
         {
-            await RecoverFromSendFailureAsync(sessionId, exception, statusOnFailure);
+            await RecoverFromSendFailureAsync(sessionId, exception, statusOnFailure, replaceRun);
             throw;
         }
     }
 
-    private async Task RecoverFromSendFailureAsync(Guid sessionId, Exception exception, AgentSessionStatus statusOnFailure)
+    private async Task RecoverFromSendFailureAsync(Guid sessionId, Exception exception, AgentSessionStatus statusOnFailure, bool replaceRun)
     {
         try
         {
-            if (statusOnFailure == AgentSessionStatus.Failed)
+            if (replaceRun)
             {
                 await ReplaceRunAsync(sessionId);
             }
@@ -109,7 +110,7 @@ internal sealed partial class AgentSessionManager
                     () => IsLive(sessionId));
             }
         }
-        catch (Exception recoveryException) when (recoveryException is StoreException or InvalidOperationException)
+        catch (Exception recoveryException)
         {
             LogEventFailed(sessionId, recoveryException);
         }
