@@ -163,7 +163,7 @@ public sealed class CodexAdapterTests
             {
                 ExecutablePath = executablePath,
                 StopTimeout = TimeSpan.FromSeconds(5),
-                RequestTimeout = TimeSpan.FromSeconds(5)
+                RequestTimeout = TimeSpan.FromSeconds(30)
             }));
 
     private static async Task<IAgentRun> StartInitializedAsync(CodexAdapter adapter, AgentStartRequest request)

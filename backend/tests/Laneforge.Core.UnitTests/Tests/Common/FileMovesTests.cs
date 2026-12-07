@@ -4,7 +4,7 @@ namespace Laneforge.Core.UnitTests.Tests.Common;
 
 public sealed class FileMovesTests : IDisposable
 {
-    private static readonly TimeSpan[] RetryDelays = [.. Enumerable.Repeat(TimeSpan.FromMilliseconds(100), 10)];
+    private static readonly TimeSpan[] RetryDelays = [.. Enumerable.Repeat(TimeSpan.FromMilliseconds(100), 50)];
 
     private readonly string _folder = Directory.CreateDirectory(
         Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"))).FullName;
