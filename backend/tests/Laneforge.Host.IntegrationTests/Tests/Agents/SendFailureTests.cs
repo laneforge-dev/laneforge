@@ -1,3 +1,4 @@
+using Laneforge.Contracts.Features.PendingInputs.Models;
 using Laneforge.Contracts.Features.Agents.Endpoints.StartAgent;
 
 namespace Laneforge.Host.IntegrationTests.Tests.Agents;
@@ -39,7 +40,7 @@ public sealed class SendFailureTests
         using var failed = await AgentApi.PostMessageAsync(server.Client, session.Id, "FAILSEND", Token);
 
         using var response = await AgentApi.PostMessageAsync(server.Client, session.Id, "again", Token);
-        var events = await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => AgentApi.IdleCount(list) == 3, Token);
+        var events = await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => AgentApi.IdleCount(list) == 2, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Accepted);
         events.Should().Contain(agentEvent => agentEvent.Kind == AgentEventKindContract.Text && agentEvent.Text == "echo: again");
@@ -64,5 +65,24 @@ public sealed class SendFailureTests
         session.IsLive.Should().BeFalse();
         events.Should().ContainSingle(agentEvent => agentEvent.Kind == AgentEventKindContract.Error)
             .Which.Text.Should().Contain("turn rejected");
+    }
+
+    [Fact]
+    public async Task SendAgentMessage_Should_KeepIdleInputOnlyUntilSendSucceeds_When_FirstSendFails()
+    {
+        using var repository = GitTestRepository.Create();
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        var session = await AgentApi.StartAsync(server.Client, registered.Id, "idle-input", "hello", Token, AgentVendorContract.Codex);
+        var idle = await PendingInputApi.WaitForAsync(server.Client, session.Id, PendingInputKindContract.Idle, Token);
+
+        using var failed = await AgentApi.PostMessageAsync(server.Client, session.Id, "FAILSEND", Token);
+        var afterFailure = await PendingInputApi.ListAsync(server.Client, Token);
+        using var succeeded = await AgentApi.PostMessageAsync(server.Client, session.Id, "again", Token);
+        await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => AgentApi.IdleCount(list) == 2, Token);
+        var afterSuccess = await PendingInputApi.ListAsync(server.Client, Token);
+
+        afterFailure.Should().Contain(input => input.Id == idle.Id);
+        afterSuccess.Should().NotContain(input => input.Id == idle.Id);
     }
 }
