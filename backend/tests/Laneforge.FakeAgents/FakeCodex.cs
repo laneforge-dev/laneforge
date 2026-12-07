@@ -83,9 +83,15 @@ internal static class FakeCodex
                     Send($$$$$"""{"id":{{{{{id}}}}},"result":{}}""");
                     break;
                 case "turn/start":
+                    var text = Field(line, "text");
+                    if (text.StartsWith("FAILSEND", StringComparison.Ordinal))
+                    {
+                        Send($$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32000,"message":"turn rejected"}}""");
+                        break;
+                    }
+
                     turn++;
                     var turnId = $"turn-{turn}";
-                    var text = Field(line, "text");
                     Send($$$$$"""{"id":{{{{{id}}}}},"result":{"turn":{"id":"{{{{{turnId}}}}}","items":[],"status":"inProgress"}}}""");
                     Send($$$$$"""{"method":"turn/started","params":{"threadId":"{{{{{thread}}}}}","turn":{"id":"{{{{{turnId}}}}}","items":[],"status":"inProgress"}}}""");
                     if (text.StartsWith("CRASH", StringComparison.Ordinal))

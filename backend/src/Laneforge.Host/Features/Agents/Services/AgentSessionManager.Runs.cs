@@ -62,14 +62,57 @@ internal sealed partial class AgentSessionManager
                 new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Starting, ExternalSessionId: externalSessionId));
         }
 
-        await SendToRunAsync(session.Id, run, prompt, cancellationToken);
+        await SendToRunAsync(session.Id, run, prompt, AgentSessionStatus.Failed, cancellationToken);
     }
 
-    private async Task SendToRunAsync(Guid sessionId, IAgentRun run, string prompt, CancellationToken cancellationToken)
+    private async Task SendToRunAsync(
+        Guid sessionId,
+        IAgentRun run,
+        string prompt,
+        AgentSessionStatus statusOnFailure,
+        CancellationToken cancellationToken)
     {
         pendingInputs.ResolveAll(sessionId, PendingInputStatus.AnsweredElsewhere, kind => kind == PendingInputKind.Idle);
         await ApplyEventAsync(sessionId, new AgentEvent(AgentEventKind.Prompt, Text: prompt));
-        await run.SendAsync(prompt, cancellationToken);
+        try
+        {
+            await run.SendAsync(prompt, cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            await RecoverFromSendFailureAsync(sessionId, exception, statusOnFailure);
+            throw;
+        }
+    }
+
+    private async Task RecoverFromSendFailureAsync(Guid sessionId, Exception exception, AgentSessionStatus statusOnFailure)
+    {
+        try
+        {
+            if (statusOnFailure == AgentSessionStatus.Failed)
+            {
+                await ReplaceRunAsync(sessionId);
+            }
+
+            await ApplyEventAsync(
+                sessionId,
+                new AgentEvent(AgentEventKind.Error, Text: $"Message could not be sent: {exception.Message}", IsError: true));
+            if (statusOnFailure != AgentSessionStatus.Running)
+            {
+                var now = timeProvider.GetUtcNow();
+                await writer.UpdateAsync(
+                    sessionId,
+                    session => session.Status == AgentSessionStatus.Running
+                        ? session with { Status = statusOnFailure, UpdatedAt = now }
+                        : session,
+                    CancellationToken.None,
+                    () => IsLive(sessionId));
+            }
+        }
+        catch (Exception recoveryException) when (recoveryException is StoreException or InvalidOperationException)
+        {
+            LogEventFailed(sessionId, recoveryException);
+        }
     }
 
     private async Task PumpAsync(Guid sessionId, Guid? repositoryId, LiveAgentRun live)
