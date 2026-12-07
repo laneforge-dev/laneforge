@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Laneforge.Cli.Features.Radar;
 
 [SingletonService(typeof(IOutputPrinter<RadarOutput>))]
@@ -12,9 +14,9 @@ internal sealed class RadarPrinter : IOutputPrinter<RadarOutput>
         [
             lane.Name,
             lane.Kind,
-            lane.AheadBy.ToString(),
-            lane.BehindBy.ToString(),
-            lane.FileCount.ToString(),
+            lane.AheadBy.ToString(CultureInfo.InvariantCulture),
+            lane.BehindBy.ToString(CultureInfo.InvariantCulture),
+            lane.FileCount.ToString(CultureInfo.InvariantCulture),
             lane.Dirty ? "yes" : "no"
         ]));
 
