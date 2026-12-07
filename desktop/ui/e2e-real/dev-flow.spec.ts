@@ -140,7 +140,7 @@ test("needs you: allow a command approval once", async ({ app, laneforge }) => {
   await requests.getByRole("button", { name: "Allow once" }).click();
   await expect(requests.getByRole("button", { name: "Allow once" })).toHaveCount(0);
   await expect(app.getByText(/Allowed · .*install steps/)).toBeVisible();
-  await expect(requests.getByText("Approved and ran: pnpm lint")).toBeVisible();
+  await expect(app.getByLabel("Unread responses").getByText("Approved and ran: pnpm lint")).toBeVisible();
 
   await app.goto(docsAgentUrl);
   await expect(app.getByRole("list", { name: "Conversation" }).getByText("Approved and ran: pnpm lint")).toBeVisible();
@@ -270,6 +270,47 @@ test("an agent started in a terminal shows up as an observed, view-only session"
 
   const rows = queryRows<SessionRow>(laneforge.sandbox.databasePath, "select * from agent_sessions where kind = 'observed'");
   expect(rows).toHaveLength(1);
+});
+
+test("needs you: a finished terminal response stays unread until it is opened", async ({ app, laneforge }) => {
+  const { repository, claudeProjects, databasePath } = laneforge.sandbox;
+  const sessionId = "6f1d2c3b-0a9e-4e7d-8c1b-2a3f4e5d6c7b";
+  const log = path.join(claudeProjects, repository.replace(/[\\/:]/g, "-"), `${sessionId}.jsonl`);
+  await openPage(app, "Needs you");
+
+  const finished = JSON.stringify({
+    cwd: repository,
+    sessionId,
+    isSidechain: false,
+    timestamp: new Date().toISOString(),
+    type: "assistant",
+    uuid: "a2",
+    message: {
+      role: "assistant",
+      model: "claude-sonnet-4-5",
+      content: [{ type: "text", text: "Fixed the flaky login test." }],
+      stop_reason: "end_turn"
+    }
+  });
+  writeFileSync(log, readFileSync(log, "utf8") + finished + "\n");
+
+  const responses = app.getByRole("list", { name: "Unread responses" });
+  await expect(responses.getByText("Fixed the flaky login test.")).toBeVisible({ timeout: 30_000 });
+  const unread = () => queryRows<{ last_response_sequence: number | null; reviewed_sequence: number | null }>(
+    databasePath,
+    "select last_response_sequence, reviewed_sequence from agent_sessions where external_session_id = ?",
+    sessionId
+  )[0];
+  expect(unread().reviewed_sequence).toBeNull();
+
+  await responses.getByRole("article").filter({ hasText: "Fixed the flaky login test." })
+    .getByRole("link", { name: "Open response" }).click();
+  await expect(app).toHaveURL(/\?event=\d+$/);
+  await expect(app.getByRole("list", { name: "Conversation" }).getByText("Fixed the flaky login test.")).toBeVisible();
+  await expect.poll(() => unread().reviewed_sequence).toBe(unread().last_response_sequence);
+
+  await openPage(app, "Needs you");
+  await expect(app.getByText("Fixed the flaky login test.")).toHaveCount(0);
 });
 
 test("theme and fonts persist across a reload", async ({ app }) => {

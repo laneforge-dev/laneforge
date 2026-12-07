@@ -1,5 +1,6 @@
 import type { AgentSession } from "../../api/types/agents";
 import type { PendingInput } from "../../api/types/pendingInputs";
+import { hasUnreadResponse } from "../pendingInputs/unreadResponses";
 
 export type SessionTone = "waiting" | "live" | "idle" | "observed" | "failed";
 
@@ -15,8 +16,6 @@ function waitingLabel(input: PendingInput): string {
       return "Waiting for approval";
     case "Plan":
       return "Waiting for plan review";
-    case "Idle":
-      return "Waiting for your reply";
     default:
       return "Waiting for decision";
   }
@@ -55,6 +54,10 @@ export function sessionState(session: AgentSession, pending: PendingInput | unde
     case "Stopped":
       return { tone: "idle", label: "Stopped", pending: null };
     default:
+      if (hasUnreadResponse(session)) {
+        return { tone: observed ? "observed" : "idle", label: "Response ready", pending: null };
+      }
+
       return { tone: observed ? "observed" : "idle", label: observed ? "Idle in your terminal" : "Ready for review", pending: null };
   }
 }

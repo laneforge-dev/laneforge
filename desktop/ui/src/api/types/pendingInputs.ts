@@ -1,6 +1,6 @@
 import type { AgentMode } from "./agents";
 
-export type PendingInputKind = "Approval" | "Question" | "Plan" | "Elicitation" | "Idle";
+export type PendingInputKind = "Approval" | "Question" | "Plan" | "Elicitation";
 export type PendingInputSource = "Managed" | "Hook";
 export type PendingInputStatus = "Open" | "Answered" | "AnsweredElsewhere" | "Cancelled" | "Dismissed" | "Expired" | "SessionEnded";
 

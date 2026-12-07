@@ -4,10 +4,11 @@ import { Eyebrow } from "../../components/Eyebrow";
 import { Segmented } from "../../components/Segmented";
 import { relativeTime, shortAge } from "../../lib/format";
 
-export type AttentionFilter = "all" | "requests" | "conflicts";
+export type AttentionFilter = "all" | "requests" | "responses" | "conflicts";
 
 interface AttentionSidebarProps {
   inputs: PendingInput[];
+  responses: number;
   conflicts: number;
   decided: PendingInput[];
   sessionName: (sessionId: string) => string;
@@ -19,8 +20,7 @@ interface AttentionSidebarProps {
 const categories: { label: string; detail: string; kinds: PendingInputKind[] }[] = [
   { label: "Approvals", detail: "Commands and edits", kinds: ["Approval"] },
   { label: "Questions", detail: "Decisions and input", kinds: ["Question", "Elicitation"] },
-  { label: "Plans", detail: "Plan reviews", kinds: ["Plan"] },
-  { label: "Replies", detail: "Finished turns", kinds: ["Idle"] }
+  { label: "Plans", detail: "Plan reviews", kinds: ["Plan"] }
 ];
 
 const decisionLabels: Record<PendingInputDecision, string> = {
@@ -32,12 +32,13 @@ const decisionLabels: Record<PendingInputDecision, string> = {
 const cardClass = "grid gap-0 rounded-[var(--r-md)] border border-line bg-surface p-4";
 const rowClass = "grid grid-cols-[auto_minmax(0,1fr)] items-center gap-3 border-b border-line py-3 last:border-b-0";
 
-export function AttentionSidebar({ inputs, conflicts, decided, sessionName, filter, onFilter, now }: AttentionSidebarProps) {
+export function AttentionSidebar({ inputs, responses, conflicts, decided, sessionName, filter, onFilter, now }: AttentionSidebarProps) {
   const oldest = inputs.reduce<string | null>((current, input) => (current === null || input.createdAt < current ? input.createdAt : current), null);
   const rows = [
     ...categories
       .map((category) => ({ ...category, count: inputs.filter((input) => category.kinds.includes(input.kind)).length }))
       .filter((category) => category.count > 0),
+    ...(responses > 0 ? [{ label: "Responses", detail: "Finished turns to review", count: responses }] : []),
     ...(conflicts > 0 ? [{ label: "Conflicts", detail: "Shared files", count: conflicts }] : [])
   ];
 
@@ -47,7 +48,7 @@ export function AttentionSidebar({ inputs, conflicts, decided, sessionName, filt
         <Eyebrow>Queue</Eyebrow>
         <div className="mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-[var(--r-md)] border border-line bg-line">
           <div className="grid gap-1 bg-surface p-4">
-            <strong className="font-mono text-[26px] tracking-[-.04em]">{inputs.length + conflicts}</strong>
+            <strong className="font-mono text-[26px] tracking-[-.04em]">{inputs.length + responses + conflicts}</strong>
             <small className="text-xs text-muted-foreground">waiting</small>
           </div>
           <div className="grid gap-1 bg-surface p-4">
@@ -75,6 +76,7 @@ export function AttentionSidebar({ inputs, conflicts, decided, sessionName, filt
           options={[
             { value: "all", label: "All" },
             { value: "requests", label: "Requests" },
+            { value: "responses", label: "Responses" },
             { value: "conflicts", label: "Conflicts" }
           ]}
         />
