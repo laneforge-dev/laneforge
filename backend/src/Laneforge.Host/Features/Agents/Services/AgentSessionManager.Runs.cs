@@ -27,7 +27,7 @@ internal sealed partial class AgentSessionManager
             run = await adapter.StartAsync(startRequest, cancellationToken);
             live = new LiveAgentRun(run, ModeOf(session));
             registry.Runs[session.Id] = live;
-            live.Pump = Task.Run(() => scopes.PumpAsync(session.Id, session.RepositoryId, live), CancellationToken.None);
+            live.Pump = scopes.Start(() => scopes.PumpAsync(session.Id, session.RepositoryId, live));
 
             if (run is IInitializableAgentRun initializable)
             {

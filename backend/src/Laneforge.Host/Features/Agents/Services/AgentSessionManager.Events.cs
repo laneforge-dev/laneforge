@@ -52,7 +52,7 @@ internal sealed partial class AgentSessionManager
             && (session.TotalCostUsd ?? 0) < limit
             && after.TotalCostUsd >= limit)
         {
-            _ = Task.Run(() => scopes.RunAsync(manager => manager.StopForBudgetAsync(sessionId, limit)), CancellationToken.None);
+            _ = scopes.Start(() => scopes.RunAsync(manager => manager.StopForBudgetAsync(sessionId, limit)));
         }
     }
 

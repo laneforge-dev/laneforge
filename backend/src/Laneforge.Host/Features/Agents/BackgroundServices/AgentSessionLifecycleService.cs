@@ -8,6 +8,9 @@ internal sealed class AgentSessionLifecycleService(AgentSessionScopes scopes) : 
     public Task StartAsync(CancellationToken cancellationToken) =>
         scopes.RunAsync(manager => manager.MarkInterruptedSessionsStoppedAsync(cancellationToken));
 
-    public Task StopAsync(CancellationToken cancellationToken) =>
-        scopes.RunAsync(manager => manager.StopAllAsync(cancellationToken));
+    public async Task StopAsync(CancellationToken cancellationToken)
+    {
+        await scopes.RunAsync(manager => manager.StopAllAsync(cancellationToken));
+        await scopes.WhenIdleAsync(cancellationToken);
+    }
 }
