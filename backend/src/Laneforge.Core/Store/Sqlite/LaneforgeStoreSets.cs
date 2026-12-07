@@ -23,4 +23,7 @@ internal sealed class LaneforgeStoreSets(LaneforgeConnection connection, StoreCh
 
     public IStoreSet<ResolvedPendingInput> ResolvedPendingInputs { get; } =
         new StoreSet<ResolvedPendingInput>(connection.Table<ResolvedPendingInput>(), changes);
+
+    public IStoreSet<UsageLimitSnapshot> UsageLimitSnapshots { get; } =
+        new StoreSet<UsageLimitSnapshot>(connection.Table<UsageLimitSnapshot>(), changes);
 }

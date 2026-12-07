@@ -16,5 +16,6 @@ internal enum AgentEventKind
     Retry,
     InputRequested,
     InputCancelled,
-    InputResolved
+    InputResolved,
+    UsageLimits
 }

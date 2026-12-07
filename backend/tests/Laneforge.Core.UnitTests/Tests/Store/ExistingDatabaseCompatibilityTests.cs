@@ -166,6 +166,39 @@ public sealed class ExistingDatabaseCompatibilityTests() : StoreTestingBase(Sqli
     }
 
     [Fact]
+    public async Task Open_Should_AddUsageLimitSnapshotTable_When_DatabaseWasWrittenByVersion8()
+    {
+        var snapshot = new UsageLimitSnapshot(AgentVendor.Codex, "{}", At(12, 0));
+
+        await SaveAsync(database => database.UsageLimitSnapshots.Add(snapshot));
+
+        using var verify = CreateDatabase();
+        (await verify.UsageLimitSnapshots.FindAsync(AgentVendor.Codex, CurrentCancellationToken)).Should().Be(snapshot);
+    }
+
+    [Fact]
+    public async Task Open_Should_AddUsageLimitSnapshotTable_When_DatabaseWasWrittenByVersion10()
+    {
+        TestDatabase.Seed(raw =>
+        {
+            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN archived_at TEXT NULL;");
+            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_command TEXT NULL;");
+            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_passed INTEGER NULL;");
+            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_at TEXT NULL;");
+            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN revision INTEGER NOT NULL DEFAULT 3;");
+            raw.Pragmas.UserVersion = 10;
+        });
+        var snapshot = new UsageLimitSnapshot(AgentVendor.ClaudeCode, "{}", At(12, 0));
+
+        await SaveAsync(database => database.UsageLimitSnapshots.Add(snapshot));
+
+        using var verify = CreateDatabase();
+        verify.Connection.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
+        (await verify.AgentSessions.FindAsync(ManagedSession, CurrentCancellationToken))!.Revision.Should().Be(3);
+        (await verify.UsageLimitSnapshots.FindAsync(AgentVendor.ClaudeCode, CurrentCancellationToken)).Should().Be(snapshot);
+    }
+
+    [Fact]
     public async Task Open_Should_AddRevisionColumnWithZero_When_DatabaseWasWrittenByVersion9()
     {
         TestDatabase.Seed(raw =>

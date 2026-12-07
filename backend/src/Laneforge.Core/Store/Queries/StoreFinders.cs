@@ -39,6 +39,12 @@ internal static class StoreFinders
         (await settings.ToListAsync(cancellationToken))
         .ToDictionary(setting => setting.Key, setting => setting.Value, StringComparer.Ordinal);
 
+    public static Task<UsageLimitSnapshot?> FindAsync(
+        this IQueryable<UsageLimitSnapshot> snapshots,
+        AgentVendor provider,
+        CancellationToken cancellationToken) =>
+        snapshots.FirstOrDefaultAsync(snapshot => snapshot.Provider == provider, cancellationToken);
+
     public static Task<ObservedLogCursor?> FindAsync(
         this IQueryable<ObservedLogCursor> cursors,
         string path,

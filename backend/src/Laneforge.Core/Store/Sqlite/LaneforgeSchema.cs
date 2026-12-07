@@ -26,6 +26,14 @@ internal static class LaneforgeSchema
         CREATE INDEX ix_resolved_pending_inputs_resolved_at ON resolved_pending_inputs (resolved_at);
         """;
 
+    private const string UsageLimitSnapshots = """
+        CREATE TABLE usage_limit_snapshots (
+            provider TEXT NOT NULL PRIMARY KEY,
+            payload TEXT NOT NULL,
+            fetched_at TEXT NOT NULL
+        );
+        """;
+
     private const string Schema = $"""
         CREATE TABLE installation (
             singleton INTEGER NOT NULL PRIMARY KEY CHECK (singleton = 1),
@@ -110,6 +118,8 @@ internal static class LaneforgeSchema
         );
 
         {ResolvedPendingInputs}
+
+        {UsageLimitSnapshots}
         """;
 
     private const string UpgradeFromVersion8 = $"""
@@ -129,7 +139,9 @@ internal static class LaneforgeSchema
 
     private const int Version9 = 9;
 
-    public const int LatestVersion = 10;
+    private const int Version10 = 10;
+
+    public const int LatestVersion = 11;
 
     public static void Apply(SQLiteDatabase database)
     {
@@ -139,7 +151,7 @@ internal static class LaneforgeSchema
             return;
         }
 
-        if (currentVersion is Version8 or Version9)
+        if (currentVersion is Version8 or Version9 or Version10)
         {
             using var upgrade = database.BeginTransaction();
             if (currentVersion == Version8)
@@ -147,7 +159,12 @@ internal static class LaneforgeSchema
                 database.Execute(UpgradeFromVersion8);
             }
 
-            database.Execute(UpgradeFromVersion9);
+            if (currentVersion is Version8 or Version9)
+            {
+                database.Execute(UpgradeFromVersion9);
+            }
+
+            database.Execute(UsageLimitSnapshots);
             database.Pragmas.UserVersion = LatestVersion;
             upgrade.Commit();
             return;
