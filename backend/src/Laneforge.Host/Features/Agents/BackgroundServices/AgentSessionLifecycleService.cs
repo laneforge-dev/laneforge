@@ -3,10 +3,11 @@ using Laneforge.Host.Features.Agents.Services;
 namespace Laneforge.Host.Features.Agents.BackgroundServices;
 
 [SingletonService(typeof(IHostedService))]
-internal sealed class AgentSessionLifecycleService(AgentSessionManager manager) : IHostedService
+internal sealed class AgentSessionLifecycleService(AgentSessionScopes scopes) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken) =>
-        manager.MarkInterruptedSessionsStoppedAsync(cancellationToken);
+        scopes.RunAsync(manager => manager.MarkInterruptedSessionsStoppedAsync(cancellationToken));
 
-    public Task StopAsync(CancellationToken cancellationToken) => manager.StopAllAsync(cancellationToken);
+    public Task StopAsync(CancellationToken cancellationToken) =>
+        scopes.RunAsync(manager => manager.StopAllAsync(cancellationToken));
 }

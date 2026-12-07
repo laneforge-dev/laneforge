@@ -2,20 +2,19 @@ using Laneforge.Core.Store.Exceptions;
 
 namespace Laneforge.Host.Features.Agents.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed partial class AgentSessionWriter(
+    AgentSessionWriteLocks locks,
     ILaneforgeDatabase database,
     AgentEventPublisher publisher,
     ILogger<AgentSessionWriter> logger)
 {
-    private readonly SessionLockPool _locks = new();
-
     public Task<AgentSession> AddAsync(
         AgentSession session,
         CancellationToken cancellationToken,
         Action? alsoWrite = null,
         Action? afterSave = null) =>
-        _locks.RunAsync(session.Id, async () =>
+        locks.RunAsync(session.Id, async () =>
         {
             var added = session with { Revision = 0 };
             database.AgentSessions.Add(added);
@@ -42,7 +41,7 @@ internal sealed partial class AgentSessionWriter(
         Func<bool>? isLive = null,
         Action? alsoWrite = null,
         Action? afterSave = null) =>
-        _locks.RunAsync<AgentSession?>(sessionId, async () =>
+        locks.RunAsync<AgentSession?>(sessionId, async () =>
         {
             if (await database.AgentSessions.FindAsync(sessionId, cancellationToken) is not { } stored)
             {
@@ -74,7 +73,7 @@ internal sealed partial class AgentSessionWriter(
         }, cancellationToken);
 
     public Task<AgentSession?> TouchAsync(Guid sessionId, CancellationToken cancellationToken, Func<bool>? isLive = null) =>
-        _locks.RunAsync<AgentSession?>(sessionId, async () =>
+        locks.RunAsync<AgentSession?>(sessionId, async () =>
         {
             if (await database.AgentSessions.FindAsync(sessionId, cancellationToken) is not { } stored)
             {
@@ -89,7 +88,7 @@ internal sealed partial class AgentSessionWriter(
         }, cancellationToken);
 
     public Task RemoveAsync(Guid sessionId, CancellationToken cancellationToken) =>
-        _locks.RunAsync(sessionId, async () =>
+        locks.RunAsync(sessionId, async () =>
         {
             if (await database.AgentSessions.FindAsync(sessionId, cancellationToken) is { } stored)
             {

@@ -9,8 +9,9 @@ using Laneforge.Host.Features.Costs.Services;
 
 namespace Laneforge.Host.Features.Agents.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed partial class ObservedSessionIngestor(
+    ObservedSessionFiles files,
     IEnumerable<IObservedSessionSource> sources,
     ILaneforgeDatabase database,
     AgentRepositoryResolver repositoryResolver,
@@ -24,19 +25,16 @@ internal sealed partial class ObservedSessionIngestor(
 {
     private static readonly AgentSessionStatus[] ManagedActiveStatuses = [AgentSessionStatus.Starting, AgentSessionStatus.Running];
 
-    private readonly Dictionary<string, ObservedFileState> _files = new(StringComparer.Ordinal);
-    private readonly SemaphoreSlim _scanLock = new(1, 1);
-
     public async Task ScanAsync(CancellationToken cancellationToken)
     {
-        await _scanLock.WaitAsync(cancellationToken);
+        await files.ScanLock.WaitAsync(cancellationToken);
         try
         {
             await ScanSourcesAsync(cancellationToken);
         }
         finally
         {
-            _scanLock.Release();
+            files.ScanLock.Release();
         }
     }
 
@@ -46,7 +44,7 @@ internal sealed partial class ObservedSessionIngestor(
         string mode,
         CancellationToken cancellationToken)
     {
-        await _scanLock.WaitAsync(cancellationToken);
+        await files.ScanLock.WaitAsync(cancellationToken);
         try
         {
             await ScanSourcesAsync(cancellationToken);
@@ -76,22 +74,22 @@ internal sealed partial class ObservedSessionIngestor(
                               cancellationToken)
                           ?? throw new AgentNotFoundException(sessionId);
 
-            foreach (var (path, state) in _files.Where(entry => entry.Value.SessionId == sessionId).ToArray())
+            foreach (var (path, state) in files.States.Where(entry => entry.Value.SessionId == sessionId).ToArray())
             {
-                _files[path] = state with { SessionId = null, Status = null };
+                files.States[path] = state with { SessionId = null, Status = null };
             }
 
             return updated;
         }
         finally
         {
-            _scanLock.Release();
+            files.ScanLock.Release();
         }
     }
 
     public async Task ReturnToTerminalAsync(Guid sessionId, CancellationToken cancellationToken)
     {
-        await _scanLock.WaitAsync(cancellationToken);
+        await files.ScanLock.WaitAsync(cancellationToken);
         try
         {
             await ScanSourcesAsync(cancellationToken);
@@ -102,7 +100,7 @@ internal sealed partial class ObservedSessionIngestor(
         }
         finally
         {
-            _scanLock.Release();
+            files.ScanLock.Release();
         }
     }
 
@@ -123,10 +121,10 @@ internal sealed partial class ObservedSessionIngestor(
                                                       or StoreException)
                 {
                     LogScanFailed(path, exception);
-                    if (exception is InvalidDataException && !_files.ContainsKey(path) && new FileInfo(path) is { Exists: true } failed)
+                    if (exception is InvalidDataException && !files.States.ContainsKey(path) && new FileInfo(path) is { Exists: true } failed)
                     {
                         // Do not re-read and re-log an unreadable file until it changes.
-                        _files[path] = new ObservedFileState(failed.Length, failed.LastWriteTimeUtc, null, null);
+                        files.States[path] = new ObservedFileState(failed.Length, failed.LastWriteTimeUtc, null, null);
                     }
                 }
             }
@@ -141,12 +139,12 @@ internal sealed partial class ObservedSessionIngestor(
             ? AgentSessionStatus.Running
             : AgentSessionStatus.Stopped;
 
-        if (_files.TryGetValue(path, out var known) && known.Length == file.Length && known.LastWriteUtc == lastWrite)
+        if (files.States.TryGetValue(path, out var known) && known.Length == file.Length && known.LastWriteUtc == lastWrite)
         {
             if (known is { SessionId: { } knownSessionId } && known.Status != status)
             {
                 await UpdateStatusAsync(knownSessionId, status, cancellationToken);
-                _files[path] = known with { Status = status };
+                files.States[path] = known with { Status = status };
             }
 
             return;
@@ -164,7 +162,7 @@ internal sealed partial class ObservedSessionIngestor(
         var externalSessionId = chunk.ExternalSessionId ?? session?.ExternalSessionId;
         if (externalSessionId is null)
         {
-            _files[path] = new ObservedFileState(file.Length, lastWrite, null, null);
+            files.States[path] = new ObservedFileState(file.Length, lastWrite, null, null);
             return;
         }
 
@@ -181,7 +179,7 @@ internal sealed partial class ObservedSessionIngestor(
                 new ObservedLogCursor(path, session.Id, lines.NextOffset, lines.Length, now, lines.BoundaryHash),
                 cursor);
             await database.SaveChangesAsync(cancellationToken);
-            _files[path] = new ObservedFileState(file.Length, lastWrite, null, null);
+            files.States[path] = new ObservedFileState(file.Length, lastWrite, null, null);
             return;
         }
 
@@ -238,7 +236,7 @@ internal sealed partial class ObservedSessionIngestor(
 
         var lastUsageMessageId = events.LastOrDefault(agentEvent => agentEvent.Usage?.MessageId is not null)?.Usage?.MessageId
                                  ?? known?.LastUsageMessageId;
-        _files[path] = new ObservedFileState(
+        files.States[path] = new ObservedFileState(
             lines.HasMore ? lines.NextOffset : file.Length,
             lastWrite,
             sessionId,

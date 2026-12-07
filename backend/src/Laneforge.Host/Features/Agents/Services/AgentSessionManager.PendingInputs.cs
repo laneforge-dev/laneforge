@@ -18,7 +18,7 @@ internal sealed partial class AgentSessionManager
             case { Kind: AgentEventKind.InputRequested, InputRequest: { } request }:
                 var pending = pendingInputs.Register(sessionId, PendingInputSource.Managed, request);
                 live.PendingInputs[request.RequestId] = pending.Id;
-                _ = DeliverAnswerAsync(sessionId, live, pending.Id, request);
+                _ = scopes.DeliverAnswerAsync(sessionId, live, pending.Id, request);
                 return true;
             case { Kind: AgentEventKind.InputCancelled, RequestId: { } requestId }:
                 if (live.PendingInputs.TryRemove(requestId, out var pendingId))
@@ -40,12 +40,8 @@ internal sealed partial class AgentSessionManager
     private void OnTurnEnded(Guid sessionId, LiveAgentRun live)
     {
         pendingInputs.ResolveAll(sessionId, PendingInputStatus.Cancelled, IsBlocking);
+        pendingInputs.ResolveAll(sessionId, PendingInputStatus.AnsweredElsewhere, kind => kind == PendingInputKind.Idle);
         live.PendingInputs.Clear();
-
-        if (pendingInputs.OpenFor(sessionId).Any(entry => entry.Request.Kind == PendingInputKind.Idle))
-        {
-            return;
-        }
 
         pendingInputs.Register(
             sessionId,
@@ -65,15 +61,8 @@ internal sealed partial class AgentSessionManager
         return denied;
     }
 
-    private async Task DeliverAnswerAsync(Guid sessionId, LiveAgentRun live, Guid pendingId, PendingInputRequest request)
+    public async Task RespondAsync(Guid sessionId, LiveAgentRun live, PendingInputRequest request, PendingInputAnswer answer)
     {
-        var answer = await pendingInputs.WaitForAnswerAsync(pendingId, null, CancellationToken.None);
-        live.PendingInputs.TryRemove(request.RequestId, out _);
-        if (answer is null)
-        {
-            return;
-        }
-
         try
         {
             await live.Run.RespondAsync(request.RequestId, answer, CancellationToken.None);

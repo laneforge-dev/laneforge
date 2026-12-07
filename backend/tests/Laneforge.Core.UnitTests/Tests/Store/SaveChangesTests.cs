@@ -2,93 +2,100 @@ using Laneforge.Core.Store.Exceptions;
 
 namespace Laneforge.Core.UnitTests.Tests.Store;
 
-public sealed class SaveChangesTests
+public sealed class SaveChangesTests : StoreTestingBase
 {
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     [Fact]
     public async Task SaveChangesAsync_Should_PersistSessionEventsAndCursorTogether()
     {
-        using var database = StoreTestDatabase.Create();
-        var session = StoreTestDatabase.NewSession(externalSessionId: "external");
-        var record = new AgentEventRecord(0, session.Id, 0, "text", "{\"text\":\"hello\"}", StoreTestDatabase.At(1));
-        var cursor = new ObservedLogCursor("/tmp/log.jsonl", session.Id, 12, 12, StoreTestDatabase.At(1));
+        var session = StoreFactory.NewSession(externalSessionId: "external");
+        var record = new AgentEventRecord(0, session.Id, 0, "text", "{\"text\":\"hello\"}", StoreFactory.At(1));
+        var cursor = new ObservedLogCursor("/tmp/log.jsonl", session.Id, 12, 12, StoreFactory.At(1));
 
-        database.Sessions.Add(session);
-        database.Events.Add(record);
-        database.Cursors.Add(cursor);
-        await database.SaveChangesAsync(Token);
+        await SaveAsync(database =>
+        {
+            database.AgentSessions.Add(session);
+            database.AgentEvents.Add(record);
+            database.ObservedLogCursors.Add(cursor);
+        });
 
         record.Sequence.Should().Be(1);
         record.Id.Should().BePositive();
-        (await database.Sessions.FindAsync(session.Id, Token)).Should().Be(session);
-        (await database.Events.ForSession(session.Id, 0, 10).ToListAsync(Token)).Should().Equal(record);
-        (await database.Cursors.FindAsync(cursor.Path, Token)).Should().Be(cursor);
+        using var verify = CreateDatabase();
+        (await verify.AgentSessions.FindAsync(session.Id, CurrentCancellationToken)).Should().Be(session);
+        (await verify.AgentEvents.ForSession(session.Id, 0, 10).ToListAsync(CurrentCancellationToken)).Should().Equal(record);
+        (await verify.ObservedLogCursors.FindAsync(cursor.Path, CurrentCancellationToken)).Should().Be(cursor);
     }
 
     [Fact]
     public async Task SaveChangesAsync_Should_RollBackEverything_When_AChangeFails()
     {
-        using var database = StoreTestDatabase.Create();
-        var session = StoreTestDatabase.NewSession(externalSessionId: "external");
-        database.Sessions.Add(session);
-        database.Events.Add(new AgentEventRecord(0, session.Id, 0, "text", "{}", StoreTestDatabase.At(1)));
-        database.Cursors.Add(new ObservedLogCursor("/tmp/log.jsonl", Guid.NewGuid(), 12, 12, StoreTestDatabase.At(1)));
+        var session = StoreFactory.NewSession(externalSessionId: "external");
 
-        var save = () => database.SaveChangesAsync(Token);
+        var save = () => SaveAsync(database =>
+        {
+            database.AgentSessions.Add(session);
+            database.AgentEvents.Add(new AgentEventRecord(0, session.Id, 0, "text", "{}", StoreFactory.At(1)));
+            database.ObservedLogCursors.Add(new ObservedLogCursor("/tmp/log.jsonl", Guid.NewGuid(), 12, 12, StoreFactory.At(1)));
+        });
 
         await save.Should().ThrowAsync<StoreException>();
-        (await database.Sessions.FindAsync(session.Id, Token)).Should().BeNull();
-        (await database.Events.ForSession(session.Id, 0, 10).ToListAsync(Token)).Should().BeEmpty();
+        using var verify = CreateDatabase();
+        (await verify.AgentSessions.FindAsync(session.Id, CurrentCancellationToken)).Should().BeNull();
+        (await verify.AgentEvents.ForSession(session.Id, 0, 10).ToListAsync(CurrentCancellationToken)).Should().BeEmpty();
     }
 
     [Fact]
     public async Task SaveChangesAsync_Should_AcceptLaterWrites_When_APreviousSaveFailed()
     {
-        using var database = StoreTestDatabase.Create();
-        database.Cursors.Add(new ObservedLogCursor("/tmp/log.jsonl", Guid.NewGuid(), 0, 0, StoreTestDatabase.At(1)));
-        var failing = () => database.SaveChangesAsync(Token);
+        using var database = CreateDatabase();
+        database.ObservedLogCursors.Add(new ObservedLogCursor("/tmp/log.jsonl", Guid.NewGuid(), 0, 0, StoreFactory.At(1)));
+        var failing = () => database.SaveChangesAsync(CurrentCancellationToken);
         await failing.Should().ThrowAsync<StoreException>();
 
-        var later = StoreTestDatabase.NewSession();
+        var later = StoreFactory.NewSession();
         await Task.Run(async () =>
         {
-            database.Sessions.Add(later);
-            await database.SaveChangesAsync(Token);
-        }, Token).WaitAsync(TimeSpan.FromSeconds(10), Token);
+            database.AgentSessions.Add(later);
+            await database.SaveChangesAsync(CurrentCancellationToken);
+        }, CurrentCancellationToken).WaitAsync(TimeSpan.FromSeconds(10), CurrentCancellationToken);
 
-        (await database.Sessions.FindAsync(later.Id, Token)).Should().Be(later);
+        using var verify = CreateDatabase();
+        (await verify.AgentSessions.FindAsync(later.Id, CurrentCancellationToken)).Should().Be(later);
     }
 
     [Fact]
-    public async Task SaveChangesAsync_Should_SaveOnlyItsOwnFlow_When_AnotherFlowHasPendingChanges()
+    public async Task SaveChangesAsync_Should_SaveOnlyItsOwnUnitOfWork_When_AnotherHasPendingChanges()
     {
-        using var database = StoreTestDatabase.Create();
-        var pending = StoreTestDatabase.NewSession();
-        var saved = StoreTestDatabase.NewSession();
-        var staged = new TaskCompletionSource();
-        var release = new TaskCompletionSource();
+        using var database = CreateDatabase();
+        using var other = CreateDatabase();
+        var pending = StoreFactory.NewSession();
+        var saved = StoreFactory.NewSession();
 
-        var otherFlow = Task.Run(async () =>
-        {
-            database.Sessions.Add(pending);
-            staged.SetResult();
-            await release.Task;
-            await database.SaveChangesAsync(Token);
-        }, Token);
-        await staged.Task.WaitAsync(Token);
+        other.AgentSessions.Add(pending);
+        database.AgentSessions.Add(saved);
+        await database.SaveChangesAsync(CurrentCancellationToken);
+        var pendingBeforeOtherSave = await database.AgentSessions.FindAsync(pending.Id, CurrentCancellationToken);
+        await other.SaveChangesAsync(CurrentCancellationToken);
 
-        await Task.Run(async () =>
-        {
-            database.Sessions.Add(saved);
-            await database.SaveChangesAsync(Token);
-        }, Token);
-        var pendingBeforeRelease = await database.Sessions.FindAsync(pending.Id, Token);
-        release.SetResult();
-        await otherFlow.WaitAsync(Token);
+        pendingBeforeOtherSave.Should().BeNull();
+        using var verify = CreateDatabase();
+        (await verify.AgentSessions.FindAsync(saved.Id, CurrentCancellationToken)).Should().Be(saved);
+        (await verify.AgentSessions.FindAsync(pending.Id, CurrentCancellationToken)).Should().Be(pending);
+    }
 
-        pendingBeforeRelease.Should().BeNull();
-        (await database.Sessions.FindAsync(saved.Id, Token)).Should().Be(saved);
-        (await database.Sessions.FindAsync(pending.Id, Token)).Should().Be(pending);
+    [Fact]
+    public async Task SaveChangesAsync_Should_SaveChangesFromEveryFlow_When_TheyShareOneUnitOfWork()
+    {
+        using var database = CreateDatabase();
+        var first = StoreFactory.NewSession();
+        var second = StoreFactory.NewSession();
+
+        await Task.Run(() => database.AgentSessions.Add(first), CurrentCancellationToken);
+        database.AgentSessions.Add(second);
+        await database.SaveChangesAsync(CurrentCancellationToken);
+
+        using var verify = CreateDatabase();
+        (await verify.AgentSessions.FindAsync(first.Id, CurrentCancellationToken)).Should().Be(first);
+        (await verify.AgentSessions.FindAsync(second.Id, CurrentCancellationToken)).Should().Be(second);
     }
 }

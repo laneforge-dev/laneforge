@@ -4,15 +4,15 @@ using Laneforge.Core.CostAnalysis.Budgets;
 
 namespace Laneforge.Host.Features.Costs.Services;
 
-[SingletonService]
-internal sealed class BudgetSettingsService(ILaneforgeDatabase database)
+[ScopedService]
+internal sealed class BudgetSettingsService(BudgetSettingsCache cache, ILaneforgeDatabase database)
 {
-    public BudgetSettings Current { get; private set; } = BudgetSettings.None;
+    public BudgetSettings Current => cache.Current;
 
     public async Task<BudgetSettings> LoadAsync(CancellationToken cancellationToken)
     {
         var values = await database.Settings.GetAllAsync(cancellationToken);
-        Current = new BudgetSettings(
+        cache.Current = new BudgetSettings(
             Read(values, SettingKeys.DailyBudget),
             Read(values, SettingKeys.WeeklyBudget),
             Read(values, SettingKeys.MonthlyBudget),

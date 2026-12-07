@@ -1,6 +1,6 @@
 namespace Laneforge.Host.Features.Agents.Services;
 
-internal sealed class SessionLockPool
+internal abstract class SessionLockPool
 {
     private readonly object _sync = new();
     private readonly Dictionary<Guid, Entry> _entries = [];

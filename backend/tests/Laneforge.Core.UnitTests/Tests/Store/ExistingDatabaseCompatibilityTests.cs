@@ -1,9 +1,8 @@
 using Laneforge.Core.Store.Sqlite;
-using SQLite.Framework;
 
 namespace Laneforge.Core.UnitTests.Tests.Store;
 
-public sealed class ExistingDatabaseCompatibilityTests
+public sealed class ExistingDatabaseCompatibilityTests() : StoreTestingBase(SqliteTestDatabase.FromFixture(Fixture))
 {
     private const string Fixture = "laneforge-v8.db";
 
@@ -14,16 +13,14 @@ public sealed class ExistingDatabaseCompatibilityTests
     private static readonly Guid ManagedSession = Guid.Parse("55555555-5555-5555-5555-555555555555");
     private static readonly Guid ObservedSession = Guid.Parse("66666666-6666-6666-6666-666666666666");
 
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
-
     private static DateTimeOffset At(int hour, int minute) => new(2026, 11, 22, hour, minute, 0, TimeSpan.Zero);
 
     [Fact]
     public async Task Installation_Should_ReadStoredInstanceId_When_DatabaseWasWrittenByVersion8()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
+        using var database = CreateDatabase();
 
-        var installation = await database.Installation.FirstOrDefaultAsync(Token);
+        var installation = await database.Installation.FirstOrDefaultAsync(CurrentCancellationToken);
 
         installation.Should().Be(new Installation(Guid.Parse("a5489ccb-c52f-4651-9a57-8d55ac34d635")));
     }
@@ -31,10 +28,10 @@ public sealed class ExistingDatabaseCompatibilityTests
     [Fact]
     public async Task Repositories_Should_ReadStoredRows_When_DatabaseWasWrittenByVersion8()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
+        using var database = CreateDatabase();
 
-        var repositories = await database.Repositories.OrderByName().ToListAsync(Token);
-        var byPath = await database.Repositories.FindByPathAsync(@"C:\Repos\beta", Token);
+        var repositories = await database.Repositories.OrderByName().ToListAsync(CurrentCancellationToken);
+        var byPath = await database.Repositories.FindByPathAsync(@"C:\Repos\beta", CurrentCancellationToken);
 
         repositories.Should().Equal(
             new StoredRepository(RepositoryAlpha, "/repos/Alpha", "Alpha", "main", At(10, 0)),
@@ -45,9 +42,9 @@ public sealed class ExistingDatabaseCompatibilityTests
     [Fact]
     public async Task Lanes_Should_ReadStoredRows_When_DatabaseWasWrittenByVersion8()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
+        using var database = CreateDatabase();
 
-        var lanes = await database.Lanes.ForRepository(RepositoryAlpha).ToListAsync(Token);
+        var lanes = await database.Lanes.ForRepository(RepositoryAlpha).ToListAsync(CurrentCancellationToken);
 
         lanes.Should().Equal(
             new StoredLane(LaneFeature, RepositoryAlpha, "feature-x", "lane/feature-x", "/worktrees/feature-x", At(10, 10), "aaaa", "bbbb"),
@@ -57,10 +54,10 @@ public sealed class ExistingDatabaseCompatibilityTests
     [Fact]
     public async Task Sessions_Should_ReadStoredRows_When_DatabaseWasWrittenByVersion8()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
+        using var database = CreateDatabase();
 
-        var sessions = await database.Sessions.NewestFirst().ToListAsync(Token);
-        var byExternalId = await database.Sessions.FindByExternalIdAsync(AgentVendor.ClaudeCode, "ext-1", Token);
+        var sessions = await database.AgentSessions.NewestFirst().ToListAsync(CurrentCancellationToken);
+        var byExternalId = await database.AgentSessions.FindByExternalIdAsync(AgentVendor.ClaudeCode, "ext-1", CurrentCancellationToken);
 
         sessions.Should().Equal(
             new AgentSession(ManagedSession, AgentSessionKind.Managed, AgentVendor.ClaudeCode, RepositoryAlpha, LaneFeature,
@@ -74,10 +71,10 @@ public sealed class ExistingDatabaseCompatibilityTests
     [Fact]
     public async Task Events_Should_ReadStoredRows_When_DatabaseWasWrittenByVersion8()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
+        using var database = CreateDatabase();
 
-        var events = await database.Events.ForSession(ManagedSession, 0, 10).ToListAsync(Token);
-        var byKind = await database.Events.OfKindsSince(["tool"], At(10, 22)).ToListAsync(Token);
+        var events = await database.AgentEvents.ForSession(ManagedSession, 0, 10).ToListAsync(CurrentCancellationToken);
+        var byKind = await database.AgentEvents.OfKindsSince(["tool"], At(10, 22)).ToListAsync(CurrentCancellationToken);
 
         events.Should().Equal(
             new AgentEventRecord(1, ManagedSession, 1, "message", "{\"text\":\"hi\"}", At(10, 21)),
@@ -88,11 +85,9 @@ public sealed class ExistingDatabaseCompatibilityTests
     [Fact]
     public async Task Events_Should_ContinueSequence_When_AppendingToVersion8Session()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
-
         var appended = new AgentEventRecord(0, ManagedSession, 0, "message", "{}", At(11, 0));
-        database.Events.Add(appended);
-        await database.SaveChangesAsync(Token);
+
+        await SaveAsync(database => database.AgentEvents.Add(appended));
 
         appended.Should().Be(new AgentEventRecord(3, ManagedSession, 3, "message", "{}", At(11, 0)));
     }
@@ -100,10 +95,10 @@ public sealed class ExistingDatabaseCompatibilityTests
     [Fact]
     public async Task Cursors_Should_ReadStoredRows_When_DatabaseWasWrittenByVersion8()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
+        using var database = CreateDatabase();
 
-        var withHash = await database.Cursors.FindAsync("/logs/a.jsonl", Token);
-        var withoutHash = await database.Cursors.FindAsync("/logs/b.jsonl", Token);
+        var withHash = await database.ObservedLogCursors.FindAsync("/logs/a.jsonl", CurrentCancellationToken);
+        var withoutHash = await database.ObservedLogCursors.FindAsync("/logs/b.jsonl", CurrentCancellationToken);
 
         withHash.Should().Be(new ObservedLogCursor("/logs/a.jsonl", ObservedSession, 10, 20, At(10, 40), "hash"));
         withoutHash.Should().Be(new ObservedLogCursor("/logs/b.jsonl", ManagedSession, 0, 0, At(10, 41)));
@@ -112,9 +107,9 @@ public sealed class ExistingDatabaseCompatibilityTests
     [Fact]
     public async Task Settings_Should_ReadStoredRows_When_DatabaseWasWrittenByVersion8()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
+        using var database = CreateDatabase();
 
-        var settings = await database.Settings.GetAllAsync(Token);
+        var settings = await database.Settings.GetAllAsync(CurrentCancellationToken);
 
         settings.Should().BeEquivalentTo(new Dictionary<string, string>
         {
@@ -126,37 +121,44 @@ public sealed class ExistingDatabaseCompatibilityTests
     [Fact]
     public async Task Open_Should_UpgradeToLatestVersion_When_DatabaseWasWrittenByVersion8()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
-
-        database.Database.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
-        var current = await database.Sessions.FindAsync(ManagedSession, Token);
-        database.Sessions.Update(current! with
+        using (var database = CreateDatabase())
         {
-            ArchivedAt = At(12, 0),
-            LastVerificationCommand = "dotnet build",
-            LastVerificationPassed = true,
-            LastVerificationAt = At(12, 1)
-        });
-        database.ResolvedPendingInputs.Add(new ResolvedPendingInput(
-            Guid.NewGuid(), ManagedSession, "Approval", "Managed", "Answered", "Deny", "Run", null, null, null, false, At(12, 0), At(12, 2)));
-        await database.SaveChangesAsync(Token);
+            database.Connection.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
+            var current = await database.AgentSessions.FindAsync(ManagedSession, CurrentCancellationToken);
+            database.AgentSessions.Update(current! with
+            {
+                ArchivedAt = At(12, 0),
+                LastVerificationCommand = "dotnet build",
+                LastVerificationPassed = true,
+                LastVerificationAt = At(12, 1)
+            });
+            database.ResolvedPendingInputs.Add(new ResolvedPendingInput(
+                Guid.NewGuid(), ManagedSession, "Approval", "Managed", "Answered", "Deny", "Run", null, null, null, false, At(12, 0), At(12, 2)));
+            await database.SaveChangesAsync(CurrentCancellationToken);
+        }
 
-        var session = await database.Sessions.FindAsync(ManagedSession, Token);
+        using var verify = CreateDatabase();
+        var session = await verify.AgentSessions.FindAsync(ManagedSession, CurrentCancellationToken);
         session!.ArchivedAt.Should().Be(At(12, 0));
         session.LastVerificationPassed.Should().BeTrue();
-        (await database.ResolvedPendingInputs.NewestResolved(5).ToListAsync(Token)).Should().ContainSingle();
+        (await verify.ResolvedPendingInputs.NewestResolved(5).ToListAsync(CurrentCancellationToken)).Should().ContainSingle();
     }
 
     [Fact]
     public async Task Open_Should_AddRevisionColumnWithZero_When_DatabaseWasWrittenByVersion8()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
+        AgentSession? managed;
+        AgentSession? observed;
+        using (var database = CreateDatabase())
+        {
+            managed = await database.AgentSessions.FindAsync(ManagedSession, CurrentCancellationToken);
+            observed = await database.AgentSessions.FindAsync(ObservedSession, CurrentCancellationToken);
+            database.AgentSessions.Update(managed! with { ArchivedAt = At(12, 0), Revision = managed.Revision + 1 });
+            await database.SaveChangesAsync(CurrentCancellationToken);
+        }
 
-        var managed = await database.Sessions.FindAsync(ManagedSession, Token);
-        var observed = await database.Sessions.FindAsync(ObservedSession, Token);
-        database.Sessions.Update(managed! with { ArchivedAt = At(12, 0), Revision = managed.Revision + 1 });
-        await database.SaveChangesAsync(Token);
-        var archived = await database.Sessions.FindAsync(ManagedSession, Token);
+        using var verify = CreateDatabase();
+        var archived = await verify.AgentSessions.FindAsync(ManagedSession, CurrentCancellationToken);
 
         managed!.Revision.Should().Be(0);
         observed!.Revision.Should().Be(0);
@@ -166,19 +168,19 @@ public sealed class ExistingDatabaseCompatibilityTests
     [Fact]
     public async Task Open_Should_AddRevisionColumnWithZero_When_DatabaseWasWrittenByVersion9()
     {
-        using var database = StoreTestDatabase.CreateFromFixture(Fixture);
-        using (var raw = new SQLiteDatabase(new SQLiteOptionsBuilder(database.DatabasePath).Build()))
+        TestDatabase.Seed(raw =>
         {
             raw.Execute("ALTER TABLE agent_sessions ADD COLUMN archived_at TEXT NULL;");
             raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_command TEXT NULL;");
             raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_passed INTEGER NULL;");
             raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_at TEXT NULL;");
             raw.Pragmas.UserVersion = 9;
-        }
+        });
 
-        var managed = await database.Sessions.FindAsync(ManagedSession, Token);
+        using var database = CreateDatabase();
+        var managed = await database.AgentSessions.FindAsync(ManagedSession, CurrentCancellationToken);
 
-        database.Database.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
+        database.Connection.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
         managed!.Revision.Should().Be(0);
     }
 }

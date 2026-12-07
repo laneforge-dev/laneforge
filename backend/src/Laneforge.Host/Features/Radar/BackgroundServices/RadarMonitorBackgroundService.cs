@@ -6,8 +6,7 @@ namespace Laneforge.Host.Features.Radar.BackgroundServices;
 
 [SingletonService(typeof(IHostedService))]
 internal sealed partial class RadarMonitorBackgroundService(
-    ILaneforgeDatabase database,
-    ConflictRadarService radarService,
+    IServiceScopeFactory scopeFactory,
     RadarRefreshRequests refreshRequests,
     IOptions<RadarOptions> options,
     ILogger<RadarMonitorBackgroundService> logger) : BackgroundService
@@ -41,6 +40,9 @@ internal sealed partial class RadarMonitorBackgroundService(
         {
             try
             {
+                await using var scope = scopeFactory.CreateAsyncScope();
+                var database = scope.ServiceProvider.GetRequiredService<ILaneforgeDatabase>();
+                var radarService = scope.ServiceProvider.GetRequiredService<ConflictRadarService>();
                 if (await database.Repositories.FindAsync(repositoryId, stoppingToken) is { } repository)
                 {
                     await radarService.RefreshAsync(repository.ToRadarRepository(), stoppingToken);
@@ -62,7 +64,9 @@ internal sealed partial class RadarMonitorBackgroundService(
         IReadOnlyList<StoredRepository> repositories;
         try
         {
-            repositories = await database.Repositories.OrderByName().ToListAsync(stoppingToken);
+            await using var scope = scopeFactory.CreateAsyncScope();
+            repositories = await scope.ServiceProvider.GetRequiredService<ILaneforgeDatabase>()
+                .Repositories.OrderByName().ToListAsync(stoppingToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -74,7 +78,9 @@ internal sealed partial class RadarMonitorBackgroundService(
         {
             try
             {
-                await radarService.RefreshAsync(repository.ToRadarRepository(), stoppingToken);
+                await using var scope = scopeFactory.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<ConflictRadarService>()
+                    .RefreshAsync(repository.ToRadarRepository(), stoppingToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)
             {

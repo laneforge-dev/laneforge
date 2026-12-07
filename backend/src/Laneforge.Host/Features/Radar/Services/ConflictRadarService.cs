@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Text.Json;
 using Laneforge.Contracts.Features.Events.Models;
 using Laneforge.Core.Radar;
@@ -8,24 +7,23 @@ using Laneforge.Host.Features.Radar.Models;
 
 namespace Laneforge.Host.Features.Radar.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed partial class ConflictRadarService(
+    RadarSnapshotCache cache,
     ConflictRadarAnalyzer analyzer,
     ILaneforgeDatabase database,
     ServerEventBroadcaster broadcaster,
     RadarWorktreeWatcher watcher,
     ILogger<ConflictRadarService> logger)
 {
-    private readonly ConcurrentDictionary<Guid, RadarCacheEntry> _entries = new();
-
     public async Task<RadarSnapshotContract> GetSnapshotAsync(RadarRepository repository, CancellationToken cancellationToken) =>
-        _entries.TryGetValue(repository.Id, out var entry) && entry.LatestSnapshot is { } snapshot
+        cache.Entries.TryGetValue(repository.Id, out var entry) && entry.LatestSnapshot is { } snapshot
             ? snapshot
             : await RefreshAsync(repository, cancellationToken);
 
     public async Task<RadarSnapshotContract> RefreshAsync(RadarRepository repository, CancellationToken cancellationToken)
     {
-        var entry = _entries.GetOrAdd(repository.Id, _ => new RadarCacheEntry());
+        var entry = cache.Entries.GetOrAdd(repository.Id, _ => new RadarCacheEntry());
         await entry.AnalysisLock.WaitAsync(cancellationToken);
         try
         {
@@ -68,11 +66,11 @@ internal sealed partial class ConflictRadarService(
     }
 
     public RadarSnapshotContract? FindCachedSnapshot(Guid repositoryId) =>
-        _entries.TryGetValue(repositoryId, out var entry) ? entry.LatestSnapshot : null;
+        cache.Entries.TryGetValue(repositoryId, out var entry) ? entry.LatestSnapshot : null;
 
     public void Forget(Guid repositoryId)
     {
-        _entries.TryRemove(repositoryId, out _);
+        cache.Entries.TryRemove(repositoryId, out _);
         watcher.Unwatch(repositoryId);
     }
 

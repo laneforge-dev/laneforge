@@ -50,11 +50,11 @@ internal sealed partial class AgentSessionManager
             && (session.TotalCostUsd ?? 0) < limit
             && after.TotalCostUsd >= limit)
         {
-            _ = Task.Run(() => StopForBudgetAsync(sessionId, limit), CancellationToken.None);
+            _ = Task.Run(() => scopes.RunAsync(manager => manager.StopForBudgetAsync(sessionId, limit)), CancellationToken.None);
         }
     }
 
-    private async Task StopForBudgetAsync(Guid sessionId, double budget)
+    public async Task StopForBudgetAsync(Guid sessionId, double budget)
     {
         try
         {

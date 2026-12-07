@@ -18,7 +18,7 @@ public sealed class PendingInputsEndpointsTests
             approval.Id,
             new AnswerPendingInputRequest(PendingInputDecisionContract.Allow, null, null, null),
             Token);
-        var events = await context.WaitForTextAsync("allowed: git commit");
+        var events = await context.WaitForTextAndResolutionAsync("allowed: git commit");
 
         approval.Title.Should().Be("Run a command");
         approval.Detail.Should().Be("git commit");
@@ -127,7 +127,7 @@ public sealed class PendingInputsEndpointsTests
             approval.Id,
             new AnswerPendingInputRequest(PendingInputDecisionContract.Deny, "keep the build", null, null),
             Token);
-        var events = await context.WaitForTextAsync("denied: keep the build");
+        var events = await context.WaitForTextAndResolutionAsync("denied: keep the build");
 
         events.Single(agentEvent => agentEvent.Kind == AgentEventKindContract.InputResolved).IsError.Should().BeTrue();
     }
@@ -254,6 +254,23 @@ public sealed class PendingInputsEndpointsTests
     }
 
     [Fact]
+    public async Task IdleInput_Should_ShowLatestTurn_When_ATurnEndsWhileIdleIsOpen()
+    {
+        await using var context = await AgentContext.StartAsync("TWOTURNS");
+
+        var inputs = await Eventually.WaitForAsync(
+            () => PendingInputApi.ListAsync(context.Client, Token),
+            list => list.Any(input => input.SessionId == context.SessionId && input.Detail == "second turn"),
+            list => $"The idle request did not show the latest turn: {string.Join(", ", list.Select(input => input.Detail))}",
+            TimeSpan.FromSeconds(15),
+            TimeSpan.FromMilliseconds(50),
+            Token);
+
+        inputs.Where(input => input.SessionId == context.SessionId).Should().ContainSingle()
+            .Which.Kind.Should().Be(PendingInputKindContract.Idle);
+    }
+
+    [Fact]
     public async Task DismissPendingInput_Should_RemoveIdleButRejectApproval()
     {
         await using var context = await AgentContext.StartAsync("hello");
@@ -307,6 +324,14 @@ public sealed class PendingInputsEndpointsTests
                 Client,
                 SessionId,
                 list => list.Any(agentEvent => agentEvent.Kind == AgentEventKindContract.Text && agentEvent.Text == text),
+                Token);
+
+        public Task<IReadOnlyList<AgentEventContract>> WaitForTextAndResolutionAsync(string text) =>
+            AgentApi.WaitForEventsAsync(
+                Client,
+                SessionId,
+                list => list.Any(agentEvent => agentEvent.Kind == AgentEventKindContract.Text && agentEvent.Text == text)
+                    && list.Any(agentEvent => agentEvent.Kind == AgentEventKindContract.InputResolved),
                 Token);
 
         public async ValueTask DisposeAsync()

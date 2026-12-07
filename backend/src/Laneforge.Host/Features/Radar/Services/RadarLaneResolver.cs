@@ -5,7 +5,7 @@ using Laneforge.Host.Features.Repositories.Extensions;
 
 namespace Laneforge.Host.Features.Radar.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class RadarLaneResolver(ILaneforgeDatabase database, ConflictRadarService radarService)
 {
     public async Task<ResolvedRadarLane> ResolveAsync(

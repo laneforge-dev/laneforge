@@ -11,7 +11,7 @@ using Laneforge.Host.Features.Settings.Services;
 
 namespace Laneforge.Host.Features.Costs.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class CostReportService(
     ILaneforgeDatabase database,
     CostEventReader eventReader,

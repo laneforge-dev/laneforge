@@ -2,44 +2,27 @@ using Laneforge.Core.Lanes;
 using Laneforge.Core.Lanes.Exceptions;
 using Laneforge.Core.Lanes.Options;
 using Laneforge.Core.Store.Exceptions;
-using Laneforge.Core.UnitTests.Tests.Store;
 using Microsoft.Extensions.Options;
 
 namespace Laneforge.Core.UnitTests.Tests.Lanes;
 
-public sealed class LaneManagerTests : IDisposable
+public sealed class LaneManagerTests : StoreTestingBase
 {
     private readonly GitTestRepository _repository = GitTestRepository.Create();
-    private readonly StoreTestDatabase _database = StoreTestDatabase.Create();
-    private readonly string _worktreeRoot;
-    private readonly LaneManager _manager;
-
-    public LaneManagerTests()
-    {
-        _worktreeRoot = Path.Combine(_repository.RootPath, "lanes");
-        var git = TestPlatform.GitRunner();
-        _manager = new LaneManager(
-            TestPlatform.WorktreeManager(git),
-            TestPlatform.GitReader(git),
-            _database.Database,
-            Options.Create(new LaneOptions { WorktreeRoot = _worktreeRoot }),
-            TimeProvider.System);
-    }
-
-    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
     public async Task CreateAsync_Should_CreateBranchWorktreeAndStoredLane_When_NameIsNew()
     {
-        var repository = await AddRepositoryAsync();
+        var repository = await AddGitRepositoryAsync();
 
-        var lane = await _manager.CreateAsync(repository, "fix-login", Token);
+        var lane = await CreateLaneAsync(repository, "fix-login");
 
         lane.Branch.Should().Be("lf/fix-login");
         lane.WorktreePath.Should().EndWith(Path.Combine("lanes", $"repo-{repository.Id:N}", "fix-login"));
         Directory.Exists(lane.WorktreePath).Should().BeTrue();
         _repository.Git(lane.WorktreePath, "rev-parse", "--abbrev-ref", "HEAD").Trim().Should().Be("lf/fix-login");
-        (await _database.Lanes.ForRepository(repository.Id).ToListAsync(Token)).Should().ContainSingle().Which.Should().Be(lane);
+        using var verify = CreateDatabase();
+        (await verify.Lanes.ForRepository(repository.Id).ToListAsync(CurrentCancellationToken)).Should().ContainSingle().Which.Should().Be(lane);
     }
 
     [Theory]
@@ -50,9 +33,9 @@ public sealed class LaneManagerTests : IDisposable
     [InlineData("fix login")]
     public async Task CreateAsync_Should_ThrowInvalidLaneName_When_NameIsNotASlug(string name)
     {
-        var repository = await AddRepositoryAsync();
+        var repository = await AddGitRepositoryAsync();
 
-        var act = () => _manager.CreateAsync(repository, name, Token);
+        var act = () => CreateLaneAsync(repository, name);
 
         await act.Should().ThrowAsync<InvalidLaneNameException>();
     }
@@ -60,10 +43,10 @@ public sealed class LaneManagerTests : IDisposable
     [Fact]
     public async Task CreateAsync_Should_ThrowLaneAlreadyExists_When_LaneNameIsUsed()
     {
-        var repository = await AddRepositoryAsync();
-        await _manager.CreateAsync(repository, "one", Token);
+        var repository = await AddGitRepositoryAsync();
+        await CreateLaneAsync(repository, "one");
 
-        var act = () => _manager.CreateAsync(repository, "one", Token);
+        var act = () => CreateLaneAsync(repository, "one");
 
         await act.Should().ThrowAsync<LaneAlreadyExistsException>();
     }
@@ -71,10 +54,10 @@ public sealed class LaneManagerTests : IDisposable
     [Fact]
     public async Task CreateAsync_Should_ThrowLaneAlreadyExists_When_BranchExistsAlready()
     {
-        var repository = await AddRepositoryAsync();
+        var repository = await AddGitRepositoryAsync();
         _repository.CreateBranch("lf/taken");
 
-        var act = () => _manager.CreateAsync(repository, "taken", Token);
+        var act = () => CreateLaneAsync(repository, "taken");
 
         await act.Should().ThrowAsync<LaneAlreadyExistsException>();
     }
@@ -82,19 +65,14 @@ public sealed class LaneManagerTests : IDisposable
     [Fact]
     public async Task CreateAsync_Should_UseDifferentWorktreeFolders_When_RepositoriesHaveTheSameName()
     {
-        var firstRepository = await AddRepositoryAsync();
+        var firstRepository = await AddGitRepositoryAsync();
         using var secondGitRepository = GitTestRepository.Create();
-        var secondRepository = new StoredRepository(
-            Guid.NewGuid(),
-            secondGitRepository.Path,
-            firstRepository.Name,
-            "main",
-            DateTimeOffset.UtcNow);
-        _database.Repositories.Add(secondRepository);
-        await _database.SaveChangesAsync(Token);
+        var secondRepository = await AddAsync(
+            database => database.Repositories,
+            new StoredRepository(Guid.NewGuid(), secondGitRepository.Path, firstRepository.Name, "main", DateTimeOffset.UtcNow));
 
-        var firstLane = await _manager.CreateAsync(firstRepository, "first", Token);
-        var secondLane = await _manager.CreateAsync(secondRepository, "second", Token);
+        var firstLane = await CreateLaneAsync(firstRepository, "first");
+        var secondLane = await CreateLaneAsync(secondRepository, "second");
 
         Path.GetDirectoryName(firstLane.WorktreePath).Should().NotBe(Path.GetDirectoryName(secondLane.WorktreePath));
         firstLane.WorktreePath.Should().Contain($"repo-{firstRepository.Id:N}");
@@ -104,14 +82,15 @@ public sealed class LaneManagerTests : IDisposable
     [Fact]
     public async Task RemoveAsync_Should_RemoveWorktreeBranchAndStoredLane()
     {
-        var repository = await AddRepositoryAsync();
-        var lane = await _manager.CreateAsync(repository, "temporary", Token);
+        var repository = await AddGitRepositoryAsync();
+        var lane = await CreateLaneAsync(repository, "temporary");
 
-        await _manager.RemoveAsync(repository, lane, Token);
+        await RemoveLaneAsync(repository, lane);
 
         Directory.Exists(lane.WorktreePath).Should().BeFalse();
         _repository.Git(null, "branch", "--list", lane.Branch).Should().BeEmpty();
-        (await _database.Lanes.FindAsync(lane.Id, Token)).Should().BeNull();
+        using var verify = CreateDatabase();
+        (await verify.Lanes.FindAsync(lane.Id, CurrentCancellationToken)).Should().BeNull();
     }
 
     [Fact]
@@ -121,30 +100,53 @@ public sealed class LaneManagerTests : IDisposable
         _repository.WriteFile(relativePath, "deep");
         _repository.Git(null, "-c", "core.longpaths=true", "add", "--all");
         _repository.Git(null, "-c", "core.longpaths=true", "commit", "--quiet", "--message", "Deep");
-        var repository = await AddRepositoryAsync();
+        var repository = await AddGitRepositoryAsync();
 
-        var lane = await _manager.CreateAsync(repository, "deep", Token);
+        var lane = await CreateLaneAsync(repository, "deep");
 
         var deepFile = Path.Combine(lane.WorktreePath, relativePath);
         deepFile.Length.Should().BeGreaterThan(260);
         File.ReadAllText(deepFile).Should().Be("deep");
 
-        await _manager.RemoveAsync(repository, lane, Token);
+        await RemoveLaneAsync(repository, lane);
 
         Directory.Exists(lane.WorktreePath).Should().BeFalse();
     }
 
-    public void Dispose()
+    protected override void Dispose(bool disposing)
     {
-        _database.Dispose();
-        _repository.Dispose();
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            _repository.Dispose();
+        }
     }
 
-    private async Task<StoredRepository> AddRepositoryAsync()
+    private Task<StoredRepository> AddGitRepositoryAsync() =>
+        AddAsync(
+            database => database.Repositories,
+            new StoredRepository(Guid.NewGuid(), _repository.Path, "repo", "main", DateTimeOffset.UtcNow));
+
+    private async Task<StoredLane> CreateLaneAsync(StoredRepository repository, string name)
     {
-        var repository = new StoredRepository(Guid.NewGuid(), _repository.Path, "repo", "main", DateTimeOffset.UtcNow);
-        _database.Repositories.Add(repository);
-        await _database.SaveChangesAsync(Token);
-        return repository;
+        using var database = CreateDatabase();
+        return await CreateManager(database).CreateAsync(repository, name, CurrentCancellationToken);
+    }
+
+    private async Task RemoveLaneAsync(StoredRepository repository, StoredLane lane)
+    {
+        using var database = CreateDatabase();
+        await CreateManager(database).RemoveAsync(repository, lane, CurrentCancellationToken);
+    }
+
+    private LaneManager CreateManager(ILaneforgeDatabase database)
+    {
+        var git = TestPlatform.GitRunner();
+        return new LaneManager(
+            TestPlatform.WorktreeManager(git),
+            TestPlatform.GitReader(git),
+            database,
+            Options.Create(new LaneOptions { WorktreeRoot = Path.Combine(_repository.RootPath, "lanes") }),
+            TimeProvider.System);
     }
 }

@@ -1,55 +1,44 @@
-using Laneforge.Core.Store.Sqlite.Sets;
-using SQLite.Framework;
 using SQLite.Framework.Exceptions;
 
 namespace Laneforge.Core.Store.Sqlite;
 
-[SingletonService(typeof(ILaneforgeDatabase))]
-internal sealed class LaneforgeDatabase : SQLiteDatabase, ILaneforgeDatabase
+[ScopedService(typeof(ILaneforgeDatabase))]
+internal sealed class LaneforgeDatabase(LaneforgeConnectionPool pool) : ILaneforgeDatabase, IDisposable
 {
-    private const int BusyTimeoutMilliseconds = 30_000;
-
     private readonly StoreChangeTracker _changes = new();
+    private readonly Lock _lock = new();
+    private LaneforgeStoreSets? _sets;
+    private bool _disposed;
 
-    public LaneforgeDatabase(LaneforgeDatabaseOptions options)
-        : base(options.Value)
+    public LaneforgeConnection Connection => Sets.Connection;
+
+    public IStoreSet<Installation> Installation => Sets.Installation;
+
+    public IStoreSet<StoredRepository> Repositories => Sets.Repositories;
+
+    public IStoreSet<StoredLane> Lanes => Sets.Lanes;
+
+    public IStoreSet<AgentSession> AgentSessions => Sets.AgentSessions;
+
+    public IStoreSet<AgentEventRecord> AgentEvents => Sets.AgentEvents;
+
+    public IStoreSet<ObservedLogCursor> ObservedLogCursors => Sets.ObservedLogCursors;
+
+    public IStoreSet<Setting> Settings => Sets.Settings;
+
+    public IStoreSet<ResolvedPendingInput> ResolvedPendingInputs => Sets.ResolvedPendingInputs;
+
+    private LaneforgeStoreSets Sets
     {
-        try
+        get
         {
-            Pragmas.BusyTimeout = BusyTimeoutMilliseconds;
-            LaneforgeSchema.Apply(this);
+            lock (_lock)
+            {
+                ObjectDisposedException.ThrowIf(_disposed, this);
+                return _sets ??= new LaneforgeStoreSets(pool.Rent(), _changes);
+            }
         }
-        catch
-        {
-            Dispose();
-            throw;
-        }
-
-        Installation = new StoreSet<Installation>(Table<Installation>(), _changes);
-        Repositories = new StoreSet<StoredRepository>(Table<StoredRepository>(), _changes);
-        Lanes = new StoreSet<StoredLane>(Table<StoredLane>(), _changes);
-        AgentSessions = new StoreSet<AgentSession>(Table<AgentSession>(), _changes);
-        AgentEvents = new AgentEventSet(this, Table<AgentEventRecord>(), _changes);
-        ObservedLogCursors = new StoreSet<ObservedLogCursor>(Table<ObservedLogCursor>(), _changes);
-        Settings = new StoreSet<Setting>(Table<Setting>(), _changes);
-        ResolvedPendingInputs = new StoreSet<ResolvedPendingInput>(Table<ResolvedPendingInput>(), _changes);
     }
-
-    public IStoreSet<Installation> Installation { get; }
-
-    public IStoreSet<StoredRepository> Repositories { get; }
-
-    public IStoreSet<StoredLane> Lanes { get; }
-
-    public IStoreSet<AgentSession> AgentSessions { get; }
-
-    public IStoreSet<AgentEventRecord> AgentEvents { get; }
-
-    public IStoreSet<ObservedLogCursor> ObservedLogCursors { get; }
-
-    public IStoreSet<Setting> Settings { get; }
-
-    public IStoreSet<ResolvedPendingInput> ResolvedPendingInputs { get; }
 
     public Task SaveChangesAsync(CancellationToken cancellationToken)
     {
@@ -60,9 +49,10 @@ internal sealed class LaneforgeDatabase : SQLiteDatabase, ILaneforgeDatabase
             return Task.CompletedTask;
         }
 
+        var connection = Connection;
         try
         {
-            using var transaction = BeginTransaction();
+            using var transaction = connection.BeginTransaction();
             foreach (var change in changes)
             {
                 change();
@@ -78,100 +68,24 @@ internal sealed class LaneforgeDatabase : SQLiteDatabase, ILaneforgeDatabase
         return Task.CompletedTask;
     }
 
-    protected override void OnModelCreating(SQLiteModelBuilder builder)
+    public void Dispose()
     {
-        builder.Entity<Installation>()
-            .ToTable("installation")
-            .HasKey(installation => installation.InstanceId)
-            .HasColumnName(installation => installation.InstanceId, "instance_id");
+        LaneforgeStoreSets? sets;
+        lock (_lock)
+        {
+            if (_disposed)
+            {
+                return;
+            }
 
-        builder.Entity<StoredRepository>()
-            .ToTable("repositories")
-            .HasKey(repository => repository.Id)
-            .HasColumnName(repository => repository.Id, "id")
-            .HasColumnName(repository => repository.Path, "path")
-            .HasColumnName(repository => repository.Name, "name")
-            .HasColumnName(repository => repository.BaseBranch, "base_branch")
-            .HasColumnName(repository => repository.RegisteredAt, "registered_at");
+            _disposed = true;
+            sets = _sets;
+            _sets = null;
+        }
 
-        builder.Entity<StoredLane>()
-            .ToTable("lanes")
-            .HasKey(lane => lane.Id)
-            .HasColumnName(lane => lane.Id, "id")
-            .HasColumnName(lane => lane.RepositoryId, "repository_id")
-            .HasColumnName(lane => lane.Name, "name")
-            .HasColumnName(lane => lane.Branch, "branch")
-            .HasColumnName(lane => lane.WorktreePath, "worktree_path")
-            .HasColumnName(lane => lane.CreatedAt, "created_at")
-            .HasColumnName(lane => lane.ForkCommit, "fork_commit")
-            .HasColumnName(lane => lane.LastHeadCommit, "last_head_commit");
-
-        builder.Entity<AgentSession>()
-            .ToTable("agent_sessions")
-            .HasKey(session => session.Id)
-            .HasColumnName(session => session.Id, "id")
-            .HasColumnName(session => session.Kind, "kind")
-            .HasColumnName(session => session.Vendor, "vendor")
-            .HasColumnName(session => session.RepositoryId, "repository_id")
-            .HasColumnName(session => session.LaneId, "lane_id")
-            .HasColumnName(session => session.ExternalSessionId, "external_session_id")
-            .HasColumnName(session => session.Cwd, "cwd")
-            .HasColumnName(session => session.Mode, "mode")
-            .HasColumnName(session => session.Status, "status")
-            .HasColumnName(session => session.Title, "title")
-            .HasColumnName(session => session.TotalCostUsd, "total_cost_usd")
-            .HasColumnName(session => session.CreatedAt, "created_at")
-            .HasColumnName(session => session.UpdatedAt, "updated_at")
-            .HasColumnName(session => session.CostEstimated, "cost_estimated")
-            .HasColumnName(session => session.ConciseResponses, "concise_responses")
-            .HasColumnName(session => session.CompactCommandOutput, "compact_command_output")
-            .HasColumnName(session => session.Revision, "revision")
-            .HasColumnName(session => session.ArchivedAt, "archived_at")
-            .HasColumnName(session => session.LastVerificationCommand, "last_verification_command")
-            .HasColumnName(session => session.LastVerificationPassed, "last_verification_passed")
-            .HasColumnName(session => session.LastVerificationAt, "last_verification_at");
-
-        builder.Entity<AgentEventRecord>()
-            .ToTable("agent_events")
-            .HasKey(agentEvent => agentEvent.Id)
-            .HasColumnName(agentEvent => agentEvent.Id, "id")
-            .HasColumnName(agentEvent => agentEvent.SessionId, "session_id")
-            .HasColumnName(agentEvent => agentEvent.Sequence, "sequence")
-            .HasColumnName(agentEvent => agentEvent.Kind, "kind")
-            .HasColumnName(agentEvent => agentEvent.Payload, "payload")
-            .HasColumnName(agentEvent => agentEvent.CreatedAt, "created_at");
-
-        builder.Entity<ObservedLogCursor>()
-            .ToTable("observed_log_cursors")
-            .HasKey(cursor => cursor.Path)
-            .HasColumnName(cursor => cursor.Path, "path")
-            .HasColumnName(cursor => cursor.SessionId, "session_id")
-            .HasColumnName(cursor => cursor.Offset, "offset")
-            .HasColumnName(cursor => cursor.Length, "length")
-            .HasColumnName(cursor => cursor.UpdatedAt, "updated_at")
-            .HasColumnName(cursor => cursor.BoundaryHash, "boundary_hash");
-
-        builder.Entity<Setting>()
-            .ToTable("settings")
-            .HasKey(setting => setting.Key)
-            .HasColumnName(setting => setting.Key, "key")
-            .HasColumnName(setting => setting.Value, "value");
-
-        builder.Entity<ResolvedPendingInput>()
-            .ToTable("resolved_pending_inputs")
-            .HasKey(input => input.Id)
-            .HasColumnName(input => input.Id, "id")
-            .HasColumnName(input => input.SessionId, "session_id")
-            .HasColumnName(input => input.Kind, "kind")
-            .HasColumnName(input => input.Source, "source")
-            .HasColumnName(input => input.Status, "status")
-            .HasColumnName(input => input.Decision, "decision")
-            .HasColumnName(input => input.Title, "title")
-            .HasColumnName(input => input.Detail, "detail")
-            .HasColumnName(input => input.Reason, "reason")
-            .HasColumnName(input => input.ToolName, "tool_name")
-            .HasColumnName(input => input.IsSubagent, "is_subagent")
-            .HasColumnName(input => input.CreatedAt, "created_at")
-            .HasColumnName(input => input.ResolvedAt, "resolved_at");
+        if (sets is not null)
+        {
+            pool.Return(sets.Connection);
+        }
     }
 }

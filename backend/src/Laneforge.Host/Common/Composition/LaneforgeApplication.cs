@@ -1,4 +1,5 @@
 using System.Net;
+using Laneforge.Core.Store.Sqlite;
 using Laneforge.Host.Common.Composition.Configs;
 using Laneforge.Host.Common.Composition.Extensions;
 using Laneforge.Host.Common.Infrastructure.Security;
@@ -32,6 +33,11 @@ internal static class LaneforgeApplication
             options.SerializerOptions.TypeInfoResolverChain.Insert(0, LaneforgeJsonContext.Default));
         builder.Services.AddProblemDetails(ProblemDetailsConfig.Config);
         builder.Services.AddCors();
+        builder.Host.UseDefaultServiceProvider(options =>
+        {
+            options.ValidateScopes = true;
+            options.ValidateOnBuild = true;
+        });
         builder.Services
             .AddLaneforgeCoreServices()
             .AddLaneforgeHostServices()
@@ -39,6 +45,7 @@ internal static class LaneforgeApplication
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
+        app.Services.GetRequiredService<DatabaseInitializer>().Initialize();
 
         app.UseExceptionHandler();
         app.UseSidecarSecurity();

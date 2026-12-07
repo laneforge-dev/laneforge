@@ -6,7 +6,7 @@ using Laneforge.Host.Features.Costs.Extensions;
 
 namespace Laneforge.Host.Features.Costs.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class BudgetReportService(CostEventReader events, BudgetSettingsService budgets, TimeProvider timeProvider)
 {
     private static readonly string[] UsageKinds = [CostEventReader.UsageKind];

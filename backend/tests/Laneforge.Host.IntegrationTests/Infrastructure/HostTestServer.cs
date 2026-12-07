@@ -71,8 +71,11 @@ internal sealed class HostTestServer : IAsyncDisposable
         return new HostTestServer(app, rootPath, port, configuration);
     }
 
-    public Task ScanObservedSessionsAsync(CancellationToken cancellationToken) =>
-        _app.Services.GetRequiredService<ObservedSessionIngestor>().ScanAsync(cancellationToken);
+    public async Task ScanObservedSessionsAsync(CancellationToken cancellationToken)
+    {
+        await using var scope = _app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ObservedSessionIngestor>().ScanAsync(cancellationToken);
+    }
 
     public static Action<IServiceCollection> WithTimeProvider(TimeProvider timeProvider) =>
         services =>

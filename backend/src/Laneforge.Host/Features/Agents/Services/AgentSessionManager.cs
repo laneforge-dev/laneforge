@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using Laneforge.Core.Agents.Common;
 using Laneforge.Core.Agents.Exceptions;
 using Laneforge.Core.Lanes;
@@ -12,8 +11,11 @@ using Laneforge.Host.Features.Radar.Services;
 
 namespace Laneforge.Host.Features.Agents.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed partial class AgentSessionManager(
+    AgentRunRegistry registry,
+    AgentLifecycleLocks lifecycleLocks,
+    AgentSessionScopes scopes,
     AgentVendorCatalog vendorCatalog,
     ILaneforgeDatabase database,
     LaneManager laneManager,
@@ -34,10 +36,7 @@ internal sealed partial class AgentSessionManager(
     private static readonly AgentSessionStatus[] ActiveStatuses =
         [AgentSessionStatus.Starting, AgentSessionStatus.Running, AgentSessionStatus.Idle];
 
-    private readonly ConcurrentDictionary<Guid, LiveAgentRun> _runs = new();
-    private readonly SessionLockPool _lifecycleLocks = new();
-
-    public bool IsLive(Guid sessionId) => _runs.ContainsKey(sessionId);
+    public bool IsLive(Guid sessionId) => registry.IsLive(sessionId);
 
     public async Task<AgentSessionContract> GetContractAsync(Guid sessionId, CancellationToken cancellationToken)
     {
@@ -58,7 +57,7 @@ internal sealed partial class AgentSessionManager(
 
     public async Task StopAllAsync(CancellationToken cancellationToken)
     {
-        await Task.WhenAll(_runs.Values.Select(async live =>
+        await Task.WhenAll(registry.Runs.Values.Select(async live =>
         {
             try
             {
