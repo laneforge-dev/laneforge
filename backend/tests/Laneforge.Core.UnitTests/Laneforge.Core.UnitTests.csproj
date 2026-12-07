@@ -6,6 +6,7 @@
 
     <ItemGroup>
         <ProjectReference Include="../../src/Laneforge.Core/Laneforge.Core.csproj"/>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -16,6 +17,7 @@
         <Using Include="Laneforge.Core.Agents.ClaudeCode"/>
         <Using Include="Laneforge.Core.Agents.Codex"/>
         <Using Include="Laneforge.Core.Agents.Models"/>
+        <Using Include="Laneforge.Core.Abstraction.Events"/>
         <Using Include="Laneforge.Core.Abstraction.Git"/>
         <Using Include="Laneforge.Core.Git"/>
         <Using Include="Laneforge.Core.Git.Models"/>
@@ -25,6 +27,7 @@
         <Using Include="Laneforge.Core.Store.Models"/>
         <Using Include="Laneforge.Core.Store.Queries"/>
         <Using Include="Laneforge.Core.UnitTests.Factories"/>
+        <Using Include="Laneforge.Core.UnitTests.Fakes"/>
         <Using Include="Laneforge.Core.UnitTests.Infrastructure"/>
     </ItemGroup>
 

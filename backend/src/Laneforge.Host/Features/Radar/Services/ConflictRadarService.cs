@@ -1,7 +1,7 @@
 using System.Text.Json;
 using Laneforge.Contracts.Features.Events.Models;
 using Laneforge.Core.Radar;
-using Laneforge.Host.Features.Events.Services;
+using Laneforge.Host.Features.Radar.Events;
 using Laneforge.Host.Features.Radar.Extensions;
 using Laneforge.Host.Features.Radar.Models;
 
@@ -12,7 +12,7 @@ internal sealed partial class ConflictRadarService(
     RadarSnapshotCache cache,
     ConflictRadarAnalyzer analyzer,
     ILaneforgeDatabase database,
-    ServerEventBroadcaster broadcaster,
+    IEventCollection events,
     RadarWorktreeWatcher watcher,
     ILogger<ConflictRadarService> logger)
 {
@@ -53,9 +53,8 @@ internal sealed partial class ConflictRadarService(
             watcher.Watch(repository.Id, WatchedPaths(repository, snapshot));
 
             LogRadarChanged(repository.Path, snapshot.Lanes.Count, snapshot.Overlaps.Count);
-            broadcaster.Publish(
-                ServerEventTypes.RadarUpdated,
-                JsonSerializer.Serialize(snapshot, LaneforgeJsonContext.Default.RadarSnapshotContract));
+            events.AddEvent(new RadarUpdated(snapshot));
+            await database.SaveChangesAsync(cancellationToken);
 
             return snapshot;
         }

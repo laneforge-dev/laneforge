@@ -1,4 +1,5 @@
 using Laneforge.Core.Store.Exceptions;
+using Laneforge.Host.Features.Agents.Events;
 
 namespace Laneforge.Host.Features.Agents.Services;
 
@@ -6,73 +7,55 @@ namespace Laneforge.Host.Features.Agents.Services;
 internal sealed partial class AgentSessionWriter(
     AgentSessionWriteLocks locks,
     ILaneforgeDatabase database,
-    AgentEventPublisher publisher,
+    IEventCollection events,
     ILogger<AgentSessionWriter> logger)
 {
-    public Task<AgentSession> AddAsync(
-        AgentSession session,
-        CancellationToken cancellationToken,
-        Action? alsoWrite = null,
-        Action? afterSave = null) =>
+    public Task<AgentSession> AddAsync(AgentSession session, CancellationToken cancellationToken) =>
         locks.RunAsync(session.Id, async () =>
         {
             var added = session with { Revision = 0 };
             database.AgentSessions.Add(added);
-            alsoWrite?.Invoke();
+            events.AddEvent(new AgentSessionChanged(added));
             await database.SaveChangesAsync(cancellationToken);
-            afterSave?.Invoke();
-            publisher.PublishSession(added, false);
             return added;
         }, cancellationToken);
 
     public Task<AgentSession?> UpdateAsync(
         Guid sessionId,
         Func<AgentSession, AgentSession> change,
-        CancellationToken cancellationToken,
-        Func<bool>? isLive = null,
-        Action? alsoWrite = null,
-        Action? afterSave = null) =>
-        UpdateAsync(sessionId, session => Task.FromResult(change(session)), cancellationToken, isLive, alsoWrite, afterSave);
+        CancellationToken cancellationToken) =>
+        UpdateAsync(sessionId, session => Task.FromResult(change(session)), cancellationToken);
 
     public Task<AgentSession?> UpdateAsync(
         Guid sessionId,
         Func<AgentSession, Task<AgentSession>> change,
-        CancellationToken cancellationToken,
-        Func<bool>? isLive = null,
-        Action? alsoWrite = null,
-        Action? afterSave = null) =>
+        CancellationToken cancellationToken) =>
         locks.RunAsync<AgentSession?>(sessionId, async () =>
         {
             if (await database.AgentSessions.FindAsync(sessionId, cancellationToken) is not { } stored)
             {
-                alsoWrite?.Invoke();
-                await database.SaveChangesAsync(cancellationToken);
-                afterSave?.Invoke();
                 return null;
             }
 
             var changed = await change(stored) with { Revision = stored.Revision };
-            alsoWrite?.Invoke();
             if (changed == stored)
             {
                 await database.SaveChangesAsync(cancellationToken);
-                afterSave?.Invoke();
                 return stored;
             }
 
             changed = changed with { Revision = stored.Revision + 1 };
             database.AgentSessions.Update(changed);
-            await database.SaveChangesAsync(cancellationToken);
-            afterSave?.Invoke();
             if (changed with { UpdatedAt = stored.UpdatedAt } != stored with { Revision = changed.Revision })
             {
-                publisher.PublishSession(changed, isLive?.Invoke() ?? false);
+                events.AddEvent(new AgentSessionChanged(changed));
             }
 
+            await database.SaveChangesAsync(cancellationToken);
             return changed;
         }, cancellationToken);
 
-    public Task<AgentSession?> TouchAsync(Guid sessionId, CancellationToken cancellationToken, Func<bool>? isLive = null) =>
+    public Task<AgentSession?> TouchAsync(Guid sessionId, CancellationToken cancellationToken) =>
         locks.RunAsync<AgentSession?>(sessionId, async () =>
         {
             if (await database.AgentSessions.FindAsync(sessionId, cancellationToken) is not { } stored)
@@ -82,8 +65,8 @@ internal sealed partial class AgentSessionWriter(
 
             var touched = stored with { Revision = stored.Revision + 1 };
             database.AgentSessions.Update(touched);
+            events.AddEvent(new AgentSessionChanged(touched));
             await database.SaveChangesAsync(cancellationToken);
-            publisher.PublishSession(touched, isLive?.Invoke() ?? false);
             return touched;
         }, cancellationToken);
 
@@ -97,11 +80,11 @@ internal sealed partial class AgentSessionWriter(
             }
         }, cancellationToken);
 
-    public async Task<AgentSession?> TryTouchAsync(Guid sessionId, Func<bool>? isLive = null)
+    public async Task<AgentSession?> TryTouchAsync(Guid sessionId)
     {
         try
         {
-            return await TouchAsync(sessionId, CancellationToken.None, isLive);
+            return await TouchAsync(sessionId, CancellationToken.None);
         }
         catch (Exception exception) when (exception is StoreException or InvalidOperationException)
         {

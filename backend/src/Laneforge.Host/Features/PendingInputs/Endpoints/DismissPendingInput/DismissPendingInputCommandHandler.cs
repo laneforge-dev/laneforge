@@ -6,6 +6,6 @@ namespace Laneforge.Host.Features.PendingInputs.Endpoints.DismissPendingInput;
 internal sealed class DismissPendingInputCommandHandler(PendingInputService pendingInputs)
     : ICommandHandler<DismissPendingInputCommand, PendingInputContract>
 {
-    public ValueTask<PendingInputContract> Handle(DismissPendingInputCommand command, CancellationToken cancellationToken) =>
-        ValueTask.FromResult(pendingInputs.Dismiss(command.PendingInputId));
+    public async ValueTask<PendingInputContract> Handle(DismissPendingInputCommand command, CancellationToken cancellationToken) =>
+        await pendingInputs.DismissAsync(command.PendingInputId);
 }

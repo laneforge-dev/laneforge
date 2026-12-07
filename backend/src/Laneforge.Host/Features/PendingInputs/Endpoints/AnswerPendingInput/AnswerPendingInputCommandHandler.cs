@@ -23,7 +23,7 @@ internal sealed class AnswerPendingInputCommandHandler(PendingInputService pendi
             Answers = command.Answers
         };
 
-        var answered = pendingInputs.Answer(entry.Id, answer);
+        var answered = await pendingInputs.AnswerAsync(entry.Id, answer);
         if (isManagedIdle)
         {
             await manager.SendAsync(entry.SessionId, command.Message!, CancellationToken.None);

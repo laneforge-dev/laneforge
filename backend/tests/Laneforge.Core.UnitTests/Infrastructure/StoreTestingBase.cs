@@ -1,4 +1,6 @@
+using Laneforge.Core.Events;
 using Laneforge.Core.Store.Sqlite;
+using Microsoft.Extensions.Logging;
 using SQLite.Framework.Extensions;
 
 namespace Laneforge.Core.UnitTests.Infrastructure;
@@ -37,6 +39,12 @@ public abstract class StoreTestingBase : IDisposable
     {
         TestDatabase.Initialize();
         return TestDatabase.CreateDatabase();
+    }
+
+    private protected LaneforgeDatabase CreateDatabase(IServiceProvider services, ILogger<EventDispatcher> logger, EventCollection events)
+    {
+        TestDatabase.Initialize();
+        return TestDatabase.CreateDatabase(services, logger, events);
     }
 
     private protected async Task<int> CountRowsAsync(string table)

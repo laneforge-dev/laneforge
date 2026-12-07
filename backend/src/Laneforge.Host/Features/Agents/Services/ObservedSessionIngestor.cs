@@ -2,6 +2,7 @@ using Laneforge.Core.Store.Exceptions;
 using Laneforge.Core.Agents.Observed;
 using Laneforge.Core.Agents.Observed.Models;
 using Laneforge.Core.Agents.Observed.Options;
+using Laneforge.Host.Features.Agents.Events;
 using Laneforge.Host.Features.Agents.Exceptions;
 using Laneforge.Host.Features.Agents.Extensions;
 using Laneforge.Host.Features.Agents.Models;
@@ -15,7 +16,7 @@ internal sealed partial class ObservedSessionIngestor(
     IEnumerable<IObservedSessionSource> sources,
     ILaneforgeDatabase database,
     AgentRepositoryResolver repositoryResolver,
-    AgentEventPublisher publisher,
+    IEventCollection eventCollection,
     AgentEventPricer pricer,
     VerificationTracker verificationTracker,
     AgentSessionWriter writer,
@@ -201,37 +202,35 @@ internal sealed partial class ObservedSessionIngestor(
             .LastOrDefault(outcome => outcome is not null);
 
         var nextCursor = new ObservedLogCursor(path, sessionId, lines.NextOffset, lines.Length, now, lines.BoundaryHash);
-        var writes = events.Select(AgentEventStoreExtensions.ToWrite);
-        IReadOnlyList<AgentEventRecord> records = [];
-        void EnqueueEventsAndCursor()
+        void AddEventsAndCursor()
         {
-            records = [.. writes.Select(write => database.AgentEvents.Add(sessionId, write, now))];
-            database.ObservedLogCursors.Set(nextCursor, cursor);
-        }
-
-        void PublishEvents()
-        {
-            foreach (var record in records)
+            foreach (var agentEvent in events)
             {
-                publisher.PublishEvent(record);
+                eventCollection.AddEvent(new AgentEventRecorded(database.AgentEvents.Add(sessionId, agentEvent.ToWrite(), now)));
             }
+
+            database.ObservedLogCursors.Set(nextCursor, cursor);
         }
 
         if (newSession is not null)
         {
-            await writer.AddAsync(WithVerification(newSession, verification, lastActivity), cancellationToken, EnqueueEventsAndCursor, PublishEvents);
+            AddEventsAndCursor();
+            await writer.AddAsync(WithVerification(newSession, verification, lastActivity), cancellationToken);
         }
         else
         {
             await writer.UpdateAsync(
                 sessionId,
-                async fresh => WithVerification(
-                    await BuildUpdatedAsync(fresh, chunk, estimatedCost, status, lastActivity, cancellationToken),
-                    verification,
-                    lastActivity),
-                cancellationToken,
-                alsoWrite: EnqueueEventsAndCursor,
-                afterSave: PublishEvents);
+                async fresh =>
+                {
+                    var updated = WithVerification(
+                        await BuildUpdatedAsync(fresh, chunk, estimatedCost, status, lastActivity, cancellationToken),
+                        verification,
+                        lastActivity);
+                    AddEventsAndCursor();
+                    return updated;
+                },
+                cancellationToken);
         }
 
         var lastUsageMessageId = events.LastOrDefault(agentEvent => agentEvent.Usage?.MessageId is not null)?.Usage?.MessageId

@@ -42,24 +42,24 @@ internal sealed class ClaudePendingInputHooks(
             case "PostToolUse":
             case "PostToolUseFailure":
             case "PermissionDenied":
-                ResolveTool(session.Id, hook);
+                await ResolveToolAsync(session.Id, hook);
                 break;
             case "Elicitation":
-                RegisterNotice(session.Id, hook, PendingInputKind.Elicitation, "MCP server needs input");
+                await RegisterNoticeAsync(session.Id, hook, PendingInputKind.Elicitation, "MCP server needs input");
                 break;
             case "ElicitationResult":
-                Resolve(session.Id, PendingInputStatus.AnsweredElsewhere,
+                await ResolveAsync(session.Id, PendingInputStatus.AnsweredElsewhere,
                     request => request.Kind == PendingInputKind.Elicitation && request.RequestId == NoticeId(hook));
                 break;
             case "Notification" when hook.NotificationType == "idle_prompt":
-                RegisterNotice(session.Id, hook, PendingInputKind.Idle, "Claude is waiting for a prompt");
+                await RegisterNoticeAsync(session.Id, hook, PendingInputKind.Idle, "Claude is waiting for a prompt");
                 break;
             case "UserPromptSubmit":
             case "Stop":
-                Resolve(session.Id, PendingInputStatus.AnsweredElsewhere, _ => true);
+                await ResolveAsync(session.Id, PendingInputStatus.AnsweredElsewhere, _ => true);
                 break;
             case "SessionEnd":
-                Resolve(session.Id, PendingInputStatus.SessionEnded, _ => true);
+                await ResolveAsync(session.Id, PendingInputStatus.SessionEnded, _ => true);
                 break;
         }
 
@@ -109,7 +109,7 @@ internal sealed class ClaudePendingInputHooks(
         {
             Questions = questions
         };
-        var pending = pendingInputs.Register(sessionId, PendingInputSource.Hook, request);
+        var pending = await pendingInputs.RegisterAsync(sessionId, PendingInputSource.Hook, request);
         try
         {
             var answer = await pendingInputs.WaitForAnswerAsync(pending.Id, options.Value.PendingInputTimeout, cancellationToken);
@@ -117,11 +117,11 @@ internal sealed class ClaudePendingInputHooks(
         }
         finally
         {
-            pendingInputs.Resolve(pending.Id, PendingInputStatus.Cancelled);
+            await pendingInputs.ResolveAsync(pending.Id, PendingInputStatus.Cancelled);
         }
     }
 
-    private void RegisterNotice(Guid sessionId, ClaudePendingInputHookContract hook, PendingInputKind kind, string title)
+    private async Task RegisterNoticeAsync(Guid sessionId, ClaudePendingInputHookContract hook, PendingInputKind kind, string title)
     {
         var id = NoticeId(hook);
         if (pendingInputs.OpenFor(sessionId).Any(entry =>
@@ -130,13 +130,13 @@ internal sealed class ClaudePendingInputHooks(
             return;
         }
 
-        pendingInputs.Register(sessionId, PendingInputSource.Hook, new PendingInputRequest(id, kind, title, hook.Message));
+        await pendingInputs.RegisterAsync(sessionId, PendingInputSource.Hook, new PendingInputRequest(id, kind, title, hook.Message));
     }
 
     private static string NoticeId(ClaudePendingInputHookContract hook) =>
         hook.ElicitationId ?? hook.McpServerName ?? "idle";
 
-    private void ResolveTool(Guid sessionId, ClaudePendingInputHookContract hook)
+    private async Task ResolveToolAsync(Guid sessionId, ClaudePendingInputHookContract hook)
     {
         var entry = pendingInputs.OpenFor(sessionId).FirstOrDefault(entry =>
             entry.Source == PendingInputSource.Hook && entry.Request.ToolName == hook.ToolName
@@ -145,16 +145,16 @@ internal sealed class ClaudePendingInputHooks(
                 : SameInput(entry.Request.ToolInput, hook.ToolInput)));
         if (entry is not null)
         {
-            pendingInputs.Resolve(entry.Id, PendingInputStatus.AnsweredElsewhere);
+            await pendingInputs.ResolveAsync(entry.Id, PendingInputStatus.AnsweredElsewhere);
         }
     }
 
-    private void Resolve(Guid sessionId, PendingInputStatus status, Func<PendingInputRequest, bool> matches)
+    private async Task ResolveAsync(Guid sessionId, PendingInputStatus status, Func<PendingInputRequest, bool> matches)
     {
         foreach (var entry in pendingInputs.OpenFor(sessionId).Where(entry =>
                      entry.Source == PendingInputSource.Hook && matches(entry.Request)))
         {
-            pendingInputs.Resolve(entry.Id, status);
+            await pendingInputs.ResolveAsync(entry.Id, status);
         }
     }
 

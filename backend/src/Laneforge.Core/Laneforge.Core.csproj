@@ -10,6 +10,7 @@
         <PackageReference Include="SQLite.Framework.SourceGenerator" PrivateAssets="all"/>
         <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions"/>
         <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions"/>
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions"/>
         <PackageReference Include="Microsoft.Extensions.Options"/>
     </ItemGroup>
 
@@ -33,6 +34,7 @@
 
     <ItemGroup>
         <Using Include="Laneforge.Core.Abstraction.Agents"/>
+        <Using Include="Laneforge.Core.Abstraction.Events"/>
         <Using Include="Laneforge.Core.Agents.Models"/>
         <Using Include="Laneforge.Core.PendingInputs.Models"/>
         <Using Include="Laneforge.Core.Git.Models"/>
