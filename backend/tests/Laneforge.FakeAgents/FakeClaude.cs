@@ -143,6 +143,13 @@ internal static class FakeClaude
                 Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"queued_turn_count":0,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"queued turn","session_id":"{{{{{session}}}}}"}""");
                 continue;
             }
+            else if (prompt.StartsWith("TWOTURNS", StringComparison.Ordinal))
+            {
+                Reply(session, turn, "first turn");
+                turn++;
+                Reply(session, turn, "second turn");
+                continue;
+            }
             else if (prompt.StartsWith("CRASH", StringComparison.Ordinal))
             {
                 Console.Error.WriteLine("fake claude crashed");

@@ -254,6 +254,23 @@ public sealed class PendingInputsEndpointsTests
     }
 
     [Fact]
+    public async Task IdleInput_Should_ShowLatestTurn_When_ATurnEndsWhileIdleIsOpen()
+    {
+        await using var context = await AgentContext.StartAsync("TWOTURNS");
+
+        var inputs = await Eventually.WaitForAsync(
+            () => PendingInputApi.ListAsync(context.Client, Token),
+            list => list.Any(input => input.SessionId == context.SessionId && input.Detail == "second turn"),
+            list => $"The idle request did not show the latest turn: {string.Join(", ", list.Select(input => input.Detail))}",
+            TimeSpan.FromSeconds(15),
+            TimeSpan.FromMilliseconds(50),
+            Token);
+
+        inputs.Where(input => input.SessionId == context.SessionId).Should().ContainSingle()
+            .Which.Kind.Should().Be(PendingInputKindContract.Idle);
+    }
+
+    [Fact]
     public async Task DismissPendingInput_Should_RemoveIdleButRejectApproval()
     {
         await using var context = await AgentContext.StartAsync("hello");

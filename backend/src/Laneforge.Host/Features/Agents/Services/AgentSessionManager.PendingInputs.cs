@@ -40,12 +40,8 @@ internal sealed partial class AgentSessionManager
     private void OnTurnEnded(Guid sessionId, LiveAgentRun live)
     {
         pendingInputs.ResolveAll(sessionId, PendingInputStatus.Cancelled, IsBlocking);
+        pendingInputs.ResolveAll(sessionId, PendingInputStatus.AnsweredElsewhere, kind => kind == PendingInputKind.Idle);
         live.PendingInputs.Clear();
-
-        if (pendingInputs.OpenFor(sessionId).Any(entry => entry.Request.Kind == PendingInputKind.Idle))
-        {
-            return;
-        }
 
         pendingInputs.Register(
             sessionId,
