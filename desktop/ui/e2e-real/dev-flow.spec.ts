@@ -94,6 +94,8 @@ test("start a Claude Code agent in a new lane", async ({ app, laneforge }) => {
 
   const conversation = app.getByRole("list", { name: "Conversation" });
   await expect(conversation.getByText("Edited README.md and committed: Document the install steps")).toBeVisible();
+  await expect(conversation.getByRole("group", { name: /^Diff of .*README\.md$/ })).toContainText("+Document the install steps");
+  await expect(conversation.getByRole("button", { name: /^Bash git commit -am/ })).toBeVisible();
 
   expect(branches(repository)).toContain(`lf/${docsLane}`);
   const lane = queryRows<LaneRow>(databasePath, "select id, branch, worktree_path from lanes where branch = ?", `lf/${docsLane}`);
@@ -171,7 +173,9 @@ test("conflict radar: a parallel Codex lane edits the same file", async ({ app, 
   await expect(app.getByText(`Agent started in lane ${badgesLane}`)).toBeVisible();
   await expect(app).toHaveURL(/#\/agent\//);
   badgesAgentUrl = app.url();
-  await expect(app.getByRole("list", { name: "Conversation" }).getByText("Edited README.md and committed: Add build status badges")).toBeVisible();
+  const conversation = app.getByRole("list", { name: "Conversation" });
+  await expect(conversation.getByText("Edited README.md and committed: Add build status badges")).toBeVisible();
+  await expect(conversation.getByRole("group", { name: /^Diff of .*README\.md$/ })).toContainText("+Add build status badges");
   expect(branches(laneforge.sandbox.repository)).toEqual(expect.arrayContaining([`lf/${docsLane}`, `lf/${badgesLane}`]));
 
   await openPage(app, "Radar");

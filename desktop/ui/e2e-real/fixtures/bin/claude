@@ -29,7 +29,7 @@ tool_use() {
   emit '{"type":"assistant","message":{"id":"msg_'"$turn"'_'"$1"'","model":"'"$model"'","role":"assistant","content":[{"type":"tool_use","id":"'"$1"'","name":"'"$2"'","input":'"$3"'}],"usage":{"input_tokens":1500,"output_tokens":40,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}},"session_id":"'"$session"'"}'
 }
 tool_result() {
-  emit '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"'"$1"'","content":"'"$2"'","is_error":false}]},"session_id":"'"$session"'"}'
+  emit '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"'"$1"'","content":"'"$2"'","is_error":false}]},"session_id":"'"$session"'"'"${3:+,\"tool_use_result\":$3}"'}'
 }
 finish() {
   cost=$(awk "BEGIN { printf \"%.2f\", $cost + 0.35 }")
@@ -61,7 +61,8 @@ while IFS= read -r line; do
       mkdir -p "$(dirname "$file")"
       printf '%s\n' "$text" >> "$file"
       tool_use "toolu_${turn}_edit" Edit '{"file_path":"'"$(pwd)/$file"'","old_string":"","new_string":"'"$text"'"}'
-      tool_result "toolu_${turn}_edit" "The file $file has been updated."
+      lines=$(wc -l < "$file" | tr -d ' ')
+      tool_result "toolu_${turn}_edit" "The file $file has been updated." '{"filePath":"'"$(pwd)/$file"'","structuredPatch":[{"oldStart":'"$lines"',"oldLines":0,"newStart":'"$lines"',"newLines":1,"lines":["+'"$text"'"]}]}'
       commit_all "$text"
       tool_use "toolu_${turn}_commit" Bash '{"command":"git commit -am \"'"$text"'\"","description":"Commit the change"}'
       tool_result "toolu_${turn}_commit" "1 file changed"
