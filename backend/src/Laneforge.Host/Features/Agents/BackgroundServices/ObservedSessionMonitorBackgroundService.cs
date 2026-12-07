@@ -5,7 +5,7 @@ namespace Laneforge.Host.Features.Agents.BackgroundServices;
 
 [SingletonService(typeof(IHostedService))]
 internal sealed partial class ObservedSessionMonitorBackgroundService(
-    ObservedSessionIngestor ingestor,
+    IServiceScopeFactory scopeFactory,
     IOptions<ObservedSessionsOptions> options,
     ILogger<ObservedSessionMonitorBackgroundService> logger) : BackgroundService
 {
@@ -35,7 +35,8 @@ internal sealed partial class ObservedSessionMonitorBackgroundService(
     {
         try
         {
-            await ingestor.ScanAsync(stoppingToken);
+            await using var scope = scopeFactory.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<ObservedSessionIngestor>().ScanAsync(stoppingToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

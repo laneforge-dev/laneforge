@@ -26,8 +26,8 @@ internal sealed partial class AgentSessionManager
         {
             run = await adapter.StartAsync(startRequest, cancellationToken);
             live = new LiveAgentRun(run, ModeOf(session));
-            _runs[session.Id] = live;
-            live.Pump = Task.Run(() => PumpAsync(session.Id, session.RepositoryId, live), CancellationToken.None);
+            registry.Runs[session.Id] = live;
+            live.Pump = Task.Run(() => scopes.PumpAsync(session.Id, session.RepositoryId, live), CancellationToken.None);
 
             if (run is IInitializableAgentRun initializable)
             {
@@ -124,49 +124,44 @@ internal sealed partial class AgentSessionManager
         }
     }
 
-    private async Task PumpAsync(Guid sessionId, Guid? repositoryId, LiveAgentRun live)
+    public async Task HandleRunEventAsync(Guid sessionId, Guid? repositoryId, LiveAgentRun live, AgentEvent agentEvent)
     {
+        if (live.Replacing && agentEvent is { Kind: AgentEventKind.Status, Status: AgentSessionStatus.Stopped })
+        {
+            return;
+        }
+
+        if (HandleInputEvent(sessionId, live, agentEvent))
+        {
+            return;
+        }
+
         try
         {
-            await foreach (var agentEvent in live.Run.Events.ReadAllAsync())
+            await ApplyEventAsync(sessionId, agentEvent);
+            if (agentEvent.Kind == AgentEventKind.FileChange && repositoryId is { } id)
             {
-                if (live.Replacing && agentEvent is { Kind: AgentEventKind.Status, Status: AgentSessionStatus.Stopped })
-                {
-                    continue;
-                }
+                radarRefreshRequests.Request(id);
+            }
 
-                if (HandleInputEvent(sessionId, live, agentEvent))
-                {
-                    continue;
-                }
-
-                try
-                {
-                    await ApplyEventAsync(sessionId, agentEvent);
-                    if (agentEvent.Kind == AgentEventKind.FileChange && repositoryId is { } id)
-                    {
-                        radarRefreshRequests.Request(id);
-                    }
-
-                    if (agentEvent is { Kind: AgentEventKind.Status, Status: AgentSessionStatus.Idle } && !live.Replacing)
-                    {
-                        OnTurnEnded(sessionId, live);
-                    }
-                }
-                catch (Exception exception) when (exception is StoreException or InvalidOperationException)
-                {
-                    LogEventFailed(sessionId, exception);
-                }
+            if (agentEvent is { Kind: AgentEventKind.Status, Status: AgentSessionStatus.Idle } && !live.Replacing)
+            {
+                OnTurnEnded(sessionId, live);
             }
         }
-        finally
+        catch (Exception exception) when (exception is StoreException or InvalidOperationException)
         {
-            _runs.TryRemove(new KeyValuePair<Guid, LiveAgentRun>(sessionId, live));
-            live.PendingInputs.Clear();
-            pendingInputs.ResolveAll(sessionId, PendingInputStatus.SessionEnded);
-            await live.Run.DisposeAsync();
-            await PublishRuntimeChangeAsync(sessionId);
+            LogEventFailed(sessionId, exception);
         }
+    }
+
+    public async Task EndRunAsync(Guid sessionId, LiveAgentRun live)
+    {
+        registry.Runs.TryRemove(new KeyValuePair<Guid, LiveAgentRun>(sessionId, live));
+        live.PendingInputs.Clear();
+        pendingInputs.ResolveAll(sessionId, PendingInputStatus.SessionEnded);
+        await live.Run.DisposeAsync();
+        await PublishRuntimeChangeAsync(sessionId);
     }
 
     private Task PublishRuntimeChangeAsync(Guid sessionId) =>
@@ -174,7 +169,7 @@ internal sealed partial class AgentSessionManager
 
     private async Task ReplaceRunAsync(Guid sessionId)
     {
-        if (!_runs.TryGetValue(sessionId, out var live))
+        if (!registry.Runs.TryGetValue(sessionId, out var live))
         {
             return;
         }
@@ -193,7 +188,7 @@ internal sealed partial class AgentSessionManager
     private IAgentRun? TryGetActiveRun(Guid sessionId) => TryGetActiveLive(sessionId)?.Run;
 
     private LiveAgentRun? TryGetActiveLive(Guid sessionId) =>
-        _runs.TryGetValue(sessionId, out var live) && !live.Run.HasExited ? live : null;
+        registry.Runs.TryGetValue(sessionId, out var live) && !live.Run.HasExited ? live : null;
 
     private IAgentVendor FindAdapter(AgentVendor vendor) =>
         vendorCatalog.Find(vendor) ?? throw new AgentVendorNotSupportedException(vendor);

@@ -15,7 +15,7 @@ internal sealed partial class AgentSessionManager
                 return false;
             }
 
-            if (_runs.TryGetValue(sessionId, out var live))
+            if (registry.Runs.TryGetValue(sessionId, out var live))
             {
                 await live.Run.StopAsync(cancellationToken);
                 await live.Pump;

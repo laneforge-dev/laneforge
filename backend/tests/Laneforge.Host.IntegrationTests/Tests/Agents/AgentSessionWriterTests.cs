@@ -26,6 +26,7 @@ public sealed class AgentSessionWriterTests : IDisposable
             Options.Create(new StoreOptions { DatabasePath = Path.Combine(_rootPath, "laneforge.db") })));
         _subscription = _broadcaster.Subscribe();
         _writer = new AgentSessionWriter(
+            new AgentSessionWriteLocks(),
             _database,
             new AgentEventPublisher(_broadcaster, new LiveSessionRegistry(TimeProvider.System)),
             NullLogger<AgentSessionWriter>.Instance);

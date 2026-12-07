@@ -2,7 +2,7 @@ using Laneforge.Core.Git;
 
 namespace Laneforge.Host.Features.Agents.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class AgentRepositoryResolver(
     ILaneforgeDatabase database,
     RepositoryLocator repositoryLocator,

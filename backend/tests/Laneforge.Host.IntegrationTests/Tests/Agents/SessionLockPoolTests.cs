@@ -7,7 +7,7 @@ public sealed class SessionLockPoolTests
     [Fact]
     public async Task RunAsync_Should_SerializeWorkForSameSession()
     {
-        var pool = new SessionLockPool();
+        var pool = new AgentSessionWriteLocks();
         var sessionId = Guid.NewGuid();
         var active = 0;
         var maximumActive = 0;
@@ -28,7 +28,7 @@ public sealed class SessionLockPoolTests
     [Fact]
     public async Task RunAsync_Should_AllowDifferentSessionsConcurrently()
     {
-        var pool = new SessionLockPool();
+        var pool = new AgentSessionWriteLocks();
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var first = pool.RunAsync(Guid.NewGuid(), async () =>

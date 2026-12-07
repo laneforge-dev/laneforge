@@ -123,7 +123,7 @@ internal sealed partial class AgentSessionManager
     }
 
     public async Task<AgentSessionContract> InterruptAsync(Guid sessionId, CancellationToken cancellationToken)
-        => await _lifecycleLocks.RunAsync(sessionId, async () =>
+        => await lifecycleLocks.RunAsync(sessionId, async () =>
         {
             await GetManagedAsync(sessionId, cancellationToken);
             if (TryGetActiveRun(sessionId) is { } run)
@@ -141,7 +141,7 @@ internal sealed partial class AgentSessionManager
     private async Task<AgentSessionContract> StopCoreAsync(Guid sessionId, CancellationToken cancellationToken)
     {
         var session = await GetManagedAsync(sessionId, cancellationToken);
-        if (_runs.TryGetValue(sessionId, out var live))
+        if (registry.Runs.TryGetValue(sessionId, out var live))
         {
             await live.Run.StopAsync(cancellationToken);
             await live.Pump;
@@ -174,7 +174,7 @@ internal sealed partial class AgentSessionManager
         }, cancellationToken);
 
     private async Task<T> WithLifecycleLockAsync<T>(Guid sessionId, Func<Task<T>> action, CancellationToken cancellationToken)
-        => await _lifecycleLocks.RunAsync(sessionId, action, cancellationToken);
+        => await lifecycleLocks.RunAsync(sessionId, action, cancellationToken);
 
     private async Task<AgentSession> GetManagedAsync(Guid sessionId, CancellationToken cancellationToken)
     {
