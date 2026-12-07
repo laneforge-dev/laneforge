@@ -39,3 +39,4 @@ internal static class FileMoves
         exception is UnauthorizedAccessException
         || (exception is IOException && exception.HResult is SharingViolation or LockViolation);
 }
+
