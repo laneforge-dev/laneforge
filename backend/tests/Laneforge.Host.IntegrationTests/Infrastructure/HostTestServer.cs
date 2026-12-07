@@ -58,6 +58,7 @@ internal sealed class HostTestServer : IAsyncDisposable
             ["ObservedSessionsOptions:CodexSessionsPath"] = Path.Combine(rootPath, "codex-sessions"),
             ["ObservedSessionsOptions:ScanInterval"] = "00:00:00.200",
             ["LiveSessionOptions:DiscoveryFilePath"] = Path.Combine(rootPath, "hook.json"),
+            ["UsageLimitsOptions:Enabled"] = "false",
             ["Logging:LogLevel:Default"] = "Warning"
         };
         foreach (var (key, value) in settings ?? new Dictionary<string, string?>())

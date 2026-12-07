@@ -49,6 +49,11 @@ internal static class FakeClaude
             }
         }
 
+        if (args is ["-p", "/usage", ..])
+        {
+            return Usage();
+        }
+
         Console.Error.WriteLine("fake claude started");
         Send($$$$$"""{"type":"system","subtype":"hook_started","hook_id":"h1","session_id":"{{{{{session}}}}}"}""");
 
@@ -166,6 +171,31 @@ internal static class FakeClaude
 
             Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"echo: {{{{{prompt}}}}}"}]},"session_id":"{{{{{session}}}}}"}""");
             Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"echo: {{{{{prompt}}}}}","session_id":"{{{{{session}}}}}"}""");
+        }
+
+        return 0;
+    }
+
+    private static int Usage()
+    {
+        if (Environment.GetEnvironmentVariable("FAKE_CLAUDE_USAGE_CWD_FILE") is { Length: > 0 } cwdFile)
+        {
+            File.WriteAllText(cwdFile, Directory.GetCurrentDirectory());
+        }
+
+        switch (Environment.GetEnvironmentVariable("FAKE_CLAUDE_USAGE"))
+        {
+            case "tokens":
+                Send("""{"type":"system","subtype":"init","apiKeySource":"none","session_id":"u"}""");
+                Send("""{"type":"result","subtype":"success","is_error":false,"result":"hi","total_cost_usd":0.02,"usage":{"input_tokens":4000,"output_tokens":20},"session_id":"u"}""");
+                break;
+            case "signed-out":
+                Send("""{"type":"system","subtype":"init","apiKeySource":"none","session_id":"u"}""");
+                Send("""{"type":"result","subtype":"success","is_error":true,"result":"Not logged in · Please run /login","total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0},"session_id":"u"}""");
+                break;
+            default:
+                Console.Out.Write(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "ClaudeCode", "usage-2.1.337.jsonl")));
+                break;
         }
 
         return 0;

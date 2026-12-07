@@ -25,7 +25,7 @@ internal sealed partial class AgentSessionManager
         try
         {
             run = await adapter.StartAsync(startRequest, cancellationToken);
-            live = new LiveAgentRun(run, ModeOf(session));
+            live = new LiveAgentRun(run, ModeOf(session), adapter.Vendor);
             registry.Runs[session.Id] = live;
             live.Pump = Task.Run(() => scopes.PumpAsync(session.Id, session.RepositoryId, live), CancellationToken.None);
 
@@ -127,6 +127,16 @@ internal sealed partial class AgentSessionManager
     {
         if (live.Replacing && agentEvent is { Kind: AgentEventKind.Status, Status: AgentSessionStatus.Stopped })
         {
+            return;
+        }
+
+        if (agentEvent.Kind == AgentEventKind.UsageLimits)
+        {
+            if (agentEvent.UsageLimits is { } update)
+            {
+                usageLimitUpdates.Publish(live.Vendor, update);
+            }
+
             return;
         }
 

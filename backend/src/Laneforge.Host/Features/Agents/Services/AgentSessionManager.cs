@@ -8,6 +8,7 @@ using Laneforge.Host.Features.Costs.Services;
 using Laneforge.Host.Features.LiveSessions.Services;
 using Laneforge.Host.Features.PendingInputs.Services;
 using Laneforge.Host.Features.Radar.Services;
+using Laneforge.Host.Features.UsageLimits.Services;
 
 namespace Laneforge.Host.Features.Agents.Services;
 
@@ -21,6 +22,7 @@ internal sealed partial class AgentSessionManager(
     IEventCollection events,
     LaneManager laneManager,
     RadarRefreshRequests radarRefreshRequests,
+    UsageLimitUpdates usageLimitUpdates,
     RadarWorktreeWatcher radarWatcher,
     AgentEventPricer pricer,
     BudgetSettingsService budgets,
