@@ -118,7 +118,7 @@ internal sealed partial class AgentSessionManager
     }
 
     private Task PublishRuntimeChangeAsync(Guid sessionId) =>
-        revisions.TryBumpAndPublishAsync(sessionId, () => IsLive(sessionId));
+        writer.TryTouchAsync(sessionId, () => IsLive(sessionId));
 
     private async Task ReplaceRunAsync(Guid sessionId)
     {

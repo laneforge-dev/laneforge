@@ -27,7 +27,7 @@ internal sealed partial class AgentSessionManager(
     ObservedSessionIngestor ingestor,
     VerificationTracker verificationTracker,
     IClaudeTerminalProcesses terminalProcesses,
-    SessionRevisionService revisions,
+    AgentSessionWriter writer,
     TimeProvider timeProvider,
     ILogger<AgentSessionManager> logger)
 {
@@ -71,8 +71,6 @@ internal sealed partial class AgentSessionManager(
             }
         }));
     }
-
-    private void PublishSession(AgentSession session) => publisher.PublishSession(session, IsLive(session.Id));
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Storing an event of agent session {SessionId} failed")]
     private partial void LogEventFailed(Guid sessionId, Exception exception);

@@ -12,7 +12,7 @@ namespace Laneforge.Host.Features.LiveSessions.Services;
 internal sealed class LiveSessionMessenger(
     LiveSessionRegistry registry,
     ILaneforgeDatabase database,
-    SessionRevisionService revisions,
+    AgentSessionWriter writer,
     IOptions<LiveSessionOptions> options,
     TimeProvider timeProvider)
 {
@@ -24,7 +24,9 @@ internal sealed class LiveSessionMessenger(
             throw new AgentNotManagedException(session.Id);
         }
 
-        var stored = await revisions.TryBumpAndPublishAsync(session.Id, () => false) ?? session;
+        var stored = await writer.TryTouchAsync(session.Id)
+                     ?? await database.AgentSessions.FindAsync(session.Id, cancellationToken)
+                     ?? session;
         return stored.ToContract(false, registry);
     }
 
@@ -36,7 +38,9 @@ internal sealed class LiveSessionMessenger(
             throw new QueuedMessageNotFoundException(messageId);
         }
 
-        var stored = await revisions.TryBumpAndPublishAsync(session.Id, () => false) ?? session;
+        var stored = await writer.TryTouchAsync(session.Id)
+                     ?? await database.AgentSessions.FindAsync(session.Id, cancellationToken)
+                     ?? session;
         return stored.ToContract(false, registry);
     }
 
@@ -102,5 +106,5 @@ internal sealed class LiveSessionMessenger(
     }
 
     private Task PublishAsync(AgentVendor vendor, string externalSessionId) =>
-        revisions.TryBumpByExternalIdAsync(vendor, externalSessionId);
+        writer.TryTouchByExternalIdAsync(vendor, externalSessionId);
 }

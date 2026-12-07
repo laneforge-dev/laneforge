@@ -129,8 +129,14 @@ public sealed class ExistingDatabaseCompatibilityTests
         using var database = StoreTestDatabase.CreateFromFixture(Fixture);
 
         database.Database.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
-        database.Sessions.SetArchivedAt(ManagedSession, At(12, 0));
-        database.Sessions.SetLastVerification(ManagedSession, "dotnet build", true, At(12, 1));
+        var current = await database.Sessions.FindAsync(ManagedSession, Token);
+        database.Sessions.Update(current! with
+        {
+            ArchivedAt = At(12, 0),
+            LastVerificationCommand = "dotnet build",
+            LastVerificationPassed = true,
+            LastVerificationAt = At(12, 1)
+        });
         database.ResolvedPendingInputs.Add(new ResolvedPendingInput(
             Guid.NewGuid(), ManagedSession, "Approval", "Managed", "Answered", "Deny", "Run", null, null, null, false, At(12, 0), At(12, 2)));
         await database.SaveChangesAsync(Token);
@@ -148,7 +154,7 @@ public sealed class ExistingDatabaseCompatibilityTests
 
         var managed = await database.Sessions.FindAsync(ManagedSession, Token);
         var observed = await database.Sessions.FindAsync(ObservedSession, Token);
-        database.Sessions.SetArchivedAt(ManagedSession, At(12, 0));
+        database.Sessions.Update(managed! with { ArchivedAt = At(12, 0), Revision = managed.Revision + 1 });
         await database.SaveChangesAsync(Token);
         var archived = await database.Sessions.FindAsync(ManagedSession, Token);
 
