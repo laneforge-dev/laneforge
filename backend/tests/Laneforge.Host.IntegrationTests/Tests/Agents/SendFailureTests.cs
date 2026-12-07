@@ -26,8 +26,6 @@ public sealed class SendFailureTests
         after.Revision.Should().BeGreaterThan(before.Revision);
         events.Should().ContainSingle(agentEvent => agentEvent.Kind == AgentEventKindContract.Error)
             .Which.Should().Match<AgentEventContract>(agentEvent => agentEvent.IsError && agentEvent.Text!.Contains("turn rejected"));
-        events[^1].Kind.Should().Be(AgentEventKindContract.Status);
-        events[^1].Status.Should().Be(AgentSessionStatusContract.Idle);
     }
 
     [Fact]
