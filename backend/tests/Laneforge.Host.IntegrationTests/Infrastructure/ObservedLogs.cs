@@ -30,6 +30,9 @@ internal static class ObservedLogs
     public static string ClaudeAssistant(string sessionId, string cwd, string text) =>
         $$$$"""{"type":"assistant","cwd":"{{{{Escape(cwd)}}}}","sessionId":"{{{{sessionId}}}}","isSidechain":false,"message":{"role":"assistant","content":[{"type":"text","text":"{{{{text}}}}"}]}}""" + "\n";
 
+    public static string ClaudeFinalAssistant(string sessionId, string cwd, string text) =>
+        $$$$"""{"type":"assistant","cwd":"{{{{Escape(cwd)}}}}","sessionId":"{{{{sessionId}}}}","isSidechain":false,"message":{"role":"assistant","content":[{"type":"text","text":"{{{{text}}}}"}],"stop_reason":"end_turn"}}""" + "\n";
+
     public static string ClaudeBash(string sessionId, string cwd, string toolUseId, string command) =>
         $$$$"""{"type":"assistant","cwd":"{{{{Escape(cwd)}}}}","sessionId":"{{{{sessionId}}}}","isSidechain":false,"message":{"role":"assistant","content":[{"type":"tool_use","id":"{{{{toolUseId}}}}","name":"Bash","input":{"command":"{{{{command}}}}"}}]}}""" + "\n";
 
@@ -55,6 +58,9 @@ internal static class ObservedLogs
         var serializedText = JsonSerializer.Serialize(text, ObservedLogJsonContext.Default.String);
         return $$$$"""{"timestamp":"t","type":"response_item","ordinal":1,"payload":{"type":"message","role":"{{{{role}}}}","content":[{"type":"{{{{(role == "user" ? "input_text" : "output_text")}}}}","text":{{{{serializedText}}}}}]}}""" + "\n";
     }
+
+    public static string CodexTaskComplete() =>
+        """{"timestamp":"t","type":"event_msg","ordinal":2,"payload":{"type":"task_complete","turn_id":"turn-1"}}""" + "\n";
 
     private static string Escape(string value) => JsonEncodedText.Encode(value).Value;
 }

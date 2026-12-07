@@ -237,51 +237,22 @@ public sealed class PendingInputsEndpointsTests
     }
 
     [Fact]
-    public async Task IdleInput_Should_SendNextPrompt_When_Answered()
+    public async Task CompletedTurn_Should_NotRegisterPendingInput_When_ManagedTurnEnds()
     {
         await using var context = await AgentContext.StartAsync("hello");
+        await context.WaitForTextAsync("echo: hello");
+        await AgentApi.WaitForResponseStateAsync(context.Client, context.SessionId, AgentApi.IsUnread, Token);
 
-        var idle = await PendingInputApi.WaitForAsync(context.Client, context.SessionId, PendingInputKindContract.Idle, Token);
-        await PendingInputApi.AnswerAsync(
-            context.Client,
-            idle.Id,
-            new AnswerPendingInputRequest(PendingInputDecisionContract.Allow, "again", null, null),
-            Token);
-        await context.WaitForTextAsync("echo: again");
-
-        idle.Title.Should().Be("Waiting for your next message");
-        idle.Detail.Should().Be("echo: hello");
+        (await PendingInputApi.ListAsync(context.Client, Token)).Should().NotContain(input => input.SessionId == context.SessionId);
     }
 
     [Fact]
-    public async Task IdleInput_Should_ShowLatestTurn_When_ATurnEndsWhileIdleIsOpen()
+    public async Task DismissPendingInput_Should_RejectApproval()
     {
-        await using var context = await AgentContext.StartAsync("TWOTURNS");
-
-        var inputs = await Eventually.WaitForAsync(
-            () => PendingInputApi.ListAsync(context.Client, Token),
-            list => list.Any(input => input.SessionId == context.SessionId && input.Detail == "second turn"),
-            list => $"The idle request did not show the latest turn: {string.Join(", ", list.Select(input => input.Detail))}",
-            TimeSpan.FromSeconds(15),
-            TimeSpan.FromMilliseconds(50),
-            Token);
-
-        inputs.Where(input => input.SessionId == context.SessionId).Should().ContainSingle()
-            .Which.Kind.Should().Be(PendingInputKindContract.Idle);
-    }
-
-    [Fact]
-    public async Task DismissPendingInput_Should_RemoveIdleButRejectApproval()
-    {
-        await using var context = await AgentContext.StartAsync("hello");
-        var idle = await PendingInputApi.WaitForAsync(context.Client, context.SessionId, PendingInputKindContract.Idle, Token);
-
-        using var dismissed = await PendingInputApi.PostDismissAsync(context.Client, idle.Id, Token);
-        using var sent = await AgentApi.PostMessageAsync(context.Client, context.SessionId, "ASK:ls", Token);
+        await using var context = await AgentContext.StartAsync("ASK:ls");
         var approval = await PendingInputApi.WaitForAsync(context.Client, context.SessionId, PendingInputKindContract.Approval, Token);
         using var rejected = await PendingInputApi.PostDismissAsync(context.Client, approval.Id, Token);
 
-        dismissed.StatusCode.Should().Be(HttpStatusCode.OK);
         rejected.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await ProblemResponse.ReadAsync(rejected, Token)).ErrorCode.Should().Be(ErrorCodes.PendingInputNotDismissable);
     }

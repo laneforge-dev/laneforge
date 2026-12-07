@@ -15,13 +15,14 @@ interface EventStreamProps {
   loading: boolean;
   vendor?: AgentVendor;
   footer?: ReactNode;
+  focusSequence?: number | null;
 }
 
 function clock(iso: string | undefined): string {
   return iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
 }
 
-export function EventStream({ events, context, loading, vendor = "ClaudeCode", footer }: EventStreamProps) {
+export function EventStream({ events, context, loading, vendor = "ClaudeCode", footer, focusSequence = null }: EventStreamProps) {
   const items = useMemo(() => buildTimeline(events), [events]);
   const times = useMemo(() => new Map(events.map((event) => [String(event.sequence), event.createdAt])), [events]);
   const [visibleCount, setVisibleCount] = useState(PAGE);
@@ -36,6 +37,31 @@ export function EventStream({ events, context, loading, vendor = "ClaudeCode", f
       element.scrollTop = element.scrollHeight;
     }
   }, [items.length, footer]);
+
+  const focused = useRef(false);
+  useEffect(() => {
+    if (focusSequence === null || focused.current) {
+      return;
+    }
+
+    const key = String(focusSequence);
+    const index = items.findIndex((item) => item.key === key);
+    if (index < 0) {
+      return;
+    }
+
+    if (items.length - index > visibleCount) {
+      setVisibleCount(items.length - index);
+      return;
+    }
+
+    const element = scroller.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
+    if (element) {
+      focused.current = true;
+      pinned.current = false;
+      element.scrollIntoView?.({ block: "start" });
+    }
+  }, [focusSequence, items, visibleCount]);
 
   return (
     <div
@@ -63,7 +89,7 @@ export function EventStream({ events, context, loading, vendor = "ClaudeCode", f
           const time = clock(times.get(item.key));
           const meta = `${side === "user" ? "YOU" : agentName}${time ? ` · ${time}` : ""}`;
           return (
-            <li key={item.key} data-side={side} className={cn("flex min-w-0", side === "user" ? "justify-end" : "justify-start")}>
+            <li key={item.key} data-key={item.key} data-side={side} className={cn("flex min-w-0", side === "user" ? "justify-end" : "justify-start")}>
               <TimelineEntry item={item} context={context} meta={meta} />
             </li>
           );

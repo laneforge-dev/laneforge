@@ -49,7 +49,12 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
 
                 break;
             case CodexRolloutResponseItem { Payload: RolloutMessageItem message }:
-                state.Events.AddRange(MessageEvents(message));
+                var messageEvents = MessageEvents(message).ToList();
+                state.TurnCompleted &= !messageEvents.Exists(agentEvent => agentEvent.Kind == AgentEventKind.Prompt);
+                state.Events.AddRange(messageEvents);
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutTaskComplete }:
+                state.TurnCompleted = true;
                 break;
             case CodexRolloutEventMsg { Payload: RolloutItemCompleted { Item: { } item } }
                 when item is not (AgentMessageItem or UserMessageItem or ReasoningItem):
@@ -59,7 +64,7 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
     }
 
     protected override ObservedLogChunk Build(CodexObservedState state) =>
-        new(state.SessionId, state.Cwd, null, null, state.Events);
+        new(state.SessionId, state.Cwd, null, null, state.Events, state.TurnCompleted);
 
     private static AgentUsage? TokenCountUsage(CodexObservedState state, RolloutTokenInfo info, DateTimeOffset? occurredAt)
     {

@@ -13,6 +13,9 @@ internal sealed record ClaudeApiMessage
     [JsonPropertyName("content")]
     public ClaudeMessageContent? Content { get; init; }
 
+    [JsonPropertyName("stop_reason")]
+    public string? StopReason { get; init; }
+
     [JsonPropertyName("usage")]
     public ClaudeUsage? Usage { get; init; }
 }

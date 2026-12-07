@@ -70,6 +70,7 @@ describe("ApiClient", () => {
 
     await client.archiveAgent("a1");
     await client.unarchiveAgent("a1");
+    await client.markAgentRead("a1");
     await client.getRepositoryBranches("r1");
     await client.getPendingInputs();
     await client.getPendingInputs({ state: "resolved", limit: 5 });
@@ -83,6 +84,7 @@ describe("ApiClient", () => {
     expect(calls).toEqual([
       "POST /api/agents/a1/archive",
       "POST /api/agents/a1/unarchive",
+      "POST /api/agents/a1/read",
       "GET /api/repos/r1/branches",
       "GET /api/pending-inputs",
       "GET /api/pending-inputs?state=resolved&limit=5",

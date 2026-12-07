@@ -10,7 +10,6 @@ public sealed record ClaudePendingInputHookContract(
     [property: JsonPropertyName("tool_use_id")] string? ToolUseId,
     [property: JsonPropertyName("tool_input")] JsonElement ToolInput,
     [property: JsonPropertyName("permission_suggestions")] JsonElement PermissionSuggestions,
-    [property: JsonPropertyName("notification_type")] string? NotificationType,
     [property: JsonPropertyName("mcp_server_name")] string? McpServerName,
     [property: JsonPropertyName("elicitation_id")] string? ElicitationId,
     [property: JsonPropertyName("message")] string? Message,

@@ -22,4 +22,6 @@ public sealed record AgentSessionContract(
     IReadOnlyList<QueuedAgentMessageContract> QueuedMessages,
     DateTimeOffset? ArchivedAt,
     AgentVerificationContract? LastVerification,
-    long Revision);
+    long Revision,
+    long? LastResponseSequence,
+    long? ReviewedSequence);

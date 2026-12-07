@@ -9,7 +9,7 @@ export const decidedInputsStore = createStore<PendingInput[]>([]);
 const decidedLimit = 10;
 
 function rememberDecided(input: PendingInput): void {
-  if (input.status === "Open" || input.kind === "Idle") {
+  if (input.status === "Open") {
     return;
   }
 
@@ -43,7 +43,7 @@ export async function refreshDecidedInputs(): Promise<void> {
   decidedInputsStore.set((current) => {
     const byId = new Map([...resolved, ...current].map((input) => [input.id, input]));
     return [...byId.values()]
-      .filter((input) => input.status !== "Open" && input.kind !== "Idle")
+      .filter((input) => input.status !== "Open")
       .sort((left, right) => (right.resolvedAt ?? right.createdAt).localeCompare(left.resolvedAt ?? left.createdAt))
       .slice(0, decidedLimit);
   });
@@ -79,8 +79,7 @@ function orderOpenInputs(inputs: PendingInput[]): PendingInput[] {
   return inputs
     .filter(({ status }) => status === "Open")
     .sort((left, right) =>
-      Number(left.kind === "Idle") - Number(right.kind === "Idle")
-      || left.createdAt.localeCompare(right.createdAt)
+      left.createdAt.localeCompare(right.createdAt)
       || left.id.localeCompare(right.id)
     );
 }

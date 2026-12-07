@@ -39,6 +39,22 @@ public sealed class CodexObservedSourceTests : IDisposable
             (AgentEventKind.ToolUse, (string?)null),
             (AgentEventKind.FileChange, "/repo/codex-lane/README.md"),
             (AgentEventKind.Text, "Added the README."));
+        chunk.TurnCompleted.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Parse_Should_ReportOpenTurn_When_PromptFollowsTaskComplete()
+    {
+        string[] lines =
+        [
+            """{"timestamp":"t","type":"response_item","ordinal":1,"payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Done."}]}}""",
+            """{"timestamp":"t","type":"event_msg","ordinal":2,"payload":{"type":"task_complete","turn_id":"turn-1"}}""",
+            """{"timestamp":"t","type":"response_item","ordinal":3,"payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Next task"}]}}"""
+        ];
+
+        var chunk = _source.Parse(lines);
+
+        chunk.TurnCompleted.Should().BeFalse();
     }
 
     [Fact]

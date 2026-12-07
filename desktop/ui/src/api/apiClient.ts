@@ -81,6 +81,7 @@ export class ApiClient {
 
   archiveAgent = (id: string) => this.request<AgentSession>("POST", `/api/agents/${id}/archive`);
   unarchiveAgent = (id: string) => this.request<AgentSession>("POST", `/api/agents/${id}/unarchive`);
+  markAgentRead = (id: string) => this.request<AgentSession>("POST", `/api/agents/${id}/read`);
 
   continueAgent = (id: string, request: ContinueAgentRequest) =>
     this.request<AgentSession>("POST", `/api/agents/${id}/continue`, request);

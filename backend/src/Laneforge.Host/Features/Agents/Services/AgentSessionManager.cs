@@ -30,6 +30,7 @@ internal sealed partial class AgentSessionManager(
     VerificationTracker verificationTracker,
     IClaudeTerminalProcesses terminalProcesses,
     AgentSessionWriter writer,
+    AgentResponseTracker responses,
     TimeProvider timeProvider,
     ILogger<AgentSessionManager> logger)
 {

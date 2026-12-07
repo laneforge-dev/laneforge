@@ -11,6 +11,8 @@ namespace Laneforge.Core.Agents.Observed;
 internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions> options)
     : ObservedSessionSourceBase<ClaudeTranscriptEntry, ClaudeCodeObservedState>
 {
+    private const string EndTurn = "end_turn";
+
     public override AgentVendor Vendor => AgentVendor.ClaudeCode;
 
     protected override string RootPath => options.Value.ClaudeProjectsPath;
@@ -40,10 +42,13 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
         switch (entry)
         {
             case ClaudeTranscriptUser user:
-                state.Events.AddRange(UserEvents(user));
+                var userEvents = UserEvents(user).ToList();
+                state.TurnCompleted &= !userEvents.Exists(agentEvent => agentEvent.Kind == AgentEventKind.Prompt);
+                state.Events.AddRange(userEvents);
                 break;
             case ClaudeTranscriptAssistant assistant:
                 state.Events.AddRange(ClaudeCodeContent.Assistant(assistant.Message, assistant.IsApiError));
+                state.TurnCompleted |= assistant is { IsApiError: false, Message.StopReason: EndTurn };
                 break;
             case ClaudeTranscriptCostState { TotalCostUsd: { } cost }:
                 state.TotalCost = cost;
@@ -58,7 +63,7 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
     }
 
     protected override ObservedLogChunk Build(ClaudeCodeObservedState state) =>
-        new(state.SessionId, state.Cwd, state.CustomTitle ?? state.AgentName, state.TotalCost, state.Events);
+        new(state.SessionId, state.Cwd, state.CustomTitle ?? state.AgentName, state.TotalCost, state.Events, state.TurnCompleted);
 
     private static void AddUsage(ClaudeCodeObservedState state, AgentUsage usage)
     {

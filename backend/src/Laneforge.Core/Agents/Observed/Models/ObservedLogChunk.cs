@@ -5,4 +5,5 @@ internal sealed record ObservedLogChunk(
     string? Cwd,
     string? Title,
     double? TotalCostUsd,
-    IReadOnlyList<AgentEvent> Events);
+    IReadOnlyList<AgentEvent> Events,
+    bool TurnCompleted = false);
