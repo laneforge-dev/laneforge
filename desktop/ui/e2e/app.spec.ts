@@ -110,6 +110,70 @@ async function fulfillJson(route: Route, body: unknown, status = 200) {
   await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 }
 
+const finished = {
+  ...agent,
+  id: "agent-2",
+  status: "Idle",
+  title: "Write release notes",
+  revision: 1,
+  lastResponseSequence: 2,
+  reviewedSequence: null
+};
+const finishedEvents = [
+  { ...emptyEvent(1, finished.id), kind: "Prompt", text: "Draft the release notes" },
+  { ...emptyEvent(2, finished.id), kind: "Text", text: "The release notes are ready for review." }
+];
+
+function emptyEvent(sequence: number, sessionId: string) {
+  return {
+    sessionId,
+    sequence,
+    kind: "Text",
+    createdAt: "2026-11-27T10:06:00Z",
+    text: null,
+    toolName: null,
+    toolUseId: null,
+    toolInput: null,
+    filePath: null,
+    status: null,
+    externalSessionId: null,
+    costUsd: null,
+    totalCostUsd: null,
+    inputTokens: null,
+    outputTokens: null,
+    isError: false,
+    usage: null,
+    costSource: null
+  };
+}
+
+async function mockUnreadResponse(page: Page) {
+  let reviewed = false;
+  await page.route(`${apiBase}/api/agents**`, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === "/api/agents") {
+      await fulfillJson(route, [agent, reviewed ? { ...finished, reviewedSequence: 2, revision: 2 } : finished]);
+      return;
+    }
+    if (url.pathname === `/api/agents/${finished.id}`) {
+      await fulfillJson(route, reviewed ? { ...finished, reviewedSequence: 2, revision: 2 } : finished);
+      return;
+    }
+    if (url.pathname === `/api/agents/${finished.id}/events`) {
+      const after = Number(url.searchParams.get("after") ?? "0");
+      await fulfillJson(route, finishedEvents.filter((event) => event.sequence > after));
+      return;
+    }
+    if (url.pathname === `/api/agents/${finished.id}/read` && request.method() === "POST") {
+      reviewed = true;
+      await fulfillJson(route, { ...finished, reviewedSequence: 2, revision: 2 });
+      return;
+    }
+    await route.fallback();
+  });
+}
+
 async function mockHost(page: Page, failingPath?: string) {
   await page.route(`${apiBase}/api/**`, async (route) => {
     const request = route.request();
@@ -236,6 +300,24 @@ test("resolves a pending approval", async ({ page }) => {
   await expect(page.getByRole("heading", { name: pending.title })).toBeVisible();
   await page.getByRole("button", { name: "Allow once" }).click();
   await expect(page.getByRole("heading", { name: "You’re all caught up" })).toBeVisible();
+});
+
+test("opens an unread response from needs you and clears it", async ({ page }) => {
+  await mockHost(page);
+  await mockUnreadResponse(page);
+  await page.goto("/#/needs-you");
+
+  const responses = page.getByRole("list", { name: "Unread responses" });
+  await expect(responses.getByText("The release notes are ready for review.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Needs you\s*2\s*waiting/ })).toBeVisible();
+
+  await responses.getByRole("link", { name: "Open response" }).click();
+  await expect(page).toHaveURL(/#\/agent\/agent-2\?event=2$/);
+  await expect(page.getByText("The release notes are ready for review.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Needs you\s*1\s*waiting/ })).toBeVisible();
+
+  await page.getByRole("button", { name: /Needs you/ }).click();
+  await expect(page.getByRole("list", { name: "Unread responses" })).toHaveCount(0);
 });
 
 test("surfaces host startup failures", async ({ page }) => {

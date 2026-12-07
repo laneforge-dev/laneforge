@@ -4,7 +4,7 @@ export type Route =
   | { name: "cockpit" }
   | { name: "needs-you" }
   | { name: "agents" }
-  | { name: "agent"; id: string }
+  | { name: "agent"; id: string; event?: number }
   | { name: "radar"; repositoryId: string | null }
   | { name: "diff"; repositoryId: string; laneId: string; path: string | null }
   | { name: "revision"; repositoryId: string; laneId: string; kind: RevisionKind; sha: string; path: string | null }
@@ -23,7 +23,7 @@ export function parseRoute(hash: string): Route {
     case "agents":
       return { name: "agents" };
     case "agent":
-      return parts[1] ? { name: "agent", id: parts[1] } : { name: "agents" };
+      return parts[1] ? agentRoute(parts[1], params.get("event")) : { name: "agents" };
     case "radar":
       return { name: "radar", repositoryId: parts[1] ?? null };
     case "diff":
@@ -48,6 +48,11 @@ export function parseRoute(hash: string): Route {
   }
 }
 
+function agentRoute(id: string, event: string | null): Route {
+  const sequence = event === null ? Number.NaN : Number(event);
+  return Number.isInteger(sequence) && sequence > 0 ? { name: "agent", id, event: sequence } : { name: "agent", id };
+}
+
 export function formatRoute(route: Route): string {
   switch (route.name) {
     case "needs-you":
@@ -57,7 +62,7 @@ export function formatRoute(route: Route): string {
     case "agents":
       return "#/agents";
     case "agent":
-      return `#/agent/${encodeURIComponent(route.id)}`;
+      return `#/agent/${encodeURIComponent(route.id)}${route.event === undefined ? "" : `?event=${route.event}`}`;
     case "radar":
       return route.repositoryId ? `#/radar/${encodeURIComponent(route.repositoryId)}` : "#/radar";
     case "diff":

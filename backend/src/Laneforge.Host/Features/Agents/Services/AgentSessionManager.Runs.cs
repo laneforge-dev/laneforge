@@ -27,7 +27,7 @@ internal sealed partial class AgentSessionManager
             run = await adapter.StartAsync(startRequest, cancellationToken);
             live = new LiveAgentRun(run, ModeOf(session), adapter.Vendor);
             registry.Runs[session.Id] = live;
-            live.Pump = Task.Run(() => scopes.PumpAsync(session.Id, session.RepositoryId, live), CancellationToken.None);
+            live.Pump = scopes.Start(() => scopes.PumpAsync(session.Id, session.RepositoryId, live));
 
             if (run is IInitializableAgentRun initializable)
             {
@@ -74,18 +74,12 @@ internal sealed partial class AgentSessionManager
         bool replaceRun,
         CancellationToken cancellationToken)
     {
-        var idleInputs = pendingInputs.OpenFor(sessionId)
-            .Where(entry => entry.Request.Kind == PendingInputKind.Idle)
-            .Select(entry => entry.Id)
-            .ToArray();
+        var answered = (await database.AgentSessions.FindAsync(sessionId, cancellationToken))?.LastResponseSequence;
         await ApplyEventAsync(sessionId, new AgentEvent(AgentEventKind.Prompt, Text: prompt));
         try
         {
             await run.SendAsync(prompt, cancellationToken);
-            foreach (var idleInput in idleInputs)
-            {
-                await pendingInputs.ResolveAsync(idleInput, PendingInputStatus.AnsweredElsewhere);
-            }
+            await responses.MarkReadAsync(sessionId, answered, CancellationToken.None);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

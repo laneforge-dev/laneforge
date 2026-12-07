@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Laneforge.Core.PendingInputs.Models;
 using Laneforge.Host.Features.Agents.Models;
 using Laneforge.Host.Features.PendingInputs.Services;
@@ -7,6 +8,31 @@ namespace Laneforge.Host.Features.Agents.Services;
 [SingletonService]
 internal sealed class AgentSessionScopes(IServiceScopeFactory scopeFactory, PendingInputStore pendingInputs)
 {
+    private readonly ConcurrentDictionary<Task, byte> _running = new();
+
+    public Task Start(Func<Task> work)
+    {
+        var task = Task.Run(work, CancellationToken.None);
+        _running.TryAdd(task, 0);
+        _ = task.ContinueWith(
+            completed => _running.TryRemove(completed, out _),
+            CancellationToken.None,
+            TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+        return task;
+    }
+
+    public async Task WhenIdleAsync(CancellationToken cancellationToken)
+    {
+        while (_running.Keys.Where(task => !task.IsCompleted).ToArray() is { Length: > 0 } pending
+               && !cancellationToken.IsCancellationRequested)
+        {
+            await Task.WhenAll(pending)
+                .WaitAsync(cancellationToken)
+                .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+    }
+
     public async Task RunAsync(Func<AgentSessionManager, Task> action)
     {
         await using var scope = scopeFactory.CreateAsyncScope();

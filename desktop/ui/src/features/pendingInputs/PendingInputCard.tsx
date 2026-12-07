@@ -4,7 +4,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Select } from "../../components/Select";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { AgentMode } from "../../api/types/agents";
 import type { AnswerPendingInputRequest, PendingInput, PendingInputKind } from "../../api/types/pendingInputs";
@@ -24,8 +23,7 @@ const kindLabels: Record<PendingInputKind, string> = {
   Approval: "Command approval",
   Question: "Question",
   Plan: "Plan review",
-  Elicitation: "Input request",
-  Idle: "Ready for a reply"
+  Elicitation: "Input request"
 };
 
 const emptySelection: QuestionSelection = { selected: [], other: "" };
@@ -137,33 +135,6 @@ export function PendingInputCard({ input, sessionName, headingRef }: PendingInpu
         </>
       );
       break;
-    case "Idle":
-      fields = input.source === "Managed" && (
-        <Input
-          aria-label="Reply to the agent"
-          value={message}
-          placeholder="Send a follow-up…"
-          disabled={working}
-          onChange={(event) => setMessage(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing && message.trim()) {
-              event.preventDefault();
-              answerWithMessage("Allow");
-            }
-          }}
-        />
-      );
-      actions = (
-        <>
-          {action("Dismiss", () => void submit(), "ghost")}
-          {input.source === "Managed" && (
-            <Button type="button" variant="default" disabled={working || !message.trim()} onClick={() => answerWithMessage("Allow")}>
-              Send reply
-            </Button>
-          )}
-        </>
-      );
-      break;
   }
 
   return (
@@ -198,7 +169,7 @@ export function PendingInputCard({ input, sessionName, headingRef }: PendingInpu
         )}
       </div>
       {input.detail &&
-        (input.kind === "Plan" || input.kind === "Idle" ? (
+        (input.kind === "Plan" ? (
           <div className="max-h-72 overflow-auto rounded-[var(--r-md)] border border-line bg-raised px-4">
             <MarkdownText text={input.detail} />
           </div>

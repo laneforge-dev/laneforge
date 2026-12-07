@@ -70,21 +70,27 @@ public sealed class SendFailureTests
     }
 
     [Fact]
-    public async Task SendAgentMessage_Should_KeepIdleInputOnlyUntilSendSucceeds_When_FirstSendFails()
+    public async Task SendAgentMessage_Should_KeepResponseUnreadOnlyUntilSendSucceeds_When_FirstSendFails()
     {
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
-        var session = await AgentApi.StartAsync(server.Client, registered.Id, "idle-input", "hello", Token, AgentVendorContract.Codex);
-        var idle = await PendingInputApi.WaitForAsync(server.Client, session.Id, PendingInputKindContract.Idle, Token);
+        var session = await AgentApi.StartAsync(server.Client, registered.Id, "unread-response", "hello", Token, AgentVendorContract.Codex);
+        var unread = await AgentApi.WaitForResponseStateAsync(server.Client, session.Id, AgentApi.IsUnread, Token);
 
         using var failed = await AgentApi.PostMessageAsync(server.Client, session.Id, "FAILSEND", Token);
-        var afterFailure = await PendingInputApi.ListAsync(server.Client, Token);
+        var afterFailure = await AgentApi.GetSessionAsync(server.Client, session.Id, Token);
         using var succeeded = await AgentApi.PostMessageAsync(server.Client, session.Id, "again", Token);
         await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => AgentApi.IdleCount(list) == 2, Token);
-        var afterSuccess = await PendingInputApi.ListAsync(server.Client, Token);
+        var afterSuccess = await AgentApi.WaitForResponseStateAsync(
+            server.Client,
+            session.Id,
+            current => current.LastResponseSequence > unread.LastResponseSequence,
+            Token);
 
-        afterFailure.Should().Contain(input => input.Id == idle.Id);
-        afterSuccess.Should().NotContain(input => input.Id == idle.Id);
+        AgentApi.IsUnread(afterFailure).Should().BeTrue();
+        afterFailure.LastResponseSequence.Should().Be(unread.LastResponseSequence);
+        afterSuccess.ReviewedSequence.Should().Be(unread.LastResponseSequence);
+        AgentApi.IsUnread(afterSuccess).Should().BeTrue();
     }
 }

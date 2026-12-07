@@ -43,6 +43,7 @@ public static class ApiRoutes
         public const string PullRequest = $"{Root}/{{agentId}}/pull-request";
         public const string Archive = $"{Root}/{{agentId}}/archive";
         public const string Unarchive = $"{Root}/{{agentId}}/unarchive";
+        public const string Read = $"{Root}/{{agentId}}/read";
     }
 
     public static class Costs

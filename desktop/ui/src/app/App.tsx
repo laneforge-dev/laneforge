@@ -96,7 +96,7 @@ function renderRoute(route: Route) {
     case "agents":
       return <AgentsView />;
     case "agent":
-      return <AgentView key={route.id} id={route.id} />;
+      return <AgentView key={route.id} id={route.id} focusSequence={route.event ?? null} />;
     case "radar":
       return <RadarView repositoryId={route.repositoryId} />;
     case "diff":

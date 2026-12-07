@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "../../components/EmptyState";
@@ -7,8 +7,9 @@ import { estimatedCostHint, folderName, formatCost, vendorLabel } from "../../li
 import { contextPercent } from "../cockpit/cockpitSessions";
 import { laneBranch } from "../agents/laneBranch";
 import { modeLabel } from "../agents/modeLabels";
-import { loadAgentEvents, stopAgent, storeAgent } from "../../state/actions";
+import { loadAgentEvents, markAgentRead, stopAgent, storeAgent } from "../../state/actions";
 import { PendingInputCard } from "../pendingInputs/PendingInputCard";
+import { hasUnreadResponse } from "../pendingInputs/unreadResponses";
 import { pendingInputsStore } from "../../state/pendingInputs";
 import { useStore } from "../../state/createStore";
 import { agentEventsStore, agentsStore, radarStore, repositoriesStore, requireClient } from "../../state/stores";
@@ -25,21 +26,52 @@ import { findLaneContext } from "./timeline/laneFiles";
 
 interface AgentViewProps {
   id: string;
+  focusSequence?: number | null;
 }
 
 const noEvents: never[] = [];
 
-export function AgentView({ id }: AgentViewProps) {
+function isAttending(): boolean {
+  return document.visibilityState === "visible" && document.hasFocus();
+}
+
+function markRead(id: string): void {
+  void markAgentRead(id).catch(() => undefined);
+}
+
+export function AgentView({ id, focusSequence = null }: AgentViewProps) {
   const session = useStore(agentsStore)[id];
   const events = useStore(agentEventsStore)[id] ?? noEvents;
   const radar = useStore(radarStore);
   const repositories = useStore(repositoriesStore);
-  const pendingInputs = useStore(pendingInputsStore).filter(
-    (input) => input.sessionId === id && input.kind !== "Idle"
-  );
+  const pendingInputs = useStore(pendingInputsStore).filter((input) => input.sessionId === id);
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [ending, setEnding] = useState(false);
+  const opened = useRef(false);
+  const unreadSequence = session && hasUnreadResponse(session) ? (session.lastResponseSequence ?? null) : null;
+
+  useEffect(() => {
+    if (loading) {
+      return;
+    }
+
+    const first = !opened.current;
+    opened.current = true;
+    if (unreadSequence !== null && (first || isAttending())) {
+      markRead(id);
+    }
+  }, [id, loading, unreadSequence]);
+
+  useEffect(() => {
+    if (loading || unreadSequence === null) {
+      return;
+    }
+
+    const onFocus = () => markRead(id);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [id, loading, unreadSequence]);
 
   useEffect(() => {
     setLoading(true);
@@ -120,6 +152,7 @@ export function AgentView({ id }: AgentViewProps) {
         events={events}
         context={context}
         loading={loading}
+        focusSequence={focusSequence}
         footer={pendingInputs.length > 0 ? (
           <div className="mt-3 grid w-[min(82%,1000px)] gap-3 max-[780px]:w-full" aria-label="Pending requests">
             {pendingInputs.map((input) => <PendingInputCard key={input.id} input={input} />)}

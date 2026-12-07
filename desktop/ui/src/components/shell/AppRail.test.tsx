@@ -68,6 +68,18 @@ describe("AppRail", () => {
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
   });
 
+  it("counts_unread_responses_in_needs_you_badge", () => {
+    agentsStore.set({
+      "agent-1": session({ id: "agent-1", title: "Refactor login", cwd: "/code/api" }),
+      "agent-2": session({ id: "agent-2", title: "Fix retries", cwd: "/code/api", lastResponseSequence: 5 }),
+      "agent-3": session({ id: "agent-3", title: "Docs", cwd: "/code/api", lastResponseSequence: 5, reviewedSequence: 5 })
+    });
+
+    renderRail();
+
+    expect(screen.getByRole("button", { name: /Needs you\s*2\s*waiting/ })).toBeInTheDocument();
+  });
+
   it("groups_sessions_by_repository_and_marks_waiting_repos", () => {
     renderRail();
 

@@ -30,6 +30,10 @@ internal sealed partial class AgentSessionManager
                     CostEstimated = session.CostEstimated || agentEvent.CostSource == CostSource.Estimated,
                     UpdatedAt = now
                 };
+                if (agentEvent.Kind == AgentEventKind.Cleared)
+                {
+                    updated = updated.MarkResponseRead();
+                }
 
                 return verificationTracker.Observe(sessionId, agentEvent) is { } verification
                     ? updated with
@@ -48,7 +52,7 @@ internal sealed partial class AgentSessionManager
             && (session.TotalCostUsd ?? 0) < limit
             && after.TotalCostUsd >= limit)
         {
-            _ = Task.Run(() => scopes.RunAsync(manager => manager.StopForBudgetAsync(sessionId, limit)), CancellationToken.None);
+            _ = scopes.Start(() => scopes.RunAsync(manager => manager.StopForBudgetAsync(sessionId, limit)));
         }
     }
 

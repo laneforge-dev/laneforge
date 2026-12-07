@@ -14,6 +14,7 @@ import { folderName } from "../../lib/format";
 import { navigate } from "../../router/useRoute";
 import { useStore } from "../../state/createStore";
 import { pendingInputsStore } from "../../state/pendingInputs";
+import { useAttentionCount } from "../../features/pendingInputs/useAttentionCount";
 import { agentsStore, hostStore, radarStore, repositoriesStore } from "../../state/stores";
 import { archiveAgent, unarchiveAgent } from "../../state/actions";
 import { groupAgents } from "../groupAgents";
@@ -55,6 +56,7 @@ export function AppRail({ route }: AppRailProps) {
   const repositories = useStore(repositoriesStore);
   const pendingInputs = useStore(pendingInputsStore);
   const host = useStore(hostStore);
+  const attention = useAttentionCount();
   const { collapsed, toggle, expand } = useCollapsedGroups("laneforge.rail.collapsed");
   const activeSessionId = route.name === "agent" ? route.id : null;
   const pending = useMemo(() => pendingBySession(pendingInputs), [pendingInputs]);
@@ -151,7 +153,7 @@ export function AppRail({ route }: AppRailProps) {
             label="Needs you"
             icon={Inbox}
             active={route.name === "needs-you"}
-            count={pendingInputs.length}
+            count={attention}
             shortcut={commandShortcutLabel("needs-you")}
             onSelect={() => navigate({ name: "needs-you" })}
           />

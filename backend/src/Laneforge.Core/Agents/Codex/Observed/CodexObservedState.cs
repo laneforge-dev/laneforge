@@ -14,5 +14,7 @@ internal sealed class CodexObservedState
 
     public RolloutTokenUsage? PreviousTotal { get; set; }
 
+    public bool TurnCompleted { get; set; }
+
     public List<AgentEvent> Events { get; } = [];
 }

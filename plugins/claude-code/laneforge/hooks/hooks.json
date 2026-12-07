@@ -52,14 +52,6 @@
         ]
       }
     ],
-    "Notification": [
-      {
-        "matcher": "idle_prompt",
-        "hooks": [
-          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/laneforge-cli\" hook claude pending-input quick", "timeout": 5 }
-        ]
-      }
-    ],
     "Elicitation": [
       {
         "hooks": [

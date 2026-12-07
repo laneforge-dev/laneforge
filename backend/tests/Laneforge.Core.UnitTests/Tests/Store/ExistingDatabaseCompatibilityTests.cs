@@ -1,3 +1,4 @@
+using SQLite.Framework;
 using Laneforge.Core.Store.Sqlite;
 
 namespace Laneforge.Core.UnitTests.Tests.Store;
@@ -177,16 +178,15 @@ public sealed class ExistingDatabaseCompatibilityTests() : StoreTestingBase(Sqli
     }
 
     [Fact]
-    public async Task Open_Should_AddUsageLimitSnapshotTable_When_DatabaseWasWrittenByVersion10()
+    public async Task Open_Should_AddUsageLimitSnapshotTable_When_DatabaseWasWrittenByVersion11()
     {
         TestDatabase.Seed(raw =>
         {
-            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN archived_at TEXT NULL;");
-            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_command TEXT NULL;");
-            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_passed INTEGER NULL;");
-            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_at TEXT NULL;");
+            SeedVersion9(raw);
             raw.Execute("ALTER TABLE agent_sessions ADD COLUMN revision INTEGER NOT NULL DEFAULT 3;");
-            raw.Pragmas.UserVersion = 10;
+            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_response_sequence INTEGER NULL;");
+            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN reviewed_sequence INTEGER NULL;");
+            raw.Pragmas.UserVersion = 11;
         });
         var snapshot = new UsageLimitSnapshot(AgentVendor.ClaudeCode, "{}", At(12, 0));
 
@@ -203,10 +203,7 @@ public sealed class ExistingDatabaseCompatibilityTests() : StoreTestingBase(Sqli
     {
         TestDatabase.Seed(raw =>
         {
-            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN archived_at TEXT NULL;");
-            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_command TEXT NULL;");
-            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_passed INTEGER NULL;");
-            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_at TEXT NULL;");
+            SeedVersion9(raw);
             raw.Pragmas.UserVersion = 9;
         });
 
@@ -215,5 +212,69 @@ public sealed class ExistingDatabaseCompatibilityTests() : StoreTestingBase(Sqli
 
         database.Connection.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
         managed!.Revision.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Open_Should_AddResponseColumnsAndDropIdleInputs_When_DatabaseWasWrittenByVersion10()
+    {
+        TestDatabase.Seed(raw =>
+        {
+            SeedVersion9(raw);
+            raw.Execute("ALTER TABLE agent_sessions ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;");
+            raw.Execute($"""
+                INSERT INTO resolved_pending_inputs (id, session_id, kind, source, status, title, created_at, resolved_at)
+                VALUES ('{Guid.NewGuid()}', '{ManagedSession}', 'Idle', 'Managed', 'AnsweredElsewhere', 'Waiting', '{Timestamp(At(12, 0))}', '{Timestamp(At(12, 1))}'),
+                       ('{Guid.NewGuid()}', '{ManagedSession}', 'Approval', 'Managed', 'Answered', 'Run', '{Timestamp(At(12, 0))}', '{Timestamp(At(12, 2))}');
+                """);
+            raw.Execute("UPDATE agent_sessions SET revision = 4;");
+            raw.Pragmas.UserVersion = 10;
+        });
+
+        using (var database = CreateDatabase())
+        {
+            var managed = await database.AgentSessions.FindAsync(ManagedSession, CurrentCancellationToken);
+
+            database.Connection.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
+            managed!.Revision.Should().Be(4);
+            managed.LastResponseSequence.Should().BeNull();
+            managed.ReviewedSequence.Should().BeNull();
+            (await database.ResolvedPendingInputs.NewestResolved(5).ToListAsync(CurrentCancellationToken))
+                .Should().ContainSingle().Which.Kind.Should().Be("Approval");
+            database.AgentSessions.Update(managed with { LastResponseSequence = 2, ReviewedSequence = 1 });
+            await database.SaveChangesAsync(CurrentCancellationToken);
+        }
+
+        using var verify = CreateDatabase();
+        var stored = await verify.AgentSessions.FindAsync(ManagedSession, CurrentCancellationToken);
+        stored!.LastResponseSequence.Should().Be(2);
+        stored.ReviewedSequence.Should().Be(1);
+    }
+
+    private static string Timestamp(DateTimeOffset value) => SqliteValues.FromTimestamp(value);
+
+    private static void SeedVersion9(SQLiteDatabase raw)
+    {
+        raw.Execute("ALTER TABLE agent_sessions ADD COLUMN archived_at TEXT NULL;");
+        raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_command TEXT NULL;");
+        raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_passed INTEGER NULL;");
+        raw.Execute("ALTER TABLE agent_sessions ADD COLUMN last_verification_at TEXT NULL;");
+        raw.Execute("""
+            CREATE TABLE resolved_pending_inputs (
+                id TEXT NOT NULL PRIMARY KEY,
+                session_id TEXT NOT NULL REFERENCES agent_sessions (id) ON DELETE CASCADE,
+                kind TEXT NOT NULL,
+                source TEXT NOT NULL,
+                status TEXT NOT NULL,
+                decision TEXT NULL,
+                title TEXT NOT NULL,
+                detail TEXT NULL,
+                reason TEXT NULL,
+                tool_name TEXT NULL,
+                is_subagent INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                resolved_at TEXT NOT NULL
+            );
+            """);
+        raw.Execute("CREATE INDEX ix_resolved_pending_inputs_resolved_at ON resolved_pending_inputs (resolved_at);");
     }
 }

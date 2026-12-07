@@ -6,11 +6,6 @@ namespace Laneforge.Host.Features.Agents.Services;
 
 internal sealed partial class AgentSessionManager
 {
-    private const string IdleTitle = "Waiting for your next message";
-    private const int IdleDetailLength = 600;
-
-    private static bool IsBlocking(PendingInputKind kind) => kind != PendingInputKind.Idle;
-
     private async Task<bool> HandleInputEventAsync(Guid sessionId, LiveAgentRun live, AgentEvent agentEvent)
     {
         switch (agentEvent)
@@ -18,7 +13,7 @@ internal sealed partial class AgentSessionManager
             case { Kind: AgentEventKind.InputRequested, InputRequest: { } request }:
                 var pending = await pendingInputs.RegisterAsync(sessionId, PendingInputSource.Managed, request);
                 live.PendingInputs[request.RequestId] = pending.Id;
-                _ = scopes.DeliverAnswerAsync(sessionId, live, pending.Id, request);
+                _ = scopes.Start(() => scopes.DeliverAnswerAsync(sessionId, live, pending.Id, request));
                 return true;
             case { Kind: AgentEventKind.InputCancelled, RequestId: { } requestId }:
                 if (live.PendingInputs.TryRemove(requestId, out var pendingId))
@@ -29,9 +24,6 @@ internal sealed partial class AgentSessionManager
                 return true;
             case { Kind: AgentEventKind.InputRequested or AgentEventKind.InputCancelled }:
                 return true;
-            case { Kind: AgentEventKind.Text, Text: { Length: > 0 } text }:
-                live.LastText = text;
-                return false;
             default:
                 return false;
         }
@@ -39,21 +31,16 @@ internal sealed partial class AgentSessionManager
 
     private async Task OnTurnEndedAsync(Guid sessionId, LiveAgentRun live)
     {
-        await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.Cancelled, IsBlocking);
-        await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.AnsweredElsewhere, kind => kind == PendingInputKind.Idle);
+        await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.Cancelled);
         live.PendingInputs.Clear();
-
-        await pendingInputs.RegisterAsync(
-            sessionId,
-            PendingInputSource.Managed,
-            new PendingInputRequest($"idle-{Guid.NewGuid():N}", PendingInputKind.Idle, IdleTitle, Excerpt(live.LastText)));
+        await responses.RecordCompletedTurnAsync(sessionId, false, CancellationToken.None);
     }
 
     private async Task<bool> DenyOpenRequestsAsync(Guid sessionId, string prompt)
     {
         var denied = false;
         foreach (var entry in pendingInputs.OpenFor(sessionId)
-                     .Where(entry => entry.Source == PendingInputSource.Managed && IsBlocking(entry.Request.Kind)))
+                     .Where(entry => entry.Source == PendingInputSource.Managed))
         {
             denied |= await pendingInputs.TryAnswerAsync(entry.Id, new PendingInputAnswer(PendingInputDecision.Deny, prompt));
         }
@@ -87,9 +74,6 @@ internal sealed partial class AgentSessionManager
             LogAnswerFailed(sessionId, exception);
         }
     }
-
-    private static string? Excerpt(string? text) =>
-        text is { Length: > IdleDetailLength } ? $"{text[..IdleDetailLength].TrimEnd()}…" : text;
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Sending an answer to agent session {SessionId} failed")]
     private partial void LogAnswerFailed(Guid sessionId, Exception exception);

@@ -182,4 +182,57 @@ describe("AgentView", () => {
 
     await waitFor(() => expect(screen.queryByText("Run the tests")).not.toBeInTheDocument());
   });
+
+  it("open_should_mark_unread_response_read_and_scroll_to_it", async () => {
+    const unread = session({ lastResponseSequence: 2, reviewedSequence: null, revision: 1 });
+    const scrolled: string[] = [];
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function scrollIntoView(this: Element) {
+      scrolled.push(this.getAttribute("data-key") ?? "");
+    };
+    const requests = connectFakeHost({
+      "GET /api/agents/agent-1": { body: unread },
+      "GET /api/agents/agent-1/events": {
+        body: [event(1, { kind: "Prompt", text: "Fix it" }), event(2, { text: "Fixed the login form." })]
+      },
+      "POST /api/agents/agent-1/read": { body: { ...unread, reviewedSequence: 2, revision: 2 } }
+    });
+
+    try {
+      render(<AgentView id="agent-1" focusSequence={2} />);
+
+      expect(await screen.findByText("Fixed the login form.")).toBeInTheDocument();
+      await waitFor(() => expect(agentsStore.get()["agent-1"].reviewedSequence).toBe(2));
+      expect(requests).toHaveBeenCalledWith(expect.stringContaining("/api/agents/agent-1/read"), expect.objectContaining({ method: "POST" }));
+      expect(scrolled).toEqual(["2"]);
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("new_response_should_stay_unread_while_the_window_is_not_focused", async () => {
+    const read = session({ lastResponseSequence: 2, reviewedSequence: 2, revision: 1 });
+    const requests = connectFakeHost({
+      "GET /api/agents/agent-1": { body: read },
+      "GET /api/agents/agent-1/events": { body: [event(2, { text: "First answer" })] },
+      "POST /api/agents/agent-1/read": { body: { ...read, lastResponseSequence: 4, reviewedSequence: 4, revision: 3 } }
+    });
+    const hasFocus = document.hasFocus;
+    document.hasFocus = () => false;
+
+    try {
+      render(<AgentView id="agent-1" />);
+      expect(await screen.findByText("First answer")).toBeInTheDocument();
+
+      act(() => handleServerEvent({ type: "agent.updated", data: JSON.stringify({ ...read, lastResponseSequence: 4, revision: 2 }) }));
+      expect(requests).not.toHaveBeenCalledWith(expect.stringContaining("/read"), expect.anything());
+
+      document.hasFocus = () => true;
+      act(() => window.dispatchEvent(new Event("focus")));
+
+      await waitFor(() => expect(agentsStore.get()["agent-1"].reviewedSequence).toBe(4));
+    } finally {
+      document.hasFocus = hasFocus;
+    }
+  });
 });

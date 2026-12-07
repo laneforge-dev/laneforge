@@ -20,6 +20,7 @@ internal sealed partial class ObservedSessionIngestor(
     AgentEventPricer pricer,
     VerificationTracker verificationTracker,
     AgentSessionWriter writer,
+    AgentResponseTracker responses,
     TimeProvider timeProvider,
     IOptions<ObservedSessionsOptions> options,
     ILogger<ObservedSessionIngestor> logger)
@@ -228,8 +229,19 @@ internal sealed partial class ObservedSessionIngestor(
                         verification,
                         lastActivity);
                     AddEventsAndCursor();
-                    return updated;
+                    return events.Any(agentEvent => agentEvent.Kind == AgentEventKind.Prompt)
+                        ? updated.MarkResponseRead()
+                        : updated;
                 },
+                cancellationToken);
+        }
+
+        var importing = newSession is not null || known?.Importing == true;
+        if (chunk.TurnCompleted)
+        {
+            await responses.RecordCompletedTurnAsync(
+                sessionId,
+                importing && status == AgentSessionStatus.Stopped,
                 cancellationToken);
         }
 
@@ -240,7 +252,8 @@ internal sealed partial class ObservedSessionIngestor(
             lastWrite,
             sessionId,
             status,
-            lastUsageMessageId);
+            lastUsageMessageId,
+            importing && lines.HasMore);
     }
 
     private static AgentSession WithVerification(AgentSession session, VerificationOutcome? verification, DateTimeOffset lastActivity) =>

@@ -10,6 +10,8 @@ import { agentsStore, radarStore, repositoriesStore } from "../../state/stores";
 import { AttentionSidebar, type AttentionFilter } from "./AttentionSidebar";
 import { ConflictRequestCard } from "./ConflictRequestCard";
 import { PendingInputCard } from "./PendingInputCard";
+import { UnreadResponseCard } from "./UnreadResponseCard";
+import { unreadResponses } from "./unreadResponses";
 import { workspaceConflicts } from "./workspaceConflicts";
 
 export function NeedsYouView() {
@@ -25,9 +27,11 @@ export function NeedsYouView() {
   }, []);
 
   const conflicts = useMemo(() => workspaceConflicts(radar, repositories), [radar, repositories]);
-  const shownInputs = filter === "conflicts" ? [] : inputs;
-  const shownConflicts = filter === "requests" ? [] : conflicts;
-  const total = inputs.length + conflicts.length;
+  const responses = useMemo(() => unreadResponses(agents), [agents]);
+  const shownInputs = filter === "all" || filter === "requests" ? inputs : [];
+  const shownResponses = filter === "all" || filter === "responses" ? responses : [];
+  const shownConflicts = filter === "all" || filter === "conflicts" ? conflicts : [];
+  const total = inputs.length + responses.length + conflicts.length;
   const sessionName = (sessionId: string) => {
     const agent = agents[sessionId];
     return agent ? (agent.title ?? folderName(agent.cwd)) : "Unknown session";
@@ -53,8 +57,8 @@ export function NeedsYouView() {
         title="Needs you"
         subtitle={
           total === 0
-            ? "Nothing is blocked"
-            : `${total} ${total === 1 ? "item is" : "items are"} blocking engineering work · ordered by urgency`
+            ? "Nothing needs you"
+            : `${total} ${total === 1 ? "item needs" : "items need"} you · decisions first`
         }
       >
         <Badge>Live</Badge>
@@ -62,13 +66,13 @@ export function NeedsYouView() {
       <Page>
         <div className="grid grid-cols-[minmax(0,1fr)_300px] items-start gap-4 max-[780px]:grid-cols-1">
           <div className="grid gap-3.5">
-            {shownInputs.length === 0 && shownConflicts.length === 0 ? (
+            {shownInputs.length === 0 && shownResponses.length === 0 && shownConflicts.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-[var(--r-md)] border border-line bg-surface py-16 text-center">
                 <CheckCircle2 aria-hidden="true" className="mb-1 size-6 text-good" />
                 <h2 ref={emptyHeading} tabIndex={-1} className="text-sm">
                   You’re all caught up
                 </h2>
-                <p className="text-muted-foreground">Requests from your agents and lane conflicts will appear here.</p>
+                <p className="text-muted-foreground">Requests, finished responses and lane conflicts will appear here.</p>
               </div>
             ) : (
               <>
@@ -108,6 +112,15 @@ export function NeedsYouView() {
                     })}
                   </ul>
                 )}
+                {shownResponses.length > 0 && (
+                  <ul aria-label="Unread responses" className="m-0 grid list-none gap-3.5 p-0">
+                    {shownResponses.map((session) => (
+                      <li key={session.id}>
+                        <UnreadResponseCard session={session} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
                 {shownConflicts.map((conflict) => (
                   <ConflictRequestCard key={conflict.key} conflict={conflict} />
                 ))}
@@ -116,6 +129,7 @@ export function NeedsYouView() {
           </div>
           <AttentionSidebar
             inputs={inputs}
+            responses={responses.length}
             conflicts={conflicts.length}
             decided={decided}
             sessionName={sessionName}

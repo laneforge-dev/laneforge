@@ -129,7 +129,7 @@ internal sealed partial class AgentSessionManager
             if (TryGetActiveRun(sessionId) is { } run)
             {
                 await run.InterruptAsync(cancellationToken);
-                await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.Cancelled, IsBlocking);
+                await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.Cancelled);
             }
 
             return await GetContractAsync(sessionId, cancellationToken);
