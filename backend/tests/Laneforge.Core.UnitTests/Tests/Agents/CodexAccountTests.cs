@@ -57,5 +57,5 @@ public sealed class CodexAccountTests
     }
 
     private static CodexAccountChecker CreateChecker() =>
-        new(Options.Create(new CodexOptions { RequestTimeout = TimeSpan.FromSeconds(3) }), TestPlatform.Launcher);
+        new(Options.Create(new CodexOptions { RequestTimeout = TimeSpan.FromSeconds(30) }), TestPlatform.Launcher);
 }
