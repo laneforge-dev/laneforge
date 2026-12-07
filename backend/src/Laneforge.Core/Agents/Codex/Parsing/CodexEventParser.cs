@@ -61,29 +61,49 @@ internal sealed class CodexEventParser
                         AgentEventKind.ToolResult,
                         Text: command.AggregatedOutput,
                         ToolUseId: id,
-                        IsError: command.Status is "failed" or "declined" || command.ExitCode is not (null or 0))
+                        IsError: command.Status is "failed" or "declined" || command.ExitCode is not (null or 0),
+                        ToolResultData: CodexToolData.CommandResult(command.ExitCode, command.DurationMs, command.CommandActions))
                 ];
             case FileChangeItem fileChange:
                 return [.. FileChangeEvents(fileChange, id)];
             case CodexToolCallItem toolCall:
+                var tool = toolCall.Tool ?? "tool";
                 return
                 [
                     new AgentEvent(
                         AgentEventKind.ToolUse,
-                        ToolName: toolCall.Tool ?? "tool",
+                        ToolName: toolCall is McpToolCallItem mcp ? CodexToolData.McpName(mcp.Server, tool) : tool,
                         ToolUseId: id,
                         ToolInput: toolCall.Arguments.ValueKind == JsonValueKind.Undefined ? null : toolCall.Arguments.GetRawText()),
                     new AgentEvent(
                         AgentEventKind.ToolResult,
-                        Text: RawText(toolCall.Result) ?? RawText(toolCall.ContentItems) ?? RawText(toolCall.Error),
+                        Text: CodexToolData.RawText(toolCall.Result)
+                              ?? CodexToolData.RawText(toolCall.ContentItems)
+                              ?? CodexToolData.RawText(toolCall.Error),
                         ToolUseId: id,
                         IsError: toolCall.Status is "failed" or "declined"
-                                 || toolCall.Error.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null))
+                                 || toolCall.Error.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null),
+                        ToolResultData: CodexToolData.DurationResult(toolCall.DurationMs))
                 ];
             case WebSearchItem webSearch:
-                return [new AgentEvent(AgentEventKind.ToolUse, ToolName: "webSearch", ToolUseId: id, Text: webSearch.Query)];
+                return [.. WebSearchEvents(webSearch, id)];
             default:
                 return [];
+        }
+    }
+
+    private static IEnumerable<AgentEvent> WebSearchEvents(WebSearchItem item, string? id)
+    {
+        yield return new AgentEvent(
+            AgentEventKind.ToolUse,
+            ToolName: "webSearch",
+            ToolUseId: id,
+            ToolInput: CodexToolData.WebSearchInput(item.Query, item.Action),
+            Text: item.Query);
+
+        if (item.Results.ValueKind == JsonValueKind.Array && item.Results.GetArrayLength() > 0)
+        {
+            yield return new AgentEvent(AgentEventKind.ToolResult, Text: item.Results.GetRawText(), ToolUseId: id);
         }
     }
 
@@ -200,12 +220,4 @@ internal sealed class CodexEventParser
 
         return text.Length > 0 ? text.ToString() : null;
     }
-
-    private static string? RawText(JsonElement value) =>
-        value.ValueKind switch
-        {
-            JsonValueKind.Undefined or JsonValueKind.Null => null,
-            JsonValueKind.String => value.GetString(),
-            _ => value.GetRawText()
-        };
 }
