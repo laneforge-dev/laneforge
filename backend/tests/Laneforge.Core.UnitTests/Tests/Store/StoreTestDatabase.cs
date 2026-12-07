@@ -29,7 +29,7 @@ internal sealed class StoreTestDatabase : IDisposable
 
     public IStoreSet<StoredLane> Lanes => Database.Lanes;
 
-    public IAgentSessionSet Sessions => Database.AgentSessions;
+    public IStoreSet<AgentSession> Sessions => Database.AgentSessions;
 
     public IStoreSet<AgentEventRecord> Events => Database.AgentEvents;
 

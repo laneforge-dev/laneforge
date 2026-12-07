@@ -135,6 +135,23 @@ public sealed class CodexEventParserTests
             new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Idle, ExternalSessionId: ThreadId));
     }
 
+    [Fact]
+    public void Parse_Should_AlternateIdleAndRunning_When_TurnsRunBackToBack()
+    {
+        var parser = new CodexEventParser { ThreadId = ThreadId };
+
+        var firstStart = Parse(parser, "turn/started", """{"threadId":"t","turn":{"id":"turn-1","items":[],"status":"inProgress"}}""");
+        var firstEnd = Parse(parser, "turn/completed", """{"threadId":"t","turn":{"id":"turn-1","items":[],"status":"completed"}}""");
+        var secondStart = Parse(parser, "turn/started", """{"threadId":"t","turn":{"id":"turn-2","items":[],"status":"inProgress"}}""");
+        var secondEnd = Parse(parser, "turn/completed", """{"threadId":"t","turn":{"id":"turn-2","items":[],"status":"completed"}}""");
+
+        firstStart.Single().Status.Should().Be(AgentSessionStatus.Running);
+        firstEnd.Last().Status.Should().Be(AgentSessionStatus.Idle);
+        secondStart.Single().Status.Should().Be(AgentSessionStatus.Running);
+        secondEnd.Last().Status.Should().Be(AgentSessionStatus.Idle);
+        parser.ActiveTurnId.Should().BeNull();
+    }
+
     private static string Usage(long input, long output) =>
         "{\"threadId\":\"t\",\"turnId\":\"x\",\"tokenUsage\":{\"total\":{\"inputTokens\":" + input + ",\"outputTokens\":" + output + ",\"cachedInputTokens\":0,\"reasoningOutputTokens\":0,\"totalTokens\":0},\"last\":{\"inputTokens\":1,\"outputTokens\":1,\"cachedInputTokens\":0,\"reasoningOutputTokens\":0,\"totalTokens\":0}}}";
 

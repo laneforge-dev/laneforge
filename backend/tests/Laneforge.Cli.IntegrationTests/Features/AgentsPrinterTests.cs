@@ -44,5 +44,6 @@ public sealed class AgentsPrinterTests
         false,
         [],
         null,
-        null);
+        null,
+        0);
 }

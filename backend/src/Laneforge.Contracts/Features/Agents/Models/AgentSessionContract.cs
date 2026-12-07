@@ -21,4 +21,5 @@ public sealed record AgentSessionContract(
     bool IsConnected,
     IReadOnlyList<QueuedAgentMessageContract> QueuedMessages,
     DateTimeOffset? ArchivedAt,
-    AgentVerificationContract? LastVerification);
+    AgentVerificationContract? LastVerification,
+    long Revision);

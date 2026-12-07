@@ -126,6 +126,23 @@ internal static class FakeClaude
                 Reply(session, turn, "cancelled");
                 continue;
             }
+            else if (prompt.StartsWith("QUEUED", StringComparison.Ordinal))
+            {
+                Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"first turn"}]},"session_id":"{{{{{session}}}}}"}""");
+                Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"queued_turn_count":0,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"first turn","session_id":"{{{{{session}}}}}"}""");
+                var queued = Console.ReadLine();
+                while (queued is not null && queued.Contains("control_request", StringComparison.Ordinal))
+                {
+                    Send("""{"type":"control_response","response":{"subtype":"success","request_id":"r"}}""");
+                    queued = Console.ReadLine();
+                }
+
+                turn++;
+                Send($$$"""{"type":"system","subtype":"init","cwd":"{{{{{Cwd}}}}}","session_id":"{{{{{session}}}}}","model":"fake","permissionMode":"{{{{{mode}}}}}"}""");
+                Send($$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"queued turn"}]},"session_id":"{{{{{session}}}}}"}""");
+                Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"queued_turn_count":0,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"queued turn","session_id":"{{{{{session}}}}}"}""");
+                continue;
+            }
             else if (prompt.StartsWith("CRASH", StringComparison.Ordinal))
             {
                 Console.Error.WriteLine("fake claude crashed");

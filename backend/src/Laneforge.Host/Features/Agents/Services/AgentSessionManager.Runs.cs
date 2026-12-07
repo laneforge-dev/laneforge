@@ -53,6 +53,8 @@ internal sealed partial class AgentSessionManager
             throw;
         }
 
+        await PublishRuntimeChangeAsync(session.Id);
+
         if (run.ExternalSessionId is { } externalSessionId && externalSessionId != session.ExternalSessionId)
         {
             await ApplyEventAsync(
@@ -111,12 +113,12 @@ internal sealed partial class AgentSessionManager
             live.PendingInputs.Clear();
             pendingInputs.ResolveAll(sessionId, PendingInputStatus.SessionEnded);
             await live.Run.DisposeAsync();
-            if (await database.AgentSessions.FindAsync(sessionId, CancellationToken.None) is { } session)
-            {
-                PublishSession(session);
-            }
+            await PublishRuntimeChangeAsync(sessionId);
         }
     }
+
+    private Task PublishRuntimeChangeAsync(Guid sessionId) =>
+        writer.TryTouchAsync(sessionId, () => IsLive(sessionId));
 
     private async Task ReplaceRunAsync(Guid sessionId)
     {

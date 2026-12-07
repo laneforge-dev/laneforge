@@ -14,7 +14,7 @@ internal sealed class SendAgentMessageCommandHandler(
     {
         var session = await database.AgentSessions.GetRequiredAsync(command.AgentId, cancellationToken);
         return session.Kind == AgentSessionKind.Observed
-            ? messenger.Enqueue(session, command.Prompt)
+            ? await messenger.EnqueueAsync(session, command.Prompt, cancellationToken)
             : await manager.SendAsync(command.AgentId, command.Prompt, cancellationToken);
     }
 }

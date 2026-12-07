@@ -22,8 +22,7 @@ internal sealed partial class AgentSessionManager
             }
 
             pendingInputs.ResolveAll(sessionId, PendingInputStatus.Cancelled, IsBlocking);
-            database.AgentSessions.Remove(session);
-            await database.SaveChangesAsync(cancellationToken);
+            await writer.RemoveAsync(sessionId, cancellationToken);
             return true;
         }, cancellationToken);
 

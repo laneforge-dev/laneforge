@@ -26,6 +26,7 @@ export function session(overrides: Partial<AgentSession> = {}): AgentSession {
     updatedAt: "2026-11-23T10:05:00Z",
     isConnected: false,
     queuedMessages: [],
+    revision: 0,
     ...overrides
   };
 }

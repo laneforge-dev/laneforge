@@ -1,5 +1,6 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
+import { handleServerEvent } from "../../state/serverEventBridge";
 import { agentEventsStore, agentsStore, radarStore } from "../../state/stores";
 import { connectFakeHost } from "../../test/fakeHost";
 import { event, session } from "../../test/fixtures";
@@ -45,7 +46,7 @@ describe("AgentView", () => {
     connectFakeHost({
       "GET /api/agents/agent-1": { body: observed },
       "GET /api/agents/agent-1/events": { body: [] },
-      "POST /api/agents/agent-1/continue": { body: { ...observed, kind: "Managed" } }
+      "POST /api/agents/agent-1/continue": { body: { ...observed, kind: "Managed", revision: 1 } }
     });
 
     render(<AgentView id="agent-1" />);
@@ -66,6 +67,22 @@ describe("AgentView", () => {
 
     expect(await screen.findByLabelText("Message the agent")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Continue in Laneforge" })).not.toBeInTheDocument();
+  });
+
+  it("render_should_drop_working_and_stop_when_agent_updated_idle_event_arrives", async () => {
+    connectFakeHost({
+      "GET /api/agents/agent-1": { body: session({ status: "Running", revision: 3 }) },
+      "GET /api/agents/agent-1/events": { body: [event(1, { kind: "Prompt", text: "Hello agent" })] }
+    });
+
+    render(<AgentView id="agent-1" />);
+    expect(await screen.findByText("Working…")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Stop/ })).toBeInTheDocument();
+    act(() => handleServerEvent({ type: "agent.updated", data: JSON.stringify(session({ status: "Idle", revision: 4 })) }));
+
+    await waitFor(() => expect(screen.queryByText("Working…")).not.toBeInTheDocument());
+    expect(screen.queryByRole("button", { name: /^Stop/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Send ↑" })).toBeInTheDocument();
   });
 
   it("create_pr_should_wait_for_explicit_confirmation_and_send_title_and_body", async () => {
@@ -144,10 +161,10 @@ describe("AgentView", () => {
         sent.push(prompt);
         return {
           status: 202,
-          body: { ...connected, queuedMessages: [{ id: "m-1", text: prompt, createdAt: "2026-11-25T10:00:00Z" }] }
+          body: { ...connected, revision: 1, queuedMessages: [{ id: "m-1", text: prompt, createdAt: "2026-11-25T10:00:00Z" }] }
         };
       },
-      "DELETE /api/agents/agent-1/messages/m-1": { body: connected }
+      "DELETE /api/agents/agent-1/messages/m-1": { body: { ...connected, revision: 2 } }
     });
 
     render(<AgentView id="agent-1" />);

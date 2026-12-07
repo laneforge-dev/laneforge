@@ -28,7 +28,7 @@ internal sealed class LaneforgeDatabase : SQLiteDatabase, ILaneforgeDatabase
         Installation = new StoreSet<Installation>(Table<Installation>(), _changes);
         Repositories = new StoreSet<StoredRepository>(Table<StoredRepository>(), _changes);
         Lanes = new StoreSet<StoredLane>(Table<StoredLane>(), _changes);
-        AgentSessions = new AgentSessionSet(Table<AgentSession>(), _changes);
+        AgentSessions = new StoreSet<AgentSession>(Table<AgentSession>(), _changes);
         AgentEvents = new AgentEventSet(this, Table<AgentEventRecord>(), _changes);
         ObservedLogCursors = new StoreSet<ObservedLogCursor>(Table<ObservedLogCursor>(), _changes);
         Settings = new StoreSet<Setting>(Table<Setting>(), _changes);
@@ -41,7 +41,7 @@ internal sealed class LaneforgeDatabase : SQLiteDatabase, ILaneforgeDatabase
 
     public IStoreSet<StoredLane> Lanes { get; }
 
-    public IAgentSessionSet AgentSessions { get; }
+    public IStoreSet<AgentSession> AgentSessions { get; }
 
     public IStoreSet<AgentEventRecord> AgentEvents { get; }
 
@@ -125,6 +125,7 @@ internal sealed class LaneforgeDatabase : SQLiteDatabase, ILaneforgeDatabase
             .HasColumnName(session => session.CostEstimated, "cost_estimated")
             .HasColumnName(session => session.ConciseResponses, "concise_responses")
             .HasColumnName(session => session.CompactCommandOutput, "compact_command_output")
+            .HasColumnName(session => session.Revision, "revision")
             .HasColumnName(session => session.ArchivedAt, "archived_at")
             .HasColumnName(session => session.LastVerificationCommand, "last_verification_command")
             .HasColumnName(session => session.LastVerificationPassed, "last_verification_passed")

@@ -39,8 +39,7 @@ internal sealed partial class AgentSessionManager
             compactCommandOutput: compactCommandOutput);
         try
         {
-            database.AgentSessions.Add(session);
-            await database.SaveChangesAsync(cancellationToken);
+            session = await writer.AddAsync(session, cancellationToken);
         }
         catch
         {
@@ -52,7 +51,6 @@ internal sealed partial class AgentSessionManager
             throw;
         }
 
-        PublishSession(session);
         await LaunchAndSendAsync(session, adapter, null, prompt, cancellationToken);
         return await GetContractAsync(session.Id, cancellationToken);
     }

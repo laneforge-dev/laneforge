@@ -73,6 +73,7 @@ internal static class LaneforgeSchema
             last_verification_command TEXT NULL,
             last_verification_passed INTEGER NULL,
             last_verification_at TEXT NULL,
+            revision INTEGER NOT NULL DEFAULT 0,
             UNIQUE (vendor, external_session_id)
         );
 
@@ -120,9 +121,15 @@ internal static class LaneforgeSchema
         {ResolvedPendingInputs}
         """;
 
+    private const string UpgradeFromVersion9 = """
+        ALTER TABLE agent_sessions ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
+        """;
+
     private const int Version8 = 8;
 
-    public const int LatestVersion = 9;
+    private const int Version9 = 9;
+
+    public const int LatestVersion = 10;
 
     public static void Apply(SQLiteDatabase database)
     {
@@ -132,10 +139,15 @@ internal static class LaneforgeSchema
             return;
         }
 
-        if (currentVersion == Version8)
+        if (currentVersion is Version8 or Version9)
         {
             using var upgrade = database.BeginTransaction();
-            database.Execute(UpgradeFromVersion8);
+            if (currentVersion == Version8)
+            {
+                database.Execute(UpgradeFromVersion8);
+            }
+
+            database.Execute(UpgradeFromVersion9);
             database.Pragmas.UserVersion = LatestVersion;
             upgrade.Commit();
             return;

@@ -65,7 +65,7 @@ public sealed class AgentSessionSetTests
     }
 
     [Fact]
-    public async Task UpdateAsync_Should_ChangeMutableFieldsAndKeepCreatedAt_When_SessionExists()
+    public async Task Update_Should_WriteEveryField_When_SessionExists()
     {
         using var database = StoreTestDatabase.Create();
         var session = StoreTestDatabase.NewSession();
@@ -85,7 +85,7 @@ public sealed class AgentSessionSetTests
         await database.SaveChangesAsync(CancellationToken.None);
 
         (await database.Sessions.FindAsync(session.Id, CancellationToken.None))
-            .Should().Be(changed with { CreatedAt = session.CreatedAt });
+            .Should().Be(changed);
     }
 
     [Fact]
@@ -142,59 +142,45 @@ public sealed class AgentSessionSetTests
     }
 
     [Fact]
-    public async Task SetArchivedAt_Should_StoreAndClearArchive_When_SessionExists()
+    public async Task Update_Should_StoreRevision_When_RevisionIsSet()
     {
         using var database = StoreTestDatabase.Create();
         var session = StoreTestDatabase.NewSession();
         database.Sessions.Add(session);
         await database.SaveChangesAsync(CancellationToken.None);
 
-        database.Sessions.SetArchivedAt(session.Id, StoreTestDatabase.At(5));
+        database.Sessions.Update(session with { Revision = 7 });
         await database.SaveChangesAsync(CancellationToken.None);
-        var archived = await database.Sessions.FindAsync(session.Id, CancellationToken.None);
-        database.Sessions.SetArchivedAt(session.Id, null);
+
+        (await database.Sessions.FindAsync(session.Id, CancellationToken.None))!.Revision.Should().Be(7);
+    }
+
+    [Fact]
+    public async Task Update_Should_StoreArchiveAndVerification_When_ValuesAreSet()
+    {
+        using var database = StoreTestDatabase.Create();
+        var session = StoreTestDatabase.NewSession();
+        database.Sessions.Add(session);
+        await database.SaveChangesAsync(CancellationToken.None);
+
+        database.Sessions.Update(session with
+        {
+            ArchivedAt = StoreTestDatabase.At(3),
+            LastVerificationCommand = "pnpm test",
+            LastVerificationPassed = true,
+            LastVerificationAt = StoreTestDatabase.At(4)
+        });
+        await database.SaveChangesAsync(CancellationToken.None);
+        var stored = await database.Sessions.FindAsync(session.Id, CancellationToken.None);
+        database.Sessions.Update(stored! with { ArchivedAt = null });
         await database.SaveChangesAsync(CancellationToken.None);
         var restored = await database.Sessions.FindAsync(session.Id, CancellationToken.None);
 
-        archived!.ArchivedAt.Should().Be(StoreTestDatabase.At(5));
-        restored!.ArchivedAt.Should().BeNull();
-        restored.UpdatedAt.Should().Be(session.UpdatedAt);
-    }
-
-    [Fact]
-    public async Task SetLastVerification_Should_StoreCommandResultAndTime_When_SessionExists()
-    {
-        using var database = StoreTestDatabase.Create();
-        var session = StoreTestDatabase.NewSession();
-        database.Sessions.Add(session);
-        await database.SaveChangesAsync(CancellationToken.None);
-
-        database.Sessions.SetLastVerification(session.Id, "dotnet test", false, StoreTestDatabase.At(7));
-        await database.SaveChangesAsync(CancellationToken.None);
-
-        var stored = await database.Sessions.FindAsync(session.Id, CancellationToken.None);
-        stored!.LastVerificationCommand.Should().Be("dotnet test");
-        stored.LastVerificationPassed.Should().BeFalse();
-        stored.LastVerificationAt.Should().Be(StoreTestDatabase.At(7));
-    }
-
-    [Fact]
-    public async Task Update_Should_KeepArchiveAndVerification_When_OtherFieldsChange()
-    {
-        using var database = StoreTestDatabase.Create();
-        var session = StoreTestDatabase.NewSession();
-        database.Sessions.Add(session);
-        await database.SaveChangesAsync(CancellationToken.None);
-        database.Sessions.SetArchivedAt(session.Id, StoreTestDatabase.At(3));
-        database.Sessions.SetLastVerification(session.Id, "pnpm test", true, StoreTestDatabase.At(4));
-        await database.SaveChangesAsync(CancellationToken.None);
-
-        database.Sessions.Update(session with { Title = "Renamed" });
-        await database.SaveChangesAsync(CancellationToken.None);
-
-        var stored = await database.Sessions.FindAsync(session.Id, CancellationToken.None);
-        stored!.Title.Should().Be("Renamed");
         stored.ArchivedAt.Should().Be(StoreTestDatabase.At(3));
         stored.LastVerificationCommand.Should().Be("pnpm test");
+        stored.LastVerificationPassed.Should().BeTrue();
+        stored.LastVerificationAt.Should().Be(StoreTestDatabase.At(4));
+        restored!.ArchivedAt.Should().BeNull();
+        restored.LastVerificationCommand.Should().Be("pnpm test");
     }
 }

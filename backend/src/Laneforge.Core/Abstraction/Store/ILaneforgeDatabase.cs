@@ -8,7 +8,7 @@ internal interface ILaneforgeDatabase
 
     IStoreSet<StoredLane> Lanes { get; }
 
-    IAgentSessionSet AgentSessions { get; }
+    IStoreSet<AgentSession> AgentSessions { get; }
 
     IStoreSet<AgentEventRecord> AgentEvents { get; }
 
