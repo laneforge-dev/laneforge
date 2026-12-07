@@ -10,7 +10,7 @@ internal interface IAgentRun : IAsyncDisposable
 
     bool HasExited { get; }
 
-    Task SendAsync(string prompt, CancellationToken cancellationToken);
+    Task SendAsync(AgentPrompt prompt, CancellationToken cancellationToken);
 
     Task InterruptAsync(CancellationToken cancellationToken);
 

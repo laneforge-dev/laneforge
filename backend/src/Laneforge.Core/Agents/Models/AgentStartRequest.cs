@@ -5,4 +5,5 @@ internal sealed record AgentStartRequest(
     string Mode,
     string? ResumeSessionId,
     bool ConciseResponses = false,
-    bool CompactCommandOutput = false);
+    bool CompactCommandOutput = false,
+    string? AttachmentDirectory = null);

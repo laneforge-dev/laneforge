@@ -4,5 +4,8 @@ namespace Laneforge.Host.Features.Agents.Endpoints.SendAgentMessage;
 internal sealed class SendAgentMessageCommandValidator : Validator<SendAgentMessageCommand>
 {
     public override void Validate(SendAgentMessageCommand command, ValidationErrors errors) =>
-        errors.Require(ValidationRules.NotEmpty(command.Prompt), nameof(command.Prompt), "Prompt cannot be empty.");
+        errors.Require(
+            ValidationRules.NotEmpty(command.Prompt) || command.AttachmentIds.Count > 0,
+            nameof(command.Prompt),
+            "Prompt cannot be empty without attachments.");
 }

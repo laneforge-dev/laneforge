@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Paperclip } from "lucide-react";
 import { toast } from "sonner";
 import type { AgentSession } from "../../api/types/agents";
 import { Button } from "@/components/ui/button";
@@ -35,13 +36,19 @@ export function QueuedMessageList({ session }: QueuedMessageListProps) {
         >
           <div className="min-w-0">
             <p className="m-0 text-[11px] text-muted-foreground">Waiting for the agent to finish its turn</p>
-            <p className="m-0 text-[13px] leading-5 break-words whitespace-pre-wrap text-text">{message.text}</p>
+            {message.text !== "" && <p className="m-0 text-[13px] leading-5 break-words whitespace-pre-wrap text-text">{message.text}</p>}
+            {message.attachments && message.attachments.length > 0 && (
+              <p className="m-0 flex items-center gap-1 text-[11px] text-muted-foreground">
+                <Paperclip className="size-3 flex-none" aria-hidden="true" />
+                <span className="truncate">{message.attachments.map((attachment) => attachment.name).join(", ")}</span>
+              </p>
+            )}
           </div>
           <Button
             type="button"
             variant="ghost"
             disabled={cancelling === message.id}
-            aria-label={`Cancel message: ${message.text}`}
+            aria-label={`Cancel message: ${message.text || message.attachments?.map((attachment) => attachment.name).join(", ") || "attachments"}`}
             onClick={() => void cancel(message.id)}
           >
             Cancel

@@ -66,7 +66,7 @@ public sealed class AgentProcessRunTests
         public ValueTask EmitTestEventAsync(int index) =>
             EmitAsync(new AgentEvent(AgentEventKind.Text, Text: index.ToString()));
 
-        public override Task SendAsync(string prompt, CancellationToken cancellationToken) => Task.CompletedTask;
+        public override Task SendAsync(AgentPrompt prompt, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public override Task InterruptAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 
@@ -86,7 +86,7 @@ public sealed class AgentProcessRunTests
 
         protected override string NotRunningMessage => string.Empty;
 
-        public override Task SendAsync(string prompt, CancellationToken cancellationToken) => Task.CompletedTask;
+        public override Task SendAsync(AgentPrompt prompt, CancellationToken cancellationToken) => Task.CompletedTask;
 
         public override Task InterruptAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 

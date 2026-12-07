@@ -8,4 +8,5 @@ internal sealed record StartAgentCommand(
     string? Mode,
     bool? ConciseResponses,
     bool? CompactCommandOutput,
-    string? BaseBranch) : ICommand<AgentSessionContract>;
+    string? BaseBranch,
+    IReadOnlyList<Guid> AttachmentIds) : ICommand<AgentSessionContract>;

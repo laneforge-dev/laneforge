@@ -22,7 +22,10 @@ internal sealed class StartAgentCommandValidator : Validator<StartAgentCommand>
             nameof(command.LaneName),
             "Lane name must be 1-64 lowercase letters, digits and dashes, starting with a letter or digit.");
 
-        errors.Require(ValidationRules.NotEmpty(command.Prompt), nameof(command.Prompt), "Prompt cannot be empty.");
+        errors.Require(
+            ValidationRules.NotEmpty(command.Prompt) || command.AttachmentIds.Count > 0,
+            nameof(command.Prompt),
+            "Prompt cannot be empty without attachments.");
 
         errors.Require(
             command.BaseBranch is null || ValidationRules.NotEmpty(command.BaseBranch),

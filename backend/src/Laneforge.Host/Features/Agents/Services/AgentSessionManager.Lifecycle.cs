@@ -1,3 +1,5 @@
+using Laneforge.Core.Attachments;
+using Laneforge.Core.Attachments.Models;
 using Laneforge.Host.Features.Agents.Exceptions;
 using Laneforge.Host.Features.Agents.Extensions;
 
@@ -11,6 +13,7 @@ internal sealed partial class AgentSessionManager
         string laneName,
         string baseBranch,
         string prompt,
+        IReadOnlyList<StoredAttachment> stagedAttachments,
         string mode,
         bool conciseResponses,
         bool compactCommandOutput,
@@ -31,7 +34,7 @@ internal sealed partial class AgentSessionManager
             lane.WorktreePath,
             mode,
             AgentSessionStatus.Starting,
-            AgentSessionTitle.FromPrompt(prompt),
+            AgentSessionTitle.FromPrompt(prompt, stagedAttachments),
             null,
             now,
             now,
@@ -51,21 +54,37 @@ internal sealed partial class AgentSessionManager
             throw;
         }
 
-        await LaunchAndSendAsync(session, adapter, null, prompt, cancellationToken);
+        var committed = attachments.Commit(session.Id, stagedAttachments);
+        await LaunchAndSendAsync(session, adapter, null, attachmentPlanner.Plan(vendor, prompt, committed), cancellationToken);
         return await GetContractAsync(session.Id, cancellationToken);
     }
 
-    public Task<AgentSessionContract> SendAsync(Guid sessionId, string prompt, CancellationToken cancellationToken) =>
-        WithLifecycleLockAsync(sessionId, () => SendCoreAsync(sessionId, prompt, cancellationToken), cancellationToken);
+    public Task<AgentSessionContract> SendAsync(
+        Guid sessionId,
+        string text,
+        IReadOnlyList<StoredAttachment> stagedAttachments,
+        CancellationToken cancellationToken) =>
+        WithLifecycleLockAsync(sessionId, () => SendCoreAsync(sessionId, text, stagedAttachments, cancellationToken), cancellationToken);
 
-    private async Task<AgentSessionContract> SendCoreAsync(Guid sessionId, string prompt, CancellationToken cancellationToken)
+    private async Task<AgentSessionContract> SendCoreAsync(
+        Guid sessionId,
+        string text,
+        IReadOnlyList<StoredAttachment> stagedAttachments,
+        CancellationToken cancellationToken)
     {
         var session = await GetManagedAsync(sessionId, cancellationToken);
-        if (TryGetActiveLive(sessionId) is not null && await DenyOpenRequestsAsync(sessionId, prompt))
+        var committed = attachments.Commit(sessionId, stagedAttachments);
+        if (TryGetActiveLive(sessionId) is not null)
         {
-            await ApplyEventAsync(sessionId, new AgentEvent(AgentEventKind.Prompt, Text: prompt));
-            return await GetContractAsync(sessionId, cancellationToken);
+            var byPath = AgentAttachmentPlanner.ByPath(text, committed);
+            if (await DenyOpenRequestsAsync(sessionId, byPath.AgentText))
+            {
+                await ApplyEventAsync(sessionId, PromptEvent(byPath));
+                return await GetContractAsync(sessionId, cancellationToken);
+            }
         }
+
+        var prompt = attachmentPlanner.Plan(session.Vendor, text, committed);
 
         if (TryGetActiveLive(sessionId) is { } live
             && (live.Mode == ModeOf(session) || session.Status == AgentSessionStatus.Running))

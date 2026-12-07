@@ -69,6 +69,20 @@ public sealed class CodexMessagesTests
     }
 
     [Fact]
+    public void TurnStart_Should_AppendLocalImages_When_ImagesAreAttached()
+    {
+        CodexMessages.TurnStart(3, "t1", "See", ["/a/shot.png"]).Should().Be(
+            """{"id":3,"method":"turn/start","params":{"threadId":"t1","input":[{"type":"text","text":"See"},{"type":"localImage","path":"/a/shot.png"}]}}""");
+    }
+
+    [Fact]
+    public void TurnStart_Should_OmitText_When_OnlyImagesAreSent()
+    {
+        CodexMessages.TurnStart(3, "t1", "", ["/a/shot.png"]).Should().Be(
+            """{"id":3,"method":"turn/start","params":{"threadId":"t1","input":[{"type":"localImage","path":"/a/shot.png"}]}}""");
+    }
+
+    [Fact]
     public void TurnInterrupt_Should_WriteThreadAndTurn_When_Created()
     {
         CodexMessages.TurnInterrupt(4, "t1", "turn-1").Should().Be(

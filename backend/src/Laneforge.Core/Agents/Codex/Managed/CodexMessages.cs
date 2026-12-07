@@ -60,7 +60,19 @@ internal static class CodexMessages
             Context.JsonRpcRequestThreadParams);
 
     public static string TurnStart(long id, string threadId, string prompt) =>
-        Request(id, "turn/start", new TurnStartParams(threadId, [new TurnInputText(prompt)]), Context.JsonRpcRequestTurnStartParams);
+        TurnStart(id, threadId, prompt, []);
+
+    public static string TurnStart(long id, string threadId, string prompt, IReadOnlyList<string> imagePaths) =>
+        Request(
+            id,
+            "turn/start",
+            new TurnStartParams(
+                threadId,
+                [
+                    .. prompt.Length == 0 && imagePaths.Count > 0 ? Array.Empty<TurnInput>() : [new TurnInputText(prompt)],
+                    .. imagePaths.Select(path => new TurnInputLocalImage(path))
+                ]),
+            Context.JsonRpcRequestTurnStartParams);
 
     public static string TurnInterrupt(long id, string threadId, string turnId) =>
         Request(id, "turn/interrupt", new TurnInterruptParams(threadId, turnId), Context.JsonRpcRequestTurnInterruptParams);

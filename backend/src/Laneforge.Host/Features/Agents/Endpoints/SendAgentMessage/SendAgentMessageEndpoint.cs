@@ -15,7 +15,9 @@ internal sealed class SendAgentMessageEndpoint : IEndpoint
                     CancellationToken cancellationToken) =>
                     TypedResults.Accepted(
                         ApiRoutes.Agents.Events.Replace("{agentId}", agentId.ToString()),
-                        await mediator.Send(new SendAgentMessageCommand(agentId, request.Prompt), cancellationToken)))
+                        await mediator.Send(
+                            new SendAgentMessageCommand(agentId, request.Prompt ?? string.Empty, request.AttachmentIds ?? []),
+                            cancellationToken)))
             .WithName("SendAgentMessage")
             .WithTags("Agents")
             .Produces<AgentSessionContract>(StatusCodes.Status202Accepted)

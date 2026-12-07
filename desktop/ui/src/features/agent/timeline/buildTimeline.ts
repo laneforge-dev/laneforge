@@ -1,8 +1,8 @@
-import type { AgentEvent } from "../../../api/types/agents";
+import type { AgentAttachment, AgentEvent } from "../../../api/types/agents";
 import { modeLabel } from "../../agents/modeLabels";
 
 export type TimelineItem =
-  | { kind: "prompt"; key: string; text: string }
+  | { kind: "prompt"; key: string; text: string; sessionId: string; attachments: AgentAttachment[] }
   | { kind: "text"; key: string; text: string }
   | { kind: "thinking"; key: string; text: string }
   | { kind: "tool"; key: string; name: string; input: string | null; result: string | null; isError: boolean }
@@ -37,7 +37,7 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
     const key = String(event.sequence);
     switch (event.kind) {
       case "Prompt":
-        items.push({ kind: "prompt", key, text: event.text ?? "" });
+        items.push({ kind: "prompt", key, text: event.text ?? "", sessionId: event.sessionId, attachments: event.attachments ?? [] });
         break;
       case "Text":
         if (event.text) {

@@ -17,7 +17,7 @@ interface TimelineEntryProps {
 export function TimelineEntry({ item, context, meta }: TimelineEntryProps) {
   switch (item.kind) {
     case "prompt":
-      return <PromptBubble text={item.text} meta={meta} />;
+      return <PromptBubble text={item.text} meta={meta} sessionId={item.sessionId} attachments={item.attachments} />;
     case "text":
       return <TextBlock text={item.text} meta={meta} />;
     case "thinking":

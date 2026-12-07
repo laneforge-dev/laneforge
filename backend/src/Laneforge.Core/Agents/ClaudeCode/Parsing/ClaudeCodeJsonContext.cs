@@ -16,6 +16,7 @@ namespace Laneforge.Core.Agents.Json;
 [JsonSerializable(typeof(IReadOnlyList<ClaudeToolResultPart>))]
 [JsonSerializable(typeof(ClaudeFileToolInput))]
 [JsonSerializable(typeof(ClaudeUserInput))]
+[JsonSerializable(typeof(ClaudeUserBlocksInput))]
 [JsonSerializable(typeof(ClaudeControlRequest))]
 [JsonSerializable(typeof(ClaudeControlResponse))]
 [JsonSerializable(typeof(ClaudePermissionToolInput))]

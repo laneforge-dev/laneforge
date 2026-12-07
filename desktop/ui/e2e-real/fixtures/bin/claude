@@ -57,6 +57,10 @@ while IFS= read -r line; do
   esac
   turn=$((turn + 1))
   prompt=$(printf '%s' "$line" | sed -n 's/.*"content":"\([^"]*\)".*/\1/p')
+  if [ -z "$prompt" ]; then
+    prompt=$(printf '%s' "$line" | sed -n 's/.*"type":"text","text":"\([^"]*\)".*/\1/p')
+  fi
+  images=$(printf '%s' "$line" | grep -o '"type":"image"' | wc -l | tr -d ' ')
   emit '{"type":"system","subtype":"init","cwd":"'"$(pwd)"'","session_id":"'"$session"'","model":"'"$model"'","permissionMode":"'"$mode"'","tools":["Bash","Edit","Write","Read"]}'
   case "$prompt" in
     EDIT\ *)
@@ -102,6 +106,9 @@ while IFS= read -r line; do
       finish "All 3 test runs passed."
       ;;
     *)
+      if [ "$images" -gt 0 ]; then
+        say "I can see $images image(s)." i
+      fi
       say "Reading the lane for: $prompt" a
       say "Done thinking about: $prompt" b
       finish "Done thinking about: $prompt"

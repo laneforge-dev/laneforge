@@ -22,8 +22,11 @@ internal sealed class ClaudeCodeRun : AgentProcessRun
 
     private string? ExternalSessionIdFallback { get; }
 
-    public override Task SendAsync(string prompt, CancellationToken cancellationToken) =>
-        WriteLineAsync(ClaudeCodeMessages.UserMessage(prompt), cancellationToken);
+    public override async Task SendAsync(AgentPrompt prompt, CancellationToken cancellationToken)
+    {
+        var attachments = await ClaudeAttachmentBlocks.ReadAsync(prompt.NativeAttachments, cancellationToken);
+        await WriteLineAsync(ClaudeCodeMessages.UserMessage(prompt.AgentText, attachments), cancellationToken);
+    }
 
     public override async Task InterruptAsync(CancellationToken cancellationToken)
     {

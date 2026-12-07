@@ -18,11 +18,12 @@ internal sealed class StartAgentEndpoint : IEndpoint
                             request.Vendor,
                             request.RepositoryId,
                             request.LaneName,
-                            request.Prompt,
+                            request.Prompt ?? string.Empty,
                             request.Mode,
                             request.ConciseResponses,
                             request.CompactCommandOutput,
-                            request.BaseBranch),
+                            request.BaseBranch,
+                            request.AttachmentIds ?? []),
                         cancellationToken);
                     return TypedResults.Created(ApiRoutes.Agents.ById.Replace("{agentId}", session.Id.ToString()), session);
                 })

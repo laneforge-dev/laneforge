@@ -1,3 +1,4 @@
+using Laneforge.Core.Attachments;
 using Laneforge.Core.Store.Exceptions;
 using Laneforge.Host.Features.Agents.Events;
 
@@ -8,6 +9,7 @@ internal sealed partial class AgentSessionWriter(
     AgentSessionWriteLocks locks,
     ILaneforgeDatabase database,
     IEventCollection events,
+    AttachmentStore attachments,
     ILogger<AgentSessionWriter> logger)
 {
     public Task<AgentSession> AddAsync(AgentSession session, CancellationToken cancellationToken) =>
@@ -78,6 +80,8 @@ internal sealed partial class AgentSessionWriter(
                 database.AgentSessions.Remove(stored);
                 await database.SaveChangesAsync(cancellationToken);
             }
+
+            attachments.DeleteSession(sessionId);
         }, cancellationToken);
 
     public async Task<AgentSession?> TryTouchAsync(Guid sessionId)

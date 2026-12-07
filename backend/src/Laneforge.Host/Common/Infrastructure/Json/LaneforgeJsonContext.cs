@@ -5,6 +5,7 @@ using Laneforge.Contracts.Features.Agents.Endpoints.ContinueAgent;
 using Laneforge.Contracts.Features.Agents.Endpoints.CreatePullRequest;
 using Laneforge.Contracts.Features.Agents.Endpoints.SendAgentMessage;
 using Laneforge.Contracts.Features.Agents.Endpoints.StartAgent;
+using Laneforge.Contracts.Features.Attachments.Endpoints.UploadAttachment;
 using Laneforge.Contracts.Features.Costs.Endpoints.UpdateBudgets;
 using Laneforge.Contracts.Features.Costs.Models;
 using Laneforge.Contracts.Features.Events.Models;
@@ -48,6 +49,7 @@ namespace Laneforge.Host.Common.Infrastructure.Json;
 [JsonSerializable(typeof(CreatePullRequestRequest))]
 [JsonSerializable(typeof(CreatePullRequestResponse))]
 [JsonSerializable(typeof(ChangeAgentModeRequest))]
+[JsonSerializable(typeof(UploadAttachmentResponse))]
 [JsonSerializable(typeof(AgentSessionContract))]
 [JsonSerializable(typeof(IReadOnlyList<AgentSessionContract>))]
 [JsonSerializable(typeof(AgentEventContract))]

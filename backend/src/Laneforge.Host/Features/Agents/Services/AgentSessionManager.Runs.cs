@@ -11,7 +11,7 @@ internal sealed partial class AgentSessionManager
         AgentSession session,
         IAgentVendor adapter,
         string? resumeSessionId,
-        string prompt,
+        AgentPrompt prompt,
         CancellationToken cancellationToken)
     {
         var startRequest = new AgentStartRequest(
@@ -19,7 +19,8 @@ internal sealed partial class AgentSessionManager
             ModeOf(session),
             resumeSessionId,
             session.ConciseResponses,
-            session.CompactCommandOutput);
+            session.CompactCommandOutput,
+            attachments.EnsureSessionDirectory(session.Id));
         IAgentRun run;
         LiveAgentRun? live = null;
         try
@@ -69,13 +70,13 @@ internal sealed partial class AgentSessionManager
     private async Task SendToRunAsync(
         Guid sessionId,
         IAgentRun run,
-        string prompt,
+        AgentPrompt prompt,
         AgentSessionStatus statusOnFailure,
         bool replaceRun,
         CancellationToken cancellationToken)
     {
         var answered = (await database.AgentSessions.FindAsync(sessionId, cancellationToken))?.LastResponseSequence;
-        await ApplyEventAsync(sessionId, new AgentEvent(AgentEventKind.Prompt, Text: prompt));
+        await ApplyEventAsync(sessionId, PromptEvent(prompt));
         try
         {
             await run.SendAsync(prompt, cancellationToken);
@@ -185,6 +186,9 @@ internal sealed partial class AgentSessionManager
 
         await live.Pump;
     }
+
+    private static AgentEvent PromptEvent(AgentPrompt prompt) =>
+        new(AgentEventKind.Prompt, Text: prompt.Text, Attachments: prompt.References);
 
     private static string ModeOf(AgentSession session) => session.Mode ?? AgentModes.AcceptEdits;
 
