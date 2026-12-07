@@ -93,6 +93,7 @@ export interface AgentEvent {
   isError: boolean;
   usage: AgentUsage | null;
   costSource: CostSource | null;
+  toolResultData: string | null;
 }
 
 export interface ContinueAgentRequest {

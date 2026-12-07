@@ -5,7 +5,15 @@ export type TimelineItem =
   | { kind: "prompt"; key: string; text: string }
   | { kind: "text"; key: string; text: string }
   | { kind: "thinking"; key: string; text: string }
-  | { kind: "tool"; key: string; name: string; input: string | null; result: string | null; isError: boolean }
+  | {
+      kind: "tool";
+      key: string;
+      name: string;
+      input: string | null;
+      result: string | null;
+      resultData: string | null;
+      isError: boolean;
+    }
   | { kind: "files"; key: string; paths: string[] }
   | { kind: "error"; key: string; text: string }
   | {
@@ -50,14 +58,16 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
         }
         break;
       case "ToolUse": {
-        const tool = {
-          kind: "tool" as const,
-          key,
-          name: event.toolName ?? "tool",
-          input: event.toolInput ?? event.text,
-          result: null,
-          isError: false
-        };
+        const name = event.toolName ?? "tool";
+        const input = event.toolInput ?? event.text;
+        const existing = event.toolUseId ? tools.get(event.toolUseId) : undefined;
+        if (existing) {
+          existing.name = name;
+          existing.input = input;
+          break;
+        }
+
+        const tool = { kind: "tool" as const, key, name, input, result: null, resultData: null, isError: false };
         items.push(tool);
         if (event.toolUseId) {
           tools.set(event.toolUseId, tool);
@@ -68,9 +78,18 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
         const tool = event.toolUseId ? tools.get(event.toolUseId) : undefined;
         if (tool) {
           tool.result = event.text;
+          tool.resultData = event.toolResultData ?? tool.resultData;
           tool.isError = event.isError;
         } else {
-          items.push({ kind: "tool", key, name: "result", input: null, result: event.text, isError: event.isError });
+          items.push({
+            kind: "tool",
+            key,
+            name: "result",
+            input: null,
+            result: event.text,
+            resultData: event.toolResultData,
+            isError: event.isError
+          });
         }
         break;
       }
