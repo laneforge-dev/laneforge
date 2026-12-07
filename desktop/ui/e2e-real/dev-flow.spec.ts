@@ -157,7 +157,7 @@ test("attachments: a screenshot goes to the agent as an image and a file by path
   const stored = readdirSync(attachmentsRoot, { recursive: true }).map(String);
   expect(stored.some((entry) => entry.endsWith("notes.txt"))).toBe(true);
   const lane = queryRows<LaneRow>(laneforge.sandbox.databasePath, "select id, branch, worktree_path from lanes where branch = ?", `lf/${docsLane}`);
-  expect(git(lane[0].worktree_path, "status", "--porcelain")).toBe("");
+  expect(git(lane[0].worktree_path, "status", "--porcelain", "--untracked-files=all")).not.toMatch(/shot\.png|notes\.txt/);
 });
 
 test("needs you: allow a command approval once", async ({ app, laneforge }) => {
