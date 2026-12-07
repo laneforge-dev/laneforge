@@ -1,7 +1,4 @@
-using System.Text.Json;
-using Laneforge.Contracts.Features.Events.Models;
 using Laneforge.Contracts.Features.PendingInputs.Models;
-using Laneforge.Host.Features.Events.Services;
 using Laneforge.Host.Features.PendingInputs.Exceptions;
 using Laneforge.Host.Features.PendingInputs.Extensions;
 using Laneforge.Host.Features.PendingInputs.Models;
@@ -9,7 +6,7 @@ using Laneforge.Host.Features.PendingInputs.Models;
 namespace Laneforge.Host.Features.PendingInputs.Services;
 
 [SingletonService]
-internal sealed class PendingInputStore(ServerEventBroadcaster broadcaster, TimeProvider timeProvider)
+internal sealed class PendingInputStore(TimeProvider timeProvider)
 {
     private const int RecentResolutions = 1024;
 
@@ -24,9 +21,15 @@ internal sealed class PendingInputStore(ServerEventBroadcaster broadcaster, Time
         lock (_lock)
         {
             _open.Add(entry.Id, entry);
-            var contract = entry.ToContract();
-            Publish(contract);
-            return contract;
+            return entry.ToContract();
+        }
+    }
+
+    public bool IsOpen(Guid id)
+    {
+        lock (_lock)
+        {
+            return _open.ContainsKey(id);
         }
     }
 
@@ -70,30 +73,23 @@ internal sealed class PendingInputStore(ServerEventBroadcaster broadcaster, Time
     public async Task<PendingInputAnswer?> WaitForAnswerAsync(Guid id, CancellationToken cancellationToken) =>
         FindAnswer(id) is { } answer ? await answer.WaitAsync(cancellationToken) : null;
 
-    public PendingInputContract Answer(Guid id, PendingInputAnswer answer, Action<PendingInputEntry> persist)
+    public PendingInputEntry Answer(Guid id, PendingInputAnswer answer)
     {
         lock (_lock)
         {
-            var entry = Get(id);
-            return Complete(entry, PendingInputStatus.Answered, answer, persist);
+            return Complete(Get(id), PendingInputStatus.Answered, answer);
         }
     }
 
-    public bool TryAnswer(Guid id, PendingInputAnswer answer, Action<PendingInputEntry> persist)
+    public PendingInputEntry? TryAnswer(Guid id, PendingInputAnswer answer)
     {
         lock (_lock)
         {
-            if (!_open.TryGetValue(id, out var entry))
-            {
-                return false;
-            }
-
-            Complete(entry, PendingInputStatus.Answered, answer, persist);
-            return true;
+            return _open.TryGetValue(id, out var entry) ? Complete(entry, PendingInputStatus.Answered, answer) : null;
         }
     }
 
-    public PendingInputContract Dismiss(Guid id, Action<PendingInputEntry> persist)
+    public PendingInputEntry Dismiss(Guid id)
     {
         lock (_lock)
         {
@@ -103,51 +99,38 @@ internal sealed class PendingInputStore(ServerEventBroadcaster broadcaster, Time
                 throw new PendingInputNotDismissableException(id);
             }
 
-            return Complete(entry, PendingInputStatus.Dismissed, null, persist);
+            return Complete(entry, PendingInputStatus.Dismissed, null);
         }
     }
 
-    public bool Resolve(Guid id, PendingInputStatus status, Action<PendingInputEntry> persist)
+    public PendingInputEntry? Resolve(Guid id, PendingInputStatus status)
     {
         lock (_lock)
         {
-            if (!_open.TryGetValue(id, out var entry))
-            {
-                return false;
-            }
-
-            Complete(entry, status, null, persist);
-            return true;
+            return _open.TryGetValue(id, out var entry) ? Complete(entry, status, null) : null;
         }
     }
 
-    public void ResolveAll(
-        Guid sessionId,
-        PendingInputStatus status,
-        Func<PendingInputKind, bool>? kinds,
-        Action<PendingInputEntry> persist)
+    public IReadOnlyList<PendingInputEntry> ResolveAll(Guid sessionId, PendingInputStatus status, Func<PendingInputKind, bool>? kinds)
     {
         lock (_lock)
         {
-            foreach (var entry in OpenFor(sessionId).Where(entry => kinds?.Invoke(entry.Request.Kind) ?? true))
-            {
-                Complete(entry, status, null, persist);
-            }
+            return
+            [
+                .. OpenFor(sessionId)
+                    .Where(entry => kinds?.Invoke(entry.Request.Kind) ?? true)
+                    .Select(entry => Complete(entry, status, null))
+            ];
         }
     }
 
-    private PendingInputContract Complete(
-        PendingInputEntry entry,
-        PendingInputStatus status,
-        PendingInputAnswer? answer,
-        Action<PendingInputEntry> persist)
+    private PendingInputEntry Complete(PendingInputEntry entry, PendingInputStatus status, PendingInputAnswer? answer)
     {
         _open.Remove(entry.Id);
         entry.Status = status;
         entry.ResolvedAt = timeProvider.GetUtcNow();
         entry.Decision = answer?.Decision;
         entry.Answer.SetResult(answer);
-        persist(entry);
         _completed.Add(entry.Id, entry.Answer.Task);
         _completionOrder.Enqueue(entry.Id);
         if (_completionOrder.Count > RecentResolutions)
@@ -155,13 +138,6 @@ internal sealed class PendingInputStore(ServerEventBroadcaster broadcaster, Time
             _completed.Remove(_completionOrder.Dequeue());
         }
 
-        var contract = entry.ToContract();
-        Publish(contract);
-        return contract;
+        return entry;
     }
-
-    private void Publish(PendingInputContract input) =>
-        broadcaster.Publish(
-            ServerEventTypes.PendingInputUpdated,
-            JsonSerializer.Serialize(input, LaneforgeJsonContext.Default.PendingInputContract));
 }

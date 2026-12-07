@@ -1,5 +1,8 @@
 using System.Text;
 using System.Text.Json;
+using Laneforge.Contracts.Features.Events.Models;
+using Laneforge.Contracts.Features.PendingInputs.Models;
+using Laneforge.Host.Features.Events.Services;
 
 namespace Laneforge.Host.IntegrationTests.Tests.LiveSessions;
 
@@ -521,6 +524,36 @@ public sealed class LiveSessionHooksTests
     }
 
     [Fact]
+    public async Task PermissionHook_Should_PublishOpenInput_When_HookIsStillWaiting()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        using var hookClient = await HookApi.CreateClientAsync(server, Token);
+        var (externalId, _) = await CreateObservedSessionAsync(server);
+        using var subscription = server.GetRequiredService<ServerEventBroadcaster>().Subscribe();
+
+        var waiting = hookClient.PostAsync(
+            "/api/hooks/claude-code/pending-input",
+            JsonContent($$"""{"session_id":"{{externalId}}","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"printf hello"} }"""),
+            Token);
+        var published = await Eventually.WaitForAsync(
+            () => Task.FromResult(ReadPendingInputs(subscription)),
+            inputs => inputs.Count > 0,
+            _ => "No pending input was published.",
+            TimeSpan.FromSeconds(10),
+            TimeSpan.FromMilliseconds(50),
+            Token);
+
+        waiting.IsCompleted.Should().BeFalse();
+        published.Should().ContainSingle().Which.Status.Should().Be(PendingInputStatusContract.Open);
+        using var answer = await server.Client.PostAsync(
+            $"/api/pending-inputs/{published[0].Id}/answer",
+            JsonContent("""{"decision":"Allow"}"""),
+            Token);
+        using var response = await waiting;
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task PermissionHook_Should_ClearWhenTerminalRunsTheTool()
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
@@ -600,6 +633,20 @@ public sealed class LiveSessionHooksTests
         string input,
         IReadOnlyDictionary<string, string> environment) =>
         CliProcess.RunAsync(["hook", "codex", hookEvent], environment, Token, input);
+
+    private static List<PendingInputContract> ReadPendingInputs(ServerEventSubscription subscription)
+    {
+        List<PendingInputContract> inputs = [];
+        while (subscription.TryRead(out var item))
+        {
+            if (item.EventType == ServerEventTypes.PendingInputUpdated)
+            {
+                inputs.Add(JsonSerializer.Deserialize(item.Data, LaneforgeJsonContext.Default.PendingInputContract)!);
+            }
+        }
+
+        return inputs;
+    }
 
     private static async Task<Guid> WaitForPendingInputAsync(HostTestServer server) =>
         await Eventually.WaitForAsync(

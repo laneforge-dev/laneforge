@@ -41,8 +41,7 @@ internal sealed partial class AgentSessionManager
         var stored = await writer.UpdateAsync(
                          sessionId,
                          session => session with { ArchivedAt = archivedAt },
-                         cancellationToken,
-                         () => IsLive(sessionId))
+                         cancellationToken)
                      ?? throw new AgentNotFoundException(sessionId);
         return stored.ToContract(IsLive(sessionId), liveSessions);
     }

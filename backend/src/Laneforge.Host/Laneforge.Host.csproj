@@ -36,6 +36,7 @@
         <Using Include="Laneforge.Contracts.Features.Agents.Models"/>
         <Using Include="Laneforge.Contracts.Features.Radar.Models"/>
         <Using Include="Laneforge.Core.Abstraction.Agents"/>
+        <Using Include="Laneforge.Core.Abstraction.Events"/>
         <Using Include="Laneforge.Core.Agents.Models"/>
         <Using Include="Laneforge.Core.PendingInputs.Models"/>
         <Using Include="Laneforge.Core.Radar.Models"/>

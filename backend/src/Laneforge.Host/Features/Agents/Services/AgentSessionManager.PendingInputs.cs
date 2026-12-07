@@ -11,19 +11,19 @@ internal sealed partial class AgentSessionManager
 
     private static bool IsBlocking(PendingInputKind kind) => kind != PendingInputKind.Idle;
 
-    private bool HandleInputEvent(Guid sessionId, LiveAgentRun live, AgentEvent agentEvent)
+    private async Task<bool> HandleInputEventAsync(Guid sessionId, LiveAgentRun live, AgentEvent agentEvent)
     {
         switch (agentEvent)
         {
             case { Kind: AgentEventKind.InputRequested, InputRequest: { } request }:
-                var pending = pendingInputs.Register(sessionId, PendingInputSource.Managed, request);
+                var pending = await pendingInputs.RegisterAsync(sessionId, PendingInputSource.Managed, request);
                 live.PendingInputs[request.RequestId] = pending.Id;
                 _ = scopes.DeliverAnswerAsync(sessionId, live, pending.Id, request);
                 return true;
             case { Kind: AgentEventKind.InputCancelled, RequestId: { } requestId }:
                 if (live.PendingInputs.TryRemove(requestId, out var pendingId))
                 {
-                    pendingInputs.Resolve(pendingId, PendingInputStatus.Cancelled);
+                    await pendingInputs.ResolveAsync(pendingId, PendingInputStatus.Cancelled);
                 }
 
                 return true;
@@ -37,25 +37,25 @@ internal sealed partial class AgentSessionManager
         }
     }
 
-    private void OnTurnEnded(Guid sessionId, LiveAgentRun live)
+    private async Task OnTurnEndedAsync(Guid sessionId, LiveAgentRun live)
     {
-        pendingInputs.ResolveAll(sessionId, PendingInputStatus.Cancelled, IsBlocking);
-        pendingInputs.ResolveAll(sessionId, PendingInputStatus.AnsweredElsewhere, kind => kind == PendingInputKind.Idle);
+        await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.Cancelled, IsBlocking);
+        await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.AnsweredElsewhere, kind => kind == PendingInputKind.Idle);
         live.PendingInputs.Clear();
 
-        pendingInputs.Register(
+        await pendingInputs.RegisterAsync(
             sessionId,
             PendingInputSource.Managed,
             new PendingInputRequest($"idle-{Guid.NewGuid():N}", PendingInputKind.Idle, IdleTitle, Excerpt(live.LastText)));
     }
 
-    private bool DenyOpenRequests(Guid sessionId, string prompt)
+    private async Task<bool> DenyOpenRequestsAsync(Guid sessionId, string prompt)
     {
         var denied = false;
         foreach (var entry in pendingInputs.OpenFor(sessionId)
                      .Where(entry => entry.Source == PendingInputSource.Managed && IsBlocking(entry.Request.Kind)))
         {
-            denied |= pendingInputs.TryAnswer(entry.Id, new PendingInputAnswer(PendingInputDecision.Deny, prompt));
+            denied |= await pendingInputs.TryAnswerAsync(entry.Id, new PendingInputAnswer(PendingInputDecision.Deny, prompt));
         }
 
         return denied;

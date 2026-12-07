@@ -61,7 +61,7 @@ internal sealed partial class AgentSessionManager
     private async Task<AgentSessionContract> SendCoreAsync(Guid sessionId, string prompt, CancellationToken cancellationToken)
     {
         var session = await GetManagedAsync(sessionId, cancellationToken);
-        if (TryGetActiveLive(sessionId) is not null && DenyOpenRequests(sessionId, prompt))
+        if (TryGetActiveLive(sessionId) is not null && await DenyOpenRequestsAsync(sessionId, prompt))
         {
             await ApplyEventAsync(sessionId, new AgentEvent(AgentEventKind.Prompt, Text: prompt));
             return await GetContractAsync(sessionId, cancellationToken);
@@ -129,7 +129,7 @@ internal sealed partial class AgentSessionManager
             if (TryGetActiveRun(sessionId) is { } run)
             {
                 await run.InterruptAsync(cancellationToken);
-                pendingInputs.ResolveAll(sessionId, PendingInputStatus.Cancelled, IsBlocking);
+                await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.Cancelled, IsBlocking);
             }
 
             return await GetContractAsync(sessionId, cancellationToken);

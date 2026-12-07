@@ -84,7 +84,7 @@ internal sealed partial class AgentSessionManager
             await run.SendAsync(prompt, cancellationToken);
             foreach (var idleInput in idleInputs)
             {
-                pendingInputs.Resolve(idleInput, PendingInputStatus.AnsweredElsewhere);
+                await pendingInputs.ResolveAsync(idleInput, PendingInputStatus.AnsweredElsewhere);
             }
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
@@ -114,8 +114,7 @@ internal sealed partial class AgentSessionManager
                     session => session.Status == AgentSessionStatus.Running
                         ? session with { Status = statusOnFailure, UpdatedAt = now }
                         : session,
-                    CancellationToken.None,
-                    () => IsLive(sessionId));
+                    CancellationToken.None);
             }
         }
         catch (Exception recoveryException)
@@ -131,7 +130,7 @@ internal sealed partial class AgentSessionManager
             return;
         }
 
-        if (HandleInputEvent(sessionId, live, agentEvent))
+        if (await HandleInputEventAsync(sessionId, live, agentEvent))
         {
             return;
         }
@@ -146,7 +145,7 @@ internal sealed partial class AgentSessionManager
 
             if (agentEvent is { Kind: AgentEventKind.Status, Status: AgentSessionStatus.Idle } && !live.Replacing)
             {
-                OnTurnEnded(sessionId, live);
+                await OnTurnEndedAsync(sessionId, live);
             }
         }
         catch (Exception exception) when (exception is StoreException or InvalidOperationException)
@@ -159,13 +158,13 @@ internal sealed partial class AgentSessionManager
     {
         registry.Runs.TryRemove(new KeyValuePair<Guid, LiveAgentRun>(sessionId, live));
         live.PendingInputs.Clear();
-        pendingInputs.ResolveAll(sessionId, PendingInputStatus.SessionEnded);
+        await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.SessionEnded);
         await live.Run.DisposeAsync();
         await PublishRuntimeChangeAsync(sessionId);
     }
 
     private Task PublishRuntimeChangeAsync(Guid sessionId) =>
-        writer.TryTouchAsync(sessionId, () => IsLive(sessionId));
+        writer.TryTouchAsync(sessionId);
 
     private async Task ReplaceRunAsync(Guid sessionId)
     {

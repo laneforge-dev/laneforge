@@ -1,5 +1,6 @@
 using Laneforge.Core.Store.Exceptions;
 using System.Globalization;
+using Laneforge.Host.Features.Agents.Events;
 using Laneforge.Host.Features.Agents.Exceptions;
 using Laneforge.Host.Features.Agents.Extensions;
 
@@ -12,12 +13,12 @@ internal sealed partial class AgentSessionManager
         var agentEvent = pricer.Price(rawEvent);
         var now = timeProvider.GetUtcNow();
         AgentSession? before = null;
-        AgentEventRecord? record = null;
         var after = await writer.UpdateAsync(
             sessionId,
             session =>
             {
                 before = session;
+                events.AddEvent(new AgentEventRecorded(database.AgentEvents.Add(sessionId, agentEvent, now)));
                 var updated = session with
                 {
                     Status = agentEvent.Kind == AgentEventKind.Prompt ? AgentSessionStatus.Running : agentEvent.Status ?? session.Status,
@@ -39,10 +40,7 @@ internal sealed partial class AgentSessionManager
                     }
                     : updated;
             },
-            CancellationToken.None,
-            () => IsLive(sessionId),
-            () => record = database.AgentEvents.Add(sessionId, agentEvent, now),
-            () => publisher.PublishEvent(record!));
+            CancellationToken.None);
 
         if (before is { Kind: AgentSessionKind.Managed } session
             && after is not null
