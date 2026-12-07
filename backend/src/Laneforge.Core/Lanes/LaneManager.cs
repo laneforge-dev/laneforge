@@ -6,7 +6,7 @@ using Laneforge.Core.Store.Queries;
 
 namespace Laneforge.Core.Lanes;
 
-[SingletonService]
+[ScopedService]
 internal sealed class LaneManager(
     IGitWorktreeManager worktreeManager,
     IGitRepositoryReader gitReader,

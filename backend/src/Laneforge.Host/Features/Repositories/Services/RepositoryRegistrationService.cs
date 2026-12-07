@@ -4,7 +4,7 @@ using Laneforge.Host.Features.Repositories.Models;
 
 namespace Laneforge.Host.Features.Repositories.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class RepositoryRegistrationService(
     RepositoryLocator repositoryLocator,
     ILaneforgeDatabase database,
