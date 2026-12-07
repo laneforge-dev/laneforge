@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 using Laneforge.Core.Agents.ClaudeCode.Protocol.Content;
 
@@ -7,4 +8,7 @@ internal sealed record ClaudeTranscriptUser : ClaudeTranscriptEntry
 {
     [JsonPropertyName("message")]
     public ClaudeApiMessage? Message { get; init; }
+
+    [JsonPropertyName("toolUseResult")]
+    public JsonElement ToolUseResult { get; init; }
 }

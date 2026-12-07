@@ -118,7 +118,7 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
                 .Where(ObservedPromptFilter.IsUserPrompt)
                 .Select(text => new AgentEvent(AgentEventKind.Prompt, Text: text))
         ];
-        events.AddRange(ClaudeCodeContent.ToolResults(user.Message));
+        events.AddRange(ClaudeCodeContent.ToolResults(user.Message, user.ToolUseResult));
         return events;
     }
 

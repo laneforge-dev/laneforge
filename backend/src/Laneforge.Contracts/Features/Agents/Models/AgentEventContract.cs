@@ -18,4 +18,5 @@ public sealed record AgentEventContract(
     long? OutputTokens,
     bool IsError,
     AgentUsageContract? Usage,
-    CostSourceContract? CostSource);
+    CostSourceContract? CostSource,
+    string? ToolResultData);

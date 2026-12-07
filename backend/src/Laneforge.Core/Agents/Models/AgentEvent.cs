@@ -17,4 +17,5 @@ internal sealed record AgentEvent(
     AgentUsage? Usage = null,
     CostSource? CostSource = null,
     string? RequestId = null,
-    PendingInputRequest? InputRequest = null);
+    PendingInputRequest? InputRequest = null,
+    string? ToolResultData = null);

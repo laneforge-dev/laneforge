@@ -100,6 +100,46 @@ public sealed class ClaudeCodeEventParserTests
     }
 
     [Fact]
+    public void Parse_Should_AttachFilteredResultData_When_UserMessageCarriesToolUseResult()
+    {
+        const string line =
+            """{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_4","content":"Updated"}]},"tool_use_result":{"filePath":"/tmp/a.ts","oldString":"a","newString":"b","originalFile":"a\n","structuredPatch":[{"oldStart":1,"oldLines":1,"newStart":1,"newLines":1,"lines":["-a","+b"]}],"userModified":false,"replaceAll":false},"session_id":"s1"}""";
+
+        var events = new ClaudeCodeEventParser().Parse(line);
+
+        events.Should().Equal(new AgentEvent(
+            AgentEventKind.ToolResult,
+            Text: "Updated",
+            ToolUseId: "toolu_4",
+            ToolResultData: """{"filePath":"/tmp/a.ts","userModified":false,"replaceAll":false,"structuredPatch":[{"oldStart":1,"oldLines":1,"newStart":1,"newLines":1,"lines":["-a","+b"]}]}"""));
+    }
+
+    [Fact]
+    public void Parse_Should_KeepReadRangeWithoutContent_When_ToolUseResultHasFile()
+    {
+        const string line =
+            """{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_5","content":"1\tx"}]},"tool_use_result":{"type":"text","file":{"filePath":"/tmp/a.ts","content":"x","numLines":1,"startLine":4,"totalLines":20}},"session_id":"s1"}""";
+
+        var events = new ClaudeCodeEventParser().Parse(line);
+
+        events.Should().ContainSingle().Which.ToolResultData.Should()
+            .Be("""{"type":"text","file":{"filePath":"/tmp/a.ts","numLines":1,"startLine":4,"totalLines":20}}""");
+    }
+
+    [Theory]
+    [InlineData("\"Error: Exit code 1\"")]
+    [InlineData("{\"stdout\":\"big\",\"originalFile\":\"x\"}")]
+    public void Parse_Should_OmitResultData_When_ToolUseResultHasNothingToKeep(string toolUseResult)
+    {
+        var line =
+            $$"""{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_6","content":"x"}]},"tool_use_result":{{toolUseResult}},"session_id":"s1"}""";
+
+        var events = new ClaudeCodeEventParser().Parse(line);
+
+        events.Should().ContainSingle().Which.ToolResultData.Should().BeNull();
+    }
+
+    [Fact]
     public void Parse_Should_ReturnPerTurnCostAndIdle_When_ResultsAreCumulative()
     {
         var parser = new ClaudeCodeEventParser();

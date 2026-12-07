@@ -68,7 +68,8 @@ internal static class AgentContractExtensions
                     CostSource.Reported => CostSourceContract.Reported,
                     CostSource.Estimated => CostSourceContract.Estimated,
                     _ => null
-                });
+                },
+                agentEvent.ToolResultData);
         }
     }
 
