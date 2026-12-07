@@ -12,8 +12,8 @@ public sealed class LaneforgeDatabaseTests : StoreTestingBase
         var version = database.Connection.Pragmas.UserVersion;
 
         File.Exists(TestDatabase.DatabasePath).Should().BeTrue();
-        version.Should().Be(10);
-        LaneforgeSchema.LatestVersion.Should().Be(10);
+        version.Should().Be(11);
+        LaneforgeSchema.LatestVersion.Should().Be(11);
     }
 
     [Fact]
@@ -43,7 +43,7 @@ public sealed class LaneforgeDatabaseTests : StoreTestingBase
     [InlineData(1)]
     [InlineData(6)]
     [InlineData(7)]
-    [InlineData(11)]
+    [InlineData(12)]
     public void Initialize_Should_RejectNoncanonicalVersion(int version)
     {
         TestDatabase.Seed(raw => raw.Pragmas.UserVersion = version);
