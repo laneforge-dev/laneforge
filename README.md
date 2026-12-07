@@ -11,7 +11,7 @@
 <p align="center">
   <a href="https://github.com/laneforge-dev/laneforge/actions/workflows/ci.yml"><img src="https://github.com/laneforge-dev/laneforge/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue.svg" alt="Apache-2.0 license"></a>
-  <a href="#requirements"><img src="https://img.shields.io/badge/platform-macOS%2013%2B%20%7C%20Windows%20x64-black.svg" alt="macOS 13 or later and Windows x64"></a>
+  <a href="#requirements"><img src="https://img.shields.io/badge/platform-macOS%2013%2B%20%7C%20Windows%2011%20x64-black.svg" alt="macOS 13 or later and Windows 11 x64"></a>
   <a href="https://laneforge.dev"><img src="https://img.shields.io/badge/website-laneforge.dev-3b82f6.svg" alt="Laneforge website"></a>
 </p>
 
@@ -26,7 +26,7 @@
 
 Laneforge is a local-only desktop app for running, monitoring, and controlling parallel AI coding agents. Each managed agent gets an isolated Git branch and worktree. Sessions started in terminals and other apps appear alongside them.
 
-Early access supports macOS 13 and later on Apple Silicon and Intel Macs, and Windows on x64.
+Early access supports macOS 13 and later on Apple Silicon and Intel Macs, and Windows 11 on x64.
 
 ## What Laneforge does
 
@@ -92,7 +92,7 @@ _Screenshots use the repository's design-reference mockups and illustrative data
 
 ## Requirements
 
-Laneforge early access runs on macOS 13 or later on Apple Silicon and Intel Macs, and on Windows x64.
+Laneforge early access runs on macOS 13 or later on Apple Silicon and Intel Macs, and on Windows 11 x64.
 
 | Required tool | Purpose |
 |---|---|
@@ -109,6 +109,8 @@ Laneforge early access runs on macOS 13 or later on Apple Silicon and Intel Macs
 
 Laneforge currently builds from source.
 
+### macOS
+
 ```bash
 git clone https://github.com/laneforge-dev/laneforge.git
 cd laneforge
@@ -121,8 +123,6 @@ The installer creates:
 - `~/Applications/Laneforge.app`
 - `~/.local/bin/laneforge-cli`
 - `~/.laneforge` for local data and agent worktrees
-
-Start Claude Code with `laneforge-cli claude [args]` to hand an idle terminal session to Laneforge and bring it back with Enter.
 
 Run `./install.sh` again to update. Run `./install.sh --uninstall` to remove the app and choose whether to retain local data.
 
@@ -147,6 +147,10 @@ The installer needs no admin rights and creates:
 It also installs the Claude Code and Codex plugins when those tools are present. Run `.\install.ps1` again to update. Run `.\install.ps1 -Uninstall` to remove the app and choose whether to retain local data.
 
 A release build ships as the per-user installer `Laneforge_<version>_x64-setup.exe`. It is not code-signed yet, so Microsoft Defender SmartScreen may show "Windows protected your PC". Select **More info**, then **Run anyway**. Uninstalling the app keeps `%USERPROFILE%\.laneforge`.
+
+### Command-line tool
+
+Start Claude Code with `laneforge-cli claude [args]` to hand an idle terminal session to Laneforge and bring it back with Enter.
 
 ## How it works
 

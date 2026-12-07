@@ -6,7 +6,7 @@ Laneforge is a local desktop application. It has no Laneforge account, telemetry
 
 Laneforge stores registered repositories, agent sessions, events, settings, and cost summaries in `~/.laneforge/laneforge.db`. Managed worktrees live under `~/.laneforge/worktrees`. Installed Claude Code and Codex integration files live under `~/.laneforge/plugins`.
 
-Prompts and agent output can contain source code, file paths, commands, and other sensitive project information. Anyone with access to the macOS user account and these files may be able to read them.
+Prompts and agent output can contain source code, file paths, commands, and other sensitive project information. Anyone with access to the operating system user account and these files may be able to read them.
 
 ## Network access
 
