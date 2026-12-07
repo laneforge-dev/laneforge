@@ -6,7 +6,7 @@ import { agentsStore, repositoriesStore, uiStore } from "../state/stores";
 import { navigate } from "../router/useRoute";
 import { folderName, vendorLabel } from "../lib/format";
 
-const quickActions: AppCommandId[] = ["new-agent", "radar", "needs-you", "costs", "agents", "cockpit", "optimization", "settings"];
+const quickActions: AppCommandId[] = ["new-agent", "radar", "needs-you", "costs", "agents", "cockpit", "optimization", "limits", "settings"];
 
 const actionLabels: Partial<Record<AppCommandId, string>> = {
   radar: "Open Radar",
@@ -15,6 +15,7 @@ const actionLabels: Partial<Record<AppCommandId, string>> = {
   agents: "Show agents",
   cockpit: "Open cockpit",
   optimization: "Open optimization",
+  limits: "Open usage limits",
   settings: "Open settings"
 };
 

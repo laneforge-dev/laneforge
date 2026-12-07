@@ -73,11 +73,11 @@ public sealed class ObservedUnreadResponseTests
         var sessionId = Guid.NewGuid().ToString();
         const string cwd = "/tmp/claude-history";
         var log = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId);
-        await File.WriteAllTextAsync(
+        await ObservedLogs.WriteOldLogAsync(
             log,
             ObservedLogs.ClaudeUser(sessionId, cwd, "Old task") + ObservedLogs.ClaudeFinalAssistant(sessionId, cwd, "Old answer"),
+            TimeSpan.FromMinutes(30),
             Token);
-        File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddMinutes(-30));
 
         var created = await AgentApi.WaitForSessionAsync(
             server.Client,

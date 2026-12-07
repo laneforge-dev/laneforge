@@ -8,6 +8,7 @@
 
     <ItemGroup>
         <None Include="../Shared/Fixtures/ClaudeCode/**" Link="ClaudeCode/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+        <None Include="../Shared/Fixtures/Codex/**" Link="Codex/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     </ItemGroup>
 
     <ItemGroup>

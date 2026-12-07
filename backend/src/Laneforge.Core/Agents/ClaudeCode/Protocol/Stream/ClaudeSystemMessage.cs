@@ -8,6 +8,9 @@ internal sealed record ClaudeSystemMessage : ClaudeStreamMessage
     [JsonPropertyName("subtype")]
     public string? Subtype { get; init; }
 
+    [JsonPropertyName("apiKeySource")]
+    public string? ApiKeySource { get; init; }
+
     [JsonPropertyName("model")]
     public string? Model { get; init; }
 

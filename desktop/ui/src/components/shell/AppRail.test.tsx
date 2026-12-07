@@ -132,6 +132,16 @@ describe("AppRail", () => {
     expect(window.localStorage.getItem("laneforge.rail.collapsed")).not.toContain("usage");
   });
 
+  it("opens_limits_from_the_usage_group", async () => {
+    window.localStorage.setItem("laneforge.rail.collapsed", JSON.stringify(["usage"]));
+    renderRail({ name: "limits" });
+
+    expect(screen.getByRole("button", { name: "Usage section" })).toHaveAttribute("aria-expanded", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Limits" }));
+
+    expect(window.location.hash).toBe("#/limits");
+  });
+
   it("expands_a_collapsed_group_when_navigating_into_it", () => {
     const { rerender } = render(
       <TooltipProvider>

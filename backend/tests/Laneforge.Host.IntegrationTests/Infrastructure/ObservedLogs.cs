@@ -12,6 +12,14 @@ internal static class ObservedLogs
         return Path.Combine(folder, $"{sessionId}.jsonl");
     }
 
+    public static async Task WriteOldLogAsync(string path, string content, TimeSpan age, CancellationToken cancellationToken)
+    {
+        var pathIgnoredByScanner = path + ".staging";
+        await File.WriteAllTextAsync(pathIgnoredByScanner, content, cancellationToken);
+        File.SetLastWriteTimeUtc(pathIgnoredByScanner, DateTime.UtcNow - age);
+        File.Move(pathIgnoredByScanner, path);
+    }
+
     public static string ClaudeUser(string sessionId, string cwd, string text) =>
         $$$$"""{"type":"user","cwd":"{{{{Escape(cwd)}}}}","sessionId":"{{{{sessionId}}}}","isSidechain":false,"message":{"role":"user","content":"{{{{text}}}}"}}""" + "\n";
 

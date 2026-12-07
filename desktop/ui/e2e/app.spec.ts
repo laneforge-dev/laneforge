@@ -76,6 +76,36 @@ const pending = {
   resolvedAt: null
 };
 
+const usageLimits = {
+  providers: [
+    {
+      provider: "ClaudeCode",
+      state: "Available",
+      plan: null,
+      windows: [
+        { id: "session", kind: "Session", label: "5-hour window", usedPercent: 36, resetsAt: "2099-01-01T12:00:00Z", windowMinutes: 300 },
+        { id: "weekly", kind: "Weekly", label: "Weekly", usedPercent: 40, resetsAt: "2099-01-05T08:00:00Z", windowMinutes: 10080 }
+      ],
+      credits: null,
+      limitReached: false,
+      fetchedAt: "2026-11-27T10:05:00Z",
+      refreshedAt: "2026-11-27T10:05:00Z",
+      message: null
+    },
+    {
+      provider: "Codex",
+      state: "SignedOut",
+      plan: null,
+      windows: [],
+      credits: null,
+      limitReached: false,
+      fetchedAt: null,
+      refreshedAt: "2026-11-27T10:05:00Z",
+      message: "Run codex login to see your limits."
+    }
+  ]
+};
+
 async function fulfillJson(route: Route, body: unknown, status = 200) {
   await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
 }
@@ -200,6 +230,14 @@ async function mockHost(page: Page, failingPath?: string) {
       await fulfillJson(route, { claudePath: "/usr/local/bin/claude", codexPath: "/usr/local/bin/codex", codexLogin: "LoggedIn" });
       return;
     }
+    if (url.pathname === "/api/usage-limits") {
+      await fulfillJson(route, usageLimits);
+      return;
+    }
+    if (url.pathname === "/api/usage-limits/refresh" && request.method() === "POST") {
+      await fulfillJson(route, { providers: usageLimits.providers.filter((snapshot) => snapshot.provider === url.searchParams.get("provider")) });
+      return;
+    }
     if (url.pathname === "/api/pending-inputs") {
       await fulfillJson(route, [pending]);
       return;
@@ -231,6 +269,28 @@ test("navigates the primary release-critical views", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
   await page.getByRole("button", { name: "Tools", exact: true }).click();
   await expect(page.getByText("Claude Code executable")).toBeVisible();
+});
+
+test("shows account usage limits and the composer indicator", async ({ page }) => {
+  await mockHost(page);
+  await page.goto("/");
+
+  await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Limits", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Limits" })).toBeVisible();
+  const claude = page.getByTestId("usage-limits-card-ClaudeCode");
+  await expect(claude.getByRole("group", { name: "5-hour window" })).toContainText("36% used");
+  await expect(claude.getByRole("group", { name: "Weekly" })).toContainText("40% used");
+  await expect(page.getByTestId("usage-limits-card-Codex")).toContainText("Run codex login to see your limits.");
+  const results = await new AxeBuilder({ page }).analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+
+  const refresh = page.waitForRequest((request) => request.url().endsWith("/api/usage-limits/refresh?provider=ClaudeCode"));
+  await claude.getByRole("button", { name: "Refresh Claude Code limits" }).click();
+  await refresh;
+  await expect(claude.getByRole("button", { name: "Refresh Claude Code limits" })).toBeEnabled();
+
+  await page.goto(`/#/agent/${agent.id}`);
+  await expect(page.getByTestId("usage-limits-indicator")).toHaveText("5h36%Week40%");
 });
 
 test("resolves a pending approval", async ({ page }) => {

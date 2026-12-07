@@ -21,6 +21,8 @@ using Laneforge.Contracts.Features.Settings.Models;
 using Laneforge.Contracts.Features.Repositories.Endpoints.GetRepositories;
 using Laneforge.Contracts.Features.Repositories.Endpoints.GetRepositoryBranches;
 using Laneforge.Contracts.Features.Repositories.Endpoints.RegisterRepository;
+using Laneforge.Contracts.Features.UsageLimits.Endpoints.GetUsageLimits;
+using Laneforge.Contracts.Features.UsageLimits.Models;
 
 namespace Laneforge.Host.Common.Infrastructure.Json;
 
@@ -64,6 +66,8 @@ namespace Laneforge.Host.Common.Infrastructure.Json;
 [JsonSerializable(typeof(PendingInputContract))]
 [JsonSerializable(typeof(IReadOnlyList<PendingInputContract>))]
 [JsonSerializable(typeof(AnswerPendingInputRequest))]
+[JsonSerializable(typeof(GetUsageLimitsResponse))]
+[JsonSerializable(typeof(UsageLimitsSnapshotContract))]
 [JsonSerializable(typeof(ProblemDetails))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]

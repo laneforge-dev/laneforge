@@ -18,5 +18,7 @@ internal interface ILaneforgeDatabase
 
     IStoreSet<ResolvedPendingInput> ResolvedPendingInputs { get; }
 
+    IStoreSet<UsageLimitSnapshot> UsageLimitSnapshots { get; }
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

@@ -53,6 +53,12 @@ public static class ApiRoutes
         public const string ApplyInsight = $"{Base}/costs/insights/{{kind}}/apply";
     }
 
+    public static class UsageLimits
+    {
+        public const string Collection = $"{Base}/usage-limits";
+        public const string Refresh = $"{Base}/usage-limits/refresh";
+    }
+
     public static class PendingInputs
     {
         private const string Root = $"{Base}/pending-inputs";

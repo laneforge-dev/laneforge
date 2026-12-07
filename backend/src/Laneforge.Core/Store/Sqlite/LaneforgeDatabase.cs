@@ -28,6 +28,8 @@ internal sealed class LaneforgeDatabase(LaneforgeConnectionPool pool, EventColle
 
     public IStoreSet<ResolvedPendingInput> ResolvedPendingInputs => Sets.ResolvedPendingInputs;
 
+    public IStoreSet<UsageLimitSnapshot> UsageLimitSnapshots => Sets.UsageLimitSnapshots;
+
     private LaneforgeStoreSets Sets
     {
         get

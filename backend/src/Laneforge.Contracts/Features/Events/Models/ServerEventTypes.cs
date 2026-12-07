@@ -7,4 +7,5 @@ public static class ServerEventTypes
     public const string AgentEvent = "agent.event";
     public const string AgentUpdated = "agent.updated";
     public const string PendingInputUpdated = "pending-input.updated";
+    public const string UsageLimitsUpdated = "usage-limits.updated";
 }

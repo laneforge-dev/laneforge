@@ -30,6 +30,9 @@ export function runMenuCommand(command: string): void {
     case "optimization":
       navigate({ name: "optimization" });
       break;
+    case "limits":
+      navigate({ name: "limits" });
+      break;
     case "radar":
       navigate({ name: "radar", repositoryId: null });
       break;

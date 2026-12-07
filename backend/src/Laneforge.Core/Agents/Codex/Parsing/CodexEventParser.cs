@@ -28,8 +28,14 @@ internal sealed class CodexEventParser
         "thread/tokenUsage/updated" => TokenUsageUpdated(JsonLine.TryRead(parameters, Context.ThreadTokenUsageUpdatedNotification)),
         "turn/completed" => TurnCompleted(JsonLine.TryRead(parameters, Context.TurnCompletedNotification)),
         "error" => ErrorNotification(JsonLine.TryRead(parameters, Context.ErrorNotification)),
+        "account/rateLimits/updated" => RateLimitsUpdated(JsonLine.TryRead(parameters, Context.RateLimitsUpdatedNotification)),
         _ => []
     };
+
+    private static List<AgentEvent> RateLimitsUpdated(RateLimitsUpdatedNotification? notification) =>
+        CodexRateLimitsMapper.FromUpdate(notification?.RateLimits) is { } reading
+            ? [new AgentEvent(AgentEventKind.UsageLimits, UsageLimits: reading)]
+            : [];
 
     private List<AgentEvent> TurnStarted(TurnStartedNotification? notification)
     {

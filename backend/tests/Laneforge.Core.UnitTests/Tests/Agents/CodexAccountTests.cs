@@ -62,5 +62,8 @@ public sealed class CodexAccountTests
     }
 
     private static CodexAccountChecker CreateChecker(TimeProvider? timeProvider = null) =>
-        new(Options.Create(new CodexOptions { RequestTimeout = RequestTimeout }), TestPlatform.Launcher, timeProvider ?? TimeProvider.System);
+        new(new CodexAppServerProbe(
+            Options.Create(new CodexOptions { RequestTimeout = RequestTimeout }),
+            TestPlatform.Launcher,
+            timeProvider ?? TimeProvider.System));
 }

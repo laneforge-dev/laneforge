@@ -37,6 +37,7 @@ describe("AgentView", () => {
     render(<AgentView id="agent-1" />);
 
     expect(await screen.findByText(/View only/)).toBeInTheDocument();
+    expect(screen.getByTestId("usage-limits-indicator")).toBeInTheDocument();
     expect(screen.queryByLabelText("Message the agent")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Stop/ })).not.toBeInTheDocument();
   });

@@ -19,6 +19,7 @@ internal static class AgentEventKindText
         AgentEventKind.InputRequested => "inputRequested",
         AgentEventKind.InputCancelled => "inputCancelled",
         AgentEventKind.InputResolved => "inputResolved",
+        AgentEventKind.UsageLimits => "usageLimits",
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null)
     };
 }
