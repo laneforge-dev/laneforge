@@ -38,10 +38,13 @@ internal sealed partial class AgentSessionManager
         DateTimeOffset? archivedAt,
         CancellationToken cancellationToken)
     {
-        database.AgentSessions.SetArchivedAt(sessionId, archivedAt);
-        await database.SaveChangesAsync(cancellationToken);
-        var stored = await database.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
-        PublishSession(stored);
-        return stored.ToContract(IsLive(sessionId), liveSessions);
+        return await revisions.Locks.RunAsync(sessionId, async () =>
+        {
+            database.AgentSessions.SetArchivedAt(sessionId, archivedAt);
+            await database.SaveChangesAsync(cancellationToken);
+            var stored = await database.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
+            PublishSession(stored);
+            return stored.ToContract(IsLive(sessionId), liveSessions);
+        }, cancellationToken);
     }
 }

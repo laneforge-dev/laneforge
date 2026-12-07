@@ -118,6 +118,32 @@ public sealed class ObservedSessionsTests
     }
 
     [Fact]
+    public async Task ObservedSession_Should_KeepArchive_When_LogGrowsAfterArchive()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var sessionId = Guid.NewGuid().ToString();
+        const string cwd = "/tmp/archived-growth";
+        var log = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId);
+        await File.WriteAllTextAsync(log, ObservedLogs.ClaudeUser(sessionId, cwd, "First"), Token);
+        File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddMinutes(-30));
+        var created = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
+        using var archive = await server.Client.PostAsync(AgentApi.Route(ApiRoutes.Agents.Archive, created.Id), null, Token);
+        using var stream = await server.Client.GetAsync(ApiRoutes.Events.Stream, HttpCompletionOption.ResponseHeadersRead, Token);
+        using var reader = new ServerSentEventReader(await stream.Content.ReadAsStreamAsync(Token));
+        await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.Ready, WaitTimeout, Token);
+
+        await File.AppendAllTextAsync(log, ObservedLogs.ClaudeAssistant(sessionId, cwd, "Second"), Token);
+        var pushed = await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.AgentUpdated, WaitTimeout, Token);
+        var stored = await AgentApi.GetSessionAsync(server.Client, created.Id, Token);
+
+        var update = JsonSerializer.Deserialize(pushed.Data, LaneforgeJsonContext.Default.AgentSessionContract)!;
+        archive.StatusCode.Should().Be(HttpStatusCode.OK);
+        update.ArchivedAt.Should().NotBeNull();
+        update.Revision.Should().Be(stored.Revision);
+        stored.ArchivedAt.Should().NotBeNull();
+    }
+
+    [Fact]
     public async Task GetAgents_Should_ListObservedCodexSession_When_RolloutAppears()
     {
         using var repository = GitTestRepository.Create();

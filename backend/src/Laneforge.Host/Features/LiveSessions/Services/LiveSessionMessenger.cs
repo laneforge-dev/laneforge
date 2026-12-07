@@ -24,7 +24,7 @@ internal sealed class LiveSessionMessenger(
             throw new AgentNotManagedException(session.Id);
         }
 
-        var stored = await revisions.BumpAndPublishAsync(session.Id, () => false, cancellationToken) ?? session;
+        var stored = await revisions.TryBumpAndPublishAsync(session.Id, () => false) ?? session;
         return stored.ToContract(false, registry);
     }
 
@@ -36,7 +36,7 @@ internal sealed class LiveSessionMessenger(
             throw new QueuedMessageNotFoundException(messageId);
         }
 
-        var stored = await revisions.BumpAndPublishAsync(session.Id, () => false, cancellationToken) ?? session;
+        var stored = await revisions.TryBumpAndPublishAsync(session.Id, () => false) ?? session;
         return stored.ToContract(false, registry);
     }
 
@@ -46,14 +46,14 @@ internal sealed class LiveSessionMessenger(
         registry.Connect(vendor, externalSessionId);
         if (!wasConnected)
         {
-            await PublishAsync(vendor, externalSessionId, cancellationToken);
+            await PublishAsync(vendor, externalSessionId);
         }
     }
 
     public async Task DisconnectAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken)
     {
         registry.Disconnect(vendor, externalSessionId);
-        await PublishAsync(vendor, externalSessionId, cancellationToken);
+        await PublishAsync(vendor, externalSessionId);
     }
 
     public async Task<string?> TakeAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken)
@@ -62,7 +62,7 @@ internal sealed class LiveSessionMessenger(
         var messages = registry.TakeAll(vendor, externalSessionId);
         if (messages.Count == 0 && !wasConnected)
         {
-            await PublishAsync(vendor, externalSessionId, cancellationToken);
+            await PublishAsync(vendor, externalSessionId);
         }
 
         return await DeliverAsync(vendor, externalSessionId, messages, cancellationToken);
@@ -74,7 +74,7 @@ internal sealed class LiveSessionMessenger(
         var waiting = registry.WaitAsync(vendor, externalSessionId, options.Value.WaitTimeout, cancellationToken);
         if (!wasConnected)
         {
-            await PublishAsync(vendor, externalSessionId, cancellationToken);
+            await PublishAsync(vendor, externalSessionId);
         }
 
         var result = await waiting;
@@ -97,18 +97,10 @@ internal sealed class LiveSessionMessenger(
             return null;
         }
 
-        await PublishAsync(vendor, externalSessionId, cancellationToken);
+        await PublishAsync(vendor, externalSessionId);
         return LiveMessageMarker.Format([.. messages.Select(message => message.Text)]);
     }
 
-    private async Task PublishAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken)
-    {
-        if (await FindAsync(vendor, externalSessionId, cancellationToken) is { } session)
-        {
-            await revisions.BumpAndPublishAsync(session.Id, () => false, cancellationToken);
-        }
-    }
-
-    private Task<AgentSession?> FindAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken) =>
-        database.AgentSessions.FindByExternalIdAsync(vendor, externalSessionId, cancellationToken);
+    private Task PublishAsync(AgentVendor vendor, string externalSessionId) =>
+        revisions.TryBumpByExternalIdAsync(vendor, externalSessionId);
 }

@@ -27,7 +27,8 @@ public sealed class AgentSessionStatusTests
 
         firstIdle.Status.Should().Be(AgentSessionStatusContract.Idle);
         secondIdle.Status.Should().Be(AgentSessionStatusContract.Idle);
-        new[] { started.Revision, firstIdle.Revision, secondIdle.Revision, stopped.Revision, archived.Revision }
+        started.Revision.Should().BeLessThanOrEqualTo(firstIdle.Revision);
+        new[] { firstIdle.Revision, secondIdle.Revision, stopped.Revision, archived.Revision }
             .Should().BeInAscendingOrder().And.OnlyHaveUniqueItems();
         archived.Revision.Should().Be(stopped.Revision + 1);
         listed.Revision.Should().Be(archived.Revision);

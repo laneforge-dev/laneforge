@@ -205,27 +205,32 @@ internal sealed partial class ObservedSessionIngestor(
         var verification = events
             .Select(agentEvent => verificationTracker.Observe(sessionId, agentEvent))
             .LastOrDefault(outcome => outcome is not null);
-        if (verification is not null)
-        {
-            session = session with
-            {
-                LastVerificationCommand = verification.Command,
-                LastVerificationPassed = verification.Passed,
-                LastVerificationAt = lastActivity
-            };
-        }
+        session = WithVerification(session, verification, lastActivity);
 
         var nextCursor = new ObservedLogCursor(path, session.Id, lines.NextOffset, lines.Length, now, lines.BoundaryHash);
-        var changed = createSession || session != previous;
         var writes = events.Select(AgentEventStoreExtensions.ToWrite).ToList();
-        var records = createSession
-            ? await CommitAsync(session, true, writes, nextCursor, cursor, now, cancellationToken)
-            : await revisions.Locks.RunAsync(session.Id, async () =>
+        var changed = createSession;
+        IReadOnlyList<AgentEventRecord> records;
+        if (createSession)
+        {
+            records = await CommitAsync(session, true, writes, nextCursor, cursor, now, cancellationToken);
+        }
+        else
+        {
+            (records, session, changed) = await revisions.Locks.RunAsync(session.Id, async () =>
             {
-                var stored = await database.AgentSessions.FindAsync(session.Id, cancellationToken);
-                session = session with { Revision = (stored?.Revision ?? previous!.Revision) + (changed ? 1 : 0) };
-                return await CommitAsync(session, false, writes, nextCursor, cursor, now, cancellationToken);
+                var stored = await database.AgentSessions.FindAsync(sessionId, cancellationToken) ?? previous!;
+                var rebuilt = WithVerification(
+                    await BuildUpdatedAsync(stored, chunk, estimatedCost, status, lastActivity, cancellationToken),
+                    verification,
+                    lastActivity);
+                var hasChanged = rebuilt != stored;
+                rebuilt = rebuilt with { Revision = stored.Revision + (hasChanged ? 1 : 0) };
+                var committed = await CommitAsync(rebuilt, false, writes, nextCursor, cursor, now, cancellationToken);
+                return (committed, rebuilt, hasChanged);
             }, cancellationToken);
+        }
+
         if (changed)
         {
             publisher.PublishSession(session, false);
@@ -245,6 +250,16 @@ internal sealed partial class ObservedSessionIngestor(
             status,
             lastUsageMessageId);
     }
+
+    private static AgentSession WithVerification(AgentSession session, VerificationOutcome? verification, DateTimeOffset lastActivity) =>
+        verification is null
+            ? session
+            : session with
+            {
+                LastVerificationCommand = verification.Command,
+                LastVerificationPassed = verification.Passed,
+                LastVerificationAt = lastActivity
+            };
 
     private async Task<IReadOnlyList<AgentEventRecord>> CommitAsync(
         AgentSession session,

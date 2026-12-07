@@ -85,7 +85,7 @@ describe("refreshAgents", () => {
     expect(Object.keys(agentsStore.get())).toEqual(["kept"]);
   });
 
-  it("refresh_should_keep_session_when_missing_from_snapshot_but_revision_changed_during_request", async () => {
+  it("refresh_should_drop_ghost_session_when_missing_from_snapshot_even_if_revision_changed_during_request", async () => {
     storeAgent(session({ id: "busy", status: "Running", revision: 2 }));
     let release: () => void = () => undefined;
     const gate = new Promise<void>((resolve) => {
@@ -102,7 +102,7 @@ describe("refreshAgents", () => {
     release();
     await pending;
 
-    expect(agentsStore.get().busy.status).toBe("Idle");
+    expect(agentsStore.get().busy).toBeUndefined();
   });
 
   it("refresh_should_keep_session_added_during_request", async () => {

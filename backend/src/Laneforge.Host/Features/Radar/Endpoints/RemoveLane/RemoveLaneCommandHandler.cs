@@ -10,6 +10,7 @@ internal sealed class RemoveLaneCommandHandler(
     ILaneforgeDatabase database,
     RadarLaneResolver laneResolver,
     AgentSessionManager sessions,
+    SessionRevisionService revisions,
     IGitWorktreeManager worktrees,
     ConflictRadarService radarService,
     RadarWorktreeWatcher watcher) : ICommandHandler<RemoveLaneCommand>
@@ -25,9 +26,11 @@ internal sealed class RemoveLaneCommandHandler(
         var stored = storedLanes.FirstOrDefault(candidate =>
             (target.WorktreePath is not null && string.Equals(candidate.WorktreePath, target.WorktreePath, StringComparison.OrdinalIgnoreCase))
             || (target.Branch is not null && candidate.Branch == target.Branch));
+        IReadOnlyList<Guid> affected = [];
         if (stored is not null)
         {
             await sessions.DeleteManagedSessionsAsync(repository.Id, stored.Id, cancellationToken);
+            affected = await revisions.FindIdsAsync(session => session.LaneId == stored.Id, cancellationToken);
         }
 
         if (command.DeleteFromDisk)
@@ -51,6 +54,7 @@ internal sealed class RemoveLaneCommandHandler(
             {
                 database.Lanes.Remove(stored);
                 await database.SaveChangesAsync(cancellationToken);
+                await revisions.TryBumpAllAsync(affected);
             }
         }
 

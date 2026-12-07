@@ -70,6 +70,55 @@ public sealed class SessionRuntimeRevisionTests
         stored.Revision.Should().Be(updates[^1].Revision);
     }
 
+    [Fact]
+    public async Task RemoveRepository_Should_BumpAndPublishObservedSession_When_RepositoryIdIsCleared()
+    {
+        using var repository = GitTestRepository.Create();
+        var lanePath = repository.AddWorktree("terminal", "feature/terminal");
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        var sessionId = Guid.NewGuid().ToString();
+        await File.WriteAllTextAsync(
+            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, lanePath, sessionId),
+            ObservedLogs.ClaudeUser(sessionId, lanePath, "Observed work"),
+            Token);
+        var observed = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
+        using var stream = await server.Client.GetAsync(ApiRoutes.Events.Stream, HttpCompletionOption.ResponseHeadersRead, Token);
+        using var reader = new ServerSentEventReader(await stream.Content.ReadAsStreamAsync(Token));
+        await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.Ready, WaitTimeout, Token);
+        var before = await AgentApi.GetSessionAsync(server.Client, observed.Id, Token);
+
+        using var removed = await server.Client.DeleteAsync(HostApi.Route(ApiRoutes.Repositories.ById, registered.Id), Token);
+        var updates = await ReadUpdatesUntilAsync(reader, observed.Id, update => update.RepositoryId is null);
+        var stored = await AgentApi.GetSessionAsync(server.Client, observed.Id, Token);
+
+        before.RepositoryId.Should().Be(registered.Id);
+        removed.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        updates[^1].Revision.Should().BeGreaterThan(before.Revision);
+        stored.RepositoryId.Should().BeNull();
+        stored.Revision.Should().Be(updates[^1].Revision);
+    }
+
+    [Fact]
+    public async Task ArchiveAgent_Should_PublishSameRevisionAsResponse_When_SessionIsArchived()
+    {
+        using var repository = GitTestRepository.Create();
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        var session = await AgentApi.StartAsync(server.Client, registered.Id, "archivist", "hello", Token);
+        await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => AgentApi.IdleCount(list) == 1, Token);
+        await AgentApi.StopAsync(server.Client, session.Id, Token);
+        using var stream = await server.Client.GetAsync(ApiRoutes.Events.Stream, HttpCompletionOption.ResponseHeadersRead, Token);
+        using var reader = new ServerSentEventReader(await stream.Content.ReadAsStreamAsync(Token));
+        await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.Ready, WaitTimeout, Token);
+
+        using var response = await server.Client.PostAsync(AgentApi.Route(ApiRoutes.Agents.Archive, session.Id), null, Token);
+        var archived = (await response.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, Token))!;
+        var updates = await ReadUpdatesUntilAsync(reader, session.Id, update => update.ArchivedAt is not null);
+
+        updates[^1].Revision.Should().Be(archived.Revision);
+    }
+
     private static async Task<List<AgentSessionContract>> ReadUpdatesUntilAsync(
         ServerSentEventReader reader,
         Guid sessionId,

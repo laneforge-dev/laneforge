@@ -28,7 +28,6 @@ internal sealed partial class AgentSessionManager
             live = new LiveAgentRun(run, ModeOf(session));
             _runs[session.Id] = live;
             live.Pump = Task.Run(() => PumpAsync(session.Id, session.RepositoryId, live), CancellationToken.None);
-            await PublishRuntimeChangeAsync(session.Id);
 
             if (run is IInitializableAgentRun initializable)
             {
@@ -53,6 +52,8 @@ internal sealed partial class AgentSessionManager
 
             throw;
         }
+
+        await PublishRuntimeChangeAsync(session.Id);
 
         if (run.ExternalSessionId is { } externalSessionId && externalSessionId != session.ExternalSessionId)
         {
@@ -117,7 +118,7 @@ internal sealed partial class AgentSessionManager
     }
 
     private Task PublishRuntimeChangeAsync(Guid sessionId) =>
-        revisions.BumpAndPublishAsync(sessionId, () => IsLive(sessionId), CancellationToken.None);
+        revisions.TryBumpAndPublishAsync(sessionId, () => IsLive(sessionId));
 
     private async Task ReplaceRunAsync(Guid sessionId)
     {
