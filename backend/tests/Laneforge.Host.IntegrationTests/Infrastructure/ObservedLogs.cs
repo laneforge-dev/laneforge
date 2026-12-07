@@ -12,6 +12,18 @@ internal static class ObservedLogs
         return Path.Combine(folder, $"{sessionId}.jsonl");
     }
 
+    /// <summary>
+    /// Writes a log that is already old when the host first sees it: the content goes to a name the scanner ignores,
+    /// gets its timestamp, and only then moves into place, so no scan can import it with a fresh write time.
+    /// </summary>
+    public static async Task WriteOldLogAsync(string path, string content, TimeSpan age, CancellationToken cancellationToken)
+    {
+        var staging = path + ".staging";
+        await File.WriteAllTextAsync(staging, content, cancellationToken);
+        File.SetLastWriteTimeUtc(staging, DateTime.UtcNow - age);
+        File.Move(staging, path);
+    }
+
     public static string ClaudeUser(string sessionId, string cwd, string text) =>
         $$$$"""{"type":"user","cwd":"{{{{Escape(cwd)}}}}","sessionId":"{{{{sessionId}}}}","isSidechain":false,"message":{"role":"user","content":"{{{{text}}}}"}}""" + "\n";
 
