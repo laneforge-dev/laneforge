@@ -4,10 +4,10 @@
 
 Run it:
 
-- `rtk pnpm --dir desktop/ui test:e2e:real` builds the host (Debug) once, then runs the suite.
+- `cd desktop/ui && rtk pnpm test:e2e:real` builds the host (Debug) once, then runs the suite.
 - `LANEFORGE_E2E_SKIP_BUILD=1` skips the host build.
 - `LANEFORGE_E2E_KEEP=1` keeps the temporary sandbox and prints its path.
-- Run `pnpm --dir desktop/ui test:e2e:install` once first.
+- Run `cd desktop/ui && rtk pnpm test:e2e:install` once first.
 
 ## Harness
 

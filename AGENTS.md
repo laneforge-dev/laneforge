@@ -14,14 +14,21 @@ Laneforge is a local-only desktop app for macOS and Windows for monitoring and c
 
 ## Verification
 
-Run checks relevant to the changed area after each change. Before a requested commit or push, run the full applicable matrix:
+Run the checks for the changed area after each change and before a requested commit or push. CI runs the full matrix on every pull request. Run the full matrix locally only when a change crosses areas (contracts or host API used by the UI, scripts, CI workflow) or when the user asks.
+
+- Backend: build + backend tests
+- UI: UI tests + UI build; UI E2E when UI flows change
+- Host and UI together: add real E2E
+- Rust shell: `cargo check`
+
+Run `pnpm` from `desktop/ui`: corepack reads the pinned version from the current folder, so `--dir` from the repository root can pick the wrong pnpm.
 
 - Backend build: `rtk dotnet build backend/Laneforge.slnx`
 - Backend tests: `rtk bypass dotnet test --solution backend/Laneforge.slnx`
-- UI tests: `rtk pnpm --dir desktop/ui test`
-- UI E2E tests: `rtk pnpm --dir desktop/ui test:e2e` (requires `pnpm --dir desktop/ui test:e2e:install` once)
-- Real E2E (real host, fake agents): `rtk pnpm --dir desktop/ui test:e2e:real` (see [real E2E tests](docs/agents/e2e-real.md))
-- UI build/typecheck: `rtk pnpm --dir desktop/ui build`
+- UI tests: `cd desktop/ui && rtk pnpm test`
+- UI E2E tests: `cd desktop/ui && rtk pnpm test:e2e` (requires `rtk pnpm test:e2e:install` once)
+- Real E2E (real host, fake agents): `cd desktop/ui && rtk pnpm test:e2e:real` (see [real E2E tests](docs/agents/e2e-real.md))
+- UI build/typecheck: `cd desktop/ui && rtk pnpm build`
 - Rust shell: `rtk cargo check --manifest-path desktop/shell/Cargo.toml`
 - Full development app: `rtk sh scripts/dev.sh` (Windows: `rtk pwsh -File scripts/dev.ps1`)
 

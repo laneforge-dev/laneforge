@@ -2,12 +2,13 @@
 
 Rules for `desktop/`. Root [`AGENTS.md`](../AGENTS.md) also applies.
 
-- UI dev server: `rtk pnpm --dir ui dev`
-- UI tests: `rtk pnpm --dir ui test`
-- UI build/typecheck: `rtk pnpm --dir ui build`
+- Run `pnpm` from `ui/` so corepack picks the pinned version.
+- UI dev server: `cd ui && rtk pnpm dev`
+- UI tests: `cd ui && rtk pnpm test`
+- UI build/typecheck: `cd ui && rtk pnpm build`
 - Rust shell: `rtk cargo check --manifest-path shell/Cargo.toml`
 - Full development app: `rtk sh ../scripts/dev.sh` (Windows: `rtk pwsh -File ../scripts/dev.ps1`)
-- Bundled sidecar development: `rtk sh ../scripts/build-sidecar.sh` (Windows: `rtk pwsh -File ../scripts/build-sidecar.ps1`), then `rtk pnpm --dir ui tauri dev`
+- Bundled sidecar development: `rtk sh ../scripts/build-sidecar.sh` (Windows: `rtk pwsh -File ../scripts/build-sidecar.ps1`), then `cd ui && rtk pnpm tauri dev`
 
 - Design sync: before UI design work read [UI design](../docs/agents/ui-design.md). The tagged `laneforge-design` snapshot lives in `ui/src/design/`; update it only with `rtk sh ../scripts/sync-design.sh <tag>` (Windows: `rtk pwsh -File ../scripts/sync-design.ps1 <tag>`).
 
