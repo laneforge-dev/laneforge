@@ -37,7 +37,7 @@ export function EditBody({ detail, context }: EditBodyProps) {
             <span className="flex-1" />
             <ChangeCounts added={file.added} removed={file.removed} />
           </div>
-          <InlineDiff lines={file.lines} label={`Diff of ${file.path}`} />
+          <InlineDiff lines={file.lines} path={file.movePath ?? file.path} label={`Diff of ${file.path}`} />
         </section>
       ))}
     </div>

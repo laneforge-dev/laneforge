@@ -1,24 +1,35 @@
 import { cn } from "@/lib/utils";
 import type { DiffLine } from "./DiffLine";
 import { LineLimitFooter } from "./LineLimitFooter";
+import { SyntaxText } from "./SyntaxText";
+import { useDiffSyntax } from "./useDiffSyntax";
 import { useLineLimit } from "./useLineLimit";
 
 const rowClass: Record<DiffLine["kind"], string> = {
-  add: "bg-good-soft text-good",
-  remove: "bg-warn-soft text-warn",
+  add: "bg-good-soft text-text",
+  remove: "bg-warn-soft text-text",
   context: "text-text",
   gap: "text-muted-foreground"
+};
+
+const markerClass: Record<DiffLine["kind"], string> = {
+  add: "text-good",
+  remove: "text-warn",
+  context: "",
+  gap: ""
 };
 
 const marker: Record<DiffLine["kind"], string> = { add: "+", remove: "-", context: " ", gap: "⋯" };
 
 interface InlineDiffProps {
   lines: DiffLine[];
+  path: string;
   label: string;
 }
 
-export function InlineDiff({ lines, label }: InlineDiffProps) {
+export function InlineDiff({ lines, path, label }: InlineDiffProps) {
   const limit = useLineLimit(lines.length);
+  const segments = useDiffSyntax(lines, path);
   const numbered = lines.some((line) => line.oldNumber !== null || line.newNumber !== null);
   if (lines.length === 0) {
     return <p className="mt-1 text-xs text-muted-foreground">No content changes.</p>;
@@ -31,13 +42,13 @@ export function InlineDiff({ lines, label }: InlineDiffProps) {
           <div key={index} className={cn("flex min-w-max", rowClass[line.kind])}>
             {numbered && (
               <span className="w-10 flex-none pr-2 text-right text-faint select-none" aria-hidden="true">
-                {line.kind === "add" ? line.newNumber : line.kind === "gap" ? "" : line.oldNumber}
+                {line.kind === "remove" ? line.oldNumber : line.kind === "gap" ? "" : line.newNumber ?? line.oldNumber}
               </span>
             )}
-            <span className="w-4 flex-none text-center select-none">
+            <span className={cn("w-4 flex-none text-center select-none", markerClass[line.kind])}>
               {line.kind === "add" ? <span aria-label="added">+</span> : line.kind === "remove" ? <span aria-label="removed">-</span> : marker[line.kind]}
             </span>
-            <span className="pr-2 whitespace-pre">{line.text}</span>
+            <span className="pr-2 whitespace-pre">{segments ? <SyntaxText segments={segments[index]} /> : line.text}</span>
           </div>
         ))}
       </div>
