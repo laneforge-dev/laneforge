@@ -10,6 +10,7 @@ namespace Laneforge.Core.Agents.Codex;
 internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
 {
     private const int MethodNotFound = -32601;
+    private const int NoActiveTurn = -32600;
 
     private static readonly HashSet<string> UnsupportedApprovalMethods = new(StringComparer.Ordinal)
     {
@@ -100,7 +101,13 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
             return;
         }
 
-        await RequestTurnInterruptAsync(threadId, turnId, cancellationToken);
+        try
+        {
+            await RequestTurnInterruptAsync(threadId, turnId, cancellationToken);
+        }
+        catch (CodexRpcException exception) when (exception.Code == NoActiveTurn)
+        {
+        }
     }
 
     public override Task RespondAsync(string requestId, PendingInputAnswer answer, CancellationToken cancellationToken)
@@ -165,7 +172,7 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
         {
             if (message.Error is { } error)
             {
-                completion.TrySetException(new InvalidOperationException(error.Message ?? "Codex returned an error."));
+                completion.TrySetException(new CodexRpcException(error.Code, error.Message ?? "Codex returned an error."));
             }
             else
             {

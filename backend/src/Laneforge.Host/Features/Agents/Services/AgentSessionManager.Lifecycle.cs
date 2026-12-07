@@ -70,7 +70,7 @@ internal sealed partial class AgentSessionManager
         if (TryGetActiveLive(sessionId) is { } live
             && (live.Mode == ModeOf(session) || session.Status == AgentSessionStatus.Running))
         {
-            await SendToRunAsync(sessionId, live.Run, prompt, cancellationToken);
+            await SendToRunAsync(sessionId, live.Run, prompt, session.Status, false, cancellationToken);
             return await GetContractAsync(sessionId, cancellationToken);
         }
 

@@ -22,6 +22,7 @@ internal static class FakeCodex
         Console.Error.WriteLine("fake codex started");
         var thread = $"fake-thread-{Environment.ProcessId}";
         var turn = 0;
+        var noActiveTurn = false;
         var totalIn = 0;
         var totalOut = 0;
 
@@ -80,12 +81,20 @@ internal static class FakeCodex
                     Send($$$$$"""{"id":{{{{{id}}}}},"result":{"thread":{"id":"{{{{{thread}}}}}","cwd":"{{{{{Cwd}}}}}"}}}""");
                     break;
                 case "turn/interrupt":
-                    Send($$$$$"""{"id":{{{{{id}}}}},"result":{}}""");
+                    Send(noActiveTurn
+                        ? $$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32600,"message":"no active turn to interrupt"}}"""
+                        : $$$$$"""{"id":{{{{{id}}}}},"result":{}}""");
                     break;
                 case "turn/start":
+                    var text = Field(line, "text");
+                    if (text.StartsWith("FAILSEND", StringComparison.Ordinal))
+                    {
+                        Send($$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32000,"message":"turn rejected"}}""");
+                        break;
+                    }
+
                     turn++;
                     var turnId = $"turn-{turn}";
-                    var text = Field(line, "text");
                     Send($$$$$"""{"id":{{{{{id}}}}},"result":{"turn":{"id":"{{{{{turnId}}}}}","items":[],"status":"inProgress"}}}""");
                     Send($$$$$"""{"method":"turn/started","params":{"threadId":"{{{{{thread}}}}}","turn":{"id":"{{{{{turnId}}}}}","items":[],"status":"inProgress"}}}""");
                     if (text.StartsWith("CRASH", StringComparison.Ordinal))
@@ -96,6 +105,13 @@ internal static class FakeCodex
 
                     if (text.StartsWith("HANG", StringComparison.Ordinal))
                     {
+                        break;
+                    }
+
+                    if (text.StartsWith("NOACTIVE", StringComparison.Ordinal))
+                    {
+                        noActiveTurn = true;
+                        Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"agentMessage","id":"working-1","text":"working"}}}""");
                         break;
                     }
 

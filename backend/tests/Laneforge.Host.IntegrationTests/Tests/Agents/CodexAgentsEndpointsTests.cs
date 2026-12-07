@@ -54,6 +54,22 @@ public sealed class CodexAgentsEndpointsTests
     }
 
     [Fact]
+    public async Task InterruptAgent_Should_Succeed_When_CodexReportsNoActiveTurn()
+    {
+        using var repository = GitTestRepository.Create();
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        var session = await AgentApi.StartAsync(server.Client, registered.Id, "codex-no-active", "NOACTIVE", Token, AgentVendorContract.Codex);
+        await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => list.Any(e => e.Text == "working"), Token);
+
+        var interrupted = await AgentApi.InterruptAsync(server.Client, session.Id, Token);
+        var events = await AgentApi.GetEventsAsync(server.Client, session.Id, Token);
+
+        interrupted.IsLive.Should().BeTrue();
+        events.Should().NotContain(e => e.IsError);
+    }
+
+    [Fact]
     public async Task StartAgent_Should_Return502WithStartFailed_When_CodexAppServerDoesNotAnswer()
     {
         using var repository = GitTestRepository.Create();

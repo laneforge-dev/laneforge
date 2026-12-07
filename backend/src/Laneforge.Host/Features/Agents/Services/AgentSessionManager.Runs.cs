@@ -41,10 +41,11 @@ internal sealed partial class AgentSessionManager
                 await ReplaceRunAsync(session.Id);
             }
 
-            if (exception is AgentExecutableNotFoundException
-                or AgentStartFailedException
-                or InvalidOperationException
-                or System.ComponentModel.Win32Exception)
+            if (exception is OperationCanceledException)
+            {
+                await ApplyEventAsync(session.Id, new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Stopped));
+            }
+            else
             {
                 await ApplyEventAsync(session.Id, new AgentEvent(AgentEventKind.Error, Text: exception.Message, IsError: true));
                 await ApplyEventAsync(session.Id, new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Failed));
@@ -62,14 +63,65 @@ internal sealed partial class AgentSessionManager
                 new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Starting, ExternalSessionId: externalSessionId));
         }
 
-        await SendToRunAsync(session.Id, run, prompt, cancellationToken);
+        await SendToRunAsync(session.Id, run, prompt, AgentSessionStatus.Failed, true, cancellationToken);
     }
 
-    private async Task SendToRunAsync(Guid sessionId, IAgentRun run, string prompt, CancellationToken cancellationToken)
+    private async Task SendToRunAsync(
+        Guid sessionId,
+        IAgentRun run,
+        string prompt,
+        AgentSessionStatus statusOnFailure,
+        bool replaceRun,
+        CancellationToken cancellationToken)
     {
-        pendingInputs.ResolveAll(sessionId, PendingInputStatus.AnsweredElsewhere, kind => kind == PendingInputKind.Idle);
+        var idleInputs = pendingInputs.OpenFor(sessionId)
+            .Where(entry => entry.Request.Kind == PendingInputKind.Idle)
+            .Select(entry => entry.Id)
+            .ToArray();
         await ApplyEventAsync(sessionId, new AgentEvent(AgentEventKind.Prompt, Text: prompt));
-        await run.SendAsync(prompt, cancellationToken);
+        try
+        {
+            await run.SendAsync(prompt, cancellationToken);
+            foreach (var idleInput in idleInputs)
+            {
+                pendingInputs.Resolve(idleInput, PendingInputStatus.AnsweredElsewhere);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            await RecoverFromSendFailureAsync(sessionId, exception, statusOnFailure, replaceRun);
+            throw new AgentSendFailedException(exception.Message);
+        }
+    }
+
+    private async Task RecoverFromSendFailureAsync(Guid sessionId, Exception exception, AgentSessionStatus statusOnFailure, bool replaceRun)
+    {
+        try
+        {
+            if (replaceRun)
+            {
+                await ReplaceRunAsync(sessionId);
+            }
+
+            await ApplyEventAsync(
+                sessionId,
+                new AgentEvent(AgentEventKind.Error, Text: $"Message could not be sent: {exception.Message}", IsError: true));
+            if (statusOnFailure != AgentSessionStatus.Running)
+            {
+                var now = timeProvider.GetUtcNow();
+                await writer.UpdateAsync(
+                    sessionId,
+                    session => session.Status == AgentSessionStatus.Running
+                        ? session with { Status = statusOnFailure, UpdatedAt = now }
+                        : session,
+                    CancellationToken.None,
+                    () => IsLive(sessionId));
+            }
+        }
+        catch (Exception recoveryException)
+        {
+            LogEventFailed(sessionId, recoveryException);
+        }
     }
 
     private async Task PumpAsync(Guid sessionId, Guid? repositoryId, LiveAgentRun live)
