@@ -5,7 +5,7 @@ import { FileChips } from "./FileChips";
 import type { LaneContext } from "./laneFiles";
 import { PromptBubble } from "./PromptBubble";
 import { TextBlock } from "./TextBlock";
-import { ToolCall } from "./ToolCall";
+import { ToolCard } from "./tools/ToolCard";
 import { TurnSummary } from "./TurnSummary";
 
 interface TimelineEntryProps {
@@ -27,7 +27,7 @@ export function TimelineEntry({ item, context, meta }: TimelineEntryProps) {
         </Disclosure>
       );
     case "tool":
-      return <ToolCall name={item.name} input={item.input} result={item.result} isError={item.isError} />;
+      return <ToolCard payload={item} context={context} />;
     case "files":
       return <FileChips paths={item.paths} context={context} />;
     case "error":
