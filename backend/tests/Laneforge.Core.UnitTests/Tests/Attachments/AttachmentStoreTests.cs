@@ -47,6 +47,7 @@ public sealed class AttachmentStoreTests : IDisposable
 
     [Theory]
     [InlineData("../../etc/passwd", "passwd")]
+    [InlineData(@"C:\Users\me\shot.png", "shot.png")]
     [InlineData("..", "attachment")]
     [InlineData("", "attachment")]
     [InlineData("laneforge-attachment.json", "_laneforge-attachment.json")]

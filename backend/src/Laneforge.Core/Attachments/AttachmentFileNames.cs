@@ -17,7 +17,7 @@ internal static class AttachmentFileNames
     public static string Sanitize(string? name)
     {
         var builder = new StringBuilder();
-        foreach (var character in Path.GetFileName(name ?? string.Empty))
+        foreach (var character in LastSegment(name ?? string.Empty))
         {
             builder.Append(Invalid.Contains(character) || char.IsControl(character) ? '_' : character);
         }
@@ -37,4 +37,6 @@ internal static class AttachmentFileNames
 
         return string.Equals(cleaned, Metadata, StringComparison.OrdinalIgnoreCase) ? $"_{cleaned}" : cleaned;
     }
+
+    private static string LastSegment(string name) => name[(name.LastIndexOfAny(['/', '\\']) + 1)..];
 }
