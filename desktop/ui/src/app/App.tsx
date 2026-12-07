@@ -118,3 +118,4 @@ function renderRoute(route: Route) {
       return <SettingsView />;
   }
 }
+
