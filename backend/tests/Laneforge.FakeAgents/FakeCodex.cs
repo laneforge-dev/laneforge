@@ -22,6 +22,7 @@ internal static class FakeCodex
         Console.Error.WriteLine("fake codex started");
         var thread = $"fake-thread-{Environment.ProcessId}";
         var turn = 0;
+        var noActiveTurn = false;
         var totalIn = 0;
         var totalOut = 0;
 
@@ -80,7 +81,9 @@ internal static class FakeCodex
                     Send($$$$$"""{"id":{{{{{id}}}}},"result":{"thread":{"id":"{{{{{thread}}}}}","cwd":"{{{{{Cwd}}}}}"}}}""");
                     break;
                 case "turn/interrupt":
-                    Send($$$$$"""{"id":{{{{{id}}}}},"result":{}}""");
+                    Send(noActiveTurn
+                        ? $$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32600,"message":"no active turn to interrupt"}}"""
+                        : $$$$$"""{"id":{{{{{id}}}}},"result":{}}""");
                     break;
                 case "turn/start":
                     var text = Field(line, "text");
@@ -102,6 +105,13 @@ internal static class FakeCodex
 
                     if (text.StartsWith("HANG", StringComparison.Ordinal))
                     {
+                        break;
+                    }
+
+                    if (text.StartsWith("NOACTIVE", StringComparison.Ordinal))
+                    {
+                        noActiveTurn = true;
+                        Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"agentMessage","id":"working-1","text":"working"}}}""");
                         break;
                     }
 
