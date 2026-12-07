@@ -1,7 +1,7 @@
 import type { AgentMode } from "../../api/types/agents";
 import { agentModes } from "../agents/modeLabels";
 
-export type ChatCommandName = "stop" | "end" | "clear" | "mode" | "diff" | "radar" | "cost" | "help";
+export type ChatCommandName = "stop" | "end" | "clear" | "mode" | "diff" | "radar" | "cost" | "usage" | "help";
 
 export interface ChatCommand {
   name: ChatCommandName;
@@ -22,6 +22,7 @@ export const chatCommands: ChatCommand[] = [
   { name: "diff", description: "Open this lane's diff" },
   { name: "radar", description: "Open the radar for this repository" },
   { name: "cost", description: "Show tokens and cost of this session" },
+  { name: "usage", description: "Show the account usage limits of this agent" },
   { name: "help", description: "Show all commands and keys" }
 ];
 

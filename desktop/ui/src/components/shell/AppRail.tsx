@@ -1,4 +1,4 @@
-import { Bot, CircleDollarSign, Inbox, LayoutGrid, Radar, Settings, Zap } from "lucide-react";
+import { Bot, CircleDollarSign, Gauge, Inbox, LayoutGrid, Radar, Settings, Zap } from "lucide-react";
 import { useLayoutEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { AgentSession } from "../../api/types/agents";
@@ -39,6 +39,7 @@ function activeGroupsFor(route: Route, repoGroups: ReturnType<typeof groupAgents
       return ["agents"];
     case "costs":
     case "optimization":
+    case "limits":
       return ["usage"];
     case "agent": {
       const group = repoGroups.find((candidate) => candidate.sessions.some((session) => session.id === activeSessionId));
@@ -202,6 +203,12 @@ export function AppRail({ route }: AppRailProps) {
             icon={Zap}
             active={route.name === "optimization"}
             onSelect={() => navigate({ name: "optimization" })}
+          />
+          <RailLink
+            label="Limits"
+            icon={Gauge}
+            active={route.name === "limits"}
+            onSelect={() => navigate({ name: "limits" })}
           />
         </RailGroup>
       </div>

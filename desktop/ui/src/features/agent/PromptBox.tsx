@@ -18,6 +18,8 @@ import {
   modeQuery,
   type ChatCommand
 } from "./chatCommands";
+import { showUsageLimits } from "../usageLimits/showUsageLimits";
+import { UsageLimitsIndicator } from "../usageLimits/UsageLimitsIndicator";
 import { ChatHelpDialog } from "./ChatHelpDialog";
 import { SlashCommandMenu, type SlashMenuItem } from "./SlashCommandMenu";
 import type { LaneContext } from "./timeline/laneFiles";
@@ -160,6 +162,9 @@ export function PromptBox({ session, events, context }: PromptBoxProps) {
         toast(`This session: ${formatCost(session.totalCostUsd)} · ${formatTokens(tokens.input)} in, ${formatTokens(tokens.output)} out`);
         break;
       }
+      case "usage":
+        void showUsageLimits(session.vendor);
+        break;
       case "help":
         setHelpOpen(true);
         break;
@@ -343,16 +348,19 @@ export function PromptBox({ session, events, context }: PromptBoxProps) {
             / Commands
           </Button>
         </div>
-        {working ? (
-          <Button type="button" variant="quietDanger" onClick={() => void interrupt()} disabled={stopping}>
-            {stopping ? "Stopping…" : "Stop"}
-            <Kbd>esc</Kbd>
-          </Button>
-        ) : (
-          <Button type="submit" variant="default" disabled={sending || text.trim() === ""}>
-            {sending ? "Sending…" : "Send ↑"}
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          <UsageLimitsIndicator vendor={session.vendor} />
+          {working ? (
+            <Button type="button" variant="quietDanger" onClick={() => void interrupt()} disabled={stopping}>
+              {stopping ? "Stopping…" : "Stop"}
+              <Kbd>esc</Kbd>
+            </Button>
+          ) : (
+            <Button type="submit" variant="default" disabled={sending || text.trim() === ""}>
+              {sending ? "Sending…" : "Send ↑"}
+            </Button>
+          )}
+        </div>
       </div>
       <ChatHelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </form>

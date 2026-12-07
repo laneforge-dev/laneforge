@@ -1,12 +1,13 @@
 import { ApiError } from "./apiError";
 import type { HostConnection } from "./hostConnection";
-import type { AgentEvent, AgentMode, AgentSession, ContinueAgentRequest, CreatePullRequestRequest, CreatePullRequestResponse, StartAgentRequest } from "./types/agents";
+import type { AgentEvent, AgentMode, AgentSession, AgentVendor, ContinueAgentRequest, CreatePullRequestRequest, CreatePullRequestResponse, StartAgentRequest } from "./types/agents";
 import type { BudgetConfiguration, BudgetStatus, CostQuery, CostSummary, UpdateBudgetsRequest } from "./types/costs";
 import type { AnswerPendingInputRequest, PendingInput, PendingInputQuery } from "./types/pendingInputs";
 import type { Health } from "./types/health";
 import type { LaneDiff, LaneFile, LaneHistory, LaneRevisionFile, RadarSnapshot, RevisionKind } from "./types/radar";
 import type { RegisterRepositoryRequest, Repository, RepositoryBranches } from "./types/repositories";
 import type { AgentTools, Settings, UpdateSettingsRequest } from "./types/settings";
+import type { GetUsageLimitsResponse } from "./types/usageLimits";
 
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 
@@ -141,6 +142,14 @@ export class ApiClient {
     this.request<Settings>("POST", `/api/costs/insights/${encodeURIComponent(kind)}/apply`);
 
   updateBudgets = (budgets: UpdateBudgetsRequest) => this.request<BudgetConfiguration>("PUT", "/api/costs/budgets", budgets);
+
+  getUsageLimits = () => this.request<GetUsageLimitsResponse>("GET", "/api/usage-limits");
+
+  refreshUsageLimits = (provider?: AgentVendor) =>
+    this.request<GetUsageLimitsResponse>(
+      "POST",
+      provider ? `/api/usage-limits/refresh?provider=${encodeURIComponent(provider)}` : "/api/usage-limits/refresh"
+    );
 
   private async request<T>(method: Method, path: string, body?: unknown): Promise<T> {
     const headers: Record<string, string> = { Authorization: this.authorization };

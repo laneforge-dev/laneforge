@@ -15,6 +15,7 @@ import { NeedsYouView } from "../features/pendingInputs/NeedsYouView";
 import { RadarView } from "../features/radar/RadarView";
 import { CostsView } from "../features/costs/CostsView";
 import { OptimizationView } from "../features/optimization/OptimizationView";
+import { UsageLimitsView } from "../features/usageLimits/UsageLimitsView";
 import { SettingsView } from "../features/settings/SettingsView";
 import { goBack, goForward, startNavigation } from "../router/navigationService";
 import { useRoute } from "../router/useRoute";
@@ -114,6 +115,8 @@ function renderRoute(route: Route) {
       return <CostsView />;
     case "optimization":
       return <OptimizationView />;
+    case "limits":
+      return <UsageLimitsView />;
     case "settings":
       return <SettingsView />;
   }

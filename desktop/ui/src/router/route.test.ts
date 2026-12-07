@@ -5,6 +5,7 @@ describe("route", () => {
   it.each<Route>([
     { name: "cockpit" },
     { name: "optimization" },
+    { name: "limits" },
     { name: "radar", repositoryId: null },
     { name: "agents" },
     { name: "agent", id: "a1" },

@@ -10,6 +10,7 @@ export type Route =
   | { name: "revision"; repositoryId: string; laneId: string; kind: RevisionKind; sha: string; path: string | null }
   | { name: "costs" }
   | { name: "optimization" }
+  | { name: "limits" }
   | { name: "settings" };
 
 export function parseRoute(hash: string): Route {
@@ -38,6 +39,8 @@ export function parseRoute(hash: string): Route {
       return { name: "costs" };
     case "optimization":
       return { name: "optimization" };
+    case "limits":
+      return { name: "limits" };
     case "settings":
       return { name: "settings" };
     default:
@@ -69,6 +72,8 @@ export function formatRoute(route: Route): string {
       return "#/costs";
     case "optimization":
       return "#/optimization";
+    case "limits":
+      return "#/limits";
     case "settings":
       return "#/settings";
   }

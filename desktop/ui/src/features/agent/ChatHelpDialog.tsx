@@ -16,6 +16,7 @@ const categories: Record<ChatCommandName, string> = {
   diff: "Navigate",
   radar: "Navigate",
   cost: "Info",
+  usage: "Info",
   help: "Info"
 };
 

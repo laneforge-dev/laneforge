@@ -3,7 +3,8 @@ export const ServerEventTypes = {
   radarUpdated: "radar.updated",
   agentEvent: "agent.event",
   agentUpdated: "agent.updated",
-  pendingInputUpdated: "pending-input.updated"
+  pendingInputUpdated: "pending-input.updated",
+  usageLimitsUpdated: "usage-limits.updated"
 } as const;
 
 export interface ServerSentEvent {

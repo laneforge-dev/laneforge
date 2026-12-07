@@ -60,6 +60,25 @@ describe("PromptBox", () => {
     expect(posts(fetcher, "/messages")).toHaveLength(0);
   });
 
+  it("usage_command_should_read_limits_and_not_send_message", async () => {
+    const idle = session({ status: "Idle", vendor: "Codex" });
+    const fetcher = connectFakeHost({ "GET /api/usage-limits": { body: { providers: [] } } });
+    render(<PromptBox session={idle} events={[]} context={null} />);
+
+    await userEvent.type(screen.getByLabelText("Message the agent"), "/usage{Enter}");
+
+    expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/api/usage-limits"))).toBe(true);
+    expect(posts(fetcher, "/messages")).toHaveLength(0);
+    expect(screen.getByLabelText("Message the agent")).toHaveValue("");
+  });
+
+  it("footer_should_show_the_usage_limits_indicator", () => {
+    connectFakeHost({});
+    render(<PromptBox session={session({ status: "Idle" })} events={[]} context={null} />);
+
+    expect(screen.getByTestId("usage-limits-indicator")).toBeInTheDocument();
+  });
+
   it("unknown_slash_command_should_be_sent_to_agent", async () => {
     const idle = session({ status: "Idle" });
     const fetcher = connectFakeHost({ "POST /api/agents/agent-1/messages": { body: idle } });

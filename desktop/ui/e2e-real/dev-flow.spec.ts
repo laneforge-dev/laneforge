@@ -212,6 +212,27 @@ test("an applied optimization leaves the opportunities list", async ({ app }) =>
   await expect(app.getByText("Command output is verbose")).toHaveCount(0, { timeout: 5_000 });
 });
 
+test("limits: both agents report their account usage without a model turn", async ({ app, laneforge }) => {
+  await openPage(app, "Limits");
+  await expect(app.getByRole("heading", { name: "Limits" })).toBeVisible();
+
+  const claude = app.getByTestId("usage-limits-card-ClaudeCode");
+  await claude.getByRole("button", { name: "Refresh Claude Code limits" }).click();
+  await expect(claude.getByRole("group", { name: "5-hour window" })).toContainText("25% used");
+  await expect(claude.getByRole("group", { name: "Weekly" })).toContainText("60% used");
+
+  const codex = app.getByTestId("usage-limits-card-Codex");
+  await codex.getByRole("button", { name: "Refresh Codex limits" }).click();
+  await expect(codex.getByRole("group", { name: "Weekly" })).toContainText("95% used");
+  await expect(codex.getByRole("group", { name: "Weekly" })).toHaveAttribute("data-severity", "danger");
+
+  const stored = queryRows<{ provider: string }>(laneforge.sandbox.databasePath, "select provider from usage_limit_snapshots order by provider");
+  expect(stored).toHaveLength(2);
+
+  await app.goto(docsAgentUrl);
+  await expect(app.getByTestId("usage-limits-indicator")).toContainText("25%");
+});
+
 test("create a pull request from the lane against the local remote", async ({ app, laneforge }) => {
   await app.goto(docsAgentUrl);
   await app.getByRole("button", { name: "Create PR…" }).click();

@@ -12,6 +12,7 @@ import { PendingInputCard } from "../pendingInputs/PendingInputCard";
 import { pendingInputsStore } from "../../state/pendingInputs";
 import { useStore } from "../../state/createStore";
 import { agentEventsStore, agentsStore, radarStore, repositoriesStore, requireClient } from "../../state/stores";
+import { UsageLimitsIndicator } from "../usageLimits/UsageLimitsIndicator";
 import { ContinueButton } from "./ContinueButton";
 import { LoadingOverlay } from "../../components/LoadingOverlay";
 import { EventStream } from "./EventStream";
@@ -143,7 +144,10 @@ export function AgentView({ id }: AgentViewProps) {
               ? "View only. Install the Laneforge plugin for Claude Code (./install.sh) to send messages to sessions you start in a terminal."
               : "View only. Install the Laneforge plugin for Codex (./install.sh) to send messages to sessions you start in a terminal."}
           </p>
-          <ContinueButton session={session} />
+          <div className="flex flex-none items-center gap-2">
+            <UsageLimitsIndicator vendor={session.vendor} />
+            <ContinueButton session={session} />
+          </div>
         </div>
       )}
     </section>
