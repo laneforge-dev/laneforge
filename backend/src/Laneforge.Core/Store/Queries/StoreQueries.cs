@@ -54,6 +54,12 @@ internal static class StoreQueries
             .Take(limit);
     }
 
+    public static IQueryable<AgentEventRecord> LatestOfKind(this IQueryable<AgentEventRecord> events, Guid sessionId, string kind) =>
+        events
+            .Where(agentEvent => agentEvent.SessionId == sessionId && agentEvent.Kind == kind)
+            .OrderByDescending(agentEvent => agentEvent.Sequence)
+            .Take(1);
+
     public static IQueryable<AgentEventRecord> OfKindsSince(
         this IQueryable<AgentEventRecord> events,
         IReadOnlyList<string> kinds,

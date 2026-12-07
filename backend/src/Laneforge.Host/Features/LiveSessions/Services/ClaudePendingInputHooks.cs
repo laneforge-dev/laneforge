@@ -24,7 +24,7 @@ internal sealed class ClaudePendingInputHooks(
         }
 
         var session = await database.AgentSessions.FindByExternalIdAsync(AgentVendor.ClaudeCode, hook.SessionId, cancellationToken);
-        if (session is null && hook.Event is "PermissionRequest" or "Elicitation" or "Notification")
+        if (session is null && hook.Event is "PermissionRequest" or "Elicitation")
         {
             await ingestor.ScanAsync(cancellationToken);
             session = await database.AgentSessions.FindByExternalIdAsync(AgentVendor.ClaudeCode, hook.SessionId, cancellationToken);
@@ -50,9 +50,6 @@ internal sealed class ClaudePendingInputHooks(
             case "ElicitationResult":
                 await ResolveAsync(session.Id, PendingInputStatus.AnsweredElsewhere,
                     request => request.Kind == PendingInputKind.Elicitation && request.RequestId == NoticeId(hook));
-                break;
-            case "Notification" when hook.NotificationType == "idle_prompt":
-                await RegisterNoticeAsync(session.Id, hook, PendingInputKind.Idle, "Claude is waiting for a prompt");
                 break;
             case "UserPromptSubmit":
             case "Stop":
@@ -134,7 +131,7 @@ internal sealed class ClaudePendingInputHooks(
     }
 
     private static string NoticeId(ClaudePendingInputHookContract hook) =>
-        hook.ElicitationId ?? hook.McpServerName ?? "idle";
+        hook.ElicitationId ?? hook.McpServerName ?? "elicitation";
 
     private async Task ResolveToolAsync(Guid sessionId, ClaudePendingInputHookContract hook)
     {

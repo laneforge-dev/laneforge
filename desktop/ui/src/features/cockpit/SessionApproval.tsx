@@ -14,8 +14,7 @@ const kindLabels: Record<PendingInputKind, string> = {
   Approval: "Command approval",
   Question: "Question",
   Plan: "Plan review",
-  Elicitation: "Input request",
-  Idle: "Ready for a reply"
+  Elicitation: "Input request"
 };
 
 function approvalDetail(input: PendingInput): string | null {

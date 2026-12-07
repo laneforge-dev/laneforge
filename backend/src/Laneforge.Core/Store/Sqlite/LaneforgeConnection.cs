@@ -71,7 +71,9 @@ internal sealed class LaneforgeConnection : SQLiteDatabase
             .HasColumnName(session => session.ArchivedAt, "archived_at")
             .HasColumnName(session => session.LastVerificationCommand, "last_verification_command")
             .HasColumnName(session => session.LastVerificationPassed, "last_verification_passed")
-            .HasColumnName(session => session.LastVerificationAt, "last_verification_at");
+            .HasColumnName(session => session.LastVerificationAt, "last_verification_at")
+            .HasColumnName(session => session.LastResponseSequence, "last_response_sequence")
+            .HasColumnName(session => session.ReviewedSequence, "reviewed_sequence");
 
         builder.Entity<AgentEventRecord>()
             .ToTable("agent_events")

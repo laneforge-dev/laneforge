@@ -68,6 +68,41 @@ public sealed class ClaudeCodeObservedSourceTests : IDisposable
         chunk.Events.Should().Equal(new AgentEvent(AgentEventKind.Prompt, Text: "Ship it"));
     }
 
+    [Theory]
+    [InlineData("end_turn", false, true)]
+    [InlineData("tool_use", false, false)]
+    [InlineData("end_turn", true, false)]
+    public void Parse_Should_ReportTurnCompletion_When_LastAssistantStops(string stopReason, bool promptAfter, bool completed)
+    {
+        List<string> lines =
+        [
+            """{"type":"user","sessionId":"s","message":{"role":"user","content":"Fix it"}}""",
+            $$$"""{"type":"assistant","sessionId":"s","message":{"role":"assistant","content":[{"type":"text","text":"Done"}],"stop_reason":"{{{stopReason}}}"}}"""
+        ];
+        if (promptAfter)
+        {
+            lines.Add("""{"type":"user","sessionId":"s","message":{"role":"user","content":"Next"}}""");
+        }
+
+        var chunk = _source.Parse(lines);
+
+        chunk.TurnCompleted.Should().Be(completed);
+    }
+
+    [Fact]
+    public void Parse_Should_KeepTurnCompleted_When_ToolResultFollowsWithoutPrompt()
+    {
+        string[] lines =
+        [
+            """{"type":"assistant","sessionId":"s","message":{"role":"assistant","content":[{"type":"text","text":"Done"}],"stop_reason":"end_turn"}}""",
+            """{"type":"user","sessionId":"s","isMeta":true,"message":{"role":"user","content":"<local-command-stdout>ok</local-command-stdout>"}}"""
+        ];
+
+        var chunk = _source.Parse(lines);
+
+        chunk.TurnCompleted.Should().BeTrue();
+    }
+
     [Fact]
     public void Parse_Should_UseAgentName_When_NoCustomTitleExists()
     {

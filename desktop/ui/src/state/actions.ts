@@ -158,6 +158,10 @@ export async function archiveAgent(id: string): Promise<void> {
   storeAgent(await requireClient().archiveAgent(id));
 }
 
+export async function markAgentRead(id: string): Promise<void> {
+  storeAgent(await requireClient().markAgentRead(id));
+}
+
 export async function unarchiveAgent(id: string): Promise<void> {
   storeAgent(await requireClient().unarchiveAgent(id));
 }

@@ -40,8 +40,9 @@ Agents are deterministic fakes in `e2e-real/fixtures/bin/`. They speak the same 
 6. Create a PR against the bare remote.
 7. End the session and resume it.
 8. Check an observed terminal session is view-only.
-9. Check theme and fonts persist across a reload.
-10. Archive the sessions and remove the lanes.
+9. A finished terminal response shows in Needs you until it is opened.
+10. Check theme and fonts persist across a reload.
+11. Archive the sessions and remove the lanes.
 
 Assertions cover the UI plus real side effects: Git branches, worktrees and the remote, the `gh` call log, and SQLite rows (read with `node:sqlite`).
 

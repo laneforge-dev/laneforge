@@ -10,8 +10,6 @@ internal sealed class LiveAgentRun(IAgentRun run, string mode)
 
     public ConcurrentDictionary<string, Guid> PendingInputs { get; } = new(StringComparer.Ordinal);
 
-    public string? LastText { get; set; }
-
     public bool Replacing { get; set; }
 
     public Task Pump { get; set; } = Task.CompletedTask;

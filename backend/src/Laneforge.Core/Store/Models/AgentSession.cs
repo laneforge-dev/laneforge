@@ -83,4 +83,8 @@ internal sealed record AgentSession
     public bool? LastVerificationPassed { get; set; }
 
     public DateTimeOffset? LastVerificationAt { get; set => field = value?.ToUniversalTime(); }
+
+    public long? LastResponseSequence { get; set; }
+
+    public long? ReviewedSequence { get; set; }
 }

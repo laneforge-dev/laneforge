@@ -56,7 +56,7 @@ internal static class PendingInputContractExtensions
             new(
                 input.Id,
                 input.SessionId,
-                Parse(input.Kind, PendingInputKind.Idle).ToContract(),
+                Parse(input.Kind, PendingInputKind.Approval).ToContract(),
                 Parse(input.Source, PendingInputSource.Managed) == PendingInputSource.Hook
                     ? PendingInputSourceContract.Hook
                     : PendingInputSourceContract.Managed,
@@ -102,8 +102,7 @@ internal static class PendingInputContractExtensions
             PendingInputKind.Approval => PendingInputKindContract.Approval,
             PendingInputKind.Question => PendingInputKindContract.Question,
             PendingInputKind.Plan => PendingInputKindContract.Plan,
-            PendingInputKind.Elicitation => PendingInputKindContract.Elicitation,
-            _ => PendingInputKindContract.Idle
+            _ => PendingInputKindContract.Elicitation
         };
     }
 

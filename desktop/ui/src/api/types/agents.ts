@@ -60,6 +60,8 @@ export interface AgentSession {
   archivedAt?: string | null;
   lastVerification?: AgentVerification | null;
   revision: number;
+  lastResponseSequence?: number | null;
+  reviewedSequence?: number | null;
 }
 
 export interface AgentVerification {

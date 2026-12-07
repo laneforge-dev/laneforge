@@ -5,6 +5,5 @@ public enum PendingInputKindContract
     Approval,
     Question,
     Plan,
-    Elicitation,
-    Idle
+    Elicitation
 }

@@ -1,9 +1,9 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../../app/App";
 import { handleServerEvent } from "../../state/serverEventBridge";
 import { connectFakeHost } from "../../test/fakeHost";
-import { session } from "../../test/fixtures";
+import { event, session } from "../../test/fixtures";
 import { agentsStore } from "../../state/stores";
 
 const approval = {
@@ -97,5 +97,52 @@ describe("Needs you", () => {
     fireEvent.click(screen.getByRole("button", { name: "Allow once" }));
 
     expect(await screen.findByRole("heading", { name: "You’re all caught up" })).toBeInTheDocument();
+  });
+
+  it("lists unread responses next to requests, filters them and clears them when marked as read", async () => {
+    const unread = session({ lastResponseSequence: 7, reviewedSequence: 3, revision: 1 });
+    agentsStore.set({ "agent-1": unread });
+    const requests = connectFakeHost({
+      "GET /api/agents/agent-1/events": { body: [event(7, { text: "All tests pass now.", createdAt: "2026-11-23T10:04:00Z" })] },
+      "POST /api/agents/agent-1/read": { body: { ...unread, reviewedSequence: 7, revision: 2 } }
+    });
+
+    render(<App />);
+    publish(approval);
+
+    expect(screen.getByRole("button", { name: /Needs you\s*2\s*waiting/ })).toBeInTheDocument();
+    const responses = screen.getByRole("list", { name: "Unread responses" });
+    expect(within(responses).getByText("Response ready")).toBeInTheDocument();
+    expect(await within(responses).findByText("All tests pass now.")).toBeInTheDocument();
+    expect(within(responses).getByRole("link", { name: "Open response" })).toHaveAttribute("href", "#/agent/agent-1?event=7");
+
+    fireEvent.click(screen.getByRole("radio", { name: "Responses" }));
+    expect(screen.queryByRole("list", { name: "Pending requests" })).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Unread responses" })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "Requests" }));
+    expect(screen.queryByRole("list", { name: "Unread responses" })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
+
+    expect(await screen.findByRole("button", { name: /Needs you\s*1\s*waiting/ })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Unread responses" })).not.toBeInTheDocument();
+    expect(requests).toHaveBeenCalledWith(expect.stringContaining("/api/agents/agent-1/read"), expect.objectContaining({ method: "POST" }));
+  });
+
+  it("shows a newer response again after an older one was read", () => {
+    connectFakeHost({ "GET /api/agents/agent-1/events": { body: [] } });
+    agentsStore.set({ "agent-1": session({ lastResponseSequence: 4, reviewedSequence: 4, revision: 1 }) });
+
+    render(<App />);
+    expect(screen.queryByRole("list", { name: "Unread responses" })).not.toBeInTheDocument();
+
+    act(() => handleServerEvent({
+      type: "agent.updated",
+      data: JSON.stringify(session({ lastResponseSequence: 9, reviewedSequence: 4, revision: 2 }))
+    }));
+
+    expect(screen.getByRole("list", { name: "Unread responses" })).toBeInTheDocument();
   });
 });
