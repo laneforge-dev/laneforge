@@ -22,7 +22,7 @@ describe("ToolCard", () => {
     await userEvent.keyboard("{Enter}");
 
     expect(toggle).toHaveAttribute("aria-expanded", "true");
-    expect(screen.getByLabelText("File content")).toHaveTextContent("1 x");
+    expect(screen.getByRole("group", { name: "File content" })).toHaveTextContent("1x");
   });
 
   it("raw_payload_should_stay_available_behind_a_secondary_disclosure", async () => {

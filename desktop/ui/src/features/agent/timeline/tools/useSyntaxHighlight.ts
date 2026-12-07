@@ -1,16 +1,19 @@
 import { useEffect, useState } from "react";
-import type { DiffLine } from "./DiffLine";
-import { highlightDiff } from "./highlightDiff";
 import { loadSyntaxTokenizer } from "./loadSyntaxTokenizer";
 import type { SyntaxSegment } from "./SyntaxSegment";
+import type { SyntaxTokenizer } from "./SyntaxTokenizer";
 
-interface HighlightedDiff {
-  lines: DiffLine[];
+interface Highlighted<T> {
+  lines: T[];
   segments: SyntaxSegment[][];
 }
 
-export function useDiffSyntax(lines: DiffLine[], path: string): SyntaxSegment[][] | null {
-  const [highlighted, setHighlighted] = useState<HighlightedDiff | null>(null);
+export function useSyntaxHighlight<T>(
+  lines: T[],
+  path: string,
+  highlight: (lines: T[], tokenize: SyntaxTokenizer) => SyntaxSegment[][]
+): SyntaxSegment[][] | null {
+  const [highlighted, setHighlighted] = useState<Highlighted<T> | null>(null);
   useEffect(() => {
     if (lines.length === 0) {
       return;
@@ -20,13 +23,13 @@ export function useDiffSyntax(lines: DiffLine[], path: string): SyntaxSegment[][
     loadSyntaxTokenizer(path)
       .then((tokenize) => {
         if (active && tokenize) {
-          setHighlighted({ lines, segments: highlightDiff(lines, tokenize) });
+          setHighlighted({ lines, segments: highlight(lines, tokenize) });
         }
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [lines, path]);
+  }, [lines, path, highlight]);
   return highlighted?.lines === lines ? highlighted.segments : null;
 }

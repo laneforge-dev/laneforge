@@ -1,6 +1,6 @@
 import type { LaneContext } from "../laneFiles";
 import { FilePathLink } from "./FilePathLink";
-import { OutputBlock } from "./OutputBlock";
+import { FileContent } from "./FileContent";
 import type { ToolDetail } from "./ToolDetail";
 
 interface ReadBodyProps {
@@ -15,7 +15,7 @@ export function ReadBody({ detail, context }: ReadBodyProps) {
         <FilePathLink path={detail.path} context={context} />
         {detail.range && <span className="flex-none">{detail.range}</span>}
       </p>
-      {detail.output && <OutputBlock text={detail.output} label="File content" />}
+      {detail.output && <FileContent text={detail.output} path={detail.path} label="File content" />}
     </div>
   );
 }
