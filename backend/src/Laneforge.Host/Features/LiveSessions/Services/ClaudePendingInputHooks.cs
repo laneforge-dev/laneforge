@@ -9,7 +9,7 @@ using Laneforge.Host.Features.PendingInputs.Services;
 
 namespace Laneforge.Host.Features.LiveSessions.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class ClaudePendingInputHooks(
     ILaneforgeDatabase database,
     ObservedSessionIngestor ingestor,

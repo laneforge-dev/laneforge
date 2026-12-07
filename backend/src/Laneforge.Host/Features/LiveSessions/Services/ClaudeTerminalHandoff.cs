@@ -1,13 +1,14 @@
-using System.Collections.Concurrent;
 using Laneforge.Contracts.Features.LiveSessions.Models;
 using Laneforge.Host.Features.Agents.Exceptions;
 using Laneforge.Host.Features.Agents.Services;
+using Laneforge.Host.Features.LiveSessions.Models;
 using Laneforge.Host.Features.Settings.Services;
 
 namespace Laneforge.Host.Features.LiveSessions.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class ClaudeTerminalHandoff(
+    ClaudeTerminalLeases leases,
     ILaneforgeDatabase database,
     ObservedSessionIngestor ingestor,
     AgentSessionManager manager,
@@ -17,12 +18,11 @@ internal sealed class ClaudeTerminalHandoff(
 {
     private static readonly TimeSpan HeartbeatLifetime = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan TakeoverLifetime = TimeSpan.FromMinutes(5);
-    private readonly ConcurrentDictionary<string, Lease> _launches = new(StringComparer.OrdinalIgnoreCase);
 
     public async Task<bool> RequestAsync(AgentSession session, CancellationToken cancellationToken)
     {
         if (session is not { Vendor: AgentVendor.ClaudeCode, Kind: AgentSessionKind.Observed, ExternalSessionId: { } id }
-            || !_launches.TryGetValue(id, out var lease))
+            || !leases.Launches.TryGetValue(id, out var lease))
         {
             return false;
         }
@@ -31,12 +31,12 @@ internal sealed class ClaudeTerminalHandoff(
         try
         {
             var now = timeProvider.GetUtcNow();
-            if (lease.State == Ownership.Returned && now - lease.LastSeen <= HeartbeatLifetime)
+            if (lease.State == ClaudeTerminalOwnership.Returned && now - lease.LastSeen <= HeartbeatLifetime)
             {
                 throw new AgentSessionActiveException(session.Id);
             }
 
-            if (lease.State != Ownership.Terminal || now - lease.LastSeen > HeartbeatLifetime)
+            if (lease.State != ClaudeTerminalOwnership.Terminal || now - lease.LastSeen > HeartbeatLifetime)
             {
                 return false;
             }
@@ -60,16 +60,16 @@ internal sealed class ClaudeTerminalHandoff(
         var now = timeProvider.GetUtcNow();
         if (input.Phase == "running")
         {
-            foreach (var entry in _launches.Where(entry =>
-                         entry.Value.State != Ownership.App && now - entry.Value.LastSeen > TakeoverLifetime))
+            foreach (var entry in leases.Launches.Where(entry =>
+                         entry.Value.State != ClaudeTerminalOwnership.App && now - entry.Value.LastSeen > TakeoverLifetime))
             {
                 if (entry.Value.Gate.Wait(0))
                 {
                     try
                     {
-                        if (entry.Value.State != Ownership.App && now - entry.Value.LastSeen > TakeoverLifetime)
+                        if (entry.Value.State != ClaudeTerminalOwnership.App && now - entry.Value.LastSeen > TakeoverLifetime)
                         {
-                            _launches.TryRemove(entry);
+                            leases.Launches.TryRemove(entry);
                         }
                     }
                     finally
@@ -79,10 +79,10 @@ internal sealed class ClaudeTerminalHandoff(
                 }
             }
 
-            _launches.GetOrAdd(input.SessionId, _ => new Lease(input.LaunchId, input.Pid, now));
+            leases.Launches.GetOrAdd(input.SessionId, _ => new ClaudeTerminalLease(input.LaunchId, input.Pid, now));
         }
 
-        if (!_launches.TryGetValue(input.SessionId, out var lease))
+        if (!leases.Launches.TryGetValue(input.SessionId, out var lease))
         {
             return "blocked";
         }
@@ -90,14 +90,14 @@ internal sealed class ClaudeTerminalHandoff(
         await lease.Gate.WaitAsync(cancellationToken);
         try
         {
-            if (input.Phase == "running" && (lease.State == Ownership.Returned
-                || (lease.State == Ownership.Terminal && now - lease.LastSeen > HeartbeatLifetime
+            if (input.Phase == "running" && (lease.State == ClaudeTerminalOwnership.Returned
+                || (lease.State == ClaudeTerminalOwnership.Terminal && now - lease.LastSeen > HeartbeatLifetime
                     && ClaudeTerminalProcesses.HasExited(lease.Pid))))
             {
                 lease.LaunchId = input.LaunchId;
                 lease.Pid = input.Pid;
                 lease.TakeoverUntil = null;
-                lease.State = Ownership.Terminal;
+                lease.State = ClaudeTerminalOwnership.Terminal;
             }
 
             if (input.LaunchId != lease.LaunchId || input.Pid != lease.Pid)
@@ -105,7 +105,7 @@ internal sealed class ClaudeTerminalHandoff(
                 return "blocked";
             }
 
-            if (input.Phase == "running" && lease.State == Ownership.Terminal)
+            if (input.Phase == "running" && lease.State == ClaudeTerminalOwnership.Terminal)
             {
                 lease.LastSeen = now;
                 return lease.TakeoverUntil > now ? "stop" : "run";
@@ -131,16 +131,16 @@ internal sealed class ClaudeTerminalHandoff(
 
     private async Task<string> CompleteAsync(
         ClaudeLauncherContract input,
-        Lease lease,
+        ClaudeTerminalLease lease,
         DateTimeOffset now,
         CancellationToken cancellationToken)
     {
-        if (lease.State == Ownership.App)
+        if (lease.State == ClaudeTerminalOwnership.App)
         {
             return "moved";
         }
 
-        if (lease.State != Ownership.Terminal || lease.TakeoverUntil is not { } until || until <= now
+        if (lease.State != ClaudeTerminalOwnership.Terminal || lease.TakeoverUntil is not { } until || until <= now
             || !ClaudeTerminalProcesses.HasExited(input.Pid)
             || await processes.IsActiveAsync(input.SessionId, cancellationToken) is not false
             || await database.AgentSessions.FindByExternalIdAsync(AgentVendor.ClaudeCode, input.SessionId, cancellationToken)
@@ -151,18 +151,18 @@ internal sealed class ClaudeTerminalHandoff(
 
         var mode = (await settings.GetAsync(cancellationToken)).DefaultMode;
         await ingestor.TakeOverAsync(session.Id, true, mode, CancellationToken.None);
-        lease.State = Ownership.App;
+        lease.State = ClaudeTerminalOwnership.App;
         return "moved";
     }
 
-    private async Task<string> ReturnAsync(ClaudeLauncherContract input, Lease lease, CancellationToken cancellationToken)
+    private async Task<string> ReturnAsync(ClaudeLauncherContract input, ClaudeTerminalLease lease, CancellationToken cancellationToken)
     {
-        if (lease.State == Ownership.Returned)
+        if (lease.State == ClaudeTerminalOwnership.Returned)
         {
             return "returned";
         }
 
-        if (lease.State != Ownership.App
+        if (lease.State != ClaudeTerminalOwnership.App
             || await database.AgentSessions.FindByExternalIdAsync(AgentVendor.ClaudeCode, input.SessionId, cancellationToken)
                 is not { Kind: AgentSessionKind.Managed } session)
         {
@@ -175,29 +175,7 @@ internal sealed class ClaudeTerminalHandoff(
         }
 
         lease.LastSeen = timeProvider.GetUtcNow();
-        lease.State = Ownership.Returned;
+        lease.State = ClaudeTerminalOwnership.Returned;
         return "returned";
-    }
-
-    private enum Ownership
-    {
-        Terminal,
-        App,
-        Returned
-    }
-
-    private sealed class Lease(Guid launchId, int pid, DateTimeOffset now)
-    {
-        public SemaphoreSlim Gate { get; } = new(1, 1);
-
-        public Guid LaunchId { get; set; } = launchId;
-
-        public int Pid { get; set; } = pid;
-
-        public DateTimeOffset LastSeen { get; set; } = now;
-
-        public DateTimeOffset? TakeoverUntil { get; set; }
-
-        public Ownership State { get; set; }
     }
 }

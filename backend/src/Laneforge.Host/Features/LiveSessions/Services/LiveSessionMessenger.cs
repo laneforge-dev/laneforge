@@ -8,7 +8,7 @@ using Laneforge.Host.Features.LiveSessions.Options;
 
 namespace Laneforge.Host.Features.LiveSessions.Services;
 
-[SingletonService]
+[ScopedService]
 internal sealed class LiveSessionMessenger(
     LiveSessionRegistry registry,
     ILaneforgeDatabase database,
