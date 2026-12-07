@@ -61,7 +61,7 @@ public sealed class CodexAgentsEndpointsTests
             new Dictionary<string, string?>
             {
                 ["CodexOptions:ExecutablePath"] = FakeAgents.Claude,
-                ["CodexOptions:RequestTimeout"] = "00:00:30"
+                ["CodexOptions:RequestTimeout"] = "00:00:03"
             },
             Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
