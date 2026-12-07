@@ -74,18 +74,12 @@ internal sealed partial class AgentSessionManager
         bool replaceRun,
         CancellationToken cancellationToken)
     {
-        var idleInputs = pendingInputs.OpenFor(sessionId)
-            .Where(entry => entry.Request.Kind == PendingInputKind.Idle)
-            .Select(entry => entry.Id)
-            .ToArray();
+        var answered = (await database.AgentSessions.FindAsync(sessionId, cancellationToken))?.LastResponseSequence;
         await ApplyEventAsync(sessionId, new AgentEvent(AgentEventKind.Prompt, Text: prompt));
         try
         {
             await run.SendAsync(prompt, cancellationToken);
-            foreach (var idleInput in idleInputs)
-            {
-                await pendingInputs.ResolveAsync(idleInput, PendingInputStatus.AnsweredElsewhere);
-            }
+            await responses.MarkReadAsync(sessionId, answered, CancellationToken.None);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {

@@ -30,6 +30,10 @@ internal sealed partial class AgentSessionManager
                     CostEstimated = session.CostEstimated || agentEvent.CostSource == CostSource.Estimated,
                     UpdatedAt = now
                 };
+                if (agentEvent.Kind == AgentEventKind.Cleared)
+                {
+                    updated = updated.MarkResponseRead();
+                }
 
                 return verificationTracker.Observe(sessionId, agentEvent) is { } verification
                     ? updated with

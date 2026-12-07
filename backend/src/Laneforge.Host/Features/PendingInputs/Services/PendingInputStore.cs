@@ -94,7 +94,7 @@ internal sealed class PendingInputStore(TimeProvider timeProvider)
         lock (_lock)
         {
             var entry = Get(id);
-            if (entry.Request.Kind is not (PendingInputKind.Idle or PendingInputKind.Elicitation))
+            if (entry.Request.Kind != PendingInputKind.Elicitation)
             {
                 throw new PendingInputNotDismissableException(id);
             }

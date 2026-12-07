@@ -5,6 +5,5 @@ internal enum PendingInputKind
     Approval,
     Question,
     Plan,
-    Elicitation,
-    Idle
+    Elicitation
 }

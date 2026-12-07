@@ -18,5 +18,7 @@ internal sealed class ClaudeCodeObservedState
 
     public int LastUsageIndex { get; set; } = -1;
 
+    public bool TurnCompleted { get; set; }
+
     public List<AgentEvent> Events { get; } = [];
 }

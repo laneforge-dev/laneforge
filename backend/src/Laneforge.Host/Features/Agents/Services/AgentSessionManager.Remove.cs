@@ -21,7 +21,7 @@ internal sealed partial class AgentSessionManager
                 await live.Pump;
             }
 
-            await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.Cancelled, IsBlocking);
+            await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.Cancelled);
             await writer.RemoveAsync(sessionId, cancellationToken);
             return true;
         }, cancellationToken);

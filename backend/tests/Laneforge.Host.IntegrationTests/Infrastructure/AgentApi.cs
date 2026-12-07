@@ -140,6 +140,32 @@ internal static class AgentApi
         return sessions.Single(session => session.Id == agentId);
     }
 
+    public static Task<HttpResponseMessage> PostReadAsync(HttpClient client, Guid agentId, CancellationToken cancellationToken) =>
+        client.PostAsync(Route(ApiRoutes.Agents.Read, agentId), null, cancellationToken);
+
+    public static async Task<AgentSessionContract> MarkReadAsync(HttpClient client, Guid agentId, CancellationToken cancellationToken)
+    {
+        using var response = await PostReadAsync(client, agentId, cancellationToken);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        return (await response.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, cancellationToken))!;
+    }
+
+    public static Task<AgentSessionContract> WaitForResponseStateAsync(
+        HttpClient client,
+        Guid agentId,
+        Func<AgentSessionContract, bool> predicate,
+        CancellationToken cancellationToken) =>
+        Eventually.WaitForAsync(
+            () => GetSessionAsync(client, agentId, cancellationToken),
+            predicate,
+            session => $"Response state did not match in time: last {session.LastResponseSequence}, reviewed {session.ReviewedSequence}",
+            WaitTimeout,
+            TimeSpan.FromMilliseconds(50),
+            cancellationToken);
+
+    public static bool IsUnread(AgentSessionContract session) =>
+        session.LastResponseSequence is { } last && last > (session.ReviewedSequence ?? 0);
+
     public static int IdleCount(IReadOnlyList<AgentEventContract> events) =>
         events.Count(agentEvent => agentEvent.Status == AgentSessionStatusContract.Idle);
 }
