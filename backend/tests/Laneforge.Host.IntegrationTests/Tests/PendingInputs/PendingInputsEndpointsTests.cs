@@ -18,7 +18,7 @@ public sealed class PendingInputsEndpointsTests
             approval.Id,
             new AnswerPendingInputRequest(PendingInputDecisionContract.Allow, null, null, null),
             Token);
-        var events = await context.WaitForTextAsync("allowed: git commit");
+        var events = await context.WaitForTextAndResolutionAsync("allowed: git commit");
 
         approval.Title.Should().Be("Run a command");
         approval.Detail.Should().Be("git commit");
@@ -127,7 +127,7 @@ public sealed class PendingInputsEndpointsTests
             approval.Id,
             new AnswerPendingInputRequest(PendingInputDecisionContract.Deny, "keep the build", null, null),
             Token);
-        var events = await context.WaitForTextAsync("denied: keep the build");
+        var events = await context.WaitForTextAndResolutionAsync("denied: keep the build");
 
         events.Single(agentEvent => agentEvent.Kind == AgentEventKindContract.InputResolved).IsError.Should().BeTrue();
     }
@@ -324,6 +324,14 @@ public sealed class PendingInputsEndpointsTests
                 Client,
                 SessionId,
                 list => list.Any(agentEvent => agentEvent.Kind == AgentEventKindContract.Text && agentEvent.Text == text),
+                Token);
+
+        public Task<IReadOnlyList<AgentEventContract>> WaitForTextAndResolutionAsync(string text) =>
+            AgentApi.WaitForEventsAsync(
+                Client,
+                SessionId,
+                list => list.Any(agentEvent => agentEvent.Kind == AgentEventKindContract.Text && agentEvent.Text == text)
+                    && list.Any(agentEvent => agentEvent.Kind == AgentEventKindContract.InputResolved),
                 Token);
 
         public async ValueTask DisposeAsync()

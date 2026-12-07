@@ -186,13 +186,12 @@ public sealed class CostsEndpointsTests
             session.Id,
             list => list.Any(agentEvent => agentEvent.Text?.StartsWith("Stopped: this agent reached its budget", StringComparison.Ordinal) == true),
             Token);
-        var stopped = await AgentApi.WaitForSessionAsync(
+        await AgentApi.WaitForSessionAsync(
             server.Client,
-            candidate => candidate.Id == session.Id && candidate.Status == AgentSessionStatusContract.Stopped,
+            candidate => candidate.Id == session.Id && candidate is { Status: AgentSessionStatusContract.Stopped, IsLive: false },
             Token);
 
         events.Should().Contain(agentEvent => agentEvent.Kind == AgentEventKindContract.Error && agentEvent.IsError);
-        stopped.IsLive.Should().BeFalse();
 
         var summary = await GetCostsAsync(server.Client);
         summary.BudgetSettings.Should().Be(stored);
