@@ -51,6 +51,7 @@ export function event(sequence: number, overrides: Partial<AgentEvent>): AgentEv
     isError: false,
     usage: null,
     costSource: null,
+    toolResultData: null,
     ...overrides
   };
 }

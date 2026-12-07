@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Laneforge.Core.Agents.Codex.Protocol.Items;
@@ -15,4 +16,10 @@ internal sealed record CommandExecutionItem : CodexThreadItem
 
     [JsonPropertyName("aggregatedOutput")]
     public string? AggregatedOutput { get; init; }
+
+    [JsonPropertyName("durationMs")]
+    public long? DurationMs { get; init; }
+
+    [JsonPropertyName("commandActions")]
+    public JsonElement CommandActions { get; init; }
 }

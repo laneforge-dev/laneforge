@@ -22,4 +22,7 @@ internal abstract record CodexToolCallItem : CodexThreadItem
 
     [JsonPropertyName("error")]
     public JsonElement Error { get; init; }
+
+    [JsonPropertyName("durationMs")]
+    public long? DurationMs { get; init; }
 }

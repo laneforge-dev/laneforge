@@ -3,6 +3,7 @@ import type { PendingInput } from "../../api/types/pendingInputs";
 import type { Repository } from "../../api/types/repositories";
 import { groupAgents, noLimits } from "../../components/groupAgents";
 import { buildTimeline, type TimelineItem } from "../agent/timeline/buildTimeline";
+import { toolSummary } from "../agent/timeline/tools/normalizeTool";
 
 export interface CockpitGroup {
   key: string;
@@ -58,30 +59,16 @@ export function cockpitGroups(
     .sort((left, right) => (order.get(left.sessions[0].id) ?? 0) - (order.get(right.sessions[0].id) ?? 0));
 }
 
-function toolTarget(input: string | null): string | null {
-  if (!input) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(input) as Record<string, unknown>;
-    const value = ["command", "file_path", "path", "pattern", "url", "description"]
-      .map((key) => parsed[key])
-      .find((candidate) => typeof candidate === "string");
-    return typeof value === "string" ? value.split("\n")[0] : null;
-  } catch {
-    return input.split("\n")[0];
-  }
-}
-
 function entryOf(item: TimelineItem, at: string): ChatEntry | null {
   switch (item.kind) {
     case "prompt":
       return { kind: "user", key: item.key, text: item.text, at };
     case "text":
       return { kind: "agent", key: item.key, text: item.text, at };
-    case "tool":
-      return { kind: "tool", key: item.key, title: item.name, detail: toolTarget(item.input), failed: item.isError };
+    case "tool": {
+      const { label, target } = toolSummary(item.name, item.input);
+      return { kind: "tool", key: item.key, title: label, detail: target, failed: item.isError };
+    }
     case "files":
       return {
         kind: "tool",

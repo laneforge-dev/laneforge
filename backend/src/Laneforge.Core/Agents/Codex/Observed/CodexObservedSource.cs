@@ -56,6 +56,24 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
             case CodexRolloutEventMsg { Payload: RolloutTaskComplete }:
                 state.TurnCompleted = true;
                 break;
+            case CodexRolloutResponseItem { Payload: RolloutFunctionCall call }:
+                state.Events.AddRange(CodexRolloutTools.FunctionCall(call));
+                break;
+            case CodexRolloutResponseItem { Payload: RolloutCustomToolCall call }:
+                state.Events.AddRange(CodexRolloutTools.CustomToolCall(call));
+                break;
+            case CodexRolloutResponseItem { Payload: RolloutToolCallOutput output }:
+                state.Events.AddRange(CodexRolloutTools.Output(output));
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutPatchApplyEnd patch }:
+                state.Events.AddRange(CodexRolloutTools.PatchApplyEnd(patch));
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutWebSearchEnd search }:
+                state.Events.AddRange(CodexRolloutTools.WebSearchEnd(search));
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutMcpToolCallEnd call }:
+                state.Events.AddRange(CodexRolloutTools.McpToolCallEnd(call));
+                break;
             case CodexRolloutEventMsg { Payload: RolloutItemCompleted { Item: { } item } }
                 when item is not (AgentMessageItem or UserMessageItem or ReasoningItem):
                 state.Events.AddRange(CodexEventParser.Item(item));

@@ -80,6 +80,7 @@ internal static class AgentContractExtensions
                     CostSource.Estimated => CostSourceContract.Estimated,
                     _ => null
                 },
+                agentEvent.ToolResultData,
                 [.. attachments.Select(attachment => attachment.ToContract())]);
         }
     }

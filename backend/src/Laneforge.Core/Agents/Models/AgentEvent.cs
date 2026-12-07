@@ -21,5 +21,6 @@ internal sealed record AgentEvent(
     CostSource? CostSource = null,
     string? RequestId = null,
     PendingInputRequest? InputRequest = null,
+    string? ToolResultData = null,
     UsageLimitReading? UsageLimits = null,
     IReadOnlyList<AttachmentReference>? Attachments = null);

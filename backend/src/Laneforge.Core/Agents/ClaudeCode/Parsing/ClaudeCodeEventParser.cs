@@ -33,7 +33,7 @@ internal sealed class ClaudeCodeEventParser
         {
             ClaudeSystemMessage system => ParseSystem(system),
             ClaudeAssistantMessage assistant => ParseAssistant(assistant),
-            ClaudeUserMessage user => ClaudeCodeContent.ToolResults(user.Message),
+            ClaudeUserMessage user => ClaudeCodeContent.ToolResults(user.Message, user.ToolUseResult),
             ClaudeResultMessage result => ParseResult(result),
             ClaudeControlRequestMessage control => ParseControlRequest(control),
             ClaudeControlCancelMessage { RequestId: { Length: > 0 } requestId } => ParseCancel(requestId),

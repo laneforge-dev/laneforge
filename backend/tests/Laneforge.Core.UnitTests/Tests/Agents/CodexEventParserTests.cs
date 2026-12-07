@@ -65,11 +65,16 @@ public sealed class CodexEventParserTests
     public void Parse_Should_ReturnToolUseAndResult_When_CommandFinishes()
     {
         var events = Parse(new CodexEventParser(), "item/completed",
-            """{"item":{"type":"commandExecution","id":"c1","command":"dotnet test","commandActions":[],"cwd":"/w","status":"failed","aggregatedOutput":"1 failed","exitCode":1},"threadId":"t","turnId":"x","completedAtMs":1}""");
+            """{"item":{"type":"commandExecution","id":"c1","command":"dotnet test","commandActions":[{"type":"search","command":"rg x","query":"x","path":null}],"cwd":"/w","status":"failed","aggregatedOutput":"1 failed","exitCode":1,"durationMs":42},"threadId":"t","turnId":"x","completedAtMs":1}""");
 
         events.Should().Equal(
             new AgentEvent(AgentEventKind.ToolUse, ToolName: "commandExecution", ToolUseId: "c1", ToolInput: """{"command":"dotnet test"}"""),
-            new AgentEvent(AgentEventKind.ToolResult, Text: "1 failed", ToolUseId: "c1", IsError: true));
+            new AgentEvent(
+                AgentEventKind.ToolResult,
+                Text: "1 failed",
+                ToolUseId: "c1",
+                IsError: true,
+                ToolResultData: """{"exitCode":1,"durationMs":42,"commandActions":[{"type":"search","command":"rg x","query":"x","path":null}]}"""));
     }
 
     [Fact]
@@ -118,11 +123,37 @@ public sealed class CodexEventParserTests
     public void Parse_Should_ReturnToolUseAndRawResult_When_McpToolCallCompletes()
     {
         var events = Parse(new CodexEventParser(), "item/completed",
-            """{"item":{"type":"mcpToolCall","id":"m1","server":"s","tool":"search","status":"completed","arguments":{"q":"x"},"result":{"content":[]},"error":null},"threadId":"t","turnId":"x","completedAtMs":1}""");
+            """{"item":{"type":"mcpToolCall","id":"m1","server":"s","tool":"search","status":"completed","arguments":{"q":"x"},"result":{"content":[]},"error":null,"durationMs":7},"threadId":"t","turnId":"x","completedAtMs":1}""");
 
         events.Should().Equal(
-            new AgentEvent(AgentEventKind.ToolUse, ToolName: "search", ToolUseId: "m1", ToolInput: """{"q":"x"}"""),
-            new AgentEvent(AgentEventKind.ToolResult, Text: """{"content":[]}""", ToolUseId: "m1", IsError: false));
+            new AgentEvent(AgentEventKind.ToolUse, ToolName: "mcp__s__search", ToolUseId: "m1", ToolInput: """{"q":"x"}"""),
+            new AgentEvent(AgentEventKind.ToolResult, Text: """{"content":[]}""", ToolUseId: "m1", IsError: false, ToolResultData: """{"durationMs":7}"""));
+    }
+
+    [Fact]
+    public void Parse_Should_KeepBareToolName_When_DynamicToolCallCompletes()
+    {
+        var events = Parse(new CodexEventParser(), "item/completed",
+            """{"item":{"type":"dynamicToolCall","id":"d1","tool":"lookup","status":"completed","arguments":{},"contentItems":[]},"threadId":"t","turnId":"x","completedAtMs":1}""");
+
+        events[0].ToolName.Should().Be("lookup");
+        events[1].ToolResultData.Should().BeNull();
+    }
+
+    [Fact]
+    public void Parse_Should_ReturnQueryActionAndResults_When_WebSearchCompletes()
+    {
+        var events = Parse(new CodexEventParser(), "item/completed",
+            """{"item":{"type":"webSearch","id":"w1","query":"codex docs","action":{"type":"search","query":"codex docs"},"results":[{"title":"Docs"}]},"threadId":"t","turnId":"x","completedAtMs":1}""");
+
+        events.Should().Equal(
+            new AgentEvent(
+                AgentEventKind.ToolUse,
+                ToolName: "webSearch",
+                ToolUseId: "w1",
+                ToolInput: """{"query":"codex docs","action":{"type":"search","query":"codex docs"}}""",
+                Text: "codex docs"),
+            new AgentEvent(AgentEventKind.ToolResult, Text: """[{"title":"Docs"}]""", ToolUseId: "w1"));
     }
 
     [Fact]

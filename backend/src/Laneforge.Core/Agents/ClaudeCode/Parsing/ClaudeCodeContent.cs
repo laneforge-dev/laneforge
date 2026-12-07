@@ -36,19 +36,25 @@ internal static class ClaudeCodeContent
         return events;
     }
 
-    public static List<AgentEvent> ToolResults(ClaudeApiMessage? message) =>
-        message?.Content?.Blocks is { } blocks
-            ?
-            [
-                .. blocks
-                    .OfType<ClaudeToolResultBlock>()
-                    .Select(result => new AgentEvent(
-                        AgentEventKind.ToolResult,
-                        Text: ReadToolResultText(result.Content),
-                        ToolUseId: result.ToolUseId,
-                        IsError: result.IsError == true))
-            ]
-            : [];
+    public static List<AgentEvent> ToolResults(ClaudeApiMessage? message, JsonElement toolUseResult)
+    {
+        if (message?.Content?.Blocks is not { } blocks)
+        {
+            return [];
+        }
+
+        var results = blocks.OfType<ClaudeToolResultBlock>().ToList();
+        var resultData = results.Count == 1 ? ClaudeToolResultData.From(toolUseResult) : null;
+        return
+        [
+            .. results.Select(result => new AgentEvent(
+                AgentEventKind.ToolResult,
+                Text: ReadToolResultText(result.Content),
+                ToolUseId: result.ToolUseId,
+                IsError: result.IsError == true,
+                ToolResultData: resultData))
+        ];
+    }
 
     private static IEnumerable<AgentEvent> ToolUse(ClaudeToolUseBlock toolUse)
     {

@@ -96,6 +96,110 @@ public sealed class CodexObservedSourceTests : IDisposable
     }
 
     [Fact]
+    public void Parse_Should_MapShellCommandAndOutput_When_RolloutHasFunctionCall()
+    {
+        string[] lines =
+        [
+            """{"timestamp":"t","type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\"command\":\"dotnet test\",\"workdir\":\"C:\\\\repo\",\"timeout_ms\":120000}","call_id":"call_1"}}""",
+            """{"timestamp":"t","type":"response_item","payload":{"type":"function_call_output","call_id":"call_1","output":"Exit code: 1\nWall time: 2.5 seconds\nOutput:\n1 failed"}}"""
+        ];
+
+        var events = _source.Parse(lines).Events;
+
+        events.Should().Equal(
+            new AgentEvent(AgentEventKind.ToolUse, ToolName: "commandExecution", ToolUseId: "call_1", ToolInput: """{"command":"dotnet test","cwd":"C:\\repo"}"""),
+            new AgentEvent(
+                AgentEventKind.ToolResult,
+                Text: "1 failed",
+                ToolUseId: "call_1",
+                IsError: true,
+                ToolResultData: """{"exitCode":1,"durationMs":2500}"""));
+    }
+
+    [Fact]
+    public void Parse_Should_MapApplyPatchAndItsDiff_When_RolloutHasPatchApplyEnd()
+    {
+        string[] lines =
+        [
+            """{"timestamp":"t","type":"response_item","payload":{"type":"custom_tool_call","status":"completed","call_id":"call_2","name":"apply_patch","input":"*** Begin Patch\n*** Add File: a.txt\n+hi\n*** End Patch"}}""",
+            """{"timestamp":"t","type":"event_msg","payload":{"type":"patch_apply_end","call_id":"call_2","stdout":"Success.","stderr":"","success":true,"changes":{"/repo/a.txt":{"type":"add","content":"hi\n"},"/repo/b.txt":{"type":"update","unified_diff":"@@ -1 +1 @@\n-a\n+b\n","move_path":null}},"status":"completed"}}""",
+            """{"timestamp":"t","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call_2","output":"Exit code: 0\nWall time: 0.1 seconds\nOutput:\nSuccess."}}"""
+        ];
+
+        var events = _source.Parse(lines).Events;
+
+        events.Select(agentEvent => (agentEvent.Kind, agentEvent.ToolName, agentEvent.FilePath)).Should().Equal(
+            (AgentEventKind.ToolUse, "apply_patch", (string?)null),
+            (AgentEventKind.ToolUse, "fileChange", null),
+            (AgentEventKind.FileChange, "fileChange", "/repo/a.txt"),
+            (AgentEventKind.FileChange, "fileChange", "/repo/b.txt"),
+            (AgentEventKind.ToolResult, null, null));
+        events.Should().OnlyContain(agentEvent => agentEvent.ToolUseId == "call_2");
+        events[0].ToolInput.Should().Be("""{"patch":"*** Begin Patch\n*** Add File: a.txt\n+hi\n*** End Patch"}""");
+        events[1].ToolInput.Should().Be(
+            """[{"path":"/repo/a.txt","kind":{"type":"add"},"diff":"hi\n"},{"path":"/repo/b.txt","kind":{"type":"update"},"diff":"@@ -1 +1 @@\n-a\n+b\n"}]""");
+        events[4].IsError.Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData("apply_patch verification failed: no match", true)]
+    [InlineData("Wall time: 0.2 seconds\naborted by user", true)]
+    [InlineData("Script running with cell ID 4\nWall time 11.0 seconds\nOutput:\n", false)]
+    public void Parse_Should_FlagFailedOutputs_When_OutputReportsAFailure(string output, bool isError)
+    {
+        var line = $$$"""{"timestamp":"t","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call_3","output":{{{System.Text.Json.JsonSerializer.Serialize(output)}}}}}""";
+
+        var events = _source.Parse([line]).Events;
+
+        events.Should().ContainSingle().Which.IsError.Should().Be(isError);
+    }
+
+    [Fact]
+    public void Parse_Should_JoinTextParts_When_OutputIsContentArray()
+    {
+        string[] lines =
+        [
+            """{"timestamp":"t","type":"response_item","payload":{"type":"custom_tool_call","call_id":"call_4","name":"exec","input":"await tools.shell_command({command:'ls'})"}}""",
+            """{"timestamp":"t","type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call_4","output":[{"type":"input_text","text":"a"},{"type":"input_image","image_url":"x"},{"type":"input_text","text":"b"}]}}"""
+        ];
+
+        var events = _source.Parse(lines).Events;
+
+        events[0].Should().Be(new AgentEvent(AgentEventKind.ToolUse, ToolName: "exec", ToolUseId: "call_4", ToolInput: """{"code":"await tools.shell_command({command:'ls'})"}"""));
+        events[1].Text.Should().Be("a\nb");
+    }
+
+    [Fact]
+    public void Parse_Should_MapWebSearchAndMcpCalls_When_RolloutHasEndEvents()
+    {
+        string[] lines =
+        [
+            """{"timestamp":"t","type":"response_item","payload":{"type":"function_call","name":"run","namespace":"web","arguments":"{\"search_query\":[{\"q\":\"x\"}]}","call_id":"call_5"}}""",
+            """{"timestamp":"t","type":"event_msg","payload":{"type":"web_search_end","call_id":"call_5","query":"x","action":{"type":"search","query":"x"},"results":[{"title":"X"}]}}""",
+            """{"timestamp":"t","type":"event_msg","payload":{"type":"mcp_tool_call_end","call_id":"exec-1","invocation":{"server":"github","tool":"search","arguments":{"q":"y"}},"duration":{"secs":1,"nanos":500000000},"result":{"Ok":{"content":[],"isError":true}}}}"""
+        ];
+
+        var events = _source.Parse(lines).Events;
+
+        events.Should().Equal(
+            new AgentEvent(AgentEventKind.ToolUse, ToolName: "web.run", ToolUseId: "call_5", ToolInput: """{"search_query":[{"q":"x"}]}"""),
+            new AgentEvent(
+                AgentEventKind.ToolUse,
+                ToolName: "webSearch",
+                ToolUseId: "call_5",
+                ToolInput: """{"query":"x","action":{"type":"search","query":"x"}}""",
+                Text: "x"),
+            new AgentEvent(AgentEventKind.ToolResult, Text: """[{"title":"X"}]""", ToolUseId: "call_5"),
+            new AgentEvent(AgentEventKind.ToolUse, ToolName: "mcp__github__search", ToolUseId: "exec-1", ToolInput: """{"q":"y"}"""),
+            new AgentEvent(
+                AgentEventKind.ToolResult,
+                Text: """{"content":[],"isError":true}""",
+                ToolUseId: "exec-1",
+                IsError: true,
+                ToolResultData: """{"durationMs":1500}"""));
+    }
+
+    [Fact]
     public void FindLogFiles_Should_FindRolloutsInDateFolders_When_TheyAreRecent()
     {
         var folder = Path.Combine(_root, "2026", "11", "22");

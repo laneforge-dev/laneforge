@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { appearanceStore, resolvedThemeStore } from "../appearance/appearanceStore";
-import { applyMonacoTheme, configureMonaco, languageFor } from "./monacoSetup";
+import { applyMonacoTheme, configureMonaco } from "./monacoSetup";
+import { applySyntaxLanguage } from "./monacoSyntax";
 
 const monaco = configureMonaco();
 
@@ -37,10 +38,10 @@ export default function MonacoDiff({ path, original, modified }: MonacoDiffProps
       scrollBeyondLastLine: false,
       automaticLayout: true
     });
-    const language = languageFor(path);
-    const originalModel = monaco.editor.createModel(original, language);
-    const modifiedModel = monaco.editor.createModel(modified, language);
+    const originalModel = monaco.editor.createModel(original, "plaintext");
+    const modifiedModel = monaco.editor.createModel(modified, "plaintext");
     editor.setModel({ original: originalModel, modified: modifiedModel });
+    applySyntaxLanguage(monaco, [originalModel, modifiedModel], path).catch(() => undefined);
     const restyle = () => {
       applyMonacoTheme();
       editor.updateOptions({ fontFamily: codeFont() });

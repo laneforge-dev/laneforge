@@ -76,6 +76,19 @@ describe("buildTimeline", () => {
     expect(items[2]).toMatchObject({ paths: ["/w/a.ts", "/w/b.ts"] });
   });
 
+  it("buildTimeline_should_replace_a_tool_call_reported_again_under_the_same_id", () => {
+    const items = buildTimeline([
+      event(1, { kind: "ToolUse", toolName: "apply_patch", toolUseId: "c1", toolInput: "{\"patch\":\"...\"}" }),
+      event(2, { kind: "ToolUse", toolName: "fileChange", toolUseId: "c1", toolInput: "[]" }),
+      event(3, { kind: "ToolResult", toolUseId: "c1", text: "Success.", toolResultData: "{\"exitCode\":0}" }),
+      event(4, { kind: "ToolResult", toolUseId: "c1", text: "Again." })
+    ]);
+
+    expect(items).toEqual([
+      { kind: "tool", key: "1", name: "fileChange", input: "[]", result: "Again.", resultData: "{\"exitCode\":0}", isError: false }
+    ]);
+  });
+
   it("buildTimeline_should_show_dividers_for_cleared_conversation_and_mode_change", () => {
     const items = buildTimeline([
       event(1, { kind: "Prompt", text: "Fix it" }),

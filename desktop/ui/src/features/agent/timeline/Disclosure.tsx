@@ -6,10 +6,12 @@ interface DisclosureProps {
   summary: ReactNode;
   children: ReactNode;
   tone?: "normal" | "error";
+  defaultOpen?: boolean;
 }
 
-export function Disclosure({ summary, children, tone = "normal" }: DisclosureProps) {
-  const [open, setOpen] = useState(false);
+export function Disclosure({ summary, children, tone = "normal", defaultOpen = false }: DisclosureProps) {
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const open = choice ?? defaultOpen;
   const contentId = useId();
   return (
     <div
@@ -22,7 +24,7 @@ export function Disclosure({ summary, children, tone = "normal" }: DisclosurePro
         type="button"
         aria-expanded={open}
         aria-controls={contentId}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => setChoice(!open)}
         className="flex min-h-11 w-full min-w-0 cursor-pointer items-center gap-2 bg-transparent px-3 py-2 text-left"
       >
         <ChevronRight

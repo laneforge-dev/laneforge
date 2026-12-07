@@ -24,7 +24,7 @@ public sealed class ClaudeCodeObservedSourceTests : IDisposable
             """{"type":"user","cwd":"/repo/worktree","sessionId":"11111111-2222-3333-4444-555555555555","isMeta":true,"message":{"role":"user","content":"meta text"}}""",
             """{"type":"user","cwd":"/repo/worktree","sessionId":"11111111-2222-3333-4444-555555555555","message":{"role":"user","content":"<command-name>/clear</command-name>"}}""",
             """{"type":"assistant","cwd":"/repo/worktree","sessionId":"11111111-2222-3333-4444-555555555555","message":{"role":"assistant","content":[{"type":"text","text":"Looking."},{"type":"tool_use","id":"toolu_1","name":"Edit","input":{"file_path":"/repo/worktree/src/Login.cs","old_string":"a","new_string":"b"}}]}}""",
-            """{"type":"user","cwd":"/repo/worktree","sessionId":"11111111-2222-3333-4444-555555555555","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Edited"}]}}""",
+            """{"type":"user","cwd":"/repo/worktree","sessionId":"11111111-2222-3333-4444-555555555555","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"Edited"}]},"toolUseResult":{"filePath":"/repo/worktree/src/Login.cs","originalFile":"a","structuredPatch":[{"oldStart":3,"oldLines":1,"newStart":3,"newLines":1,"lines":["-a","+b"]}]}}""",
             """{"type":"assistant","isSidechain":true,"sessionId":"11111111-2222-3333-4444-555555555555","message":{"role":"assistant","content":[{"type":"text","text":"subagent text"}]}}""",
             """{"type":"agent-name","agentName":"login fixer","sessionId":"11111111-2222-3333-4444-555555555555"}""",
             """{"type":"custom-title","customTitle":"Login bug","sessionId":"11111111-2222-3333-4444-555555555555"}""",
@@ -46,6 +46,8 @@ public sealed class ClaudeCodeObservedSourceTests : IDisposable
             AgentEventKind.ToolResult);
         chunk.Events[0].Text.Should().Be("Fix the login bug");
         chunk.Events[3].FilePath.Should().Be("/repo/worktree/src/Login.cs");
+        chunk.Events[4].ToolResultData.Should().Be(
+            """{"filePath":"/repo/worktree/src/Login.cs","structuredPatch":[{"oldStart":3,"oldLines":1,"newStart":3,"newLines":1,"lines":["-a","+b"]}]}""");
     }
 
     [Fact]

@@ -19,4 +19,5 @@ public sealed record AgentEventContract(
     bool IsError,
     AgentUsageContract? Usage,
     CostSourceContract? CostSource,
+    string? ToolResultData,
     IReadOnlyList<AgentAttachmentContract> Attachments);
