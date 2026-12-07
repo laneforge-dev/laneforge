@@ -42,6 +42,15 @@ internal static class FakeCodex
                         ? $$$$$"""{"id":{{{{{id}}}}},"result":{"account":null,"requiresOpenaiAuth":true}}"""
                         : $$$$$"""{"id":{{{{{id}}}}},"result":{"account":{"type":"{{{{{account}}}}}"},"requiresOpenaiAuth":true}}""");
                     break;
+                case "account/rateLimits/read":
+                    Send(account switch
+                    {
+                        null or "" => $$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32600,"message":"codex account authentication required to read rate limits"}}""",
+                        "apiKey" => $$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32600,"message":"chatgpt authentication required to read rate limits"}}""",
+                        _ => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Codex", "rate-limits-read-0.174.0.json")).Trim()
+                            .Replace("{\"id\":2,", $$$$$"""{"id":{{{{{id}}}}},""", StringComparison.Ordinal)
+                    });
+                    break;
                 case "hooks/list":
                     if (Environment.GetEnvironmentVariable("FAKE_CODEX_HOOKS_FAIL") == "1")
                     {
@@ -127,6 +136,10 @@ internal static class FakeCodex
                         var decision = Field(Console.ReadLine() ?? "", "decision");
                         var status = decision is "accept" or "acceptForSession" ? "completed" : "declined";
                         Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"commandExecution","id":"cmd-1","command":"rm -rf build","commandActions":[],"cwd":"{{{{{Cwd}}}}}","status":"{{{{{status}}}}}","aggregatedOutput":"{{{{{decision}}}}}","exitCode":null}}}""");
+                    }
+                    else if (text.StartsWith("RATELIMIT", StringComparison.Ordinal))
+                    {
+                        Send("""{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":42,"windowDurationMins":300,"resetsAt":1796673662},"secondary":null,"credits":null,"planType":null,"rateLimitReachedType":null}}}""");
                     }
                     else if (text.StartsWith("WRITE:", StringComparison.Ordinal))
                     {

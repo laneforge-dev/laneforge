@@ -7,6 +7,7 @@ export type AppCommandId =
   | "radar"
   | "costs"
   | "optimization"
+  | "limits"
   | "settings"
   | "new-agent"
   | "add-repository"
@@ -35,6 +36,7 @@ export const appCommands: Record<AppCommandId, AppCommand> = {
   radar: { id: "radar", label: "Radar", shortcut: { key: "r" } },
   costs: { id: "costs", label: "Costs", shortcut: { key: "c", shift: true } },
   optimization: { id: "optimization", label: "Optimization" },
+  limits: { id: "limits", label: "Limits" },
   settings: { id: "settings", label: "Settings", shortcut: { key: "," } },
   "new-agent": { id: "new-agent", label: "New agent", shortcut: { key: "n" } },
   "add-repository": { id: "add-repository", label: "Add repository", shortcut: { key: "o", shift: true } },

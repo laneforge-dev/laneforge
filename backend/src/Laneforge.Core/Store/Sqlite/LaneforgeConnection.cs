@@ -117,5 +117,12 @@ internal sealed class LaneforgeConnection : SQLiteDatabase
             .HasColumnName(input => input.IsSubagent, "is_subagent")
             .HasColumnName(input => input.CreatedAt, "created_at")
             .HasColumnName(input => input.ResolvedAt, "resolved_at");
+
+        builder.Entity<UsageLimitSnapshot>()
+            .ToTable("usage_limit_snapshots")
+            .HasKey(snapshot => snapshot.Provider)
+            .HasColumnName(snapshot => snapshot.Provider, "provider")
+            .HasColumnName(snapshot => snapshot.Payload, "payload")
+            .HasColumnName(snapshot => snapshot.FetchedAt, "fetched_at");
     }
 }

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import type { AgentSession } from "../../api/types/agents";
 import { Button } from "@/components/ui/button";
 import { sendPrompt } from "../../state/actions";
+import { UsageLimitsIndicator } from "../usageLimits/UsageLimitsIndicator";
 import { QueuedMessageList } from "./QueuedMessageList";
 
 interface LiveMessageBoxProps {
@@ -60,9 +61,12 @@ export function LiveMessageBox({ session }: LiveMessageBoxProps) {
               ? "Codex receives queued messages after it finishes its current turn."
               : "This session runs in a terminal. Laneforge hands your message over when the agent finishes its current turn."}
           </p>
-          <Button type="submit" variant="default" disabled={sending || text.trim() === ""}>
-            {sending ? "Sending…" : "Send ↑"}
-          </Button>
+          <div className="flex flex-none items-center gap-2">
+            <UsageLimitsIndicator vendor={session.vendor} />
+            <Button type="submit" variant="default" disabled={sending || text.trim() === ""}>
+              {sending ? "Sending…" : "Send ↑"}
+            </Button>
+          </div>
         </div>
       </div>
     </form>

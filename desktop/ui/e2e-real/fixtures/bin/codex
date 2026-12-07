@@ -32,6 +32,9 @@ while IFS= read -r line; do
     account/read)
       emit '{"id":'"$id"',"result":{"account":{"type":"chatgpt"},"requiresOpenaiAuth":true}}'
       ;;
+    account/rateLimits/read)
+      emit '{"id":'"$id"',"result":{"ordinaryUsageAllowed":true,"rateLimits":{"limitId":"codex","primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":1893492000},"secondary":{"usedPercent":95,"windowDurationMins":10080,"resetsAt":1893837600},"credits":{"hasCredits":false,"unlimited":false,"balance":"0"},"planType":"plus","rateLimitReachedType":null},"rateLimitsByLimitId":null}}'
+      ;;
     thread/start)
       emit '{"id":'"$id"',"result":{"model":"gpt-5-codex","thread":{"id":"'"$thread"'","cwd":"'"$(pwd)"'"},"sandbox":"'"$(field "$line" sandbox)"'","approvalPolicy":"'"$(field "$line" approvalPolicy)"'"}}'
       emit '{"method":"thread/started","params":{"thread":{"id":"'"$thread"'"}}}'

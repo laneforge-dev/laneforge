@@ -1,3 +1,5 @@
+using Laneforge.Core.Agents.UsageLimits;
+
 namespace Laneforge.Core.Agents.Models;
 
 internal sealed record AgentEvent(
@@ -18,4 +20,5 @@ internal sealed record AgentEvent(
     CostSource? CostSource = null,
     string? RequestId = null,
     PendingInputRequest? InputRequest = null,
-    string? ToolResultData = null);
+    string? ToolResultData = null,
+    UsageLimitReading? UsageLimits = null);
