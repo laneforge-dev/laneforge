@@ -6,6 +6,8 @@ namespace Laneforge.Core.UnitTests.Tests.Agents;
 
 public sealed class CodexAccountTests
 {
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -43,7 +45,10 @@ public sealed class CodexAccountTests
     [Fact]
     public async Task CheckAsync_Should_ReturnUnknown_When_ProcessIsNotAnAppServer()
     {
-        var status = await CreateChecker().CheckAsync(FakeAgents.Claude, Token);
+        var timeProvider = new FakeTimeProvider();
+
+        var status = await timeProvider.AdvanceUntilCompletedAsync(
+            CreateChecker(timeProvider).CheckAsync(FakeAgents.Claude, Token), RequestTimeout, Token);
 
         status.Should().Be(CodexLoginStatus.Unknown);
     }
@@ -56,6 +61,6 @@ public sealed class CodexAccountTests
         status.Should().Be(CodexLoginStatus.Unknown);
     }
 
-    private static CodexAccountChecker CreateChecker() =>
-        new(Options.Create(new CodexOptions { RequestTimeout = TimeSpan.FromSeconds(30) }), TestPlatform.Launcher);
+    private static CodexAccountChecker CreateChecker(TimeProvider? timeProvider = null) =>
+        new(Options.Create(new CodexOptions { RequestTimeout = RequestTimeout }), TestPlatform.Launcher, timeProvider ?? TimeProvider.System);
 }

@@ -106,7 +106,7 @@ public sealed class ObservedSessionsTests
         await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.Ready, WaitTimeout, Token);
         var settled = await AgentApi.GetSessionAsync(server.Client, created.Id, Token);
 
-        await Task.Delay(TimeSpan.FromSeconds(2), Token);
+        await server.ScanObservedSessionsAsync(Token);
         var unchanged = await AgentApi.GetSessionAsync(server.Client, created.Id, Token);
         await File.AppendAllTextAsync(log, ObservedLogs.ClaudeAssistant(sessionId, cwd, "Second"), Token);
         await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.AgentEvent, WaitTimeout, Token);
@@ -226,7 +226,7 @@ public sealed class ObservedSessionsTests
             await File.AppendAllTextAsync(log, ObservedLogs.ClaudeAssistant(sessionId, "/tmp/restart", "After restart"), Token);
             await using var second = await HostTestServer.StartAsync(settings, Token);
             var events = await AgentApi.WaitForEventsAsync(second.Client, agentId, list => list.Count >= 2, Token);
-            await Task.Delay(600, Token);
+            await second.ScanObservedSessionsAsync(Token);
             events = await AgentApi.GetEventsAsync(second.Client, agentId, Token);
 
             events.Select(agentEvent => agentEvent.Text).Should().Equal("Before restart", "After restart");
@@ -259,7 +259,7 @@ public sealed class ObservedSessionsTests
             ObservedLogs.ClaudeUser(sessionId, cwd, "Original")
             + ObservedLogs.ClaudeAssistant(sessionId, cwd, "New"),
             Token);
-        await Task.Delay(600, Token);
+        await server.ScanObservedSessionsAsync(Token);
         var events = await AgentApi.GetEventsAsync(server.Client, session.Id, Token);
 
         events.Select(agentEvent => agentEvent.Text).Should().Equal("Original", originalAssistant);

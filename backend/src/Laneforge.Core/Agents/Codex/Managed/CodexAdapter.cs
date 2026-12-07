@@ -6,7 +6,8 @@ namespace Laneforge.Core.Agents.Codex;
 internal sealed class CodexAdapter(
     IAgentExecutableLocator executableLocator,
     IAgentProcessLauncher launcher,
-    IOptions<CodexOptions> options) : IAgentVendor
+    IOptions<CodexOptions> options,
+    TimeProvider timeProvider) : IAgentVendor
 {
     public AgentVendor Vendor => AgentVendor.Codex;
 
@@ -29,6 +30,7 @@ internal sealed class CodexAdapter(
         return Task.FromResult<IAgentRun>(new CodexRun(
             process,
             options.Value,
+            timeProvider,
             AgentOptimizations.BuildInstructions(
                 request.ConciseResponses,
                 request.CompactCommandOutput,
