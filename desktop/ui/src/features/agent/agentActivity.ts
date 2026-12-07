@@ -1,6 +1,5 @@
 import type { AgentEvent, AgentSession } from "../../api/types/agents";
-
-const pathKeys = ["file_path", "path", "pattern", "command", "url"];
+import { toolSummary } from "./timeline/tools/normalizeTool";
 
 export function isWorking(session: AgentSession): boolean {
   return session.status === "Running" || session.status === "Starting";
@@ -27,26 +26,16 @@ export function turnStartedAt(events: AgentEvent[], session: AgentSession): stri
   return session.updatedAt;
 }
 
-function toolTarget(input: string | null): string | null {
-  if (!input) {
-    return null;
-  }
-
-  try {
-    const parsed = JSON.parse(input) as Record<string, unknown>;
-    const value = pathKeys.map((key) => parsed[key]).find((candidate) => typeof candidate === "string");
-    return typeof value === "string" ? value.split("\n")[0] : null;
-  } catch {
-    return null;
-  }
-}
-
 export function currentActivity(events: AgentEvent[]): string {
   const last = events.at(-1);
   switch (last?.kind) {
     case "ToolUse": {
-      const target = toolTarget(last.toolInput);
-      return target ? `${last.toolName ?? "Tool"} ${target}` : (last.toolName ?? "Using a tool");
+      if (!last.toolName) {
+        return "Using a tool";
+      }
+
+      const { label, target } = toolSummary(last.toolName, last.toolInput ?? last.text);
+      return target ? `${label} ${target}` : label;
     }
     case "ToolResult":
       return "Reading the result";
