@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Laneforge.Cli.Features.Agents;
 
 [SingletonService(typeof(IOutputPrinter<IReadOnlyList<AgentSessionContract>>))]
@@ -14,6 +16,6 @@ internal sealed class AgentsPrinter : IOutputPrinter<IReadOnlyList<AgentSessionC
             agent.Status.ToString(),
             agent.Title ?? "-",
             agent.Cwd,
-            agent.TotalCostUsd is null ? "-" : $"${agent.TotalCostUsd.Value:0.00}"
+            agent.TotalCostUsd is null ? "-" : string.Create(CultureInfo.InvariantCulture, $"${agent.TotalCostUsd.Value:0.00}")
         ]));
 }
