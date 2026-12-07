@@ -10,4 +10,5 @@ public sealed record StartAgentRequest(
     string? Mode = null,
     bool? ConciseResponses = null,
     bool? CompactCommandOutput = null,
-    string? BaseBranch = null);
+    string? BaseBranch = null,
+    IReadOnlyList<Guid>? AttachmentIds = null);

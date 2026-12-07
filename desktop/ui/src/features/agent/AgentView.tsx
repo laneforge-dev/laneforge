@@ -23,6 +23,8 @@ import { VerificationCard } from "./VerificationCard";
 import { WorkingIndicator } from "./WorkingIndicator";
 import { CreatePullRequestButton } from "./CreatePullRequestButton";
 import { findLaneContext } from "./timeline/laneFiles";
+import { AttachmentDropZone } from "./attachments/AttachmentDropZone";
+import { useAttachments } from "./attachments/useAttachments";
 
 interface AgentViewProps {
   id: string;
@@ -49,6 +51,7 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
   const [missing, setMissing] = useState(false);
   const [ending, setEnding] = useState(false);
   const opened = useRef(false);
+  const attachments = useAttachments(id);
   const unreadSequence = session && hasUnreadResponse(session) ? (session.lastResponseSequence ?? null) : null;
 
   useEffect(() => {
@@ -102,6 +105,7 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
   }
 
   const canEnd = session.kind === "Managed" && session.isLive;
+  const canAttach = session.kind === "Managed" || session.isConnected;
   const repository = repositories.find((candidate) => candidate.id === session.repositoryId);
   const repositoryName = repository?.name ?? (session.repositoryId ? "Removed repository" : folderName(session.cwd));
   const percent = contextPercent(events);
@@ -147,42 +151,44 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
           />
         )}
       </Topbar>
-      <EventStream
-        vendor={session.vendor}
-        events={events}
-        context={context}
-        loading={loading}
-        focusSequence={focusSequence}
-        footer={pendingInputs.length > 0 ? (
-          <div className="mt-3 grid w-[min(82%,1000px)] gap-3 max-[780px]:w-full" aria-label="Pending requests">
-            {pendingInputs.map((input) => <PendingInputCard key={input.id} input={input} />)}
-          </div>
+      <AttachmentDropZone onFiles={canAttach ? attachments.add : undefined} className="flex min-h-0 flex-1 flex-col">
+        <EventStream
+          vendor={session.vendor}
+          events={events}
+          context={context}
+          loading={loading}
+          focusSequence={focusSequence}
+          footer={pendingInputs.length > 0 ? (
+            <div className="mt-3 grid w-[min(82%,1000px)] gap-3 max-[780px]:w-full" aria-label="Pending requests">
+              {pendingInputs.map((input) => <PendingInputCard key={input.id} input={input} />)}
+            </div>
+          ) : (
+            <>
+              <WorkingIndicator session={session} events={events} />
+              {!loading && session.lastVerification && session.status !== "Running" && session.status !== "Starting" && (
+                <VerificationCard verification={session.lastVerification} />
+              )}
+            </>
+          )}
+        />
+        {session.kind === "Managed" ? (
+          <PromptBox session={session} events={events} context={context} attachments={attachments} />
+        ) : session.isConnected ? (
+          <LiveMessageBox session={session} attachments={attachments} />
         ) : (
-          <>
-            <WorkingIndicator session={session} events={events} />
-            {!loading && session.lastVerification && session.status !== "Running" && session.status !== "Starting" && (
-              <VerificationCard verification={session.lastVerification} />
-            )}
-          </>
-        )}
-      />
-      {session.kind === "Managed" ? (
-        <PromptBox session={session} events={events} context={context} />
-      ) : session.isConnected ? (
-        <LiveMessageBox session={session} />
-      ) : (
-        <div className="mx-[clamp(16px,2.5vw,32px)] mb-4 flex items-center justify-between gap-4 rounded-[var(--r-md)] border border-line-strong bg-raised p-3">
-          <p className="text-muted-foreground">
-            {session.vendor === "ClaudeCode"
-              ? "View only. Install the Laneforge plugin for Claude Code (./install.sh) to send messages to sessions you start in a terminal."
-              : "View only. Install the Laneforge plugin for Codex (./install.sh) to send messages to sessions you start in a terminal."}
-          </p>
-          <div className="flex flex-none items-center gap-2">
-            <UsageLimitsIndicator vendor={session.vendor} />
-            <ContinueButton session={session} />
+          <div className="mx-[clamp(16px,2.5vw,32px)] mb-4 flex items-center justify-between gap-4 rounded-[var(--r-md)] border border-line-strong bg-raised p-3">
+            <p className="text-muted-foreground">
+              {session.vendor === "ClaudeCode"
+                ? "View only. Install the Laneforge plugin for Claude Code (./install.sh) to send messages to sessions you start in a terminal."
+                : "View only. Install the Laneforge plugin for Codex (./install.sh) to send messages to sessions you start in a terminal."}
+            </p>
+            <div className="flex flex-none items-center gap-2">
+              <UsageLimitsIndicator vendor={session.vendor} />
+              <ContinueButton session={session} />
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </AttachmentDropZone>
     </section>
   );
 }

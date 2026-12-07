@@ -1,4 +1,5 @@
 using Laneforge.Core.Agents.UsageLimits;
+using Laneforge.Core.Attachments.Models;
 
 namespace Laneforge.Core.Agents.Models;
 
@@ -21,4 +22,5 @@ internal sealed record AgentEvent(
     string? RequestId = null,
     PendingInputRequest? InputRequest = null,
     string? ToolResultData = null,
-    UsageLimitReading? UsageLimits = null);
+    UsageLimitReading? UsageLimits = null,
+    IReadOnlyList<AttachmentReference>? Attachments = null);

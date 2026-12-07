@@ -6,6 +6,11 @@ import type { AgentSession } from "../../api/types/agents";
 import { sendPrompt } from "../../state/actions";
 import { modeLabel } from "../agents/modeLabels";
 import { vendorLabel } from "../../lib/format";
+import { AttachButton } from "../agent/attachments/AttachButton";
+import { pastedFiles } from "../agent/attachments/attachmentFiles";
+import { AttachmentDropZone } from "../agent/attachments/AttachmentDropZone";
+import { AttachmentTray } from "../agent/attachments/AttachmentTray";
+import { useAttachments } from "../agent/attachments/useAttachments";
 
 interface SessionComposerProps {
   session: AgentSession;
@@ -17,17 +22,20 @@ export function SessionComposer({ session, compact, inputRef }: SessionComposerP
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const title = session.title ?? "this session";
+  const attachments = useAttachments(session.id);
 
   const send = async () => {
     const prompt = text.trim();
-    if (!prompt || sending) {
+    const attachmentIds = attachments.readyIds;
+    if ((!prompt && attachmentIds.length === 0) || sending || attachments.uploading) {
       return;
     }
 
     setSending(true);
     try {
-      await sendPrompt(session.id, prompt);
+      await sendPrompt(session.id, prompt, attachmentIds);
       setText("");
+      attachments.sent();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The message could not be sent.");
     } finally {
@@ -50,22 +58,35 @@ export function SessionComposer({ session, compact, inputRef }: SessionComposerP
   };
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-2 border-t border-line bg-surface p-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
-      <textarea
-        ref={inputRef}
-        value={text}
-        onChange={(event) => setText(event.target.value)}
-        onKeyDown={onKeyDown}
-        aria-label={`Message ${title}`}
-        placeholder={`Message ${vendorLabel(session.vendor)}`}
-        className={cn("w-full resize-none border-0 bg-transparent text-text outline-none placeholder:text-faint", compact ? "h-9 min-h-9" : "min-h-12")}
-      />
-      <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
-        <span className="truncate">{modeLabel(session.mode)} · / commands</span>
-        <Button type="submit" variant="default" disabled={sending || !text.trim()}>
-          Send ↑
-        </Button>
-      </div>
-    </form>
+    <AttachmentDropZone onFiles={attachments.add}>
+      <form onSubmit={onSubmit} className="grid gap-2 border-t border-line bg-surface p-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
+        <AttachmentTray items={attachments.items} onRemove={attachments.remove} />
+        <textarea
+          ref={inputRef}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={onKeyDown}
+          onPaste={(event) => {
+            const files = pastedFiles(event);
+            if (files.length > 0) {
+              event.preventDefault();
+              attachments.add(files);
+            }
+          }}
+          aria-label={`Message ${title}`}
+          placeholder={`Message ${vendorLabel(session.vendor)}`}
+          className={cn("w-full resize-none border-0 bg-transparent text-text outline-none placeholder:text-faint", compact ? "h-9 min-h-9" : "min-h-12")}
+        />
+        <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1">
+            <AttachButton onFiles={attachments.add} />
+            <span className="truncate">{modeLabel(session.mode)} · / commands</span>
+          </span>
+          <Button type="submit" variant="default" disabled={sending || attachments.uploading || (!text.trim() && attachments.readyIds.length === 0)}>
+            Send ↑
+          </Button>
+        </div>
+      </form>
+    </AttachmentDropZone>
   );
 }

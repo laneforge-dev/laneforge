@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Laneforge.Core.Agents.Json;
+using Laneforge.Core.Attachments;
+using Laneforge.Core.Attachments.Models;
 using Laneforge.Host.Features.LiveSessions.Services;
 
 namespace Laneforge.Host.Features.Agents.Extensions;
@@ -30,7 +32,11 @@ internal static class AgentContractExtensions
                 liveSessions.IsConnected(session.Vendor, session.ExternalSessionId),
                 [
                     .. liveSessions.Queued(session.Vendor, session.ExternalSessionId)
-                        .Select(message => new QueuedAgentMessageContract(message.Id, message.Text, message.CreatedAt))
+                        .Select(message => new QueuedAgentMessageContract(
+                            message.Id,
+                            message.Text,
+                            message.CreatedAt,
+                            [.. message.Attachments.Select(attachment => attachment.ToReference(AttachmentDelivery.Path).ToContract())]))
                 ],
                 session.ArchivedAt,
                 session is { LastVerificationCommand: { } command, LastVerificationPassed: { } passed, LastVerificationAt: { } finishedAt }
@@ -47,12 +53,15 @@ internal static class AgentContractExtensions
         {
             var agentEvent = JsonSerializer.Deserialize(record.Payload, AgentEventJsonContext.Default.AgentEvent)
                              ?? new AgentEvent(AgentEventKind.Error, Text: "Unreadable event.", IsError: true);
+            var (text, attachments) = agentEvent is { Kind: AgentEventKind.Prompt, Attachments: null, Text: { } promptText }
+                ? AttachmentPromptText.Parse(promptText)
+                : (agentEvent.Text, agentEvent.Attachments ?? []);
             return new AgentEventContract(
                 record.SessionId,
                 record.Sequence,
                 agentEvent.Kind.ToContract(),
                 record.CreatedAt,
-                agentEvent.Text,
+                text,
                 agentEvent.ToolName,
                 agentEvent.ToolUseId,
                 agentEvent.ToolInput,
@@ -71,8 +80,21 @@ internal static class AgentContractExtensions
                     CostSource.Estimated => CostSourceContract.Estimated,
                     _ => null
                 },
-                agentEvent.ToolResultData);
+                agentEvent.ToolResultData,
+                [.. attachments.Select(attachment => attachment.ToContract())]);
         }
+    }
+
+    extension(AttachmentReference attachment)
+    {
+        internal AgentAttachmentContract ToContract() =>
+            new(
+                attachment.Id,
+                attachment.Name,
+                attachment.MediaType,
+                attachment.SizeBytes,
+                AttachmentMediaTypes.IsNativeImage(attachment.MediaType) ? AgentAttachmentKindContract.Image : AgentAttachmentKindContract.File,
+                attachment.Delivery == AttachmentDelivery.Native ? AgentAttachmentDeliveryContract.Native : AgentAttachmentDeliveryContract.Path);
     }
 
     extension(AgentUsage usage)

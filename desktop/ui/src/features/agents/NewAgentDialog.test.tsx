@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it } from "vitest";
 import { repositoriesStore, settingsStore, uiStore } from "../../state/stores";
@@ -90,6 +90,23 @@ describe("NewAgentDialog", () => {
     });
     expect(uiStore.get().newAgentOpen).toBe(false);
     expect(window.location.hash).toBe("#/agent/new-agent");
+  });
+
+  it("submit_should_start_with_only_an_attached_screenshot", async () => {
+    const fetcher = connectFakeHost({
+      "POST /api/attachments": { status: 201, body: { id: "shot-1", name: "bug.png", mediaType: "image/png", sizeBytes: 3, kind: "Image" } },
+      "POST /api/agents": { status: 201, body: session({ id: "image-agent" }) }
+    });
+    render(<NewAgentDialog />);
+    await userEvent.type(screen.getByLabelText("Lane name"), "image-bug");
+
+    await userEvent.upload(screen.getByTestId("attachment-picker"), new File(["png"], "bug.png", { type: "image/png" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Start agent" })).toBeEnabled());
+    await userEvent.click(screen.getByRole("button", { name: "Start agent" }));
+
+    const request = fetcher.mock.calls.find(([url]) => String(url).endsWith("/api/agents"));
+    expect(JSON.parse(String(request?.[1]?.body))).toMatchObject({ prompt: "", attachmentIds: ["shot-1"] });
+    expect(fetcher.mock.calls.some(([url, init]) => String(url).includes("/api/attachments/") && init?.method === "DELETE")).toBe(false);
   });
 
   it("open_should_load_budget_status_and_show_warning", async () => {

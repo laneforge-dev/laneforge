@@ -67,7 +67,8 @@ internal static class FakeClaude
             }
 
             turn++;
-            var prompt = Field(line, "content");
+            var prompt = Field(line, "content") is { Length: > 0 } content ? content : Field(line, "text");
+            var attachmentSummary = AttachmentSummary(line);
             Send($$$$$"""{"type":"system","subtype":"init","cwd":"{{{{{Cwd}}}}}","session_id":"{{{{{session}}}}}","model":"fake","permissionMode":"{{{{{mode}}}}}"}""");
 
             if (prompt.StartsWith("SLOW", StringComparison.Ordinal))
@@ -169,8 +170,8 @@ internal static class FakeClaude
                 Send($$$$$"""{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_{{{{{turn}}}}}","content":"File created"}]},"session_id":"{{{{{session}}}}}"}""");
             }
 
-            Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"echo: {{{{{prompt}}}}}"}]},"session_id":"{{{{{session}}}}}"}""");
-            Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"echo: {{{{{prompt}}}}}","session_id":"{{{{{session}}}}}"}""");
+            Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":"echo: {{{{{prompt}}}}}{{{{{attachmentSummary}}}}}"}]},"session_id":"{{{{{session}}}}}"}""");
+            Send($$$$$"""{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.0{{{{{turn}}}}},"usage":{"input_tokens":10,"output_tokens":5},"result":"echo: {{{{{prompt}}}}}{{{{{attachmentSummary}}}}}","session_id":"{{{{{session}}}}}"}""");
         }
 
         return 0;
@@ -199,6 +200,13 @@ internal static class FakeClaude
         }
 
         return 0;
+    }
+
+    private static string AttachmentSummary(string line)
+    {
+        var images = Count(line, "\"type\":\"image\"");
+        var documents = Count(line, "\"type\":\"document\"");
+        return images + documents == 0 ? "" : $" [images:{images} documents:{documents}]";
     }
 
     private static void Reply(string session, int turn, string text)

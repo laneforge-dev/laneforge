@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import { test, expect } from "./support/fixtures";
@@ -128,6 +128,38 @@ test("chat: a follow-up prompt streams the agent's reply", async ({ app }) => {
   await expect(conversation.getByText("Summarize the change", { exact: true })).toBeVisible();
   await expect(conversation.getByText("Reading the lane for: Summarize the change")).toBeVisible();
   await expect(conversation.getByText("Done thinking about: Summarize the change")).toBeVisible();
+});
+
+test("attachments: a screenshot goes to the agent as an image and a file by path", async ({ app, laneforge }) => {
+  await app.goto(docsAgentUrl);
+  const png = Buffer.from(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
+    "base64"
+  );
+  await app.locator('input[type="file"]').setInputFiles([
+    { name: "shot.png", mimeType: "image/png", buffer: png },
+    { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("remember the badges") }
+  ]);
+  const tray = app.getByRole("list", { name: "Attachments" });
+  await expect(tray.getByText("notes.txt")).toBeVisible();
+  await expect(app.getByRole("button", { name: /Send/ })).toBeEnabled();
+  const input = app.getByLabel("Message the agent");
+  await input.fill("Check the screenshot");
+  await input.press("Enter");
+
+  const conversation = app.getByRole("list", { name: "Conversation" });
+  await expect(conversation.getByText("I can see 1 image(s).")).toBeVisible();
+  await expect(conversation.getByText("Reading the lane for: Check the screenshot")).toBeVisible();
+  await expect(conversation.getByText(/notes\.txt \(text\/plain, 19 bytes\): .*attachments.*notes\.txt/).first()).toBeVisible();
+  await expect(conversation.getByRole("img", { name: "shot.png" })).toBeVisible();
+  await expect(conversation.getByText("notes.txt", { exact: true })).toBeVisible();
+  await expect(tray).toHaveCount(0);
+
+  const attachmentsRoot = path.join(path.dirname(laneforge.sandbox.databasePath), "attachments");
+  const stored = readdirSync(attachmentsRoot, { recursive: true }).map(String);
+  expect(stored.some((entry) => entry.endsWith("notes.txt"))).toBe(true);
+  const lane = queryRows<LaneRow>(laneforge.sandbox.databasePath, "select id, branch, worktree_path from lanes where branch = ?", `lf/${docsLane}`);
+  expect(git(lane[0].worktree_path, "status", "--porcelain", "--untracked-files=all")).not.toMatch(/shot\.png|notes\.txt/);
 });
 
 test("needs you: allow a command approval once", async ({ app, laneforge }) => {

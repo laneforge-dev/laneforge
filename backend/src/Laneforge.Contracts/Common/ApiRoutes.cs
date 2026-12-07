@@ -44,6 +44,15 @@ public static class ApiRoutes
         public const string Archive = $"{Root}/{{agentId}}/archive";
         public const string Unarchive = $"{Root}/{{agentId}}/unarchive";
         public const string Read = $"{Root}/{{agentId}}/read";
+        public const string Attachment = $"{Root}/{{agentId}}/attachments/{{attachmentId}}";
+    }
+
+    public static class Attachments
+    {
+        private const string Root = $"{Base}/attachments";
+
+        public const string Collection = Root;
+        public const string ById = $"{Root}/{{attachmentId}}";
     }
 
     public static class Costs

@@ -21,6 +21,16 @@ public sealed class ClaudeCodeAdapterTests
     }
 
     [Fact]
+    public void BuildArguments_Should_AddAttachmentDirectory_When_Set()
+    {
+        var arguments = ClaudeCodeAdapter.BuildArguments(
+            new AgentStartRequest("/tmp", AgentModes.Plan, null, AttachmentDirectory: "/data/attachments/s1"),
+            rtkAvailable: false);
+
+        arguments.Should().ContainInOrder("--add-dir", "/data/attachments/s1");
+    }
+
+    [Fact]
     public void BuildArguments_Should_AppendEnabledOptimizationInstructionsOnce()
     {
         var request = new AgentStartRequest(

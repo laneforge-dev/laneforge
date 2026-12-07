@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Laneforge.Core.Agents.Exceptions;
+using Laneforge.Core.Attachments.Exceptions;
 using Laneforge.Core.Git.Exceptions;
 using Laneforge.Core.Lanes.Exceptions;
 using Laneforge.Core.Store.Exceptions;
@@ -84,6 +85,7 @@ internal static class ProblemDetailsConfig
                 Detail = executableNotFound.Message
             },
             ErrorCodes.AgentExecutableNotFound),
+        AttachmentRejectedException rejected => BadRequest("Attachment rejected", rejected, ErrorCodes.AttachmentRejected),
         AgentStartFailedException startFailed => (
             new ProblemDetails
             {

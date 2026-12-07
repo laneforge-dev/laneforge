@@ -1,3 +1,4 @@
+using Laneforge.Core.Attachments;
 using Laneforge.Core.CostAnalysis.Budgets;
 using Laneforge.Contracts.Features.Costs.Models;
 using Laneforge.Host.Features.Agents.Extensions;
@@ -17,6 +18,7 @@ internal sealed class StartAgentCommandHandler(
     SettingsService settingsService,
     BudgetSettingsService budgets,
     BudgetReportService budgetReports,
+    AttachmentStore attachments,
     TimeProvider timeProvider)
     : ICommandHandler<StartAgentCommand, AgentSessionContract>
 {
@@ -25,6 +27,7 @@ internal sealed class StartAgentCommandHandler(
         var repository = await database.Repositories.GetRequiredAsync(command.RepositoryId, cancellationToken);
         var settings = await settingsService.GetAsync(cancellationToken);
         await EnsureBudgetAllowsStartAsync(cancellationToken);
+        var staged = attachments.ResolveStaged(command.AttachmentIds);
 
         var baseBranch = command.BaseBranch?.Trim() ?? repository.BaseBranch;
         if (await gitReader.FindBranchCommitAsync(repository.Path, baseBranch, cancellationToken) is null)
@@ -38,6 +41,7 @@ internal sealed class StartAgentCommandHandler(
             command.LaneName,
             baseBranch,
             command.Prompt,
+            staged,
             command.Mode ?? settings.DefaultMode,
             command.ConciseResponses ?? settings.ConciseResponses,
             command.CompactCommandOutput ?? settings.CompactCommandOutput,

@@ -11,6 +11,17 @@ internal static class ClaudeCodeMessages
             new ClaudeUserInput(new ClaudeUserInputMessage(prompt)),
             ClaudeCodeJsonContext.Default.ClaudeUserInput);
 
+    public static string UserMessage(string prompt, IReadOnlyList<ClaudeInputBlock> attachments) =>
+        attachments.Count == 0
+            ? UserMessage(prompt)
+            : JsonSerializer.Serialize(
+                new ClaudeUserBlocksInput(new ClaudeUserBlocksMessage(
+                [
+                    .. string.IsNullOrEmpty(prompt) ? Array.Empty<ClaudeInputBlock>() : [new ClaudeInputTextBlock(prompt)],
+                    .. attachments
+                ])),
+                ClaudeCodeJsonContext.Default.ClaudeUserBlocksInput);
+
     public static string InterruptRequest(string requestId) =>
         JsonSerializer.Serialize(
             new ClaudeControlRequest(requestId, new ClaudeControlRequestBody("interrupt")),

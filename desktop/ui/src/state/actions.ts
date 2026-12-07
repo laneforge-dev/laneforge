@@ -117,8 +117,8 @@ export async function startAgent(request: StartAgentRequest): Promise<AgentSessi
   return session;
 }
 
-export async function sendPrompt(id: string, prompt: string): Promise<void> {
-  storeAgent(await requireClient().sendMessage(id, prompt));
+export async function sendPrompt(id: string, prompt: string, attachmentIds: string[] = []): Promise<void> {
+  storeAgent(await requireClient().sendMessage(id, prompt, attachmentIds));
 }
 
 export async function cancelQueuedMessage(id: string, messageId: string): Promise<void> {

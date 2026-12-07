@@ -74,6 +74,28 @@ export interface QueuedAgentMessage {
   id: string;
   text: string;
   createdAt: string;
+  attachments?: AgentAttachment[];
+}
+
+export type AgentAttachmentKind = "Image" | "File";
+
+export type AgentAttachmentDelivery = "Native" | "Path";
+
+export interface AgentAttachment {
+  id: string;
+  name: string;
+  mediaType: string;
+  sizeBytes: number;
+  kind: AgentAttachmentKind;
+  delivery: AgentAttachmentDelivery;
+}
+
+export interface UploadedAttachment {
+  id: string;
+  name: string;
+  mediaType: string;
+  sizeBytes: number;
+  kind: AgentAttachmentKind;
 }
 
 export interface AgentEvent {
@@ -96,6 +118,7 @@ export interface AgentEvent {
   usage: AgentUsage | null;
   costSource: CostSource | null;
   toolResultData: string | null;
+  attachments?: AgentAttachment[];
 }
 
 export interface ContinueAgentRequest {
@@ -111,6 +134,7 @@ export interface StartAgentRequest {
   conciseResponses?: boolean | null;
   compactCommandOutput?: boolean | null;
   baseBranch?: string | null;
+  attachmentIds?: string[];
 }
 
 export interface CreatePullRequestRequest {

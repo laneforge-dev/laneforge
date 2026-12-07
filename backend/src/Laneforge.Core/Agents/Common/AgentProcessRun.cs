@@ -42,7 +42,7 @@ internal abstract partial class AgentProcessRun : IAgentRun
 
     protected abstract string NotRunningMessage { get; }
 
-    public abstract Task SendAsync(string prompt, CancellationToken cancellationToken);
+    public abstract Task SendAsync(AgentPrompt prompt, CancellationToken cancellationToken);
 
     public abstract Task InterruptAsync(CancellationToken cancellationToken);
 

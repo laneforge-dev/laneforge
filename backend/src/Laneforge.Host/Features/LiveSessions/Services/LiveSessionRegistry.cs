@@ -70,16 +70,24 @@ internal sealed class LiveSessionRegistry(TimeProvider timeProvider)
         }
     }
 
-    public bool Cancel(AgentVendor vendor, string externalSessionId, Guid messageId)
+    public QueuedLiveMessage? Cancel(AgentVendor vendor, string externalSessionId, Guid messageId)
     {
         if (!_sessions.TryGetValue((vendor, externalSessionId), out var state))
         {
-            return false;
+            return null;
         }
 
         lock (state.Gate)
         {
-            return state.Messages.RemoveAll(message => message.Id == messageId) > 0;
+            var index = state.Messages.FindIndex(message => message.Id == messageId);
+            if (index < 0)
+            {
+                return null;
+            }
+
+            var cancelled = state.Messages[index];
+            state.Messages.RemoveAt(index);
+            return cancelled;
         }
     }
 
