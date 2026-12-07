@@ -44,14 +44,35 @@ export function storeRadar(snapshot: RadarSnapshot): void {
 }
 
 export async function refreshAgents(): Promise<void> {
+  const revisionsAtStart = new Map(Object.values(agentsStore.get()).map((session) => [session.id, session.revision]));
   const sessions = await requireClient().getAgents();
-  agentsStore.set(Object.fromEntries(sessions.map((session) => [session.id, session])));
+  const snapshotIds = new Set(sessions.map((session) => session.id));
+  agentsStore.set((current) => {
+    const merged: Record<string, AgentSession> = {};
+    for (const session of sessions) {
+      const existing = current[session.id];
+      merged[session.id] = existing && existing.revision >= session.revision ? existing : session;
+    }
+
+    for (const existing of Object.values(current)) {
+      if (snapshotIds.has(existing.id)) {
+        continue;
+      }
+
+      const revisionAtStart = revisionsAtStart.get(existing.id);
+      if (revisionAtStart === undefined || revisionAtStart !== existing.revision) {
+        merged[existing.id] = existing;
+      }
+    }
+
+    return merged;
+  });
 }
 
 export function storeAgent(session: AgentSession): void {
   agentsStore.set((current) => {
     const existing = current[session.id];
-    if (existing && Date.parse(existing.updatedAt) > Date.parse(session.updatedAt)) {
+    if (existing && existing.revision >= session.revision) {
       return current;
     }
 

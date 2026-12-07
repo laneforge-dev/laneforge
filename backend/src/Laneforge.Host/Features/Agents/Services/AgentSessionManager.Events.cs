@@ -11,7 +11,7 @@ internal sealed partial class AgentSessionManager
     {
         var agentEvent = pricer.Price(rawEvent);
         double? reachedBudget = null;
-        await _eventLocks.RunAsync(sessionId, async () =>
+        await revisions.Locks.RunAsync(sessionId, async () =>
         {
             var now = timeProvider.GetUtcNow();
             var record = database.AgentEvents.Add(sessionId, agentEvent, now);
@@ -31,7 +31,8 @@ internal sealed partial class AgentSessionManager
                 Mode = agentEvent.Kind == AgentEventKind.ModeChanged ? agentEvent.Text : session.Mode,
                 TotalCostUsd = agentEvent.CostUsd is { } cost ? (session.TotalCostUsd ?? 0) + cost : session.TotalCostUsd,
                 CostEstimated = session.CostEstimated || agentEvent.CostSource == CostSource.Estimated,
-                UpdatedAt = now
+                UpdatedAt = now,
+                Revision = session.Revision + 1
             };
 
             database.AgentSessions.Update(updated);

@@ -250,6 +250,37 @@ public sealed class ClaudeCodeEventParserTests
         events[5].Status.Should().Be(AgentSessionStatus.Idle);
     }
 
+    [Theory]
+    [InlineData("\"queued_turn_count\":0,", true)]
+    [InlineData("\"queued_turn_count\":null,", true)]
+    [InlineData("", true)]
+    [InlineData("\"queued_turn_count\":1,", false)]
+    [InlineData("\"queued_turn_count\":3,", false)]
+    public void Parse_Should_ReturnIdleOnlyWithoutQueuedTurns_When_ResultArrives(string queuedField, bool expectIdle)
+    {
+        var parser = new ClaudeCodeEventParser();
+        parser.Parse(InitLine);
+        var line = "{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false," + queuedField + "\"total_cost_usd\":0.25,\"session_id\":\"" + SessionId + "\"}";
+
+        var events = parser.Parse(line);
+
+        events.Select(agentEvent => agentEvent.Kind).Should().Contain(AgentEventKind.Usage);
+        events.Any(agentEvent => agentEvent.Status == AgentSessionStatus.Idle).Should().Be(expectIdle);
+    }
+
+    [Fact]
+    public void Parse_Should_ReturnIdleOnlyOnLastResult_When_TurnsAreQueued()
+    {
+        var parser = new ClaudeCodeEventParser();
+        parser.Parse(InitLine);
+
+        var first = parser.Parse("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"queued_turn_count\":1,\"session_id\":\"" + SessionId + "\"}");
+        var last = parser.Parse("{\"type\":\"result\",\"subtype\":\"success\",\"is_error\":false,\"queued_turn_count\":0,\"session_id\":\"" + SessionId + "\"}");
+
+        first.Should().NotContain(agentEvent => agentEvent.Status == AgentSessionStatus.Idle);
+        last.Should().Contain(agentEvent => agentEvent.Status == AgentSessionStatus.Idle);
+    }
+
     private static List<AgentEvent> Replay(string fixture)
     {
         var parser = new ClaudeCodeEventParser();

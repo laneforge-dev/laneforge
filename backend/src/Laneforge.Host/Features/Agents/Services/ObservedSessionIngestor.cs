@@ -17,6 +17,7 @@ internal sealed partial class ObservedSessionIngestor(
     AgentEventPublisher publisher,
     AgentEventPricer pricer,
     VerificationTracker verificationTracker,
+    SessionRevisionService revisions,
     TimeProvider timeProvider,
     IOptions<ObservedSessionsOptions> options,
     ILogger<ObservedSessionIngestor> logger)
@@ -62,16 +63,17 @@ internal sealed partial class ObservedSessionIngestor(
             }
 
             var (repositoryId, laneId) = await repositoryResolver.ResolveAsync(session.Cwd, cancellationToken);
-            var updated = session with
-            {
-                Kind = AgentSessionKind.Managed,
-                RepositoryId = repositoryId ?? session.RepositoryId,
-                LaneId = laneId,
-                Mode = mode,
-                Status = AgentSessionStatus.Stopped
-            };
-            database.AgentSessions.Update(updated);
-            await database.SaveChangesAsync(cancellationToken);
+            var updated = await UpdateLockedAsync(
+                sessionId,
+                fresh => fresh with
+                {
+                    Kind = AgentSessionKind.Managed,
+                    RepositoryId = repositoryId ?? fresh.RepositoryId,
+                    LaneId = laneId,
+                    Mode = mode,
+                    Status = AgentSessionStatus.Stopped
+                },
+                cancellationToken);
 
             foreach (var (path, state) in _files.Where(entry => entry.Value.SessionId == sessionId).ToArray())
             {
@@ -93,10 +95,10 @@ internal sealed partial class ObservedSessionIngestor(
         try
         {
             await ScanSourcesAsync(cancellationToken);
-            var session = await database.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
-            var updated = session with { Kind = AgentSessionKind.Observed, Status = AgentSessionStatus.Stopped };
-            database.AgentSessions.Update(updated);
-            await database.SaveChangesAsync(cancellationToken);
+            var updated = await UpdateLockedAsync(
+                sessionId,
+                fresh => fresh with { Kind = AgentSessionKind.Observed, Status = AgentSessionStatus.Stopped },
+                cancellationToken);
             publisher.PublishSession(updated, false);
         }
         finally
@@ -214,15 +216,17 @@ internal sealed partial class ObservedSessionIngestor(
         }
 
         var nextCursor = new ObservedLogCursor(path, session.Id, lines.NextOffset, lines.Length, now, lines.BoundaryHash);
-        var records = await CommitAsync(
-            session,
-            createSession,
-            [.. events.Select(AgentEventStoreExtensions.ToWrite)],
-            nextCursor,
-            cursor,
-            now,
-            cancellationToken);
-        if (createSession || session != previous)
+        var changed = createSession || session != previous;
+        var writes = events.Select(AgentEventStoreExtensions.ToWrite).ToList();
+        var records = createSession
+            ? await CommitAsync(session, true, writes, nextCursor, cursor, now, cancellationToken)
+            : await revisions.Locks.RunAsync(session.Id, async () =>
+            {
+                var stored = await database.AgentSessions.FindAsync(session.Id, cancellationToken);
+                session = session with { Revision = (stored?.Revision ?? previous!.Revision) + (changed ? 1 : 0) };
+                return await CommitAsync(session, false, writes, nextCursor, cursor, now, cancellationToken);
+            }, cancellationToken);
+        if (changed)
         {
             publisher.PublishSession(session, false);
         }
@@ -327,14 +331,25 @@ internal sealed partial class ObservedSessionIngestor(
         return updated;
     }
 
+    private Task<AgentSession> UpdateLockedAsync(
+        Guid sessionId,
+        Func<AgentSession, AgentSession> change,
+        CancellationToken cancellationToken) =>
+        revisions.Locks.RunAsync(sessionId, async () =>
+        {
+            var fresh = await database.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
+            var updated = change(fresh) with { Revision = fresh.Revision + 1 };
+            database.AgentSessions.Update(updated);
+            await database.SaveChangesAsync(cancellationToken);
+            return updated;
+        }, cancellationToken);
+
     private async Task UpdateStatusAsync(Guid sessionId, AgentSessionStatus status, CancellationToken cancellationToken)
     {
         if (await database.AgentSessions.FindAsync(sessionId, cancellationToken) is { Kind: AgentSessionKind.Observed } session
             && session.Status != status)
         {
-            var updated = session with { Status = status };
-            database.AgentSessions.Update(updated);
-            await database.SaveChangesAsync(cancellationToken);
+            var updated = await UpdateLockedAsync(sessionId, fresh => fresh with { Status = status }, cancellationToken);
             publisher.PublishSession(updated, false);
         }
     }

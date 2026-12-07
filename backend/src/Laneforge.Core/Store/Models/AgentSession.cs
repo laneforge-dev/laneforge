@@ -74,6 +74,8 @@ internal sealed record AgentSession
 
     public bool CompactCommandOutput { get; set; }
 
+    public long Revision { get; set; }
+
     public DateTimeOffset? ArchivedAt { get; set => field = value?.ToUniversalTime(); }
 
     public string? LastVerificationCommand { get; set; }

@@ -35,7 +35,8 @@ internal static class AgentContractExtensions
                 session.ArchivedAt,
                 session is { LastVerificationCommand: { } command, LastVerificationPassed: { } passed, LastVerificationAt: { } finishedAt }
                     ? new AgentVerificationContract(command, passed, finishedAt)
-                    : null);
+                    : null,
+                session.Revision);
     }
 
     extension(AgentEventRecord record)

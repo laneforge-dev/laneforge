@@ -59,6 +59,7 @@ export interface AgentSession {
   queuedMessages: QueuedAgentMessage[];
   archivedAt?: string | null;
   lastVerification?: AgentVerification | null;
+  revision: number;
 }
 
 export interface AgentVerification {

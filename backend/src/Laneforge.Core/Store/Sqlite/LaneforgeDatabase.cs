@@ -125,6 +125,7 @@ internal sealed class LaneforgeDatabase : SQLiteDatabase, ILaneforgeDatabase
             .HasColumnName(session => session.CostEstimated, "cost_estimated")
             .HasColumnName(session => session.ConciseResponses, "concise_responses")
             .HasColumnName(session => session.CompactCommandOutput, "compact_command_output")
+            .HasColumnName(session => session.Revision, "revision")
             .HasColumnName(session => session.ArchivedAt, "archived_at")
             .HasColumnName(session => session.LastVerificationCommand, "last_verification_command")
             .HasColumnName(session => session.LastVerificationPassed, "last_verification_passed")

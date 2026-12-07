@@ -144,6 +144,32 @@ public sealed class LiveSessionHooksTests
     }
 
     [Fact]
+    public async Task QueueChanges_Should_IncreaseRevisionOncePerChange_When_MessagesAreQueuedAndCancelled()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        using var hookClient = await HookApi.CreateClientAsync(server, Token);
+        var (externalId, session) = await CreateObservedSessionAsync(server);
+        (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token)).Dispose();
+        var connected = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.Id == session.Id && candidate.IsConnected, Token);
+
+        using var first = await AgentApi.PostMessageAsync(server.Client, session.Id, "Run the tests", Token);
+        var firstQueued = (await first.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, Token))!;
+        using var second = await AgentApi.PostMessageAsync(server.Client, session.Id, "Then commit", Token);
+        var secondQueued = (await second.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, Token))!;
+        using var cancel = await server.Client.DeleteAsync(
+            AgentApi.Route(ApiRoutes.Agents.QueuedMessage, session.Id).Replace("{messageId}", secondQueued.QueuedMessages[1].Id.ToString()),
+            Token);
+        var cancelled = (await cancel.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, Token))!;
+        var stored = await AgentApi.GetSessionAsync(server.Client, session.Id, Token);
+
+        firstQueued.Revision.Should().Be(connected.Revision + 1);
+        secondQueued.Revision.Should().Be(firstQueued.Revision + 1);
+        cancelled.Revision.Should().Be(secondQueued.Revision + 1);
+        cancelled.QueuedMessages.Should().HaveCount(1);
+        stored.Revision.Should().Be(cancelled.Revision);
+    }
+
+    [Fact]
     public async Task CodexStopHook_Should_DeliverQueuedMessageAndParseItFromRollout()
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);

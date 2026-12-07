@@ -12,11 +12,11 @@ namespace Laneforge.Host.Features.LiveSessions.Services;
 internal sealed class LiveSessionMessenger(
     LiveSessionRegistry registry,
     ILaneforgeDatabase database,
-    AgentEventPublisher publisher,
+    SessionRevisionService revisions,
     IOptions<LiveSessionOptions> options,
     TimeProvider timeProvider)
 {
-    public AgentSessionContract Enqueue(AgentSession session, string text)
+    public async Task<AgentSessionContract> EnqueueAsync(AgentSession session, string text, CancellationToken cancellationToken)
     {
         if (session is not { Kind: AgentSessionKind.Observed, ExternalSessionId: { } externalSessionId }
             || !registry.TryEnqueue(session.Vendor, externalSessionId, new QueuedLiveMessage(Guid.NewGuid(), text, timeProvider.GetUtcNow())))
@@ -24,8 +24,8 @@ internal sealed class LiveSessionMessenger(
             throw new AgentNotManagedException(session.Id);
         }
 
-        publisher.PublishSession(session, false);
-        return session.ToContract(false, registry);
+        var stored = await revisions.BumpAndPublishAsync(session.Id, () => false, cancellationToken) ?? session;
+        return stored.ToContract(false, registry);
     }
 
     public async Task<AgentSessionContract> CancelAsync(Guid sessionId, Guid messageId, CancellationToken cancellationToken)
@@ -36,8 +36,8 @@ internal sealed class LiveSessionMessenger(
             throw new QueuedMessageNotFoundException(messageId);
         }
 
-        publisher.PublishSession(session, false);
-        return session.ToContract(false, registry);
+        var stored = await revisions.BumpAndPublishAsync(session.Id, () => false, cancellationToken) ?? session;
+        return stored.ToContract(false, registry);
     }
 
     public async Task ConnectAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken)
@@ -105,7 +105,7 @@ internal sealed class LiveSessionMessenger(
     {
         if (await FindAsync(vendor, externalSessionId, cancellationToken) is { } session)
         {
-            publisher.PublishSession(session, false);
+            await revisions.BumpAndPublishAsync(session.Id, () => false, cancellationToken);
         }
     }
 

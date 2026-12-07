@@ -11,6 +11,9 @@ internal sealed record ClaudeResultMessage : ClaudeStreamMessage
     [JsonPropertyName("result")]
     public string? Result { get; init; }
 
+    [JsonPropertyName("queued_turn_count")]
+    public int? QueuedTurnCount { get; init; }
+
     [JsonPropertyName("total_cost_usd")]
     public double? TotalCostUsd { get; init; }
 

@@ -162,6 +162,36 @@ public sealed class AgentSessionSetTests
     }
 
     [Fact]
+    public async Task SetArchivedAt_Should_IncrementRevision_When_ArchiveChanges()
+    {
+        using var database = StoreTestDatabase.Create();
+        var session = StoreTestDatabase.NewSession();
+        database.Sessions.Add(session);
+        await database.SaveChangesAsync(CancellationToken.None);
+
+        database.Sessions.SetArchivedAt(session.Id, StoreTestDatabase.At(5));
+        await database.SaveChangesAsync(CancellationToken.None);
+        database.Sessions.SetArchivedAt(session.Id, null);
+        await database.SaveChangesAsync(CancellationToken.None);
+
+        (await database.Sessions.FindAsync(session.Id, CancellationToken.None))!.Revision.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task Update_Should_StoreRevision_When_RevisionIsSet()
+    {
+        using var database = StoreTestDatabase.Create();
+        var session = StoreTestDatabase.NewSession();
+        database.Sessions.Add(session);
+        await database.SaveChangesAsync(CancellationToken.None);
+
+        database.Sessions.Update(session with { Revision = 7 });
+        await database.SaveChangesAsync(CancellationToken.None);
+
+        (await database.Sessions.FindAsync(session.Id, CancellationToken.None))!.Revision.Should().Be(7);
+    }
+
+    [Fact]
     public async Task SetLastVerification_Should_StoreCommandResultAndTime_When_SessionExists()
     {
         using var database = StoreTestDatabase.Create();

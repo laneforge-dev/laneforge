@@ -27,6 +27,7 @@ internal sealed partial class AgentSessionManager(
     ObservedSessionIngestor ingestor,
     VerificationTracker verificationTracker,
     IClaudeTerminalProcesses terminalProcesses,
+    SessionRevisionService revisions,
     TimeProvider timeProvider,
     ILogger<AgentSessionManager> logger)
 {
@@ -34,7 +35,6 @@ internal sealed partial class AgentSessionManager(
         [AgentSessionStatus.Starting, AgentSessionStatus.Running, AgentSessionStatus.Idle];
 
     private readonly ConcurrentDictionary<Guid, LiveAgentRun> _runs = new();
-    private readonly SessionLockPool _eventLocks = new();
     private readonly SessionLockPool _lifecycleLocks = new();
 
     public bool IsLive(Guid sessionId) => _runs.ContainsKey(sessionId);

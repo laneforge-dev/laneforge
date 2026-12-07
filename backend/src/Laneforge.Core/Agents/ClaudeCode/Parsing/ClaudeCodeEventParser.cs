@@ -151,7 +151,11 @@ internal sealed class ClaudeCodeEventParser
             events.Add(new AgentEvent(AgentEventKind.Error, Text: result.Result ?? "The turn failed.", IsError: true));
         }
 
-        events.Add(new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Idle, ExternalSessionId: ExternalSessionId));
+        if (result.QueuedTurnCount is null or 0)
+        {
+            events.Add(new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Idle, ExternalSessionId: ExternalSessionId));
+        }
+
         return events;
     }
 
