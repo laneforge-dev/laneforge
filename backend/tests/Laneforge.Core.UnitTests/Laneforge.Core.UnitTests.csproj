@@ -24,6 +24,7 @@
         <Using Include="Laneforge.Core.Abstraction.Store"/>
         <Using Include="Laneforge.Core.Store.Models"/>
         <Using Include="Laneforge.Core.Store.Queries"/>
+        <Using Include="Laneforge.Core.UnitTests.Factories"/>
         <Using Include="Laneforge.Core.UnitTests.Infrastructure"/>
     </ItemGroup>
 

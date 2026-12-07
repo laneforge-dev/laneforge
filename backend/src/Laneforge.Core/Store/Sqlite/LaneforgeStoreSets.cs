@@ -1,0 +1,26 @@
+using Laneforge.Core.Store.Sqlite.Sets;
+
+namespace Laneforge.Core.Store.Sqlite;
+
+internal sealed class LaneforgeStoreSets(LaneforgeConnection connection, StoreChangeTracker changes)
+{
+    public LaneforgeConnection Connection { get; } = connection;
+
+    public IStoreSet<Installation> Installation { get; } = new StoreSet<Installation>(connection.Table<Installation>(), changes);
+
+    public IStoreSet<StoredRepository> Repositories { get; } = new StoreSet<StoredRepository>(connection.Table<StoredRepository>(), changes);
+
+    public IStoreSet<StoredLane> Lanes { get; } = new StoreSet<StoredLane>(connection.Table<StoredLane>(), changes);
+
+    public IStoreSet<AgentSession> AgentSessions { get; } = new StoreSet<AgentSession>(connection.Table<AgentSession>(), changes);
+
+    public IStoreSet<AgentEventRecord> AgentEvents { get; } = new AgentEventSet(connection, connection.Table<AgentEventRecord>(), changes);
+
+    public IStoreSet<ObservedLogCursor> ObservedLogCursors { get; } =
+        new StoreSet<ObservedLogCursor>(connection.Table<ObservedLogCursor>(), changes);
+
+    public IStoreSet<Setting> Settings { get; } = new StoreSet<Setting>(connection.Table<Setting>(), changes);
+
+    public IStoreSet<ResolvedPendingInput> ResolvedPendingInputs { get; } =
+        new StoreSet<ResolvedPendingInput>(connection.Table<ResolvedPendingInput>(), changes);
+}

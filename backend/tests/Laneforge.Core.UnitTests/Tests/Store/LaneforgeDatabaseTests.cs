@@ -1,30 +1,27 @@
-using Laneforge.Core.Store.Options;
 using Laneforge.Core.Store.Sqlite;
-using Microsoft.Extensions.Options;
-using SQLite.Framework;
 
 namespace Laneforge.Core.UnitTests.Tests.Store;
 
-public sealed class LaneforgeDatabaseTests
+public sealed class LaneforgeDatabaseTests : StoreTestingBase
 {
     [Fact]
-    public void Open_Should_CreateFolderAndSetLatestVersion_When_DatabaseDoesNotExist()
+    public void Initialize_Should_CreateFolderAndSetLatestVersion_When_DatabaseDoesNotExist()
     {
-        using var database = StoreTestDatabase.Create();
+        using var database = CreateDatabase();
 
-        var version = database.Database.Pragmas.UserVersion;
+        var version = database.Connection.Pragmas.UserVersion;
 
-        File.Exists(database.DatabasePath).Should().BeTrue();
+        File.Exists(TestDatabase.DatabasePath).Should().BeTrue();
         version.Should().Be(10);
         LaneforgeSchema.LatestVersion.Should().Be(10);
     }
 
     [Fact]
-    public void Open_Should_UseWalForeignKeysAndBusyTimeout_When_Opened()
+    public void Connection_Should_UseWalForeignKeysAndBusyTimeout_When_Opened()
     {
-        using var database = StoreTestDatabase.Create();
+        using var database = CreateDatabase();
 
-        var pragmas = database.Database.Pragmas;
+        var pragmas = database.Connection.Pragmas;
 
         pragmas.JournalMode.ToString().Should().BeEquivalentTo("wal");
         pragmas.ForeignKeys.Should().BeTrue();
@@ -32,17 +29,14 @@ public sealed class LaneforgeDatabaseTests
     }
 
     [Fact]
-    public async Task Open_Should_KeepDataAndVersion_When_OpenedAgain()
+    public async Task CreateDatabase_Should_SeeDataAndVersion_When_AnotherUnitOfWorkSaved()
     {
-        using var database = StoreTestDatabase.Create();
-        var repository = StoreTestDatabase.NewRepository("/repos/a");
-        database.Repositories.Add(repository);
-        await database.SaveChangesAsync(CancellationToken.None);
+        var repository = await AddRepositoryAsync();
 
-        using var reopened = StoreTestDatabase.Reopen(database.DatabasePath);
+        using var database = CreateDatabase();
 
-        reopened.Database.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
-        (await reopened.Repositories.FindAsync(repository.Id, CancellationToken.None)).Should().Be(repository);
+        database.Connection.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
+        (await database.Repositories.FindAsync(repository.Id, CurrentCancellationToken)).Should().Be(repository);
     }
 
     [Theory]
@@ -50,65 +44,77 @@ public sealed class LaneforgeDatabaseTests
     [InlineData(6)]
     [InlineData(7)]
     [InlineData(11)]
-    public void Open_Should_RejectNoncanonicalVersion(int version)
+    public void Initialize_Should_RejectNoncanonicalVersion(int version)
     {
-        using var database = StoreTestDatabase.Create();
-        Seed(database.DatabasePath, raw => raw.Pragmas.UserVersion = version);
+        TestDatabase.Seed(raw => raw.Pragmas.UserVersion = version);
 
-        var open = () => database.Database;
+        var initialize = () => TestDatabase.Initialize();
 
-        open.Should().Throw<InvalidOperationException>()
+        initialize.Should().Throw<InvalidOperationException>()
             .WithMessage($"*{version}*{LaneforgeSchema.LatestVersion}*");
     }
 
     [Fact]
-    public void Open_Should_RejectUnversionedNonemptyDatabase()
+    public void Initialize_Should_RejectUnversionedNonemptyDatabase()
     {
-        using var database = StoreTestDatabase.Create();
-        Seed(database.DatabasePath, raw => raw.Execute("CREATE TABLE legacy (id INTEGER NOT NULL PRIMARY KEY);"));
+        TestDatabase.Seed(raw => raw.Execute("CREATE TABLE legacy (id INTEGER NOT NULL PRIMARY KEY);"));
 
-        var open = () => database.Database;
+        var initialize = () => TestDatabase.Initialize();
 
-        open.Should().Throw<InvalidOperationException>()
+        initialize.Should().Throw<InvalidOperationException>()
             .WithMessage($"*0*{LaneforgeSchema.LatestVersion}*");
     }
 
     [Fact]
-    public void Constructor_Should_LeaveSchemaUntouched_When_NotInitialized()
+    public void CreateDatabase_Should_LeaveSchemaUntouched_When_NotInitialized()
     {
-        var root = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
-        try
-        {
-            using var database = new LaneforgeDatabase(CreateOptions(Path.Combine(root, "laneforge.db")));
+        using var database = TestDatabase.CreateDatabase();
 
-            database.Pragmas.UserVersion.Should().Be(0);
-        }
-        finally
-        {
-            Directory.Delete(root, recursive: true);
-        }
+        database.Connection.Pragmas.UserVersion.Should().Be(0);
     }
 
     [Fact]
     public void Initialize_Should_ApplySchemaOnlyOnce_When_CalledAgain()
     {
-        using var database = StoreTestDatabase.Create();
-        var initializer = new DatabaseInitializer(CreateOptions(database.DatabasePath));
-        initializer.Initialize();
-        Seed(database.DatabasePath, raw => raw.Pragmas.UserVersion = 1);
+        TestDatabase.Initialize();
+        TestDatabase.Seed(raw => raw.Pragmas.UserVersion = 1);
 
-        var again = () => initializer.Initialize();
+        var again = () => TestDatabase.Initialize();
 
         again.Should().NotThrow();
     }
 
-    private static LaneforgeDatabaseOptions CreateOptions(string databasePath) =>
-        new(Options.Create(new StoreOptions { DatabasePath = databasePath }));
-
-    private static void Seed(string databasePath, Action<SQLiteDatabase> seed)
+    [Fact]
+    public void Dispose_Should_ReturnConnectionForTheNextUnitOfWork_When_UnitOfWorkEnds()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(databasePath)!);
-        using var raw = new SQLiteDatabase(new SQLiteOptionsBuilder(databasePath).Build());
-        seed(raw);
+        LaneforgeConnection first;
+        using (var database = CreateDatabase())
+        {
+            first = database.Connection;
+        }
+
+        using var next = CreateDatabase();
+
+        next.Connection.Should().BeSameAs(first);
+    }
+
+    [Fact]
+    public void CreateDatabase_Should_UseSeparateConnections_When_UnitsOfWorkOverlap()
+    {
+        using var first = CreateDatabase();
+        using var second = CreateDatabase();
+
+        second.Connection.Should().NotBeSameAs(first.Connection);
+    }
+
+    [Fact]
+    public void Connection_Should_Throw_When_UnitOfWorkIsDisposed()
+    {
+        var database = CreateDatabase();
+        database.Dispose();
+
+        var connection = () => database.Connection;
+
+        connection.Should().Throw<ObjectDisposedException>();
     }
 }

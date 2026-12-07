@@ -1,7 +1,7 @@
 namespace Laneforge.Core.Store.Sqlite;
 
 [SingletonService]
-internal sealed class DatabaseInitializer(LaneforgeDatabaseOptions options)
+internal sealed class DatabaseInitializer(LaneforgeConnectionPool pool)
 {
     private readonly Lock _lock = new();
     private bool _initialized;
@@ -15,8 +15,18 @@ internal sealed class DatabaseInitializer(LaneforgeDatabaseOptions options)
                 return;
             }
 
-            using var database = new LaneforgeDatabase(options);
-            LaneforgeSchema.Apply(database);
+            var connection = pool.Rent();
+            try
+            {
+                LaneforgeSchema.Apply(connection);
+            }
+            catch
+            {
+                connection.Dispose();
+                throw;
+            }
+
+            pool.Return(connection);
             _initialized = true;
         }
     }

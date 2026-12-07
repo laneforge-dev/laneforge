@@ -15,6 +15,7 @@ namespace Laneforge.Host.IntegrationTests.Tests.Agents;
 public sealed class AgentSessionWriterTests : IDisposable
 {
     private readonly string _rootPath = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
+    private readonly LaneforgeConnectionPool _pool;
     private readonly LaneforgeDatabase _database;
     private readonly ServerEventBroadcaster _broadcaster = new();
     private readonly ServerEventSubscription _subscription;
@@ -24,8 +25,9 @@ public sealed class AgentSessionWriterTests : IDisposable
     {
         var options = new LaneforgeDatabaseOptions(
             Options.Create(new StoreOptions { DatabasePath = Path.Combine(_rootPath, "laneforge.db") }));
-        new DatabaseInitializer(options).Initialize();
-        _database = new LaneforgeDatabase(options);
+        _pool = new LaneforgeConnectionPool(options);
+        new DatabaseInitializer(_pool).Initialize();
+        _database = new LaneforgeDatabase(_pool);
         _subscription = _broadcaster.Subscribe();
         _writer = new AgentSessionWriter(
             new AgentSessionWriteLocks(),
@@ -40,6 +42,7 @@ public sealed class AgentSessionWriterTests : IDisposable
     {
         _subscription.Dispose();
         _database.Dispose();
+        _pool.Dispose();
         if (Directory.Exists(_rootPath))
         {
             Directory.Delete(_rootPath, recursive: true);

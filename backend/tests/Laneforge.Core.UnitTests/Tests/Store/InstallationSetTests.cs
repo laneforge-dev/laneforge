@@ -1,20 +1,21 @@
-using Laneforge.Core.Store.Sqlite;
-
 namespace Laneforge.Core.UnitTests.Tests.Store;
 
-public sealed class InstallationSetTests
+public sealed class InstallationSetTests : StoreTestingBase
 {
     [Fact]
-    public async Task GetAsync_Should_ReturnPersistentInstanceId_When_DatabaseIsReopened()
+    public async Task GetAsync_Should_ReturnPersistentInstanceId_When_ReadByAnotherUnitOfWork()
     {
-        using var database = StoreTestDatabase.Create();
+        Installation? first;
+        using (var database = CreateDatabase())
+        {
+            first = await database.Installation.FirstOrDefaultAsync(CurrentCancellationToken);
+        }
 
-        var first = await database.Installation.FirstOrDefaultAsync(CancellationToken.None);
-        using var reopened = StoreTestDatabase.Reopen(database.DatabasePath);
-        var second = await reopened.Installation.FirstOrDefaultAsync(CancellationToken.None);
+        using var verify = CreateDatabase();
+        var second = await verify.Installation.FirstOrDefaultAsync(CurrentCancellationToken);
 
         first!.InstanceId.Should().NotBeEmpty();
         second.Should().Be(first);
-        (await database.ExecuteScalarAsync("SELECT COUNT(*) FROM installation;")).Should().Be(1);
+        (await CountRowsAsync("installation")).Should().Be(1);
     }
 }
