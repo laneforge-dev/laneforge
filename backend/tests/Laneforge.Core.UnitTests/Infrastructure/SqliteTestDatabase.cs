@@ -1,5 +1,9 @@
+using Laneforge.Core.Events;
 using Laneforge.Core.Store.Options;
 using Laneforge.Core.Store.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SQLite.Framework;
 
@@ -40,9 +44,12 @@ internal sealed class SqliteTestDatabase : IDisposable
 
     public void Initialize() => _initializer.Initialize();
 
-    public LaneforgeDatabase CreateDatabase()
+    public LaneforgeDatabase CreateDatabase() =>
+        CreateDatabase(new ServiceCollection().BuildServiceProvider(), NullLogger<EventDispatcher>.Instance, new EventCollection());
+
+    public LaneforgeDatabase CreateDatabase(IServiceProvider services, ILogger<EventDispatcher> logger, EventCollection events)
     {
-        var database = new LaneforgeDatabase(_pool);
+        var database = new LaneforgeDatabase(_pool, events, new EventDispatcher(services, logger));
         lock (_lock)
         {
             _databases.Add(database);

@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Laneforge.Contracts.Features.Events.Models;
+using Laneforge.Core.Events;
 using Laneforge.Core.Store.Models;
 using Laneforge.Core.Store.Options;
 using Laneforge.Core.Store.Queries;
@@ -7,6 +8,7 @@ using Laneforge.Core.Store.Sqlite;
 using Laneforge.Host.Features.Agents.Services;
 using Laneforge.Host.Features.Events.Services;
 using Laneforge.Host.Features.LiveSessions.Services;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
@@ -27,7 +29,10 @@ public sealed class AgentSessionWriterTests : IDisposable
             Options.Create(new StoreOptions { DatabasePath = Path.Combine(_rootPath, "laneforge.db") }));
         _pool = new LaneforgeConnectionPool(options);
         new DatabaseInitializer(_pool).Initialize();
-        _database = new LaneforgeDatabase(_pool);
+        _database = new LaneforgeDatabase(
+            _pool,
+            new EventCollection(),
+            new EventDispatcher(new ServiceCollection().BuildServiceProvider(), NullLogger<EventDispatcher>.Instance));
         _subscription = _broadcaster.Subscribe();
         _writer = new AgentSessionWriter(
             new AgentSessionWriteLocks(),
