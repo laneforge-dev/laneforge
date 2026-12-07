@@ -21,7 +21,8 @@ public sealed class SendFailureTests
         var events = await AgentApi.GetEventsAsync(server.Client, session.Id, Token);
         var after = await AgentApi.GetSessionAsync(server.Client, session.Id, Token);
 
-        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        (await ProblemResponse.ReadAsync(response, Token)).ErrorCode.Should().Be(ErrorCodes.AgentSendFailed);
         after.Status.Should().Be(AgentSessionStatusContract.Idle);
         after.IsLive.Should().BeTrue();
         after.Revision.Should().BeGreaterThan(before.Revision);
@@ -60,7 +61,8 @@ public sealed class SendFailureTests
         var session = (await AgentApi.ListSessionsAsync(server.Client, Token)).Single();
         var events = await AgentApi.GetEventsAsync(server.Client, session.Id, Token);
 
-        response.StatusCode.Should().Be(HttpStatusCode.InternalServerError);
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        (await ProblemResponse.ReadAsync(response, Token)).ErrorCode.Should().Be(ErrorCodes.AgentSendFailed);
         session.Status.Should().Be(AgentSessionStatusContract.Failed);
         session.IsLive.Should().BeFalse();
         events.Should().ContainSingle(agentEvent => agentEvent.Kind == AgentEventKindContract.Error)

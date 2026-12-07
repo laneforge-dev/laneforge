@@ -27,6 +27,7 @@ public static class ErrorCodes
     public const string AgentVendorNotSupported = "Agent.VendorNotSupported";
     public const string AgentExecutableNotFound = "Agent.ExecutableNotFound";
     public const string AgentStartFailed = "Agent.StartFailed";
+    public const string AgentSendFailed = "Agent.SendFailed";
     public const string AgentMessageNotFound = "Agent.MessageNotFound";
     public const string AgentArchiveActive = "Agent.ArchiveActive";
     public const string PullRequestConfirmationRequired = "PullRequest.ConfirmationRequired";

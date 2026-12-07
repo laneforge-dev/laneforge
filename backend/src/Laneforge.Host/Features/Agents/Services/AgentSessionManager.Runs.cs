@@ -90,7 +90,7 @@ internal sealed partial class AgentSessionManager
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
             await RecoverFromSendFailureAsync(sessionId, exception, statusOnFailure, replaceRun);
-            throw;
+            throw new AgentSendFailedException(exception.Message);
         }
     }
 
