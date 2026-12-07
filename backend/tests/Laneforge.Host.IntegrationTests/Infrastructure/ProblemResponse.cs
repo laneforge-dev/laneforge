@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Laneforge.Host.IntegrationTests.Infrastructure;
 
-internal sealed record ProblemResponse(int Status, string? ErrorCode, IReadOnlyList<string> ErrorFields)
+internal sealed record ProblemResponse(int Status, string? ErrorCode, IReadOnlyList<string> ErrorFields, string? Detail = null)
 {
     public static async Task<ProblemResponse> ReadAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
@@ -14,6 +14,7 @@ internal sealed record ProblemResponse(int Status, string? ErrorCode, IReadOnlyL
             root.TryGetProperty("errorCode", out var errorCode) ? errorCode.GetString() : null,
             root.TryGetProperty("errors", out var errors)
                 ? [.. errors.EnumerateObject().Select(property => property.Name)]
-                : []);
+                : [],
+            root.TryGetProperty("detail", out var detail) ? detail.GetString() : null);
     }
 }

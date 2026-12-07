@@ -149,7 +149,7 @@ internal static class FakeCodex
                         Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"fileChange","id":"patch-{{{{{turn}}}}}","status":"completed","changes":[{"path":"{{{{{filePath}}}}}","kind":{"type":"add"},"diff":"+written"}]}}}""");
                     }
 
-                    Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"agentMessage","id":"msg-{{{{{turn}}}}}","text":"echo: {{{{{text}}}}}"}}}""");
+                    Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"agentMessage","id":"msg-{{{{{turn}}}}}","text":"echo: {{{{{text}}}}}{{{{{LocalImageSummary(line)}}}}}"}}}""");
                     totalIn += 100;
                     totalOut += 20;
                     Send($$$$$"""{"method":"thread/tokenUsage/updated","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","tokenUsage":{"total":{"inputTokens":{{{{{totalIn}}}}},"outputTokens":{{{{{totalOut}}}}},"cachedInputTokens":0,"reasoningOutputTokens":0,"totalTokens":0},"last":{"inputTokens":100,"outputTokens":20,"cachedInputTokens":0,"reasoningOutputTokens":0,"totalTokens":0}}}}""");
@@ -167,4 +167,7 @@ internal static class FakeCodex
 
         return 0;
     }
+
+    private static string LocalImageSummary(string line) =>
+        Count(line, "\"type\":\"localImage\"") is var images and > 0 ? $" [localImages:{images}]" : "";
 }

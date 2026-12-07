@@ -3,6 +3,8 @@ using Laneforge.Host.Features.Agents.Extensions;
 using Laneforge.Host.Features.Agents.Services;
 using Laneforge.Host.Features.LiveSessions.Exceptions;
 using Laneforge.Core.Agents.Observed;
+using Laneforge.Core.Attachments;
+using Laneforge.Core.Attachments.Models;
 using Laneforge.Host.Features.LiveSessions.Models;
 using Laneforge.Host.Features.LiveSessions.Options;
 
@@ -13,14 +15,26 @@ internal sealed class LiveSessionMessenger(
     LiveSessionRegistry registry,
     ILaneforgeDatabase database,
     AgentSessionWriter writer,
+    AttachmentStore attachments,
     IOptions<LiveSessionOptions> options,
     TimeProvider timeProvider)
 {
-    public async Task<AgentSessionContract> EnqueueAsync(AgentSession session, string text, CancellationToken cancellationToken)
+    public async Task<AgentSessionContract> EnqueueAsync(
+        AgentSession session,
+        string text,
+        IReadOnlyList<StoredAttachment> staged,
+        CancellationToken cancellationToken)
     {
-        if (session is not { Kind: AgentSessionKind.Observed, ExternalSessionId: { } externalSessionId }
-            || !registry.TryEnqueue(session.Vendor, externalSessionId, new QueuedLiveMessage(Guid.NewGuid(), text, timeProvider.GetUtcNow())))
+        if (session is not { Kind: AgentSessionKind.Observed, ExternalSessionId: { } externalSessionId })
         {
+            throw new AgentNotManagedException(session.Id);
+        }
+
+        var committed = attachments.Commit(session.Id, staged);
+        var message = new QueuedLiveMessage(Guid.NewGuid(), text, timeProvider.GetUtcNow(), committed);
+        if (!registry.TryEnqueue(session.Vendor, externalSessionId, message))
+        {
+            attachments.Delete(session.Id, committed.Select(attachment => attachment.Id));
             throw new AgentNotManagedException(session.Id);
         }
 
@@ -33,10 +47,13 @@ internal sealed class LiveSessionMessenger(
     public async Task<AgentSessionContract> CancelAsync(Guid sessionId, Guid messageId, CancellationToken cancellationToken)
     {
         var session = await database.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
-        if (session.ExternalSessionId is not { } externalSessionId || !registry.Cancel(session.Vendor, externalSessionId, messageId))
+        if (session.ExternalSessionId is not { } externalSessionId
+            || registry.Cancel(session.Vendor, externalSessionId, messageId) is not { } cancelled)
         {
             throw new QueuedMessageNotFoundException(messageId);
         }
+
+        attachments.Delete(session.Id, cancelled.Attachments.Select(attachment => attachment.Id));
 
         var stored = await writer.TryTouchAsync(session.Id)
                      ?? await database.AgentSessions.FindAsync(session.Id, cancellationToken)
@@ -102,7 +119,7 @@ internal sealed class LiveSessionMessenger(
         }
 
         await PublishAsync(vendor, externalSessionId);
-        return LiveMessageMarker.Format([.. messages.Select(message => message.Text)]);
+        return LiveMessageMarker.Format([.. messages.Select(message => AttachmentPromptText.Compose(message.Text, message.Attachments))]);
     }
 
     private Task PublishAsync(AgentVendor vendor, string externalSessionId) =>

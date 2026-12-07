@@ -401,6 +401,71 @@ test("opens a sidebar lane menu beside the right-click position", async ({ page 
   expect(Math.abs(menuBox.y - laneBox.y)).toBeLessThan(4);
 });
 
+const pixelPng = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==",
+  "base64"
+);
+
+test("attaches a screenshot and a file and sends their ids", async ({ page }) => {
+  await mockHost(page);
+  await mockUnreadResponse(page);
+  const sent: unknown[] = [];
+  const sentEvents: unknown[] = [];
+  await page.route(`${apiBase}/api/attachments**`, async (route) => {
+    const url = new URL(route.request().url());
+    const name = url.searchParams.get("name") ?? "";
+    const isImage = route.request().headers()["content-type"] === "image/png";
+    await fulfillJson(
+      route,
+      { id: `id-${name}`, name, mediaType: isImage ? "image/png" : "text/plain", sizeBytes: route.request().postDataBuffer()?.length ?? 0, kind: isImage ? "Image" : "File" },
+      201
+    );
+  });
+  await page.route(`${apiBase}/api/agents/${finished.id}/**`, async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === `/api/agents/${finished.id}/messages` && request.method() === "POST") {
+      const body = request.postDataJSON() as { prompt: string; attachmentIds: string[] };
+      sent.push(body);
+      sentEvents.push({
+        ...emptyEvent(3, finished.id),
+        kind: "Prompt",
+        text: body.prompt,
+        attachments: [
+          { id: "id-shot.png", name: "shot.png", mediaType: "image/png", sizeBytes: pixelPng.length, kind: "Image", delivery: "Native" },
+          { id: "id-notes.txt", name: "notes.txt", mediaType: "text/plain", sizeBytes: 5, kind: "File", delivery: "Path" }
+        ]
+      });
+      await fulfillJson(route, { ...finished, status: "Running" });
+      return;
+    }
+    if (url.pathname === `/api/agents/${finished.id}/events`) {
+      const after = Number(url.searchParams.get("after") ?? "0");
+      await fulfillJson(route, [...finishedEvents, ...sentEvents].filter((event) => (event as { sequence: number }).sequence > after));
+      return;
+    }
+    if (url.pathname === `/api/agents/${finished.id}/attachments/id-shot.png`) {
+      await route.fulfill({ status: 200, contentType: "image/png", body: pixelPng });
+      return;
+    }
+    await route.fallback();
+  });
+  await page.goto(`/#/agent/${finished.id}`);
+
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: "shot.png", mimeType: "image/png", buffer: pixelPng },
+    { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") }
+  ]);
+  const tray = page.getByRole("list", { name: "Attachments" });
+  await expect(tray.getByRole("button", { name: "Preview shot.png" })).toBeVisible();
+  await expect(tray.getByText("notes.txt")).toBeVisible();
+  await page.getByLabel("Message the agent").fill("See the screenshot");
+  await page.getByRole("button", { name: /Send/ }).click();
+
+  await expect.poll(() => sent).toEqual([{ prompt: "See the screenshot", attachmentIds: ["id-shot.png", "id-notes.txt"] }]);
+  await expect(tray).toHaveCount(0);
+});
+
 for (const theme of ["dark", "light"] as const) {
   test(`has no serious accessibility violations on the cockpit in ${theme} mode`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });

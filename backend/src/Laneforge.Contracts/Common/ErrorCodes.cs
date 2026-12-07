@@ -30,6 +30,8 @@ public static class ErrorCodes
     public const string AgentSendFailed = "Agent.SendFailed";
     public const string AgentMessageNotFound = "Agent.MessageNotFound";
     public const string AgentArchiveActive = "Agent.ArchiveActive";
+    public const string AttachmentRejected = "Attachment.Rejected";
+    public const string AttachmentNotFound = "Attachment.NotFound";
     public const string PullRequestConfirmationRequired = "PullRequest.ConfirmationRequired";
     public const string PullRequestLaneUnavailable = "PullRequest.LaneUnavailable";
     public const string PullRequestWorkingTreeDirty = "PullRequest.WorkingTreeDirty";

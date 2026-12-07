@@ -1,6 +1,16 @@
 import { ApiError } from "./apiError";
 import type { HostConnection } from "./hostConnection";
-import type { AgentEvent, AgentMode, AgentSession, AgentVendor, ContinueAgentRequest, CreatePullRequestRequest, CreatePullRequestResponse, StartAgentRequest } from "./types/agents";
+import type {
+  AgentEvent,
+  AgentMode,
+  AgentSession,
+  AgentVendor,
+  ContinueAgentRequest,
+  CreatePullRequestRequest,
+  CreatePullRequestResponse,
+  StartAgentRequest,
+  UploadedAttachment
+} from "./types/agents";
 import type { BudgetConfiguration, BudgetStatus, CostQuery, CostSummary, UpdateBudgetsRequest } from "./types/costs";
 import type { AnswerPendingInputRequest, PendingInput, PendingInputQuery } from "./types/pendingInputs";
 import type { Health } from "./types/health";
@@ -68,8 +78,39 @@ export class ApiClient {
 
   startAgent = (request: StartAgentRequest) => this.request<AgentSession>("POST", "/api/agents", request);
 
-  sendMessage = (id: string, prompt: string) =>
-    this.request<AgentSession>("POST", `/api/agents/${id}/messages`, { prompt });
+  sendMessage = (id: string, prompt: string, attachmentIds: string[] = []) =>
+    this.request<AgentSession>(
+      "POST",
+      `/api/agents/${id}/messages`,
+      attachmentIds.length === 0 ? { prompt } : { prompt, attachmentIds }
+    );
+
+  uploadAttachment = async (file: File): Promise<UploadedAttachment> => {
+    const response = await this.fetcher(`${this.baseUrl}/api/attachments?name=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { Authorization: this.authorization, "Content-Type": file.type || "application/octet-stream" },
+      body: file
+    });
+    if (!response.ok) {
+      throw await ApiError.fromResponse(response);
+    }
+
+    return (await response.json()) as UploadedAttachment;
+  };
+
+  deleteAttachment = (attachmentId: string) => this.request<void>("DELETE", `/api/attachments/${attachmentId}`);
+
+  getAgentAttachment = async (agentId: string, attachmentId: string): Promise<Blob> => {
+    const response = await this.fetcher(`${this.baseUrl}/api/agents/${agentId}/attachments/${attachmentId}`, {
+      method: "GET",
+      headers: { Authorization: this.authorization }
+    });
+    if (!response.ok) {
+      throw await ApiError.fromResponse(response);
+    }
+
+    return await response.blob();
+  };
 
   cancelQueuedMessage = (id: string, messageId: string) =>
     this.request<AgentSession>("DELETE", `/api/agents/${id}/messages/${messageId}`);

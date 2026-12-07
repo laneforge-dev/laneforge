@@ -52,6 +52,7 @@ internal sealed class ClaudeCodeAdapter(
             "--permission-prompt-tool", "stdio",
             "--permission-mode", request.Mode,
             .. instructions is null ? [] : new[] { "--append-system-prompt", instructions },
+            .. request.AttachmentDirectory is { Length: > 0 } attachmentDirectory ? ["--add-dir", attachmentDirectory] : Array.Empty<string>(),
             .. request.ResumeSessionId is { Length: > 0 } resumeSessionId ? ["--resume", resumeSessionId] : Array.Empty<string>()
         ];
     }

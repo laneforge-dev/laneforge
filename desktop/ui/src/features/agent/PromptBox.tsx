@@ -23,11 +23,16 @@ import { UsageLimitsIndicator } from "../usageLimits/UsageLimitsIndicator";
 import { ChatHelpDialog } from "./ChatHelpDialog";
 import { SlashCommandMenu, type SlashMenuItem } from "./SlashCommandMenu";
 import type { LaneContext } from "./timeline/laneFiles";
+import { AttachButton } from "./attachments/AttachButton";
+import { pastedFiles } from "./attachments/attachmentFiles";
+import { AttachmentTray } from "./attachments/AttachmentTray";
+import type { AttachmentsController } from "./attachments/useAttachments";
 
-interface PromptBoxProps {
+export interface PromptBoxProps {
   session: AgentSession;
   events: AgentEvent[];
   context: LaneContext | null;
+  attachments: AttachmentsController;
 }
 
 const maxHeight = 240;
@@ -36,7 +41,7 @@ function formatTokens(count: number): string {
   return count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count);
 }
 
-export function PromptBox({ session, events, context }: PromptBoxProps) {
+export function PromptBox({ session, events, context, attachments }: PromptBoxProps) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
@@ -174,7 +179,8 @@ export function PromptBox({ session, events, context }: PromptBoxProps) {
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     const prompt = text.trim();
-    if (prompt === "" || sending) {
+    const attachmentIds = attachments.readyIds;
+    if ((prompt === "" && attachmentIds.length === 0) || sending || attachments.uploading) {
       input.current?.focus();
       return;
     }
@@ -187,8 +193,9 @@ export function PromptBox({ session, events, context }: PromptBoxProps) {
 
     setSending(true);
     try {
-      await sendPrompt(session.id, prompt);
+      await sendPrompt(session.id, prompt, attachmentIds);
       setText("");
+      attachments.sent();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The message could not be sent.");
     } finally {
@@ -299,6 +306,7 @@ export function PromptBox({ session, events, context }: PromptBoxProps) {
           onHover={setActiveIndex}
         />
       )}
+      <AttachmentTray items={attachments.items} onRemove={attachments.remove} />
       <label htmlFor="prompt-box-input" className="sr-only">
         Message the agent
       </label>
@@ -318,9 +326,17 @@ export function PromptBox({ session, events, context }: PromptBoxProps) {
           setMenuDismissed(false);
         }}
         onKeyDown={onKeyDown}
+        onPaste={(event) => {
+          const files = pastedFiles(event);
+          if (files.length > 0) {
+            event.preventDefault();
+            attachments.add(files);
+          }
+        }}
       />
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
+          <AttachButton onFiles={attachments.add} />
           <span className="relative inline-flex">
             <select
               aria-label="Permission mode"
@@ -356,7 +372,7 @@ export function PromptBox({ session, events, context }: PromptBoxProps) {
               <Kbd>esc</Kbd>
             </Button>
           ) : (
-            <Button type="submit" variant="default" disabled={sending || text.trim() === ""}>
+            <Button type="submit" variant="default" disabled={sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
               {sending ? "Sending…" : "Send ↑"}
             </Button>
           )}

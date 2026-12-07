@@ -1,5 +1,6 @@
 using Laneforge.Core.Agents.Common;
 using Laneforge.Core.Agents.Exceptions;
+using Laneforge.Core.Attachments;
 using Laneforge.Core.Lanes;
 using Laneforge.Host.Features.Agents.Exceptions;
 using Laneforge.Host.Features.Agents.Extensions;
@@ -33,6 +34,8 @@ internal sealed partial class AgentSessionManager(
     IClaudeTerminalProcesses terminalProcesses,
     AgentSessionWriter writer,
     AgentResponseTracker responses,
+    AttachmentStore attachments,
+    AgentAttachmentPlanner attachmentPlanner,
     TimeProvider timeProvider,
     ILogger<AgentSessionManager> logger)
 {

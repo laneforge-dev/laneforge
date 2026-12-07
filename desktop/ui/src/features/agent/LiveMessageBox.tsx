@@ -5,26 +5,33 @@ import { Button } from "@/components/ui/button";
 import { sendPrompt } from "../../state/actions";
 import { UsageLimitsIndicator } from "../usageLimits/UsageLimitsIndicator";
 import { QueuedMessageList } from "./QueuedMessageList";
+import { AttachButton } from "./attachments/AttachButton";
+import { pastedFiles } from "./attachments/attachmentFiles";
+import { AttachmentTray } from "./attachments/AttachmentTray";
+import type { AttachmentsController } from "./attachments/useAttachments";
 
 interface LiveMessageBoxProps {
   session: AgentSession;
+  attachments: AttachmentsController;
 }
 
-export function LiveMessageBox({ session }: LiveMessageBoxProps) {
+export function LiveMessageBox({ session, attachments }: LiveMessageBoxProps) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     const prompt = text.trim();
-    if (prompt === "" || sending) {
+    const attachmentIds = attachments.readyIds;
+    if ((prompt === "" && attachmentIds.length === 0) || sending || attachments.uploading) {
       return;
     }
 
     setSending(true);
     try {
-      await sendPrompt(session.id, prompt);
+      await sendPrompt(session.id, prompt, attachmentIds);
       setText("");
+      attachments.sent();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The message could not be sent.");
     } finally {
@@ -43,6 +50,7 @@ export function LiveMessageBox({ session }: LiveMessageBoxProps) {
     <form className="mx-[clamp(16px,2.5vw,32px)] mb-4 flex-none rounded-[var(--r-md)] border border-line-strong bg-raised p-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring" onSubmit={(event) => void submit(event)}>
       <QueuedMessageList session={session} />
       <div>
+        <AttachmentTray items={attachments.items} onRemove={attachments.remove} />
         <label htmlFor="live-message-input" className="sr-only">
           Message the terminal session
         </label>
@@ -54,16 +62,24 @@ export function LiveMessageBox({ session }: LiveMessageBoxProps) {
           className="block max-h-60 min-h-[58px] w-full resize-none border-0 bg-transparent text-text outline-none placeholder:text-faint"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={(event) => {
+            const files = pastedFiles(event);
+            if (files.length > 0) {
+              event.preventDefault();
+              attachments.add(files);
+            }
+          }}
         />
         <div className="flex items-center justify-between gap-3">
-          <p className="text-[11px] text-muted-foreground">
+          <AttachButton onFiles={attachments.add} />
+          <p className="mr-auto text-[11px] text-muted-foreground">
             {session.vendor === "Codex"
               ? "Codex receives queued messages after it finishes its current turn."
               : "This session runs in a terminal. Laneforge hands your message over when the agent finishes its current turn."}
           </p>
           <div className="flex flex-none items-center gap-2">
             <UsageLimitsIndicator vendor={session.vendor} />
-            <Button type="submit" variant="default" disabled={sending || text.trim() === ""}>
+            <Button type="submit" variant="default" disabled={sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
               {sending ? "Sending…" : "Send ↑"}
             </Button>
           </div>

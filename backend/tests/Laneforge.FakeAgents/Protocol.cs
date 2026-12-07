@@ -11,6 +11,8 @@ internal static class Protocol
         return match.Success ? match.Groups[1].Value : "";
     }
 
+    public static int Count(string text, string value) => Regex.Count(text, Regex.Escape(value));
+
     public static string Escape(string value) => JsonEncodedText.Encode(value).Value;
 
     public static string Cwd => Escape(Directory.GetCurrentDirectory());

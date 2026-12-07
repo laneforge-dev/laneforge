@@ -103,6 +103,22 @@ describe("ApiClient", () => {
     expect(JSON.parse(init.body as string)).toEqual({ repositoryId: "r", laneName: "x", prompt: "p", baseBranch: "develop" });
   });
 
+  it("attachment_routes_should_upload_raw_bytes_and_send_ids_with_messages", async () => {
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ id: "a1" }), { status: 201 }));
+    const client = new ApiClient({ port: 1, token: "t" }, fetcher as unknown as typeof fetch);
+    const file = new File(["png"], "screen shot.png", { type: "image/png" });
+
+    await client.uploadAttachment(file);
+    await client.sendMessage("s1", "Look", ["a1"]);
+    await client.sendMessage("s1", "Plain");
+
+    const calls = fetcher.mock.calls as unknown as [string, RequestInit][];
+    expect(calls[0][0]).toBe("http://127.0.0.1:1/api/attachments?name=screen%20shot.png");
+    expect(calls[0][1]).toEqual({ method: "POST", headers: { Authorization: "Bearer t", "Content-Type": "image/png" }, body: file });
+    expect(JSON.parse(calls[1][1].body as string)).toEqual({ prompt: "Look", attachmentIds: ["a1"] });
+    expect(JSON.parse(calls[2][1].body as string)).toEqual({ prompt: "Plain" });
+  });
+
   it("event_tail_routes_should_page_backwards_with_before", async () => {
     const fetcher = vi.fn(async () => new Response("[]", { status: 200 }));
     const client = new ApiClient({ port: 1, token: "t" }, fetcher as unknown as typeof fetch);

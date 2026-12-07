@@ -90,10 +90,11 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
         }
     }
 
-    public override async Task SendAsync(string prompt, CancellationToken cancellationToken)
+    public override async Task SendAsync(AgentPrompt prompt, CancellationToken cancellationToken)
     {
         var threadId = _parser.ThreadId ?? throw new InvalidOperationException("The Codex thread is not started.");
-        await RequestAsync(id => CodexMessages.TurnStart(id, threadId, prompt), cancellationToken);
+        string[] imagePaths = [.. prompt.NativeAttachments.Select(attachment => attachment.FilePath)];
+        await RequestAsync(id => CodexMessages.TurnStart(id, threadId, prompt.AgentText, imagePaths), cancellationToken);
     }
 
     public override async Task InterruptAsync(CancellationToken cancellationToken)
