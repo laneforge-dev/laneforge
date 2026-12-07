@@ -120,10 +120,7 @@ public sealed class ContinueAgentTests
         using var response = await AgentApi.PostContinueAsync(server.Client, observed.Id, true, Token);
 
         await File.AppendAllTextAsync(log, ObservedLogs.ClaudeAssistant(sessionId, "/tmp/handover", "After"), Token);
-        await Task.Delay(TimeSpan.FromSeconds(2), Token);
-        var marker = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, "/tmp/marker", "marker-session");
-        await File.WriteAllTextAsync(marker, ObservedLogs.ClaudeUser("marker-session", "/tmp/marker", "marker"), Token);
-        await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == "marker-session", Token);
+        await server.ScanObservedSessionsAsync(Token);
         var after = await AgentApi.GetSessionAsync(server.Client, observed.Id, Token);
         var events = await AgentApi.GetEventsAsync(server.Client, observed.Id, Token);
 

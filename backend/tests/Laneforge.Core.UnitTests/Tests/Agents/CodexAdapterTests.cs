@@ -10,6 +10,7 @@ namespace Laneforge.Core.UnitTests.Tests.Agents;
 public sealed class CodexAdapterTests
 {
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(30);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -136,11 +137,13 @@ public sealed class CodexAdapterTests
     [Fact]
     public async Task StartAsync_Should_ThrowStartFailed_When_ProcessIsNotAnAppServer()
     {
-        var adapter = CreateAdapter(FakeAgents.Claude);
+        var timeProvider = new FakeTimeProvider();
+        var adapter = CreateAdapter(FakeAgents.Claude, timeProvider);
 
-        var act = () => StartInitializedAsync(
-            adapter,
-            new AgentStartRequest(CreateWorkingDirectory(), AgentModes.AcceptEdits, null));
+        var act = () => timeProvider.AdvanceUntilCompletedAsync(
+            StartInitializedAsync(adapter, new AgentStartRequest(CreateWorkingDirectory(), AgentModes.AcceptEdits, null)),
+            RequestTimeout,
+            Token);
 
         await act.Should().ThrowAsync<AgentStartFailedException>();
     }
@@ -155,7 +158,7 @@ public sealed class CodexAdapterTests
         await act.Should().ThrowAsync<AgentExecutableNotFoundException>();
     }
 
-    private static CodexAdapter CreateAdapter(string executablePath) =>
+    private static CodexAdapter CreateAdapter(string executablePath, TimeProvider? timeProvider = null) =>
         new(
             TestPlatform.Locator(),
             TestPlatform.Launcher,
@@ -163,8 +166,9 @@ public sealed class CodexAdapterTests
             {
                 ExecutablePath = executablePath,
                 StopTimeout = TimeSpan.FromSeconds(5),
-                RequestTimeout = TimeSpan.FromSeconds(30)
-            }));
+                RequestTimeout = RequestTimeout
+            }),
+            timeProvider ?? TimeProvider.System);
 
     private static async Task<IAgentRun> StartInitializedAsync(CodexAdapter adapter, AgentStartRequest request)
     {

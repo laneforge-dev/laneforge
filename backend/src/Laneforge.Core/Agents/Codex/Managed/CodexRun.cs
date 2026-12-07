@@ -20,16 +20,18 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
     };
 
     private readonly CodexOptions _options;
+    private readonly TimeProvider _timeProvider;
     private readonly string? _instructions;
     private readonly CodexEventParser _parser = new();
     private readonly ConcurrentDictionary<long, TaskCompletionSource<JsonElement>> _pending = new();
     private readonly ConcurrentDictionary<string, JsonElement> _pendingApprovals = new(StringComparer.Ordinal);
     private long _nextRequestId;
 
-    public CodexRun(Process process, CodexOptions options, string? instructions)
+    public CodexRun(Process process, CodexOptions options, TimeProvider timeProvider, string? instructions)
         : base(process, options.StopTimeout)
     {
         _options = options;
+        _timeProvider = timeProvider;
         _instructions = instructions;
         StartPump();
     }
@@ -183,8 +185,8 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
 
     private async Task RequestTurnInterruptAsync(string threadId, string turnId, CancellationToken cancellationToken)
     {
-        using var interruptTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        interruptTimeout.CancelAfter(_options.StopTimeout);
+        using var stopTimeout = new CancellationTokenSource(_options.StopTimeout, _timeProvider);
+        using var interruptTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, stopTimeout.Token);
         await RequestAsync(id => CodexMessages.TurnInterrupt(id, threadId, turnId), interruptTimeout.Token);
     }
 
@@ -196,7 +198,7 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
         try
         {
             await WriteLineAsync(createRequest(id), cancellationToken);
-            return await completion.Task.WaitAsync(_options.RequestTimeout, cancellationToken);
+            return await completion.Task.WaitAsync(_options.RequestTimeout, _timeProvider, cancellationToken);
         }
         finally
         {

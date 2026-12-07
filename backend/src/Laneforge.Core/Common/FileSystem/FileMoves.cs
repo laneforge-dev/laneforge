@@ -15,9 +15,9 @@ internal static class FileMoves
     ];
 
     public static void Move(string sourcePath, string destinationPath) =>
-        Move(sourcePath, destinationPath, DefaultRetryDelays);
+        Move(sourcePath, destinationPath, DefaultRetryDelays, TimeProvider.System);
 
-    public static void Move(string sourcePath, string destinationPath, IReadOnlyList<TimeSpan> retryDelays)
+    public static void Move(string sourcePath, string destinationPath, IReadOnlyList<TimeSpan> retryDelays, TimeProvider timeProvider)
     {
         foreach (var delay in retryDelays)
         {
@@ -28,7 +28,7 @@ internal static class FileMoves
             }
             catch (Exception exception) when (IsHeldByAnotherHandle(exception))
             {
-                Thread.Sleep(delay);
+                Task.Delay(delay, timeProvider).GetAwaiter().GetResult();
             }
         }
 

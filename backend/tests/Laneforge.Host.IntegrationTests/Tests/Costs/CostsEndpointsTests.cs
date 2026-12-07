@@ -149,7 +149,8 @@ public sealed class CostsEndpointsTests
             ObservedLogs.ClaudeUser(sessionId, repository.Path, "Run the tests") + log,
             Token);
         await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
-        var before = await WaitForCostsAsync(server.Client, summary => summary.Insights.Any(insight => insight.Kind == "verboseCommandOutput"));
+        await server.ScanObservedSessionsAsync(Token);
+        var before = await GetCostsAsync(server.Client);
 
         using var apply = await server.Client.PostAsync(InsightRoute("verboseCommandOutput"), null, Token);
         var after = await GetCostsAsync(server.Client);
@@ -157,21 +158,6 @@ public sealed class CostsEndpointsTests
         before.Insights.Should().Contain(insight => insight.Kind == "verboseCommandOutput");
         apply.StatusCode.Should().Be(HttpStatusCode.OK);
         after.Insights.Should().NotContain(insight => insight.Kind == "verboseCommandOutput");
-    }
-
-    private static async Task<CostSummaryContract> WaitForCostsAsync(HttpClient client, Func<CostSummaryContract, bool> predicate)
-    {
-        var deadline = DateTimeOffset.UtcNow.AddSeconds(10);
-        while (true)
-        {
-            var summary = await GetCostsAsync(client);
-            if (predicate(summary) || DateTimeOffset.UtcNow > deadline)
-            {
-                return summary;
-            }
-
-            await Task.Delay(100, Token);
-        }
     }
 
     private static string InsightRoute(string kind) => ApiRoutes.Costs.ApplyInsight.Replace("{kind}", kind);

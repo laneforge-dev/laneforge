@@ -303,12 +303,18 @@ public sealed class LiveSessionHooksTests
     [Fact]
     public async Task WaitHook_Should_Return204_When_NoMessageArrivesInTime()
     {
+        var timeProvider = new FakeTimeProvider(DateTimeOffset.UtcNow);
+        var waitTimeout = TimeSpan.FromMinutes(5);
         await using var server = await HostTestServer.StartAsync(
-            new Dictionary<string, string?> { ["LiveSessionOptions:WaitTimeout"] = "00:00:00.200" },
-            Token);
+            new Dictionary<string, string?> { ["LiveSessionOptions:WaitTimeout"] = waitTimeout.ToString() },
+            Token,
+            HostTestServer.WithTimeProvider(timeProvider));
         using var hookClient = await HookApi.CreateClientAsync(server, Token);
 
-        using var response = await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeWait, "quiet", Token);
+        using var response = await timeProvider.AdvanceUntilCompletedAsync(
+            HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeWait, "quiet", Token),
+            waitTimeout,
+            Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
     }

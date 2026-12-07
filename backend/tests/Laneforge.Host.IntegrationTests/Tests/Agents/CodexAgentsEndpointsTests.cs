@@ -73,18 +73,23 @@ public sealed class CodexAgentsEndpointsTests
     public async Task StartAgent_Should_Return502WithStartFailed_When_CodexAppServerDoesNotAnswer()
     {
         using var repository = GitTestRepository.Create();
+        var timeProvider = new FakeTimeProvider(DateTimeOffset.UtcNow);
         await using var server = await HostTestServer.StartAsync(
             new Dictionary<string, string?>
             {
                 ["CodexOptions:ExecutablePath"] = FakeAgents.Claude,
-                ["CodexOptions:RequestTimeout"] = "00:00:03"
+                ["CodexOptions:RequestTimeout"] = "00:00:30"
             },
-            Token);
+            Token,
+            HostTestServer.WithTimeProvider(timeProvider));
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
 
-        using var response = await AgentApi.PostStartAsync(
-            server.Client,
-            new StartAgentRequest(AgentVendorContract.Codex, registered.Id, "codex-broken", "hello"),
+        using var response = await timeProvider.AdvanceUntilCompletedAsync(
+            AgentApi.PostStartAsync(
+                server.Client,
+                new StartAgentRequest(AgentVendorContract.Codex, registered.Id, "codex-broken", "hello"),
+                Token),
+            TimeSpan.FromSeconds(30),
             Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadGateway);

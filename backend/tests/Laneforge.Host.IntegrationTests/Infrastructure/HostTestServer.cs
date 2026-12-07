@@ -1,8 +1,10 @@
 using System.Net.Http.Headers;
 using Laneforge.Host.Common.Composition;
 using Laneforge.Host.Common.Infrastructure.Security;
+using Laneforge.Host.Features.Agents.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Laneforge.Host.IntegrationTests.Infrastructure;
 
@@ -68,6 +70,16 @@ internal sealed class HostTestServer : IAsyncDisposable
         var port = app.Services.GetRequiredService<ServerAddress>().Port;
         return new HostTestServer(app, rootPath, port, configuration);
     }
+
+    public Task ScanObservedSessionsAsync(CancellationToken cancellationToken) =>
+        _app.Services.GetRequiredService<ObservedSessionIngestor>().ScanAsync(cancellationToken);
+
+    public static Action<IServiceCollection> WithTimeProvider(TimeProvider timeProvider) =>
+        services =>
+        {
+            services.RemoveAll<TimeProvider>();
+            services.AddSingleton(timeProvider);
+        };
 
     public HttpClient CreateClient(string? token)
     {

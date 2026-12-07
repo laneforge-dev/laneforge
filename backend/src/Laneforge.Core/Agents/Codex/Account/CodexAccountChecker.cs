@@ -6,15 +6,15 @@ using Laneforge.Core.Agents.Json;
 namespace Laneforge.Core.Agents.Codex;
 
 [SingletonService]
-internal sealed class CodexAccountChecker(IOptions<CodexOptions> options, IAgentProcessLauncher launcher)
+internal sealed class CodexAccountChecker(IOptions<CodexOptions> options, IAgentProcessLauncher launcher, TimeProvider timeProvider)
 {
     private const long InitializeId = 1;
     private const long AccountReadId = 2;
 
     public async Task<CodexLoginStatus> CheckAsync(string executablePath, CancellationToken cancellationToken)
     {
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(options.Value.RequestTimeout);
+        using var requestTimeout = new CancellationTokenSource(options.Value.RequestTimeout, timeProvider);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, requestTimeout.Token);
 
         Process? process = null;
         try

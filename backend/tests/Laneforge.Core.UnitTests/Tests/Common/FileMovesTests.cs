@@ -4,10 +4,13 @@ namespace Laneforge.Core.UnitTests.Tests.Common;
 
 public sealed class FileMovesTests : IDisposable
 {
-    private static readonly TimeSpan[] RetryDelays = [.. Enumerable.Repeat(TimeSpan.FromMilliseconds(100), 50)];
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan[] RetryDelays = [.. Enumerable.Repeat(RetryDelay, 5)];
 
     private readonly string _folder = Directory.CreateDirectory(
         Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"))).FullName;
+
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private string Source => Path.Combine(_folder, "source.txt");
 
@@ -19,7 +22,7 @@ public sealed class FileMovesTests : IDisposable
         File.WriteAllText(Source, "new");
         File.WriteAllText(Destination, "old");
 
-        FileMoves.Move(Source, Destination, RetryDelays);
+        FileMoves.Move(Source, Destination, RetryDelays, new FakeTimeProvider());
 
         File.ReadAllText(Destination).Should().Be("new");
         File.Exists(Source).Should().BeFalse();
@@ -31,12 +34,11 @@ public sealed class FileMovesTests : IDisposable
         File.WriteAllText(Source, "new");
         File.WriteAllText(Destination, "old");
         var handle = new FileStream(Destination, FileMode.Open, FileAccess.Read, FileShare.Read);
-        var release = ReleaseLaterAsync(handle);
 
-        FileMoves.Move(Source, Destination, RetryDelays);
-        await release;
+        var retried = await MoveReleasingAfterFirstAttemptAsync(handle);
 
         File.ReadAllText(Destination).Should().Be("new");
+        retried.Should().Be(OperatingSystem.IsWindows());
     }
 
     [Fact]
@@ -44,12 +46,11 @@ public sealed class FileMovesTests : IDisposable
     {
         File.WriteAllText(Source, "new");
         var handle = new FileStream(Source, FileMode.Open, FileAccess.Read, FileShare.None);
-        var release = ReleaseLaterAsync(handle);
 
-        FileMoves.Move(Source, Destination, RetryDelays);
-        await release;
+        var retried = await MoveReleasingAfterFirstAttemptAsync(handle);
 
         File.ReadAllText(Destination).Should().Be("new");
+        retried.Should().Be(OperatingSystem.IsWindows());
     }
 
     [Fact]
@@ -59,7 +60,7 @@ public sealed class FileMovesTests : IDisposable
         File.WriteAllText(Source, "new");
         using var handle = new FileStream(Source, FileMode.Open, FileAccess.Read, FileShare.None);
 
-        var act = () => FileMoves.Move(Source, Destination, [TimeSpan.Zero, TimeSpan.Zero]);
+        var act = () => FileMoves.Move(Source, Destination, [TimeSpan.Zero, TimeSpan.Zero], new FakeTimeProvider());
 
         act.Should().Throw<IOException>();
     }
@@ -67,16 +68,22 @@ public sealed class FileMovesTests : IDisposable
     [Fact]
     public void Move_Should_NotRetry_When_SourceIsMissing()
     {
-        var act = () => FileMoves.Move(Source, Destination, RetryDelays);
+        var act = () => FileMoves.Move(Source, Destination, RetryDelays, new FakeTimeProvider());
 
         act.Should().Throw<FileNotFoundException>();
     }
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
-    private static async Task ReleaseLaterAsync(FileStream handle)
+    private async Task<bool> MoveReleasingAfterFirstAttemptAsync(FileStream handle)
     {
-        await Task.Delay(300, TestContext.Current.CancellationToken);
+        var timeProvider = new TimerSignalingTimeProvider();
+        var move = Task.Run(() => FileMoves.Move(Source, Destination, RetryDelays, timeProvider), Token);
+
+        await Task.WhenAny(move, timeProvider.TimerCreated).WaitAsync(Token);
+        var retried = timeProvider.TimerCreated.IsCompleted;
         await handle.DisposeAsync();
+        await timeProvider.AdvanceUntilCompletedAsync(move, RetryDelay, Token);
+        return retried;
     }
 }
