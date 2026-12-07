@@ -50,6 +50,49 @@ public sealed class SessionRuntimeRevisionTests
     }
 
     [Fact]
+    public async Task StartAgent_Should_PublishIdleEventBeforeIdleUpdate_When_TurnEnds()
+    {
+        using var repository = GitTestRepository.Create();
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        using var stream = await server.Client.GetAsync(ApiRoutes.Events.Stream, HttpCompletionOption.ResponseHeadersRead, Token);
+        using var reader = new ServerSentEventReader(await stream.Content.ReadAsStreamAsync(Token));
+        await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.Ready, WaitTimeout, Token);
+
+        var session = await AgentApi.StartAsync(server.Client, registered.Id, "ordered", "hello", Token);
+        var idleEventSeen = false;
+        var idleEventPrecededUpdate = false;
+        await reader.ReadUntilAsync(
+            serverEvent =>
+            {
+                if (serverEvent.Type == ServerEventTypes.AgentEvent)
+                {
+                    var agentEvent = JsonSerializer.Deserialize(serverEvent.Data, LaneforgeJsonContext.Default.AgentEventContract)!;
+                    idleEventSeen |= agentEvent.SessionId == session.Id && agentEvent.Status == AgentSessionStatusContract.Idle;
+                    return false;
+                }
+
+                if (serverEvent.Type != ServerEventTypes.AgentUpdated)
+                {
+                    return false;
+                }
+
+                var update = JsonSerializer.Deserialize(serverEvent.Data, LaneforgeJsonContext.Default.AgentSessionContract)!;
+                if (update.Id != session.Id || update.Status != AgentSessionStatusContract.Idle)
+                {
+                    return false;
+                }
+
+                idleEventPrecededUpdate = idleEventSeen;
+                return true;
+            },
+            WaitTimeout,
+            Token);
+
+        idleEventPrecededUpdate.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task StartAgent_Should_PublishNotLiveUpdateWithHigherRevision_When_ProcessExits()
     {
         using var repository = GitTestRepository.Create();

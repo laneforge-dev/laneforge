@@ -109,12 +109,11 @@ public sealed class ObservedSessionsTests
         await Task.Delay(TimeSpan.FromSeconds(2), Token);
         var unchanged = await AgentApi.GetSessionAsync(server.Client, created.Id, Token);
         await File.AppendAllTextAsync(log, ObservedLogs.ClaudeAssistant(sessionId, cwd, "Second"), Token);
-        var pushed = await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.AgentUpdated, WaitTimeout, Token);
+        await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.AgentEvent, WaitTimeout, Token);
         var changed = await AgentApi.GetSessionAsync(server.Client, created.Id, Token);
 
         unchanged.Revision.Should().Be(settled.Revision);
         changed.Revision.Should().Be(settled.Revision + 1);
-        JsonSerializer.Deserialize(pushed.Data, LaneforgeJsonContext.Default.AgentSessionContract)!.Revision.Should().Be(settled.Revision + 1);
     }
 
     [Fact]

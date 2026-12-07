@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Laneforge.Contracts.Features.Events.Models;
 using Laneforge.Core.Store.Models;
 using Laneforge.Core.Store.Options;
 using Laneforge.Core.Store.Queries;
@@ -15,6 +16,7 @@ public sealed class AgentSessionWriterTests : IDisposable
 {
     private readonly string _rootPath = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
     private readonly LaneforgeDatabase _database;
+    private readonly ServerEventBroadcaster _broadcaster = new();
     private readonly ServerEventSubscription _subscription;
     private readonly AgentSessionWriter _writer;
 
@@ -22,11 +24,10 @@ public sealed class AgentSessionWriterTests : IDisposable
     {
         _database = new LaneforgeDatabase(new LaneforgeDatabaseOptions(
             Options.Create(new StoreOptions { DatabasePath = Path.Combine(_rootPath, "laneforge.db") })));
-        var broadcaster = new ServerEventBroadcaster();
-        _subscription = broadcaster.Subscribe();
+        _subscription = _broadcaster.Subscribe();
         _writer = new AgentSessionWriter(
             _database,
-            new AgentEventPublisher(broadcaster, new LiveSessionRegistry(TimeProvider.System)),
+            new AgentEventPublisher(_broadcaster, new LiveSessionRegistry(TimeProvider.System)),
             NullLogger<AgentSessionWriter>.Instance);
     }
 
@@ -78,6 +79,58 @@ public sealed class AgentSessionWriterTests : IDisposable
         stored!.Revision.Should().Be(1);
         stored.Title.Should().Be("Renamed");
         Published().Select(session => session.Revision).Should().Equal(stored.Revision);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Should_StoreAndBumpWithoutPublishing_When_OnlyUpdatedAtChanges()
+    {
+        var added = await _writer.AddAsync(NewSession(), Token);
+        Published();
+
+        var result = await _writer.UpdateAsync(added.Id, session => session with { UpdatedAt = session.UpdatedAt.AddMinutes(1) }, Token);
+
+        var stored = await _database.AgentSessions.FindAsync(added.Id, Token);
+        result.Should().Be(stored);
+        stored!.Revision.Should().Be(1);
+        stored.UpdatedAt.Should().Be(added.UpdatedAt.AddMinutes(1));
+        Published().Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Should_PublishStoredRevision_When_StatusChangesAlongsideUpdatedAt()
+    {
+        var added = await _writer.AddAsync(NewSession(), Token);
+        await _writer.UpdateAsync(added.Id, session => session with { UpdatedAt = session.UpdatedAt.AddMinutes(1) }, Token);
+        Published();
+
+        var result = await _writer.UpdateAsync(
+            added.Id,
+            session => session with { Status = AgentSessionStatus.Running, UpdatedAt = session.UpdatedAt.AddMinutes(1) },
+            Token);
+
+        result!.Revision.Should().Be(2);
+        Published().Select(session => (session.Revision, session.Status)).Should().Equal((2, AgentSessionStatusContract.Running));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_Should_PublishEventsBeforeSession_When_AfterSaveIsGiven()
+    {
+        var added = await _writer.AddAsync(NewSession(), Token);
+        Published();
+
+        await _writer.UpdateAsync(
+            added.Id,
+            session => session with { Status = AgentSessionStatus.Running },
+            Token,
+            afterSave: () => _broadcaster.Publish(ServerEventTypes.AgentEvent, "{}"));
+
+        var types = new List<string>();
+        while (_subscription.TryRead(out var item))
+        {
+            types.Add(item.EventType);
+        }
+
+        types.Should().Equal(ServerEventTypes.AgentEvent, ServerEventTypes.AgentUpdated);
     }
 
     [Fact]

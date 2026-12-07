@@ -41,9 +41,9 @@ internal sealed partial class AgentSessionManager
             },
             CancellationToken.None,
             () => IsLive(sessionId),
-            () => record = database.AgentEvents.Add(sessionId, agentEvent, now));
+            () => record = database.AgentEvents.Add(sessionId, agentEvent, now),
+            () => publisher.PublishEvent(record!));
 
-        publisher.PublishEvent(record!);
         if (before is { Kind: AgentSessionKind.Managed } session
             && after is not null
             && budgets.Current.PerAgentUsd is > 0 and var limit

@@ -211,9 +211,17 @@ internal sealed partial class ObservedSessionIngestor(
             database.ObservedLogCursors.Set(nextCursor, cursor);
         }
 
+        void PublishEvents()
+        {
+            foreach (var record in records)
+            {
+                publisher.PublishEvent(record);
+            }
+        }
+
         if (newSession is not null)
         {
-            await writer.AddAsync(WithVerification(newSession, verification, lastActivity), cancellationToken, EnqueueEventsAndCursor);
+            await writer.AddAsync(WithVerification(newSession, verification, lastActivity), cancellationToken, EnqueueEventsAndCursor, PublishEvents);
         }
         else
         {
@@ -224,12 +232,8 @@ internal sealed partial class ObservedSessionIngestor(
                     verification,
                     lastActivity),
                 cancellationToken,
-                alsoWrite: EnqueueEventsAndCursor);
-        }
-
-        foreach (var record in records)
-        {
-            publisher.PublishEvent(record);
+                alsoWrite: EnqueueEventsAndCursor,
+                afterSave: PublishEvents);
         }
 
         var lastUsageMessageId = events.LastOrDefault(agentEvent => agentEvent.Usage?.MessageId is not null)?.Usage?.MessageId

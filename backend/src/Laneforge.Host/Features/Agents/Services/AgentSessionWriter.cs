@@ -13,13 +13,15 @@ internal sealed partial class AgentSessionWriter(
     public Task<AgentSession> AddAsync(
         AgentSession session,
         CancellationToken cancellationToken,
-        Action? alsoWrite = null) =>
+        Action? alsoWrite = null,
+        Action? afterSave = null) =>
         _locks.RunAsync(session.Id, async () =>
         {
             var added = session with { Revision = 0 };
             database.AgentSessions.Add(added);
             alsoWrite?.Invoke();
             await database.SaveChangesAsync(cancellationToken);
+            afterSave?.Invoke();
             publisher.PublishSession(added, false);
             return added;
         }, cancellationToken);
@@ -29,21 +31,24 @@ internal sealed partial class AgentSessionWriter(
         Func<AgentSession, AgentSession> change,
         CancellationToken cancellationToken,
         Func<bool>? isLive = null,
-        Action? alsoWrite = null) =>
-        UpdateAsync(sessionId, session => Task.FromResult(change(session)), cancellationToken, isLive, alsoWrite);
+        Action? alsoWrite = null,
+        Action? afterSave = null) =>
+        UpdateAsync(sessionId, session => Task.FromResult(change(session)), cancellationToken, isLive, alsoWrite, afterSave);
 
     public Task<AgentSession?> UpdateAsync(
         Guid sessionId,
         Func<AgentSession, Task<AgentSession>> change,
         CancellationToken cancellationToken,
         Func<bool>? isLive = null,
-        Action? alsoWrite = null) =>
+        Action? alsoWrite = null,
+        Action? afterSave = null) =>
         _locks.RunAsync<AgentSession?>(sessionId, async () =>
         {
             if (await database.AgentSessions.FindAsync(sessionId, cancellationToken) is not { } stored)
             {
                 alsoWrite?.Invoke();
                 await database.SaveChangesAsync(cancellationToken);
+                afterSave?.Invoke();
                 return null;
             }
 
@@ -52,13 +57,19 @@ internal sealed partial class AgentSessionWriter(
             if (changed == stored)
             {
                 await database.SaveChangesAsync(cancellationToken);
+                afterSave?.Invoke();
                 return stored;
             }
 
             changed = changed with { Revision = stored.Revision + 1 };
             database.AgentSessions.Update(changed);
             await database.SaveChangesAsync(cancellationToken);
-            publisher.PublishSession(changed, isLive?.Invoke() ?? false);
+            afterSave?.Invoke();
+            if (changed with { UpdatedAt = stored.UpdatedAt } != stored with { Revision = changed.Revision })
+            {
+                publisher.PublishSession(changed, isLive?.Invoke() ?? false);
+            }
+
             return changed;
         }, cancellationToken);
 
