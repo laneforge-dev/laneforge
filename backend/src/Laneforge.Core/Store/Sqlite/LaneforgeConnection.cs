@@ -124,5 +124,22 @@ internal sealed class LaneforgeConnection : SQLiteDatabase
             .HasColumnName(snapshot => snapshot.Provider, "provider")
             .HasColumnName(snapshot => snapshot.Payload, "payload")
             .HasColumnName(snapshot => snapshot.FetchedAt, "fetched_at");
+
+        builder.Entity<SessionMediaRecord>()
+            .ToTable("session_media")
+            .HasKey(media => media.Id)
+            .HasColumnName(media => media.Id, "id")
+            .HasColumnName(media => media.SessionId, "session_id")
+            .HasColumnName(media => media.Kind, "kind")
+            .HasColumnName(media => media.Sources, "sources")
+            .HasColumnName(media => media.Name, "name")
+            .HasColumnName(media => media.MediaType, "media_type")
+            .HasColumnName(media => media.SizeBytes, "size_bytes")
+            .HasColumnName(media => media.BlobKey, "blob_key")
+            .HasColumnName(media => media.Path, "path")
+            .HasColumnName(media => media.Caption, "caption")
+            .HasColumnName(media => media.EventSequence, "event_sequence")
+            .HasColumnName(media => media.CreatedAt, "created_at")
+            .HasColumnName(media => media.UpdatedAt, "updated_at");
     }
 }

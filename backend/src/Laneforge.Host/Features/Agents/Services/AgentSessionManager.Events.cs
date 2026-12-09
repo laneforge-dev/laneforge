@@ -10,14 +10,16 @@ internal sealed partial class AgentSessionManager
 {
     private async Task ApplyEventAsync(Guid sessionId, AgentEvent rawEvent)
     {
-        var agentEvent = pricer.Price(rawEvent);
+        var pricedEvent = pricer.Price(rawEvent);
+        var media = await mediaRegistrar.PrepareAsync([pricedEvent], CancellationToken.None);
         var now = timeProvider.GetUtcNow();
         AgentSession? before = null;
         var after = await writer.UpdateAsync(
             sessionId,
-            session =>
+            async session =>
             {
                 before = session;
+                var agentEvent = (await mediaRegistrar.AttachAsync(sessionId, [pricedEvent], media, CancellationToken.None))[0];
                 events.AddEvent(new AgentEventRecorded(database.AgentEvents.Add(sessionId, agentEvent, now)));
                 var updated = session with
                 {

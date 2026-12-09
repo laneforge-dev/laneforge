@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using Laneforge.Core.Abstraction.Blobs;
 using Laneforge.Host.Common.Composition;
 using Laneforge.Host.Common.Infrastructure.Security;
 using Laneforge.Host.Features.Agents.Services;
@@ -66,7 +67,14 @@ internal sealed class HostTestServer : IAsyncDisposable
             configuration[key] = value;
         }
 
-        var app = LaneforgeApplication.Build([], configuration, configureServices);
+        var app = LaneforgeApplication.Build(
+            [],
+            configuration,
+            services =>
+            {
+                services.TryAddSingleton<IBlobStore, RecordingBlobStore>();
+                configureServices?.Invoke(services);
+            });
         await app.StartAsync(cancellationToken);
         var port = app.Services.GetRequiredService<ServerAddress>().Port;
         return new HostTestServer(app, rootPath, port, configuration);

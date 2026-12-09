@@ -32,6 +32,8 @@ public static class ErrorCodes
     public const string AgentArchiveActive = "Agent.ArchiveActive";
     public const string AttachmentRejected = "Attachment.Rejected";
     public const string AttachmentNotFound = "Attachment.NotFound";
+    public const string MediaNotFound = "Media.NotFound";
+    public const string MediaFileMissing = "Media.FileMissing";
     public const string PullRequestConfirmationRequired = "PullRequest.ConfirmationRequired";
     public const string PullRequestLaneUnavailable = "PullRequest.LaneUnavailable";
     public const string PullRequestWorkingTreeDirty = "PullRequest.WorkingTreeDirty";
