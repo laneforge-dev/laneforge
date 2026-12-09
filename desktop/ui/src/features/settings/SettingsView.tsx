@@ -1,19 +1,22 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
-import { navigate } from "../../router/useRoute";
 import { Topbar } from "@/components/shell/Topbar";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { BudgetSettings } from "./BudgetSettings";
 import { ExecutableSettings } from "./ExecutableSettings";
 import { ModeSettings } from "./ModeSettings";
+import { PluginSettings } from "./PluginSettings";
 import { RepositorySettings } from "./RepositorySettings";
+import { useStore } from "../../state/createStore";
+import { requestedSettingsTabStore, type SettingsTab } from "./settingsNavigation";
 
-export type SettingsTab ="workspace" | "agent-defaults" | "tools" | "budgets" | "appearance";
+export { openSettings, type SettingsTab } from "./settingsNavigation";
 
 const tabs: { id: SettingsTab; label: string }[] = [
   { id: "workspace", label: "Workspace" },
   { id: "agent-defaults", label: "Agent defaults" },
   { id: "tools", label: "Tools" },
+  { id: "plugins", label: "Plugins" },
   { id: "budgets", label: "Budgets" },
   { id: "appearance", label: "Appearance" }
 ];
@@ -34,6 +37,8 @@ function panel(tab: SettingsTab) {
       return <ModeSettings />;
     case "tools":
       return <ExecutableSettings />;
+    case "plugins":
+      return <PluginSettings />;
     case "budgets":
       return <BudgetSettings />;
     case "appearance":
@@ -41,20 +46,16 @@ function panel(tab: SettingsTab) {
   }
 }
 
-let requestedTab: SettingsTab | null = null;
-
-/** Opens Settings on a given tab (e.g. from Optimization's "Edit defaults"). */
-export function openSettings(tab: SettingsTab): void {
-  requestedTab = tab;
-  navigate({ name: "settings" });
-}
-
 export function SettingsView() {
+  const requestedTab = useStore(requestedSettingsTabStore);
   const [tab, setTab] = useState<SettingsTab>(() => requestedTab ?? "workspace");
 
   useEffect(() => {
-    requestedTab = null;
-  }, []);
+    if (requestedTab) {
+      setTab(requestedTab);
+      requestedSettingsTabStore.set(null);
+    }
+  }, [requestedTab]);
 
   return (
     <section className="flex h-full min-w-0 flex-col">

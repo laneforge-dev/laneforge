@@ -48,6 +48,7 @@
         <Using Include="Laneforge.DependencyInjection"/>
         <Using Include="Laneforge.Host.Abstraction.Common"/>
         <Using Include="Laneforge.Host.Abstraction.LiveSessions"/>
+        <Using Include="Laneforge.Host.Abstraction.Plugins"/>
         <Using Include="Laneforge.Host.Common.Extensions"/>
         <Using Include="Laneforge.Host.Common.Infrastructure.Json"/>
         <Using Include="Laneforge.Host.Common.Shared.Exceptions"/>

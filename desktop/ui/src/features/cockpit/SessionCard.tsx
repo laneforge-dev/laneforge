@@ -14,6 +14,7 @@ import { chatTail, contextPercent } from "./cockpitSessions";
 import { SessionApproval } from "./SessionApproval";
 import { SessionChat } from "./SessionChat";
 import { SessionComposer } from "./SessionComposer";
+import { observedCardLabel } from "./observedCardLabel";
 
 interface SessionCardProps {
   session: AgentSession;
@@ -94,7 +95,7 @@ export function SessionCard({ session, index, repositoryName, pending, events, e
         />
         {session.kind === "Observed" ? (
           <div className="flex items-center justify-between gap-3 border-t border-line bg-surface p-3 text-[11px] text-muted-foreground">
-            <span>View only · running in your terminal</span>
+            <span>{observedCardLabel(session)}</span>
             <Button onClick={() => navigate({ name: "agent", id: session.id })}>Open session</Button>
           </div>
         ) : (

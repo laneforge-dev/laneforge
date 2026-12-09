@@ -3,6 +3,10 @@ if [ "$1" = "--version" ]; then
   echo "codex-cli 0.171.0"
   exit 0
 fi
+if [ "$1" = "plugin" ] && [ "$2" = "list" ]; then
+  printf '%s\n' '{"installed":[{"pluginId":"laneforge@laneforge","name":"laneforge","marketplaceName":"laneforge","version":"0.1.0","installed":true,"enabled":true}],"available":[]}'
+  exit 0
+fi
 if [ "$1" != "app-server" ]; then
   echo "expected app-server" >&2
   exit 2
@@ -28,6 +32,9 @@ while IFS= read -r line; do
       emit '{"id":'"$id"',"result":{"userAgent":"e2e","codexHome":"'"$HOME"'/.codex","platformFamily":"unix","platformOs":"macos"}}'
       ;;
     initialized)
+      ;;
+    hooks/list)
+      emit '{"id":'"$id"',"result":{"data":[{"cwd":"'"$HOME"'","hooks":[{"key":"laneforge@laneforge:hooks/hooks.json:session_start:0:0","pluginId":"laneforge@laneforge","currentHash":"sha256:e2e","trustStatus":"trusted"}],"warnings":[],"errors":[]}]}}'
       ;;
     account/read)
       emit '{"id":'"$id"',"result":{"account":{"type":"chatgpt"},"requiresOpenaiAuth":true}}'

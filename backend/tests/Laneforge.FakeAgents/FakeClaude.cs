@@ -5,11 +5,24 @@ namespace Laneforge.FakeAgents;
 
 internal static class FakeClaude
 {
-    public static int Run(string[] args)
+    public static int Run(string[] args, bool pluginInstalled = true)
     {
         if (args is ["--version", ..])
         {
             Send("2.0.45 (Claude Code)");
+            return 0;
+        }
+
+        if (args is ["plugin", "list", "--json", ..])
+        {
+            Send(pluginInstalled
+                ? """[{"id":"laneforge@laneforge","version":"0.1.0","scope":"user","enabled":true},{"id":"laneforge@laneforge","version":"0.1.0","scope":"project","enabled":true,"projectPath":"/tmp"}]"""
+                : """[{"id":"laneforge@laneforge","version":"0.1.0","scope":"project","enabled":true,"projectPath":"/tmp"},{"id":"other@market","version":"1.0.0","scope":"user","enabled":true}]""");
+            return 0;
+        }
+
+        if (args is ["plugin", "marketplace" or "install" or "uninstall", ..])
+        {
             return 0;
         }
 

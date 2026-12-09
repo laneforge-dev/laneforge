@@ -1,12 +1,12 @@
 using System.Diagnostics;
 using System.Text;
-using Laneforge.Core.Abstraction.Agents;
+using System.Text.Json;
 
-namespace Laneforge.Cli.Features.Codex;
+namespace Laneforge.Core.Agents.Codex;
 
+[SingletonService]
 internal sealed class CodexHookTrustClient(IAgentProcessLauncher launcher)
 {
-    private const string PluginId = "laneforge@laneforge";
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(15);
 
     public Task TrustAsync(string codexPath, string folder, CancellationToken cancellationToken) =>
@@ -48,7 +48,7 @@ internal sealed class CodexHookTrustClient(IAgentProcessLauncher launcher)
             await ReadResponseAsync(process, 1, cancellationToken);
             await SendAsync(process, InitializedNotification(), cancellationToken);
             await SendAsync(process, HooksListRequest(folder), cancellationToken);
-            var hooks = ReadLaneforgeHooks(await ReadResponseAsync(process, 2, cancellationToken));
+            var hooks = CodexPluginHooks.ReadLaneforgeHooks(await ReadResponseAsync(process, 2, cancellationToken));
             var edits = trust ? TrustEdits(hooks) : UntrustEdits(hooks);
             if (edits.Count > 0)
             {
@@ -109,46 +109,14 @@ internal sealed class CodexHookTrustClient(IAgentProcessLauncher launcher)
         throw new CodexHookTrustException("Codex app-server closed before responding.");
     }
 
-    private static IReadOnlyList<Hook> ReadLaneforgeHooks(JsonElement result)
+    private static IReadOnlyList<CodexHookEdit> TrustEdits(IReadOnlyList<CodexPluginHook> hooks)
     {
-        var hooks = new List<Hook>();
-        if (!result.TryGetProperty("data", out var data))
-        {
-            return hooks;
-        }
-
-        foreach (var inventory in data.EnumerateArray())
-        {
-            if (!inventory.TryGetProperty("hooks", out var entries))
-            {
-                continue;
-            }
-
-            foreach (var entry in entries.EnumerateArray())
-            {
-                if (!entry.TryGetProperty("pluginId", out var pluginId) || pluginId.GetString() != PluginId)
-                {
-                    continue;
-                }
-
-                hooks.Add(new Hook(
-                    entry.GetProperty("key").GetString()!,
-                    entry.GetProperty("currentHash").GetString()!,
-                    entry.GetProperty("trustStatus").GetString()!));
-            }
-        }
-
-        return hooks;
+        var pending = hooks.Where(hook => hook.NeedsTrust).ToArray();
+        return pending.Length == 0 ? [] : [new CodexHookEdit("hooks.state", "upsert", pending)];
     }
 
-    private static IReadOnlyList<Edit> TrustEdits(IReadOnlyList<Hook> hooks)
-    {
-        var pending = hooks.Where(hook => hook.TrustStatus is "untrusted" or "modified").ToArray();
-        return pending.Length == 0 ? [] : [new Edit("hooks.state", "upsert", pending)];
-    }
-
-    private static IReadOnlyList<Edit> UntrustEdits(IReadOnlyList<Hook> hooks) => hooks
-        .Select(hook => new Edit($"hooks.state.\"{EscapeKeyPath(hook.Key)}\"", "replace", null))
+    private static IReadOnlyList<CodexHookEdit> UntrustEdits(IReadOnlyList<CodexPluginHook> hooks) => hooks
+        .Select(hook => new CodexHookEdit($"hooks.state.\"{EscapeKeyPath(hook.Key)}\"", "replace", null))
         .ToArray();
 
     private static string EscapeKeyPath(string value) => value.Replace("\\", "\\\\").Replace("\"", "\\\"");
@@ -189,7 +157,7 @@ internal sealed class CodexHookTrustClient(IAgentProcessLauncher launcher)
         writer.WriteEndObject();
     });
 
-    private static string ConfigBatchWriteRequest(IReadOnlyList<Edit> edits) => WriteJson(writer =>
+    private static string ConfigBatchWriteRequest(IReadOnlyList<CodexHookEdit> edits) => WriteJson(writer =>
     {
         writer.WriteStartObject();
         writer.WriteNumber("id", 3);
@@ -245,8 +213,4 @@ internal sealed class CodexHookTrustClient(IAgentProcessLauncher launcher)
         var trimmed = value.Trim();
         return trimmed.Length <= length ? trimmed : trimmed[^length..];
     }
-
-    private sealed record Hook(string Key, string CurrentHash, string TrustStatus);
-
-    private sealed record Edit(string KeyPath, string MergeStrategy, IReadOnlyList<Hook>? Hooks);
 }

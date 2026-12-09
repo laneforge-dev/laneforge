@@ -6,7 +6,13 @@ internal static class FakeAgents
 
     public static string Claude => Path("fake-claude");
 
+    public static string ClaudeWithoutPlugin => Path("fake-claude-no-plugin");
+
     public static string Codex => Path("fake-codex");
+
+    public static string CodexWithoutPlugin => Path("fake-codex-no-plugin");
+
+    public static string CodexWithTrustedHooks => Path("fake-codex-trusted");
 
     public static string CodexLoggedIn => Path("fake-codex-logged-in");
 
