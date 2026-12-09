@@ -9,4 +9,7 @@ internal sealed record ClaudeToolResultPart
 
     [JsonPropertyName("text")]
     public string? Text { get; init; }
+
+    [JsonPropertyName("source")]
+    public ClaudeImageSource? Source { get; init; }
 }

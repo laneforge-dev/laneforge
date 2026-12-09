@@ -8,4 +8,5 @@ namespace Laneforge.Core.Agents.Codex.Protocol.Rollout;
 [JsonDerivedType(typeof(RolloutFunctionCallOutput), "function_call_output")]
 [JsonDerivedType(typeof(RolloutCustomToolCall), "custom_tool_call")]
 [JsonDerivedType(typeof(RolloutCustomToolCallOutput), "custom_tool_call_output")]
+[JsonDerivedType(typeof(RolloutImageGenerationCall), "image_generation_call")]
 internal record RolloutResponseItem;

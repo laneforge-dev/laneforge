@@ -6,4 +6,7 @@ internal sealed record FileChange
 {
     [JsonPropertyName("path")]
     public string? Path { get; init; }
+
+    [JsonPropertyName("kind")]
+    public FileChangeKind? Kind { get; init; }
 }
