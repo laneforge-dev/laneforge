@@ -7,6 +7,7 @@ using Laneforge.Host.Features.Agents.Exceptions;
 using Laneforge.Host.Features.Agents.Extensions;
 using Laneforge.Host.Features.Agents.Models;
 using Laneforge.Host.Features.Costs.Services;
+using Laneforge.Host.Features.Media.Services;
 
 namespace Laneforge.Host.Features.Agents.Services;
 
@@ -21,6 +22,7 @@ internal sealed partial class ObservedSessionIngestor(
     VerificationTracker verificationTracker,
     AgentSessionWriter writer,
     AgentResponseTracker responses,
+    AgentEventMediaRegistrar mediaRegistrar,
     TimeProvider timeProvider,
     IOptions<ObservedSessionsOptions> options,
     ILogger<ObservedSessionIngestor> logger)
@@ -203,9 +205,10 @@ internal sealed partial class ObservedSessionIngestor(
             .LastOrDefault(outcome => outcome is not null);
 
         var nextCursor = new ObservedLogCursor(path, sessionId, lines.NextOffset, lines.Length, now, lines.BoundaryHash);
-        void AddEventsAndCursor()
+        var media = await mediaRegistrar.PrepareAsync(events, cancellationToken);
+        async Task AddEventsAndCursorAsync()
         {
-            foreach (var agentEvent in events)
+            foreach (var agentEvent in await mediaRegistrar.AttachAsync(sessionId, events, media, cancellationToken))
             {
                 eventCollection.AddEvent(new AgentEventRecorded(database.AgentEvents.Add(sessionId, agentEvent.ToWrite(), now)));
             }
@@ -215,7 +218,7 @@ internal sealed partial class ObservedSessionIngestor(
 
         if (newSession is not null)
         {
-            AddEventsAndCursor();
+            await AddEventsAndCursorAsync();
             await writer.AddAsync(WithVerification(newSession, verification, lastActivity), cancellationToken);
         }
         else
@@ -228,7 +231,7 @@ internal sealed partial class ObservedSessionIngestor(
                         await BuildUpdatedAsync(fresh, chunk, estimatedCost, status, lastActivity, cancellationToken),
                         verification,
                         lastActivity);
-                    AddEventsAndCursor();
+                    await AddEventsAndCursorAsync();
                     return events.Any(agentEvent => agentEvent.Kind == AgentEventKind.Prompt)
                         ? updated.MarkResponseRead()
                         : updated;

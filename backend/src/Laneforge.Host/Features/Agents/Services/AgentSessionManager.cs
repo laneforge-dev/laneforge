@@ -7,6 +7,7 @@ using Laneforge.Host.Features.Agents.Extensions;
 using Laneforge.Host.Features.Agents.Models;
 using Laneforge.Host.Features.Costs.Services;
 using Laneforge.Host.Features.LiveSessions.Services;
+using Laneforge.Host.Features.Media.Services;
 using Laneforge.Host.Features.PendingInputs.Services;
 using Laneforge.Host.Features.Radar.Services;
 using Laneforge.Host.Features.UsageLimits.Services;
@@ -36,6 +37,7 @@ internal sealed partial class AgentSessionManager(
     AgentResponseTracker responses,
     AttachmentStore attachments,
     AgentAttachmentPlanner attachmentPlanner,
+    AgentEventMediaRegistrar mediaRegistrar,
     TimeProvider timeProvider,
     ILogger<AgentSessionManager> logger)
 {
