@@ -45,6 +45,10 @@ public static class ApiRoutes
         public const string Unarchive = $"{Root}/{{agentId}}/unarchive";
         public const string Read = $"{Root}/{{agentId}}/read";
         public const string Attachment = $"{Root}/{{agentId}}/attachments/{{attachmentId}}";
+        public const string Media = $"{Root}/{{agentId}}/media";
+        public const string MediaContent = $"{Root}/{{agentId}}/media/{{mediaId}}/content";
+        public const string MediaOpen = $"{Root}/{{agentId}}/media/{{mediaId}}/open";
+        public const string MediaReveal = $"{Root}/{{agentId}}/media/{{mediaId}}/reveal";
     }
 
     public static class Attachments
@@ -96,10 +100,12 @@ public static class ApiRoutes
         public const string ClaudeCodeWait = $"{ClaudeCode}/wait";
         public const string ClaudeCodeLauncher = $"{ClaudeCode}/launcher";
         public const string ClaudeCodePendingInput = $"{ClaudeCode}/pending-input";
+        public const string ClaudeCodePreToolUse = $"{ClaudeCode}/pre-tool-use";
         public const string ClaudeCodeSessionEnd = $"{ClaudeCode}/session-end";
         public const string CodexSessionStart = $"{Codex}/session-start";
         public const string CodexStop = $"{Codex}/stop";
         public const string CodexSessionEnd = $"{Codex}/session-end";
+        public const string ShareFile = $"{Root}/share";
     }
 
     public static class Events

@@ -1,3 +1,5 @@
+import type { AgentMediaReference } from "./media";
+
 export type AgentVendor = "ClaudeCode" | "Codex";
 
 export type AgentSessionKind = "Managed" | "Observed";
@@ -119,6 +121,7 @@ export interface AgentEvent {
   costSource: CostSource | null;
   toolResultData: string | null;
   attachments?: AgentAttachment[];
+  media?: AgentMediaReference[];
 }
 
 export interface ContinueAgentRequest {

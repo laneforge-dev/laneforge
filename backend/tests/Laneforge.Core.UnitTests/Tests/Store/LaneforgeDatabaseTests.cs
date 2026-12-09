@@ -12,8 +12,8 @@ public sealed class LaneforgeDatabaseTests : StoreTestingBase
         var version = database.Connection.Pragmas.UserVersion;
 
         File.Exists(TestDatabase.DatabasePath).Should().BeTrue();
-        version.Should().Be(12);
-        LaneforgeSchema.LatestVersion.Should().Be(12);
+        version.Should().Be(13);
+        LaneforgeSchema.LatestVersion.Should().Be(13);
     }
 
     [Fact]
@@ -40,29 +40,29 @@ public sealed class LaneforgeDatabaseTests : StoreTestingBase
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(13)]
-    public void Initialize_Should_RejectNoncanonicalVersion(int version)
+    [InlineData(0)]
+    [InlineData(12)]
+    [InlineData(14)]
+    public async Task Initialize_Should_RecreateDatabase_When_VersionDiffers(int version)
     {
-        TestDatabase.Seed(raw => raw.Pragmas.UserVersion = version);
+        TestDatabase.Seed(raw =>
+        {
+            raw.Execute("CREATE TABLE legacy (id INTEGER NOT NULL PRIMARY KEY);");
+            raw.Execute("CREATE TABLE repositories (id TEXT NOT NULL PRIMARY KEY, stale TEXT NULL);");
+            raw.Execute("CREATE TABLE lanes (id TEXT NOT NULL PRIMARY KEY, repository_id TEXT NOT NULL REFERENCES repositories (id));");
+            raw.Execute("INSERT INTO repositories (id) VALUES ('old');");
+            raw.Execute("INSERT INTO lanes (id, repository_id) VALUES ('lane', 'old');");
+            raw.Pragmas.UserVersion = version;
+        });
 
-        var initialize = () => TestDatabase.Initialize();
+        var repository = await AddRepositoryAsync();
 
-        initialize.Should().Throw<InvalidOperationException>()
-            .WithMessage($"*{version}*{LaneforgeSchema.LatestVersion}*");
-    }
-
-    [Fact]
-    public void Initialize_Should_RejectUnversionedNonemptyDatabase()
-    {
-        TestDatabase.Seed(raw => raw.Execute("CREATE TABLE legacy (id INTEGER NOT NULL PRIMARY KEY);"));
-
-        var initialize = () => TestDatabase.Initialize();
-
-        initialize.Should().Throw<InvalidOperationException>()
-            .WithMessage($"*0*{LaneforgeSchema.LatestVersion}*");
+        using var database = CreateDatabase();
+        database.Connection.Pragmas.UserVersion.Should().Be(LaneforgeSchema.LatestVersion);
+        database.Connection.Pragmas.ForeignKeys.Should().BeTrue();
+        database.Connection.ExecuteScalar<long>("SELECT COUNT(*) FROM sqlite_schema WHERE name = 'legacy';").Should().Be(0);
+        (await database.Repositories.FindAsync(repository.Id, CurrentCancellationToken)).Should().Be(repository);
+        database.Connection.ExecuteScalar<long>("SELECT COUNT(*) FROM repositories;").Should().Be(1);
     }
 
     [Fact]

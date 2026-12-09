@@ -3,6 +3,7 @@ using Laneforge.Core.Agents.Json;
 using Laneforge.Core.Attachments;
 using Laneforge.Core.Attachments.Models;
 using Laneforge.Host.Features.LiveSessions.Services;
+using Laneforge.Host.Features.Media.Extensions;
 
 namespace Laneforge.Host.Features.Agents.Extensions;
 
@@ -81,7 +82,8 @@ internal static class AgentContractExtensions
                     _ => null
                 },
                 agentEvent.ToolResultData,
-                [.. attachments.Select(attachment => attachment.ToContract())]);
+                [.. attachments.Select(attachment => attachment.ToContract())],
+                [.. (agentEvent.Media ?? []).Select(media => media.ToContract())]);
         }
     }
 
