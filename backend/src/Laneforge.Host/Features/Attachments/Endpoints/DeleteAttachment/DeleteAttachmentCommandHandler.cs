@@ -4,9 +4,9 @@ namespace Laneforge.Host.Features.Attachments.Endpoints.DeleteAttachment;
 
 internal sealed class DeleteAttachmentCommandHandler(AttachmentStore attachments) : ICommandHandler<DeleteAttachmentCommand>
 {
-    public ValueTask<Unit> Handle(DeleteAttachmentCommand command, CancellationToken cancellationToken)
+    public async ValueTask<Unit> Handle(DeleteAttachmentCommand command, CancellationToken cancellationToken)
     {
-        attachments.DeleteStaged(command.AttachmentId);
-        return ValueTask.FromResult(Unit.Value);
+        await attachments.DeleteStagedAsync(command.AttachmentId, cancellationToken);
+        return Unit.Value;
     }
 }

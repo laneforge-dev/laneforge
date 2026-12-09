@@ -6,11 +6,7 @@ namespace Laneforge.Host.Features.Agents.BackgroundServices;
 internal sealed class AgentSessionLifecycleService(AgentSessionScopes scopes) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken) =>
-        scopes.RunAsync(async manager =>
-        {
-            await manager.MarkInterruptedSessionsStoppedAsync(cancellationToken);
-            await manager.SweepAttachmentsAsync(cancellationToken);
-        });
+        scopes.RunAsync(manager => manager.MarkInterruptedSessionsStoppedAsync(cancellationToken));
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {

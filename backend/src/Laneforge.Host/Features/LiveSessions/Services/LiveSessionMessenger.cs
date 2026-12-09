@@ -22,7 +22,7 @@ internal sealed class LiveSessionMessenger(
     public async Task<AgentSessionContract> EnqueueAsync(
         AgentSession session,
         string text,
-        IReadOnlyList<StoredAttachment> staged,
+        IReadOnlyList<StagedAttachment> staged,
         CancellationToken cancellationToken)
     {
         if (session is not { Kind: AgentSessionKind.Observed, ExternalSessionId: { } externalSessionId })
@@ -30,11 +30,11 @@ internal sealed class LiveSessionMessenger(
             throw new AgentNotManagedException(session.Id);
         }
 
-        var committed = attachments.Commit(session.Id, staged);
+        var committed = await attachments.CommitAsync(session.Id, staged, cancellationToken);
         var message = new QueuedLiveMessage(Guid.NewGuid(), text, timeProvider.GetUtcNow(), committed);
         if (!registry.TryEnqueue(session.Vendor, externalSessionId, message))
         {
-            attachments.Delete(session.Id, committed.Select(attachment => attachment.Id));
+            await attachments.DeleteAsync(session.Id, committed.Select(attachment => attachment.Id), CancellationToken.None);
             throw new AgentNotManagedException(session.Id);
         }
 
@@ -53,7 +53,7 @@ internal sealed class LiveSessionMessenger(
             throw new QueuedMessageNotFoundException(messageId);
         }
 
-        attachments.Delete(session.Id, cancelled.Attachments.Select(attachment => attachment.Id));
+        await attachments.DeleteAsync(session.Id, cancelled.Attachments.Select(attachment => attachment.Id), cancellationToken);
 
         var stored = await writer.TryTouchAsync(session.Id)
                      ?? await database.AgentSessions.FindAsync(session.Id, cancellationToken)

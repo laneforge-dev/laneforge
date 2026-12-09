@@ -1,66 +1,101 @@
-using System.Text.Json;
+using System.Security.Cryptography;
+using Laneforge.Core.Abstraction.Blobs;
 using Laneforge.Core.Attachments.Exceptions;
 using Laneforge.Core.Attachments.Models;
+using Laneforge.Core.Blobs;
 using Laneforge.Core.Store.Options;
 
 namespace Laneforge.Core.Attachments;
 
 [SingletonService]
-internal sealed class AttachmentStore(IOptions<StoreOptions> storeOptions, TimeProvider timeProvider)
+internal sealed class AttachmentStore(
+    IBlobStore blobs,
+    AttachmentRows rows,
+    IOptions<StoreOptions> storeOptions,
+    TimeProvider timeProvider)
 {
-    private const string StagedFolder = "staged";
+    private const string UploadsFolder = ".uploads";
     private const int CopyBufferBytes = 81920;
+    private const string NotFound = "An attachment was not found. Attach the file again.";
 
     public string Root { get; } = Path.Combine(
         Path.GetDirectoryName(Path.GetFullPath(storeOptions.Value.DatabasePath)) ?? Path.GetTempPath(),
         "attachments");
 
-    private string StagedRoot => Path.Combine(Root, StagedFolder);
+    private string UploadsRoot => Path.Combine(Root, UploadsFolder);
 
     public string SessionDirectory(Guid sessionId) => Path.Combine(Root, sessionId.ToString("N"));
 
     public string EnsureSessionDirectory(Guid sessionId) => Directory.CreateDirectory(SessionDirectory(sessionId)).FullName;
 
-    public async Task<StoredAttachment> StageAsync(
+    public async Task<StagedAttachment> StageAsync(
         string? name,
         string? mediaType,
         Stream content,
         CancellationToken cancellationToken)
     {
         var fileName = AttachmentFileNames.Sanitize(name);
-        var id = Guid.NewGuid();
-        var directory = Directory.CreateDirectory(Path.Combine(StagedRoot, id.ToString("N"))).FullName;
-        var filePath = Path.Combine(directory, fileName);
+        var upload = Path.Combine(Directory.CreateDirectory(UploadsRoot).FullName, $"{Guid.NewGuid():N}.tmp");
         try
         {
-            var size = await CopyLimitedAsync(content, filePath, fileName, cancellationToken);
+            var (size, key) = await CopyLimitedAsync(content, upload, fileName, cancellationToken);
             if (size == 0)
             {
                 throw new AttachmentRejectedException($"{fileName} is empty.");
             }
 
-            var metadata = new AttachmentMetadata(fileName, AttachmentMediaTypes.Resolve(mediaType, fileName), size);
-            await File.WriteAllTextAsync(
-                Path.Combine(directory, AttachmentFileNames.Metadata),
-                JsonSerializer.Serialize(metadata, AttachmentJsonContext.Default.AttachmentMetadata),
-                cancellationToken);
-            return new StoredAttachment(id, metadata.Name, metadata.MediaType, metadata.SizeBytes, filePath);
+            await using (var stored = new FileStream(upload, FileMode.Open, FileAccess.Read, FileShare.Read, CopyBufferBytes, true))
+            {
+                await blobs.PutAsync(key, stored, cancellationToken);
+            }
+
+            var attachment = new StagedAttachment(
+                Guid.NewGuid(),
+                fileName,
+                AttachmentMediaTypes.Resolve(mediaType, fileName),
+                size,
+                key);
+            rows.Insert(attachment, timeProvider.GetUtcNow());
+            return attachment;
         }
-        catch
+        finally
         {
-            TryDeleteDirectory(directory);
-            throw;
+            TryDeleteFile(upload);
         }
     }
 
-    public StoredAttachment? FindStaged(Guid attachmentId) => Read(Path.Combine(StagedRoot, attachmentId.ToString("N")), attachmentId);
+    public Task<StagedAttachment?> FindStagedAsync(Guid attachmentId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(rows.FindStaged(attachmentId));
+    }
 
-    public bool DeleteStaged(Guid attachmentId) => TryDeleteDirectory(Path.Combine(StagedRoot, attachmentId.ToString("N")));
+    public Task<bool> DeleteStagedAsync(Guid attachmentId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(rows.DeleteStaged(attachmentId));
+    }
 
-    public StoredAttachment? Find(Guid sessionId, Guid attachmentId) =>
-        Read(Path.Combine(SessionDirectory(sessionId), attachmentId.ToString("N")), attachmentId);
+    public Task<StoredAttachment?> FindAsync(Guid sessionId, Guid attachmentId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(rows.Find(sessionId, attachmentId) is { } row ? ToStored(sessionId, row) : null);
+    }
 
-    public IReadOnlyList<StoredAttachment> ResolveStaged(IReadOnlyList<Guid> attachmentIds)
+    public async Task<AttachmentContent?> OpenAsync(Guid sessionId, Guid attachmentId, CancellationToken cancellationToken)
+    {
+        if (rows.Find(sessionId, attachmentId) is not { } row
+            || await blobs.OpenReadAsync(row.BlobKey, cancellationToken) is not { } content)
+        {
+            return null;
+        }
+
+        return new AttachmentContent(ToStored(sessionId, row), content);
+    }
+
+    public async Task<IReadOnlyList<StagedAttachment>> ResolveStagedAsync(
+        IReadOnlyList<Guid> attachmentIds,
+        CancellationToken cancellationToken)
     {
         var distinct = attachmentIds.Distinct().ToArray();
         if (distinct.Length > AttachmentLimits.MaxFilesPerMessage)
@@ -69,11 +104,12 @@ internal sealed class AttachmentStore(IOptions<StoreOptions> storeOptions, TimeP
                 $"A message can carry at most {AttachmentLimits.MaxFilesPerMessage} attachments.");
         }
 
-        StoredAttachment[] attachments =
-        [
-            .. distinct.Select(id => FindStaged(id)
-                                     ?? throw new AttachmentRejectedException("An attachment was not found. Attach the file again."))
-        ];
+        var attachments = new List<StagedAttachment>(distinct.Length);
+        foreach (var id in distinct)
+        {
+            attachments.Add(await FindStagedAsync(id, cancellationToken) ?? throw new AttachmentRejectedException(NotFound));
+        }
+
         if (attachments.Sum(attachment => attachment.SizeBytes) > AttachmentLimits.MaxMessageBytes)
         {
             throw new AttachmentRejectedException(
@@ -83,82 +119,118 @@ internal sealed class AttachmentStore(IOptions<StoreOptions> storeOptions, TimeP
         return attachments;
     }
 
-    public IReadOnlyList<StoredAttachment> Commit(Guid sessionId, IReadOnlyList<StoredAttachment> staged)
+    public async Task<IReadOnlyList<StoredAttachment>> CommitAsync(
+        Guid sessionId,
+        IReadOnlyList<StagedAttachment> staged,
+        CancellationToken cancellationToken)
     {
-        var sessionDirectory = EnsureSessionDirectory(sessionId);
-        var committed = new List<StoredAttachment>(staged.Count);
-        foreach (var attachment in staged)
+        if (staged.Count == 0)
         {
-            var target = Path.Combine(sessionDirectory, attachment.Id.ToString("N"));
-            Directory.Move(Path.Combine(StagedRoot, attachment.Id.ToString("N")), target);
-            committed.Add(attachment with { FilePath = Path.Combine(target, attachment.Name) });
+            return [];
+        }
+
+        var committed = new List<StoredAttachment>(staged.Count);
+        try
+        {
+            foreach (var attachment in staged)
+            {
+                committed.Add(await MaterializeAsync(sessionId, attachment, cancellationToken));
+            }
+
+            if (!rows.Commit(sessionId, [.. staged.Select(attachment => attachment.Id)], timeProvider.GetUtcNow()))
+            {
+                throw new AttachmentRejectedException(NotFound);
+            }
+        }
+        catch
+        {
+            RemoveFolders(sessionId, staged.Select(attachment => attachment.Id));
+            throw;
         }
 
         return committed;
     }
 
-    public void Delete(Guid sessionId, IEnumerable<Guid> attachmentIds)
+    public Task DeleteAsync(Guid sessionId, IEnumerable<Guid> attachmentIds, CancellationToken cancellationToken)
     {
-        foreach (var attachmentId in attachmentIds)
-        {
-            TryDeleteDirectory(Path.Combine(SessionDirectory(sessionId), attachmentId.ToString("N")));
-        }
+        cancellationToken.ThrowIfCancellationRequested();
+        Guid[] ids = [.. attachmentIds];
+        rows.Delete(sessionId, ids);
+        RemoveFolders(sessionId, ids);
+        return Task.CompletedTask;
     }
 
     public void DeleteSession(Guid sessionId) => TryDeleteDirectory(SessionDirectory(sessionId));
 
-    public void Sweep(IReadOnlySet<Guid> existingSessionIds)
+    public Task SweepAsync(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        var now = timeProvider.GetUtcNow();
+        rows.DeleteStagedBefore(now - AttachmentLimits.StagedRetention);
         if (!Directory.Exists(Root))
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        var cutoff = timeProvider.GetUtcNow().UtcDateTime - AttachmentLimits.StagedRetention;
-        if (Directory.Exists(StagedRoot))
+        var sessions = rows.SessionIds();
+        foreach (var folder in Directory.EnumerateDirectories(Root))
         {
-            foreach (var staged in Directory.EnumerateDirectories(StagedRoot))
+            if (Guid.TryParseExact(Path.GetFileName(folder), "N", out var sessionId) && !sessions.Contains(sessionId))
             {
-                if (Directory.GetLastWriteTimeUtc(staged) < cutoff)
+                TryDeleteDirectory(folder);
+            }
+        }
+
+        if (Directory.Exists(UploadsRoot))
+        {
+            var cutoff = (now - BlobSweeper.UnreferencedRetention).UtcDateTime;
+            foreach (var upload in new DirectoryInfo(UploadsRoot).EnumerateFiles())
+            {
+                if (upload.LastWriteTimeUtc < cutoff)
                 {
-                    TryDeleteDirectory(staged);
+                    TryDeleteFile(upload.FullName);
                 }
             }
         }
 
-        foreach (var session in Directory.EnumerateDirectories(Root))
+        return Task.CompletedTask;
+    }
+
+    private async Task<StoredAttachment> MaterializeAsync(Guid sessionId, StagedAttachment attachment, CancellationToken cancellationToken)
+    {
+        await using var content = await blobs.OpenReadAsync(attachment.BlobKey, cancellationToken)
+                                  ?? throw new AttachmentRejectedException(NotFound);
+        var folder = Directory.CreateDirectory(AttachmentFolder(sessionId, attachment.Id)).FullName;
+        var filePath = Path.Combine(folder, attachment.Name);
+        await using (var target = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, CopyBufferBytes, true))
         {
-            if (Guid.TryParseExact(Path.GetFileName(session), "N", out var sessionId) && !existingSessionIds.Contains(sessionId))
-            {
-                TryDeleteDirectory(session);
-            }
+            await content.CopyToAsync(target, CopyBufferBytes, cancellationToken);
+        }
+
+        return ToStored(sessionId, attachment);
+    }
+
+    private StoredAttachment ToStored(Guid sessionId, StagedAttachment row) =>
+        new(row.Id, row.Name, row.MediaType, row.SizeBytes, Path.Combine(AttachmentFolder(sessionId, row.Id), row.Name));
+
+    private string AttachmentFolder(Guid sessionId, Guid attachmentId) =>
+        Path.Combine(SessionDirectory(sessionId), attachmentId.ToString("N"));
+
+    private void RemoveFolders(Guid sessionId, IEnumerable<Guid> attachmentIds)
+    {
+        foreach (var attachmentId in attachmentIds)
+        {
+            TryDeleteDirectory(AttachmentFolder(sessionId, attachmentId));
         }
     }
 
-    private static StoredAttachment? Read(string directory, Guid attachmentId)
+    private static async Task<(long Size, string Key)> CopyLimitedAsync(
+        Stream content,
+        string filePath,
+        string fileName,
+        CancellationToken cancellationToken)
     {
-        var metadataPath = Path.Combine(directory, AttachmentFileNames.Metadata);
-        if (!File.Exists(metadataPath))
-        {
-            return null;
-        }
-
-        try
-        {
-            var metadata = JsonSerializer.Deserialize(File.ReadAllText(metadataPath), AttachmentJsonContext.Default.AttachmentMetadata);
-            var filePath = metadata is null ? null : Path.Combine(directory, metadata.Name);
-            return metadata is null || !File.Exists(filePath)
-                ? null
-                : new StoredAttachment(attachmentId, metadata.Name, metadata.MediaType, metadata.SizeBytes, filePath);
-        }
-        catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    private static async Task<long> CopyLimitedAsync(Stream content, string filePath, string fileName, CancellationToken cancellationToken)
-    {
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         await using var target = new FileStream(filePath, FileMode.CreateNew, FileAccess.Write, FileShare.None, CopyBufferBytes, true);
         var buffer = new byte[CopyBufferBytes];
         long total = 0;
@@ -172,27 +244,35 @@ internal sealed class AttachmentStore(IOptions<StoreOptions> storeOptions, TimeP
                     $"{fileName} is larger than {AttachmentSizes.Format(AttachmentLimits.MaxFileBytes)}, the limit for one file.");
             }
 
+            hash.AppendData(buffer, 0, read);
             await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken);
         }
 
-        return total;
+        return (total, BlobKeys.FromHash(hash.GetHashAndReset()));
     }
 
-    private static bool TryDeleteDirectory(string directory)
+    private static void TryDeleteFile(string path)
     {
         try
         {
-            if (!Directory.Exists(directory))
-            {
-                return false;
-            }
-
-            Directory.Delete(directory, true);
-            return true;
+            File.Delete(path);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return false;
+        }
+    }
+
+    private static void TryDeleteDirectory(string directory)
+    {
+        try
+        {
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
         }
     }
 }
