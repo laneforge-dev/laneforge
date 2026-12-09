@@ -4,6 +4,7 @@ import type { AgentEvent, AgentVendor } from "../../api/types/agents";
 import { LoadingOverlay } from "../../components/LoadingOverlay";
 import { vendorLabel } from "../../lib/format";
 import { buildTimeline, entrySide } from "./timeline/buildTimeline";
+import { itemKeyForSequence } from "./timeline/itemKeyForSequence";
 import type { LaneContext } from "./timeline/laneFiles";
 import { TimelineEntry } from "./timeline/TimelineEntry";
 
@@ -16,13 +17,14 @@ interface EventStreamProps {
   vendor?: AgentVendor;
   footer?: ReactNode;
   focusSequence?: number | null;
+  focusToken?: number;
 }
 
 function clock(iso: string | undefined): string {
   return iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
 }
 
-export function EventStream({ events, context, loading, vendor = "ClaudeCode", footer, focusSequence = null }: EventStreamProps) {
+export function EventStream({ events, context, loading, vendor = "ClaudeCode", footer, focusSequence = null, focusToken = 0 }: EventStreamProps) {
   const items = useMemo(() => buildTimeline(events), [events]);
   const times = useMemo(() => new Map(events.map((event) => [String(event.sequence), event.createdAt])), [events]);
   const [visibleCount, setVisibleCount] = useState(PAGE);
@@ -38,14 +40,15 @@ export function EventStream({ events, context, loading, vendor = "ClaudeCode", f
     }
   }, [items.length, footer]);
 
-  const focused = useRef(false);
+  const focused = useRef<string | null>(null);
   useEffect(() => {
-    if (focusSequence === null || focused.current) {
+    const request = `${focusSequence}:${focusToken}`;
+    if (focusSequence === null || focused.current === request) {
       return;
     }
 
-    const key = String(focusSequence);
-    const index = items.findIndex((item) => item.key === key);
+    const key = itemKeyForSequence(items, events, focusSequence);
+    const index = key === null ? -1 : items.findIndex((item) => item.key === key);
     if (index < 0) {
       return;
     }
@@ -57,11 +60,11 @@ export function EventStream({ events, context, loading, vendor = "ClaudeCode", f
 
     const element = scroller.current?.querySelector<HTMLElement>(`[data-key="${key}"]`);
     if (element) {
-      focused.current = true;
+      focused.current = request;
       pinned.current = false;
       element.scrollIntoView?.({ block: "start" });
     }
-  }, [focusSequence, items, visibleCount]);
+  }, [focusSequence, focusToken, items, events, visibleCount]);
 
   return (
     <div

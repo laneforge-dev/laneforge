@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "laneforge": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/laneforge-cli",
+      "args": ["mcp", "claude"]
+    }
+  }
+}

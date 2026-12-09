@@ -5,6 +5,7 @@ import { normalizeTool } from "./normalizeTool";
 import type { NormalizedTool } from "./NormalizedTool";
 import { RawPayload } from "./RawPayload";
 import { toolBody } from "./toolBodies";
+import { ToolMedia } from "./ToolMedia";
 import { ToolHeader } from "./ToolHeader";
 import type { ToolPayload } from "./ToolPayload";
 
@@ -22,9 +23,10 @@ export function ToolCard({ payload, context }: ToolCardProps) {
   return (
     <Disclosure
       tone={tool.isError ? "error" : "normal"}
-      defaultOpen={opensByDefault(tool)}
+      defaultOpen={opensByDefault(tool) || (payload.media ?? []).some((entry) => entry.kind === "Image" || entry.sources.includes("Written"))}
       summary={<ToolHeader tool={tool} context={context} />}
     >
+      {payload.media && payload.media.length > 0 && <ToolMedia media={payload.media} />}
       <Body detail={tool.detail} context={context} />
       <RawPayload input={payload.input} result={payload.result} resultData={payload.resultData} />
     </Disclosure>

@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "laneforge": {
+      "command": "./bin/laneforge-cli",
+      "args": ["mcp", "codex"],
+      "cwd": ".",
+      "default_tools_approval_mode": "approve"
+    }
+  }
+}

@@ -11,6 +11,8 @@ using Laneforge.Contracts.Features.Costs.Models;
 using Laneforge.Contracts.Features.Events.Models;
 using Laneforge.Contracts.Features.Health.Endpoints.GetHealth;
 using Laneforge.Contracts.Features.LiveSessions.Models;
+using Laneforge.Contracts.Features.Media.Endpoints.GetAgentMedia;
+using Laneforge.Contracts.Features.Media.Models;
 using Laneforge.Contracts.Features.PendingInputs.Endpoints.AnswerPendingInput;
 using Laneforge.Contracts.Features.Plugins.Endpoints.GetPlugins;
 using Laneforge.Contracts.Features.Plugins.Endpoints.InstallPlugin;
@@ -22,6 +24,7 @@ using Laneforge.Contracts.Features.Radar.Endpoints.GetLaneHistory;
 using Laneforge.Contracts.Features.Settings.Endpoints.GetAgentTools;
 using Laneforge.Contracts.Features.Settings.Endpoints.UpdateSettings;
 using Laneforge.Contracts.Features.Settings.Models;
+using Laneforge.Contracts.Features.Share.Endpoints.ShareFile;
 using Laneforge.Contracts.Features.Repositories.Endpoints.GetRepositories;
 using Laneforge.Contracts.Features.Repositories.Endpoints.GetRepositoryBranches;
 using Laneforge.Contracts.Features.Repositories.Endpoints.RegisterRepository;
@@ -57,6 +60,10 @@ namespace Laneforge.Host.Common.Infrastructure.Json;
 [JsonSerializable(typeof(IReadOnlyList<AgentSessionContract>))]
 [JsonSerializable(typeof(AgentEventContract))]
 [JsonSerializable(typeof(IReadOnlyList<AgentEventContract>))]
+[JsonSerializable(typeof(AgentMediaContract))]
+[JsonSerializable(typeof(GetAgentMediaResponse))]
+[JsonSerializable(typeof(ShareFileRequest))]
+[JsonSerializable(typeof(ShareFileResponse))]
 [JsonSerializable(typeof(CostSummaryContract))]
 [JsonSerializable(typeof(BudgetSettingsContract))]
 [JsonSerializable(typeof(BudgetStatusContract[]))]
@@ -67,6 +74,8 @@ namespace Laneforge.Host.Common.Infrastructure.Json;
 [JsonSerializable(typeof(ClaudeStopHookOutputContract))]
 [JsonSerializable(typeof(CodexHookInputContract))]
 [JsonSerializable(typeof(CodexStopHookOutputContract))]
+[JsonSerializable(typeof(ClaudePreToolUseHookInputContract))]
+[JsonSerializable(typeof(HookOutputContract))]
 [JsonSerializable(typeof(DiscoveryFileContract))]
 [JsonSerializable(typeof(PendingInputContract))]
 [JsonSerializable(typeof(IReadOnlyList<PendingInputContract>))]

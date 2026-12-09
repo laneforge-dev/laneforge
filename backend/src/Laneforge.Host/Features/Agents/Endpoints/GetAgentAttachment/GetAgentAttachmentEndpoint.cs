@@ -16,12 +16,13 @@ internal sealed class GetAgentAttachmentEndpoint : IEndpoint
                     [FromServices] IMediator mediator,
                     CancellationToken cancellationToken) =>
                 {
-                    var attachment = await mediator.Send(new GetAgentAttachmentQuery(agentId, attachmentId), cancellationToken);
+                    var (attachment, content) = await mediator.Send(new GetAgentAttachmentQuery(agentId, attachmentId), cancellationToken);
                     response.Headers.XContentTypeOptions = "nosniff";
-                    return TypedResults.PhysicalFile(
-                        attachment.FilePath,
+                    return TypedResults.Stream(
+                        content,
                         attachment.Kind == AttachmentKind.Image ? attachment.MediaType : AttachmentMediaTypes.Unknown,
-                        attachment.Name);
+                        attachment.Name,
+                        enableRangeProcessing: true);
                 })
             .WithName("GetAgentAttachment")
             .WithTags("Agents")

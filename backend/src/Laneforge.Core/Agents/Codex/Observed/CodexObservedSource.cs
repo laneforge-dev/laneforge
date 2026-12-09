@@ -3,6 +3,7 @@ using Laneforge.Core.Agents.Codex;
 using Laneforge.Core.Agents.Codex.Protocol.Items;
 using Laneforge.Core.Agents.Codex.Protocol.Rollout;
 using Laneforge.Core.Agents.Json;
+using Laneforge.Core.Agents.Media;
 using Laneforge.Core.Agents.Observed.Models;
 using Laneforge.Core.Agents.Observed.Options;
 
@@ -22,6 +23,7 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
 
     protected override void Apply(CodexObservedState state, CodexRolloutLine line)
     {
+        state.Media.Cwd = state.Cwd;
         switch (line)
         {
             case CodexRolloutSessionMeta { Payload: { IsGuardianReview: true } }:
@@ -49,7 +51,7 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
 
                 break;
             case CodexRolloutResponseItem { Payload: RolloutMessageItem message }:
-                var messageEvents = MessageEvents(message).ToList();
+                var messageEvents = MessageEvents(message, state.Media).ToList();
                 state.TurnCompleted &= !messageEvents.Exists(agentEvent => agentEvent.Kind == AgentEventKind.Prompt);
                 state.Events.AddRange(messageEvents);
                 break;
@@ -65,8 +67,15 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
             case CodexRolloutResponseItem { Payload: RolloutToolCallOutput output }:
                 state.Events.AddRange(CodexRolloutTools.Output(output));
                 break;
+            case CodexRolloutResponseItem { Payload: RolloutImageGenerationCall generation }:
+                if (generation.Id is not { Length: > 0 } generationId || state.ImageGenerationIds.Add(generationId))
+                {
+                    state.Events.AddRange(CodexRolloutTools.ImageGeneration(generation));
+                }
+
+                break;
             case CodexRolloutEventMsg { Payload: RolloutPatchApplyEnd patch }:
-                state.Events.AddRange(CodexRolloutTools.PatchApplyEnd(patch));
+                state.Events.AddRange(CodexRolloutTools.PatchApplyEnd(patch, state.Media));
                 break;
             case CodexRolloutEventMsg { Payload: RolloutWebSearchEnd search }:
                 state.Events.AddRange(CodexRolloutTools.WebSearchEnd(search));
@@ -76,7 +85,11 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
                 break;
             case CodexRolloutEventMsg { Payload: RolloutItemCompleted { Item: { } item } }
                 when item is not (AgentMessageItem or UserMessageItem or ReasoningItem):
-                state.Events.AddRange(CodexEventParser.Item(item));
+                if (item is not ImageGenerationItem { Id: { Length: > 0 } itemId } || state.ImageGenerationIds.Add(itemId))
+                {
+                    state.Events.AddRange(CodexEventParser.Item(item, state.Media));
+                }
+
                 break;
         }
     }
@@ -113,7 +126,7 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
             occurredAt);
     }
 
-    private static IEnumerable<AgentEvent> MessageEvents(RolloutMessageItem message)
+    private static IEnumerable<AgentEvent> MessageEvents(RolloutMessageItem message, AgentMediaScanner media)
     {
         if (message.Role is not ("user" or "assistant") || message.Content is not { } content)
         {
@@ -139,7 +152,7 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
         [
             .. texts
                 .Where(text => isUser ? ObservedPromptFilter.IsUserPrompt(text) : !string.IsNullOrEmpty(text))
-                .Select(text => new AgentEvent(kind, Text: text))
+                .Select(text => new AgentEvent(kind, Text: text, MediaCaptures: isUser ? null : media.Mentioned(text)))
         ];
     }
 }

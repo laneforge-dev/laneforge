@@ -26,4 +26,7 @@ internal sealed class LaneforgeStoreSets(LaneforgeConnection connection, StoreCh
 
     public IStoreSet<UsageLimitSnapshot> UsageLimitSnapshots { get; } =
         new StoreSet<UsageLimitSnapshot>(connection.Table<UsageLimitSnapshot>(), changes);
+
+    public IStoreSet<SessionMediaRecord> SessionMedia { get; } =
+        new StoreSet<SessionMediaRecord>(connection.Table<SessionMediaRecord>(), changes);
 }

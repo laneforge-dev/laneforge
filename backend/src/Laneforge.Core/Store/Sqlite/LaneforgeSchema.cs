@@ -1,4 +1,3 @@
-using System.Globalization;
 using SQLite.Framework;
 using SQLite.Framework.Extensions;
 
@@ -24,6 +23,45 @@ internal static class LaneforgeSchema
         );
 
         CREATE INDEX ix_resolved_pending_inputs_resolved_at ON resolved_pending_inputs (resolved_at);
+        """;
+
+    private const string MediaTables = """
+        CREATE TABLE attachments (
+            id TEXT NOT NULL PRIMARY KEY,
+            session_id TEXT NULL REFERENCES agent_sessions (id) ON DELETE CASCADE,
+            blob_key TEXT NOT NULL,
+            name TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            size_bytes INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            committed_at TEXT NULL
+        );
+
+        CREATE INDEX ix_attachments_session_id ON attachments (session_id);
+
+        CREATE INDEX ix_attachments_blob_key ON attachments (blob_key);
+
+        CREATE TABLE session_media (
+            id TEXT NOT NULL PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES agent_sessions (id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            sources INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            media_type TEXT NOT NULL,
+            size_bytes INTEGER NULL,
+            blob_key TEXT NULL,
+            path TEXT NULL,
+            caption TEXT NULL,
+            event_sequence INTEGER NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            UNIQUE (session_id, blob_key),
+            UNIQUE (session_id, path)
+        );
+
+        CREATE INDEX ix_session_media_session_sequence ON session_media (session_id, event_sequence);
+
+        CREATE INDEX ix_session_media_blob_key ON session_media (blob_key);
         """;
 
     private const string UsageLimitSnapshots = """
@@ -122,85 +160,41 @@ internal static class LaneforgeSchema
         {ResolvedPendingInputs}
 
         {UsageLimitSnapshots}
+
+        {MediaTables}
         """;
 
-    private const string UpgradeFromVersion8 = $"""
-        ALTER TABLE agent_sessions ADD COLUMN archived_at TEXT NULL;
-        ALTER TABLE agent_sessions ADD COLUMN last_verification_command TEXT NULL;
-        ALTER TABLE agent_sessions ADD COLUMN last_verification_passed INTEGER NULL;
-        ALTER TABLE agent_sessions ADD COLUMN last_verification_at TEXT NULL;
+    private const string NextUserTable =
+        "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1;";
 
-        {ResolvedPendingInputs}
-        """;
-
-    private const string UpgradeFromVersion9 = """
-        ALTER TABLE agent_sessions ADD COLUMN revision INTEGER NOT NULL DEFAULT 0;
-        """;
-
-    private const string UpgradeFromVersion10 = """
-        ALTER TABLE agent_sessions ADD COLUMN last_response_sequence INTEGER NULL;
-        ALTER TABLE agent_sessions ADD COLUMN reviewed_sequence INTEGER NULL;
-        DELETE FROM resolved_pending_inputs WHERE kind = 'Idle';
-        """;
-
-    private const int Version8 = 8;
-
-    private const int Version9 = 9;
-
-    private const int Version10 = 10;
-
-    private const int Version11 = 11;
-
-    public const int LatestVersion = 12;
+    public const int LatestVersion = 13;
 
     public static void Apply(SQLiteDatabase database)
     {
-        var currentVersion = database.Pragmas.UserVersion;
-        if (currentVersion == LatestVersion)
+        if (database.Pragmas.UserVersion == LatestVersion)
         {
             return;
         }
 
-        if (currentVersion is Version8 or Version9 or Version10 or Version11)
+        database.Execute("PRAGMA foreign_keys = OFF;");
+        try
         {
-            using var upgrade = database.BeginTransaction();
-            if (currentVersion == Version8)
+            using var transaction = database.BeginTransaction();
+            while (database.ExecuteScalar<string>(NextUserTable) is { } table)
             {
-                database.Execute(UpgradeFromVersion8);
+                database.Execute($"DROP TABLE \"{table.Replace("\"", "\"\"", StringComparison.Ordinal)}\";");
             }
 
-            if (currentVersion is Version8 or Version9)
-            {
-                database.Execute(UpgradeFromVersion9);
-            }
-
-            if (currentVersion is Version8 or Version9 or Version10)
-            {
-                database.Execute(UpgradeFromVersion10);
-            }
-
-            database.Execute(UsageLimitSnapshots);
+            database.Execute(Schema);
+            database.Execute(
+                "INSERT INTO installation (singleton, instance_id) VALUES (1, @instance_id);",
+                new SQLiteParameter { Name = "@instance_id", Value = SqliteValues.FromGuid(Guid.NewGuid()) });
             database.Pragmas.UserVersion = LatestVersion;
-            upgrade.Commit();
-            return;
+            transaction.Commit();
         }
-
-        if (currentVersion != 0 || !IsEmpty(database))
+        finally
         {
-            throw new InvalidOperationException(
-                $"Database schema version {currentVersion.ToString(CultureInfo.InvariantCulture)} is not supported. " +
-                $"Expected {LatestVersion.ToString(CultureInfo.InvariantCulture)}.");
+            database.Execute("PRAGMA foreign_keys = ON;");
         }
-
-        using var transaction = database.BeginTransaction();
-        database.Execute(Schema);
-        database.Execute(
-            "INSERT INTO installation (singleton, instance_id) VALUES (1, @instance_id);",
-            new SQLiteParameter { Name = "@instance_id", Value = SqliteValues.FromGuid(Guid.NewGuid()) });
-        database.Pragmas.UserVersion = LatestVersion;
-        transaction.Commit();
     }
-
-    private static bool IsEmpty(SQLiteDatabase database) =>
-        database.ExecuteScalar<long>("SELECT COUNT(*) FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%';") == 0;
 }

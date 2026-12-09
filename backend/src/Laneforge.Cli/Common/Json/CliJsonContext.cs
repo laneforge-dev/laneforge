@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Laneforge.Contracts.Features.LiveSessions.Models;
+using Laneforge.Contracts.Features.Share.Endpoints.ShareFile;
 
 namespace Laneforge.Cli.Common.Json;
 
@@ -8,4 +9,6 @@ namespace Laneforge.Cli.Common.Json;
 [JsonSerializable(typeof(DiscoveryFileContract))]
 [JsonSerializable(typeof(ClaudeLauncherContract))]
 [JsonSerializable(typeof(IReadOnlyList<AgentSessionContract>))]
+[JsonSerializable(typeof(ShareFileRequest))]
+[JsonSerializable(typeof(ShareFileResponse))]
 internal sealed partial class CliJsonContext : JsonSerializerContext;

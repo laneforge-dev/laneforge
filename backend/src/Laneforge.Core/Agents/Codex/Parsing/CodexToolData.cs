@@ -1,6 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Laneforge.Core.Agents.Json;
+using Laneforge.Core.Agents.Media;
+using Laneforge.Core.Media.Models;
 
 namespace Laneforge.Core.Agents.Codex;
 
@@ -31,6 +33,18 @@ internal static class CodexToolData
     }
 
     public static string? DurationResult(long? durationMs) => CommandResult(null, durationMs);
+
+    public static string PathInput(string? path)
+    {
+        JsonObject input = [];
+        input["path"] = path;
+        return ToolDataJson.Write(input);
+    }
+
+    public static IReadOnlyList<MediaCapture>? Written(AgentMediaScanner? media, string? changeType, string path, string? movePath) =>
+        media is not null && changeType is not "delete" && media.Written(movePath is { Length: > 0 } ? movePath : path) is { } capture
+            ? [capture]
+            : null;
 
     public static string WebSearchInput(string? query, JsonElement action)
     {

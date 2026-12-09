@@ -1,5 +1,7 @@
+using System.Text.Json.Serialization;
 using Laneforge.Core.Agents.UsageLimits;
 using Laneforge.Core.Attachments.Models;
+using Laneforge.Core.Media.Models;
 
 namespace Laneforge.Core.Agents.Models;
 
@@ -23,4 +25,6 @@ internal sealed record AgentEvent(
     PendingInputRequest? InputRequest = null,
     string? ToolResultData = null,
     UsageLimitReading? UsageLimits = null,
-    IReadOnlyList<AttachmentReference>? Attachments = null);
+    IReadOnlyList<AttachmentReference>? Attachments = null,
+    IReadOnlyList<MediaReference>? Media = null,
+    [property: JsonIgnore] IReadOnlyList<MediaCapture>? MediaCaptures = null);

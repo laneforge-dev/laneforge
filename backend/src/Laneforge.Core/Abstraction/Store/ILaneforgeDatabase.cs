@@ -20,5 +20,7 @@ internal interface ILaneforgeDatabase
 
     IStoreSet<UsageLimitSnapshot> UsageLimitSnapshots { get; }
 
+    IStoreSet<SessionMediaRecord> SessionMedia { get; }
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

@@ -27,7 +27,7 @@ internal sealed class StartAgentCommandHandler(
         var repository = await database.Repositories.GetRequiredAsync(command.RepositoryId, cancellationToken);
         var settings = await settingsService.GetAsync(cancellationToken);
         await EnsureBudgetAllowsStartAsync(cancellationToken);
-        var staged = attachments.ResolveStaged(command.AttachmentIds);
+        var staged = await attachments.ResolveStagedAsync(command.AttachmentIds, cancellationToken);
 
         var baseBranch = command.BaseBranch?.Trim() ?? repository.BaseBranch;
         if (await gitReader.FindBranchCommitAsync(repository.Path, baseBranch, cancellationToken) is null)

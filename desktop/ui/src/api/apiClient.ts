@@ -14,6 +14,7 @@ import type {
 import type { BudgetConfiguration, BudgetStatus, CostQuery, CostSummary, UpdateBudgetsRequest } from "./types/costs";
 import type { AnswerPendingInputRequest, PendingInput, PendingInputQuery } from "./types/pendingInputs";
 import type { Health } from "./types/health";
+import type { AgentMediaPage, AgentMediaQuery } from "./types/media";
 import type { GetPluginsResponse } from "./types/plugins";
 import type { LaneDiff, LaneFile, LaneHistory, LaneRevisionFile, RadarSnapshot, RevisionKind } from "./types/radar";
 import type { RegisterRepositoryRequest, Repository, RepositoryBranches } from "./types/repositories";
@@ -112,6 +113,44 @@ export class ApiClient {
 
     return await response.blob();
   };
+
+  getAgentMedia = (agentId: string, query: AgentMediaQuery = {}) => {
+    const params = new URLSearchParams();
+    const values: [string, string | undefined][] = [
+      ["kind", query.kind],
+      ...(query.sources ?? []).map((source): [string, string] => ["source", source]),
+      ["q", query.search],
+      ["before", query.before],
+      ["around", query.around],
+      ["limit", query.limit === undefined ? undefined : String(query.limit)]
+    ];
+    for (const [name, value] of values) {
+      if (value) {
+        params.append(name, value);
+      }
+    }
+
+    const search = params.toString();
+    return this.request<AgentMediaPage>("GET", `/api/agents/${agentId}/media${search ? `?${search}` : ""}`);
+  };
+
+  getAgentMediaContent = async (agentId: string, mediaId: string): Promise<Blob> => {
+    const response = await this.fetcher(`${this.baseUrl}/api/agents/${agentId}/media/${mediaId}/content`, {
+      method: "GET",
+      headers: { Authorization: this.authorization }
+    });
+    if (!response.ok) {
+      throw await ApiError.fromResponse(response);
+    }
+
+    return await response.blob();
+  };
+
+  openAgentMedia = (agentId: string, mediaId: string) =>
+    this.request<void>("POST", `/api/agents/${agentId}/media/${mediaId}/open`);
+
+  revealAgentMedia = (agentId: string, mediaId: string) =>
+    this.request<void>("POST", `/api/agents/${agentId}/media/${mediaId}/reveal`);
 
   cancelQueuedMessage = (id: string, messageId: string) =>
     this.request<AgentSession>("DELETE", `/api/agents/${id}/messages/${messageId}`);

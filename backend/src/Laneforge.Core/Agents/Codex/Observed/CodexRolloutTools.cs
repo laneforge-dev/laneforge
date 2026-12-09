@@ -5,6 +5,8 @@ using System.Text.RegularExpressions;
 using Laneforge.Core.Agents.Codex;
 using Laneforge.Core.Agents.Codex.Protocol.Rollout;
 using Laneforge.Core.Agents.Json;
+using Laneforge.Core.Agents.Media;
+using Laneforge.Core.Media.Models;
 
 namespace Laneforge.Core.Agents.Observed;
 
@@ -81,11 +83,22 @@ internal static partial class CodexRolloutTools
                 Text: text,
                 ToolUseId: id,
                 IsError: isError,
-                ToolResultData: CodexToolData.CommandResult(exitCode, durationMs))
+                ToolResultData: CodexToolData.CommandResult(exitCode, durationMs),
+                MediaCaptures: output.Output.ValueKind == JsonValueKind.Array ? ToolContentImages.From(output.Output) : null)
         ];
     }
 
-    public static IEnumerable<AgentEvent> PatchApplyEnd(RolloutPatchApplyEnd patch)
+    public static IEnumerable<AgentEvent> ImageGeneration(RolloutImageGenerationCall generation)
+    {
+        var status = CodexImageGeneration.Status(generation.Status);
+        return
+        [
+            CodexImageGeneration.ToolUse(generation.Id, status, generation.RevisedPrompt),
+            CodexImageGeneration.ToolResult(generation.Id, status, generation.RevisedPrompt, default, null, generation.Result, null)
+        ];
+    }
+
+    public static IEnumerable<AgentEvent> PatchApplyEnd(RolloutPatchApplyEnd patch, AgentMediaScanner? media = null)
     {
         if (patch.CallId is not { Length: > 0 } id || patch.Changes.ValueKind != JsonValueKind.Object)
         {
@@ -93,13 +106,15 @@ internal static partial class CodexRolloutTools
         }
 
         JsonArray changes = [];
-        List<string> paths = [];
+        List<(string Path, IReadOnlyList<MediaCapture>? Written)> paths = [];
         foreach (var change in patch.Changes.EnumerateObject())
         {
             var value = change.Value;
             JsonObject kind = [];
-            kind["type"] = StringProperty(value, "type") ?? "update";
-            if (StringProperty(value, "move_path") is { } movePath)
+            var type = StringProperty(value, "type") ?? "update";
+            kind["type"] = type;
+            var movePath = StringProperty(value, "move_path");
+            if (movePath is not null)
             {
                 kind["move_path"] = movePath;
             }
@@ -109,13 +124,13 @@ internal static partial class CodexRolloutTools
             entry["kind"] = kind;
             entry["diff"] = StringProperty(value, "unified_diff") ?? StringProperty(value, "content") ?? string.Empty;
             changes.Add((JsonNode)entry);
-            paths.Add(change.Name);
+            paths.Add((change.Name, patch.Success == false ? null : CodexToolData.Written(media, type, change.Name, movePath)));
         }
 
         yield return new AgentEvent(AgentEventKind.ToolUse, ToolName: FileChangeTool, ToolUseId: id, ToolInput: ToolDataJson.Write(changes));
-        foreach (var path in paths)
+        foreach (var (path, written) in paths)
         {
-            yield return new AgentEvent(AgentEventKind.FileChange, ToolName: FileChangeTool, ToolUseId: id, FilePath: path);
+            yield return new AgentEvent(AgentEventKind.FileChange, ToolName: FileChangeTool, ToolUseId: id, FilePath: path, MediaCaptures: written);
         }
 
         if (patch.Success == false && id.StartsWith("exec-", StringComparison.Ordinal))
@@ -164,7 +179,18 @@ internal static partial class CodexRolloutTools
             Text: text,
             ToolUseId: id,
             IsError: isError,
-            ToolResultData: CodexToolData.DurationResult(durationMs));
+            ToolResultData: CodexToolData.DurationResult(durationMs),
+            MediaCaptures: isError ? null : McpMedia(invocation, call.Result));
+    }
+
+    private static IReadOnlyList<MediaCapture>? McpMedia(RolloutMcpInvocation invocation, JsonElement result)
+    {
+        if (SharedMediaResults.IsCodexShareFile(invocation.Server, invocation.Tool))
+        {
+            return SharedMediaResults.Capture(result, SharedMediaResults.PathArgument(invocation.Arguments)) is { } shared ? [shared] : null;
+        }
+
+        return ToolContentImages.From(result);
     }
 
     private static (string? Text, bool IsError) McpResult(JsonElement result)

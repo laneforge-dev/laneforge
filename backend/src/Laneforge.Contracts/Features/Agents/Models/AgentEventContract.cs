@@ -1,3 +1,5 @@
+using Laneforge.Contracts.Features.Media.Models;
+
 namespace Laneforge.Contracts.Features.Agents.Models;
 
 public sealed record AgentEventContract(
@@ -20,4 +22,5 @@ public sealed record AgentEventContract(
     AgentUsageContract? Usage,
     CostSourceContract? CostSource,
     string? ToolResultData,
-    IReadOnlyList<AgentAttachmentContract> Attachments);
+    IReadOnlyList<AgentAttachmentContract> Attachments,
+    IReadOnlyList<AgentMediaReferenceContract> Media);

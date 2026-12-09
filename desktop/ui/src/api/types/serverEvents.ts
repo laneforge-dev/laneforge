@@ -3,6 +3,7 @@ export const ServerEventTypes = {
   radarUpdated: "radar.updated",
   agentEvent: "agent.event",
   agentUpdated: "agent.updated",
+  agentMediaUpdated: "agent.media-updated",
   pendingInputUpdated: "pending-input.updated",
   usageLimitsUpdated: "usage-limits.updated",
   pluginsUpdated: "plugins.updated"

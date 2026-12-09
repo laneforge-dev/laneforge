@@ -27,3 +27,19 @@ _Avoid_: sidecar, server, backend (when meaning the running process)
 **Discovery file**:
 The file a running **Host** publishes so local clients (hook scripts, CLI, launcher) can find and authenticate to it; it exists only while that **Host** runs.
 _Avoid_: hook file, hook.json (as a concept name)
+
+**Media**:
+An image or file that belongs to an agent session, registered once per session with every source it came from (tool, generated, written, mentioned, sent).
+_Avoid_: artifact, asset
+
+**Output**:
+**Media** the agent produced for the user: generated, sent, written outside the worktree, or mentioned in its text; images the agent only looked at are not outputs.
+_Avoid_: result, deliverable (as a concept name)
+
+**Blob**:
+Content-addressed bytes in the local blob store, referenced by **Media** and attachments.
+_Avoid_: file (when meaning stored bytes)
+
+**Share**:
+An agent handing a file or image to the user with the `share_file` tool; shared **Media** has the source sent.
+_Avoid_: upload, send file

@@ -11,6 +11,8 @@ namespace Laneforge.Core.Agents.Codex.Protocol.Items;
 [JsonDerivedType(typeof(McpToolCallItem), "mcpToolCall")]
 [JsonDerivedType(typeof(DynamicToolCallItem), "dynamicToolCall")]
 [JsonDerivedType(typeof(WebSearchItem), "webSearch")]
+[JsonDerivedType(typeof(ImageViewItem), "imageView")]
+[JsonDerivedType(typeof(ImageGenerationItem), "imageGeneration")]
 internal record CodexThreadItem
 {
     [JsonPropertyName("id")]

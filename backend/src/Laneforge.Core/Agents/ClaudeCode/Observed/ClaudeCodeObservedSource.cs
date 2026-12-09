@@ -27,6 +27,7 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
     {
         state.SessionId = entry.SessionId ?? state.SessionId;
         state.Cwd = entry.Cwd ?? state.Cwd;
+        state.Media.Scanner.Cwd = state.Cwd;
         state.Branch = string.IsNullOrWhiteSpace(entry.GitBranch) ? state.Branch : entry.GitBranch;
         if (entry is ClaudeTranscriptAssistant { IsApiError: false } usageEntry
             && ClaudeCodeContent.Usage(usageEntry.Message, ObservedTimestamp.Parse(entry.Timestamp)) is { } usage)
@@ -42,12 +43,12 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
         switch (entry)
         {
             case ClaudeTranscriptUser user:
-                var userEvents = UserEvents(user).ToList();
+                var userEvents = UserEvents(user, state.Media).ToList();
                 state.TurnCompleted &= !userEvents.Exists(agentEvent => agentEvent.Kind == AgentEventKind.Prompt);
                 state.Events.AddRange(userEvents);
                 break;
             case ClaudeTranscriptAssistant assistant:
-                state.Events.AddRange(ClaudeCodeContent.Assistant(assistant.Message, assistant.IsApiError));
+                state.Events.AddRange(ClaudeCodeContent.Assistant(assistant.Message, assistant.IsApiError, state.Media));
                 state.TurnCompleted |= assistant is { IsApiError: false, Message.StopReason: EndTurn };
                 break;
             case ClaudeTranscriptCostState { TotalCostUsd: { } cost }:
@@ -92,7 +93,7 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
         state.Events.Add(usageEvent);
     }
 
-    private static IEnumerable<AgentEvent> UserEvents(ClaudeTranscriptUser user)
+    private static IEnumerable<AgentEvent> UserEvents(ClaudeTranscriptUser user, ClaudeCodeMedia media)
     {
         if (user.Message?.Content is not { } content)
         {
@@ -123,7 +124,7 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
                 .Where(ObservedPromptFilter.IsUserPrompt)
                 .Select(text => new AgentEvent(AgentEventKind.Prompt, Text: text))
         ];
-        events.AddRange(ClaudeCodeContent.ToolResults(user.Message, user.ToolUseResult));
+        events.AddRange(ClaudeCodeContent.ToolResults(user.Message, user.ToolUseResult, media));
         return events;
     }
 

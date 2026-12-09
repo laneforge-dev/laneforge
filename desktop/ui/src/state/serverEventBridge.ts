@@ -1,6 +1,8 @@
 import type { AgentEvent, AgentSession } from "../api/types/agents";
+import type { AgentMedia } from "../api/types/media";
 import type { PendingInput } from "../api/types/pendingInputs";
 import type { GetPluginsResponse } from "../api/types/plugins";
+import { publishMediaUpdate } from "../features/agent/media/mediaUpdates";
 import type { RadarSnapshot } from "../api/types/radar";
 import type { UsageLimitsSnapshot } from "../api/types/usageLimits";
 import { ServerEventTypes, type ServerSentEvent } from "../api/types/serverEvents";
@@ -51,6 +53,9 @@ export function handleServerEvent(event: ServerSentEvent): void {
     }
     case ServerEventTypes.usageLimitsUpdated:
       storeUsageLimitsSnapshot(JSON.parse(event.data) as UsageLimitsSnapshot);
+      break;
+    case ServerEventTypes.agentMediaUpdated:
+      publishMediaUpdate(JSON.parse(event.data) as AgentMedia);
       break;
     case ServerEventTypes.pluginsUpdated:
       storePlugins((JSON.parse(event.data) as GetPluginsResponse).plugins);

@@ -30,6 +30,8 @@ internal sealed class LaneforgeDatabase(LaneforgeConnectionPool pool, EventColle
 
     public IStoreSet<UsageLimitSnapshot> UsageLimitSnapshots => Sets.UsageLimitSnapshots;
 
+    public IStoreSet<SessionMediaRecord> SessionMedia => Sets.SessionMedia;
+
     private LaneforgeStoreSets Sets
     {
         get

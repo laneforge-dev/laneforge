@@ -32,6 +32,7 @@ namespace Laneforge.Core.Agents.Json;
 [JsonSerializable(typeof(TurnStartedNotification))]
 [JsonSerializable(typeof(TurnCompletedNotification))]
 [JsonSerializable(typeof(ItemCompletedNotification))]
+[JsonSerializable(typeof(ItemStartedNotification))]
 [JsonSerializable(typeof(ThreadTokenUsageUpdatedNotification))]
 [JsonSerializable(typeof(ErrorNotification))]
 [JsonSerializable(typeof(CodexThreadItem))]

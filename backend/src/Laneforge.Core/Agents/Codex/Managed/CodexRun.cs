@@ -44,6 +44,7 @@ internal sealed class CodexRun : AgentProcessRun, IInitializableAgentRun
 
     public async Task InitializeAsync(AgentStartRequest request, CancellationToken cancellationToken)
     {
+        _parser.Media.Cwd = request.WorkingDirectory;
         try
         {
             await RequestAsync(CodexMessages.Initialize, cancellationToken);
