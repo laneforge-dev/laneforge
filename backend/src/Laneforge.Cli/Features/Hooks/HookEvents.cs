@@ -16,6 +16,7 @@ internal static class HookEvents
         [SessionStart] = (ApiRoutes.Hooks.ClaudeCodeSessionStart, DefaultTimeout),
         ["stop"] = (ApiRoutes.Hooks.ClaudeCodeStop, DefaultTimeout),
         ["session-end"] = (ApiRoutes.Hooks.ClaudeCodeSessionEnd, DefaultTimeout),
+        ["pre-tool-use"] = (ApiRoutes.Hooks.ClaudeCodePreToolUse, DefaultTimeout),
         [PendingInput] = (ApiRoutes.Hooks.ClaudeCodePendingInput, TimeSpan.FromSeconds(575)),
         [Wait] = (ApiRoutes.Hooks.ClaudeCodeWait, TimeSpan.FromSeconds(70))
     };

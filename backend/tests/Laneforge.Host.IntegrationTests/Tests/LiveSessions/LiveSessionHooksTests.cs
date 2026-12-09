@@ -3,6 +3,7 @@ using System.Text.Json;
 using Laneforge.Contracts.Features.Events.Models;
 using Laneforge.Contracts.Features.PendingInputs.Models;
 using Laneforge.Host.Features.Events.Services;
+using Laneforge.Host.Features.Share;
 
 namespace Laneforge.Host.IntegrationTests.Tests.LiveSessions;
 
@@ -10,6 +11,9 @@ public sealed class LiveSessionHooksTests
 {
     private const string Cwd = "/tmp/live-session";
     private const string Marker = "The user sent this message through Laneforge.";
+
+    private static readonly string SessionStartOutput =
+        JsonSerializer.Serialize(ShareFileTool.SessionStartOutput, LaneforgeJsonContext.Default.HookOutputContract);
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -115,7 +119,7 @@ public sealed class LiveSessionHooksTests
 
         using (var start = await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token))
         {
-            start.StatusCode.Should().Be(HttpStatusCode.NoContent);
+            start.StatusCode.Should().Be(HttpStatusCode.OK);
         }
 
         using var first = await AgentApi.PostMessageAsync(server.Client, session.Id, "Run the tests", Token);
@@ -193,7 +197,7 @@ public sealed class LiveSessionHooksTests
             list => list.Count(agentEvent => agentEvent.Kind == AgentEventKindContract.Prompt) == 2,
             Token);
 
-        start.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        start.StatusCode.Should().Be(HttpStatusCode.OK);
         send.StatusCode.Should().Be(HttpStatusCode.Accepted);
         output.Decision.Should().Be("block");
         output.Reason.Should().EndWith("Run the Codex tests");
@@ -212,7 +216,7 @@ public sealed class LiveSessionHooksTests
         using var end = await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.CodexSessionEnd, externalId, Token);
         using var send = await AgentApi.PostMessageAsync(server.Client, session.Id, "Hello?", Token);
 
-        start.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        start.StatusCode.Should().Be(HttpStatusCode.OK);
         end.StatusCode.Should().Be(HttpStatusCode.NoContent);
         send.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await ProblemResponse.ReadAsync(send, Token)).ErrorCode.Should().Be(ErrorCodes.AgentNotManaged);
@@ -336,7 +340,7 @@ public sealed class LiveSessionHooksTests
         var stop = await RunClaudeHookAsync("stop", input, environment);
         var empty = await RunClaudeHookAsync("stop", input, environment);
 
-        started.Should().Be((0, string.Empty, string.Empty));
+        started.Should().Be((0, SessionStartOutput, string.Empty));
         stop.ExitCode.Should().Be(0);
         var output = JsonSerializer.Deserialize(stop.Output, LaneforgeJsonContext.Default.ClaudeStopHookOutputContract)!;
         output.Decision.Should().Be("block");
@@ -395,7 +399,7 @@ public sealed class LiveSessionHooksTests
             input,
             new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()) });
 
-        started.Should().Be((0, string.Empty, string.Empty));
+        started.Should().Be((0, SessionStartOutput, string.Empty));
         stop.ExitCode.Should().Be(0);
         var output = JsonSerializer.Deserialize(stop.Output, LaneforgeJsonContext.Default.CodexStopHookOutputContract)!;
         output.Decision.Should().Be("block");
@@ -493,7 +497,7 @@ public sealed class LiveSessionHooksTests
         var ended = await RunCodexHookAsync("session-end", input, environment);
         using var send = await AgentApi.PostMessageAsync(server.Client, session.Id, "Hello?", Token);
 
-        started.Should().Be((0, string.Empty, string.Empty));
+        started.Should().Be((0, SessionStartOutput, string.Empty));
         ended.Should().Be((0, string.Empty, string.Empty));
         send.StatusCode.Should().Be(HttpStatusCode.Conflict);
     }

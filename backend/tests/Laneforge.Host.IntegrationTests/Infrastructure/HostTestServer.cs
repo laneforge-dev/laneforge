@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using Laneforge.Core.Abstraction.Media;
 using Laneforge.Host.Common.Composition;
 using Laneforge.Host.Common.Infrastructure.Security;
 using Laneforge.Host.Features.Agents.Services;
@@ -66,7 +67,11 @@ internal sealed class HostTestServer : IAsyncDisposable
             configuration[key] = value;
         }
 
-        var app = LaneforgeApplication.Build([], configuration, configureServices);
+        var app = LaneforgeApplication.Build([], configuration, services =>
+        {
+            services.TryAddSingleton<ISessionMediaRegistry, RecordingSessionMediaRegistry>();
+            configureServices?.Invoke(services);
+        });
         await app.StartAsync(cancellationToken);
         var port = app.Services.GetRequiredService<ServerAddress>().Port;
         return new HostTestServer(app, rootPath, port, configuration);
@@ -95,6 +100,13 @@ internal sealed class HostTestServer : IAsyncDisposable
         {
             services.RemoveAll<TimeProvider>();
             services.AddSingleton(timeProvider);
+        };
+
+    public static Action<IServiceCollection> WithMediaRegistry(ISessionMediaRegistry registry) =>
+        services =>
+        {
+            services.RemoveAll<ISessionMediaRegistry>();
+            services.AddSingleton(registry);
         };
 
     public HttpClient CreateClient(string? token)

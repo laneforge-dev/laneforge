@@ -24,6 +24,14 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_laneforge_laneforge__share_file",
+        "hooks": [
+          { "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/laneforge-cli\" hook claude pre-tool-use", "timeout": 10 }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "hooks": [

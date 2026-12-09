@@ -6,7 +6,7 @@
     {
       "name": "laneforge",
       "source": "./laneforge",
-      "description": "Lets the Laneforge app send your messages into Codex sessions you started in a terminal."
+      "description": "Lets the Laneforge app send your messages into Codex sessions you started in a terminal, and lets Codex share files with you."
     }
   ]
 }

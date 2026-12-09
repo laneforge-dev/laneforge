@@ -1,4 +1,5 @@
 using Laneforge.Contracts.Features.LiveSessions.Models;
+using Laneforge.Host.Features.Share;
 
 namespace Laneforge.Host.Features.LiveSessions.Endpoints.ClaudeCodeSessionStart;
 
@@ -14,9 +15,9 @@ internal sealed class ClaudeCodeSessionStartEndpoint : IEndpoint
                     CancellationToken cancellationToken) =>
                     {
                     await mediator.Send(new ClaudeCodeSessionStartCommand(input.SessionId ?? string.Empty), cancellationToken);
-                    return TypedResults.NoContent();
+                    return TypedResults.Ok(ShareFileTool.SessionStartOutput);
                 })
-            .Produces(StatusCodes.Status204NoContent)
+            .Produces<HookOutputContract>()
             .WithName("ClaudeCodeSessionStartHook")
             .WithTags("Hooks")
             .ProducesStandardErrors();

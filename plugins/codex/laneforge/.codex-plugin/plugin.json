@@ -1,7 +1,7 @@
 {
   "name": "laneforge",
-  "version": "0.1.0",
-  "description": "Lets the Laneforge app send your messages into Codex sessions you started in a terminal.",
+  "version": "0.2.0",
+  "description": "Lets the Laneforge app send your messages into Codex sessions you started in a terminal, and lets Codex share files with you.",
   "author": { "name": "Laneforge" },
   "homepage": "https://laneforge.dev",
   "license": "Apache-2.0"

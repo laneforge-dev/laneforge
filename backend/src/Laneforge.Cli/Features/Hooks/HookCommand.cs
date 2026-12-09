@@ -10,7 +10,7 @@ internal sealed class HookCommand(HostClient host)
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
 
     /// <summary>Report a Claude Code hook event to the running Laneforge app</summary>
-    /// <param name="hookEvent">session-start, stop, wait, pending-input or session-end</param>
+    /// <param name="hookEvent">session-start, stop, wait, pending-input, pre-tool-use or session-end</param>
     /// <param name="mode">quick for a short pending-input update</param>
     /// <param name="cancellationToken">Cancels the request</param>
     [Command("hook claude")]
