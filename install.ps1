@@ -168,12 +168,11 @@ function Copy-Plugin([string]$Source, [string]$Destination) {
 }
 
 function Install-ClaudePlugin {
+  Copy-Plugin (Join-Path $root 'plugins\claude-code') $claudePluginDir
   if (-not (Test-Command claude)) {
-    Write-Output 'Skipped the Claude Code plugin: the claude command was not found. Run .\install.ps1 again after installing Claude Code.'
+    Write-Output 'Skipped the Claude Code plugin: the claude command was not found. After installing Claude Code, install the plugin in Laneforge under Settings > Plugins.'
     return
   }
-
-  Copy-Plugin (Join-Path $root 'plugins\claude-code') $claudePluginDir
 
   Invoke-Quiet claude @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
   if ((Invoke-Quiet claude @('plugin', 'marketplace', 'add', $claudePluginDir)) -and
@@ -186,22 +185,22 @@ function Install-ClaudePlugin {
 }
 
 function Uninstall-ClaudePlugin {
-  if (-not (Test-Command claude)) { return }
-  if (Invoke-Quiet claude @('plugin', 'uninstall', $pluginId, '--scope', 'user')) {
-    Write-Output 'Removed the Claude Code plugin'
+  if (Test-Command claude) {
+    if (Invoke-Quiet claude @('plugin', 'uninstall', $pluginId, '--scope', 'user')) {
+      Write-Output 'Removed the Claude Code plugin'
+    }
+    Invoke-Quiet claude @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
   }
-  Invoke-Quiet claude @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
   Remove-PluginDir $claudePluginDir
 }
 
 function Install-CodexPlugin {
+  Copy-Plugin (Join-Path $root 'plugins\codex') $codexPluginDir
   $codex = Get-CodexCommand
   if (-not $codex) {
-    Write-Output 'Skipped the Codex plugin: the codex command was not found. Run .\install.ps1 again after installing Codex.'
+    Write-Output 'Skipped the Codex plugin: the codex command was not found. After installing Codex, install the plugin in Laneforge under Settings > Plugins.'
     return
   }
-
-  Copy-Plugin (Join-Path $root 'plugins\codex') $codexPluginDir
 
   Invoke-Quiet $codex @('plugin', 'remove', $pluginId) | Out-Null
   Invoke-Quiet $codex @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
