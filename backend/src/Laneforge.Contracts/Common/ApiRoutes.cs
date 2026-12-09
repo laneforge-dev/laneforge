@@ -68,6 +68,13 @@ public static class ApiRoutes
         public const string Refresh = $"{Base}/usage-limits/refresh";
     }
 
+    public static class Plugins
+    {
+        public const string Collection = $"{Base}/plugins";
+        public const string Recheck = $"{Base}/plugins/recheck";
+        public const string Install = $"{Base}/plugins/install";
+    }
+
     public static class PendingInputs
     {
         private const string Root = $"{Base}/pending-inputs";

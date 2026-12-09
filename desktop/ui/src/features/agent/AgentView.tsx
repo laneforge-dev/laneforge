@@ -13,8 +13,8 @@ import { hasUnreadResponse } from "../pendingInputs/unreadResponses";
 import { pendingInputsStore } from "../../state/pendingInputs";
 import { useStore } from "../../state/createStore";
 import { agentEventsStore, agentsStore, radarStore, repositoriesStore, requireClient } from "../../state/stores";
-import { UsageLimitsIndicator } from "../usageLimits/UsageLimitsIndicator";
 import { ContinueButton } from "./ContinueButton";
+import { ObservedSessionBar } from "./ObservedSessionBar";
 import { LoadingOverlay } from "../../components/LoadingOverlay";
 import { EventStream } from "./EventStream";
 import { LiveMessageBox } from "./LiveMessageBox";
@@ -176,17 +176,7 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
         ) : session.isConnected ? (
           <LiveMessageBox session={session} attachments={attachments} />
         ) : (
-          <div className="mx-[clamp(16px,2.5vw,32px)] mb-4 flex items-center justify-between gap-4 rounded-[var(--r-md)] border border-line-strong bg-raised p-3">
-            <p className="text-muted-foreground">
-              {session.vendor === "ClaudeCode"
-                ? "View only. Install the Laneforge plugin for Claude Code (./install.sh) to send messages to sessions you start in a terminal."
-                : "View only. Install the Laneforge plugin for Codex (./install.sh) to send messages to sessions you start in a terminal."}
-            </p>
-            <div className="flex flex-none items-center gap-2">
-              <UsageLimitsIndicator vendor={session.vendor} />
-              <ContinueButton session={session} />
-            </div>
-          </div>
+          <ObservedSessionBar session={session} />
         )}
       </AttachmentDropZone>
     </section>

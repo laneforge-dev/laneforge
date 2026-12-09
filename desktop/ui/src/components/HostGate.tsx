@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from "react";
 import { ApiClient } from "../api/apiClient";
 import { connectEventStream } from "../api/eventStream";
 import { getHostConnection, onHostExited, onHostReady, type HostConnection } from "../api/hostConnection";
+import { loadPlugins } from "../features/plugins/pluginsStore";
 import { loadInitialData } from "../state/actions";
 import { useStore } from "../state/createStore";
 import { handleServerEvent } from "../state/serverEventBridge";
@@ -29,6 +30,7 @@ export function HostGate({ children }: HostGateProps) {
           hostStore.set((current) => (current.kind === "connected" ? { ...current, streamConnected } : current))
       });
       loadInitialData().catch((error: unknown) => hostStore.set({ kind: "failed", message: String(error) }));
+      void loadPlugins();
     };
 
     const ready = onHostReady(connect);

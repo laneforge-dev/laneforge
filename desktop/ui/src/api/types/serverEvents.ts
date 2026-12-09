@@ -4,7 +4,8 @@ export const ServerEventTypes = {
   agentEvent: "agent.event",
   agentUpdated: "agent.updated",
   pendingInputUpdated: "pending-input.updated",
-  usageLimitsUpdated: "usage-limits.updated"
+  usageLimitsUpdated: "usage-limits.updated",
+  pluginsUpdated: "plugins.updated"
 } as const;
 
 export interface ServerSentEvent {

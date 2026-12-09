@@ -12,6 +12,8 @@ using Laneforge.Contracts.Features.Events.Models;
 using Laneforge.Contracts.Features.Health.Endpoints.GetHealth;
 using Laneforge.Contracts.Features.LiveSessions.Models;
 using Laneforge.Contracts.Features.PendingInputs.Endpoints.AnswerPendingInput;
+using Laneforge.Contracts.Features.Plugins.Endpoints.GetPlugins;
+using Laneforge.Contracts.Features.Plugins.Endpoints.InstallPlugin;
 using Laneforge.Contracts.Features.PendingInputs.Models;
 using Laneforge.Contracts.Features.Radar.Endpoints.GetLaneDiff;
 using Laneforge.Contracts.Features.Radar.Endpoints.GetLaneFile;
@@ -70,6 +72,8 @@ namespace Laneforge.Host.Common.Infrastructure.Json;
 [JsonSerializable(typeof(AnswerPendingInputRequest))]
 [JsonSerializable(typeof(GetUsageLimitsResponse))]
 [JsonSerializable(typeof(UsageLimitsSnapshotContract))]
+[JsonSerializable(typeof(GetPluginsResponse))]
+[JsonSerializable(typeof(InstallPluginRequest))]
 [JsonSerializable(typeof(ProblemDetails))]
 [JsonSerializable(typeof(string))]
 [JsonSerializable(typeof(string[]))]
