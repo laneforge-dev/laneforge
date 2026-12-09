@@ -236,7 +236,7 @@ jobs:
       - run: cargo check --manifest-path desktop/shell/Cargo.toml
 
   ci:
-    if: always()
+    if: ${{ !cancelled() }}
     needs: [changes, backend, ui, e2e-real, desktop]
     runs-on: ubuntu-latest
     steps:
