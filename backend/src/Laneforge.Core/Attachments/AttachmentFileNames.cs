@@ -4,8 +4,6 @@ namespace Laneforge.Core.Attachments;
 
 internal static class AttachmentFileNames
 {
-    public const string Metadata = "laneforge-attachment.json";
-
     private const string Fallback = "attachment";
 
     private static readonly HashSet<char> Invalid =
@@ -35,7 +33,7 @@ internal static class AttachmentFileNames
             cleaned = cleaned[..(AttachmentLimits.MaxNameLength - keep.Length)] + keep;
         }
 
-        return string.Equals(cleaned, Metadata, StringComparison.OrdinalIgnoreCase) ? $"_{cleaned}" : cleaned;
+        return cleaned;
     }
 
     private static string LastSegment(string name) => name[(name.LastIndexOfAny(['/', '\\']) + 1)..];

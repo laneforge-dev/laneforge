@@ -1,6 +1,8 @@
 using System.Text;
 using Laneforge.Contracts.Features.Agents.Endpoints.StartAgent;
+using Laneforge.Core.Abstraction.Blobs;
 using Laneforge.Core.Attachments;
+using Laneforge.Core.Blobs;
 
 namespace Laneforge.Host.IntegrationTests.Tests.Attachments;
 
@@ -19,9 +21,10 @@ public sealed class AttachmentsEndpointsTests
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var store = server.GetRequiredService<AttachmentStore>();
+        var blobs = server.GetRequiredService<IBlobStore>();
 
         var uploaded = await AttachmentApi.UploadAsync(server.Client, "screen shot.png", "image/png", Png, Token);
-        var staged = store.FindStaged(uploaded.Id);
+        var staged = await store.FindStagedAsync(uploaded.Id, Token);
         using var deleted = await server.Client.DeleteAsync(
             ApiRoutes.Attachments.ById.Replace("{attachmentId}", uploaded.Id.ToString()),
             Token);
@@ -30,9 +33,10 @@ public sealed class AttachmentsEndpointsTests
         uploaded.MediaType.Should().Be("image/png");
         uploaded.SizeBytes.Should().Be(Png.Length);
         uploaded.Kind.Should().Be(AgentAttachmentKindContract.Image);
-        staged!.FilePath.Should().StartWith(store.Root);
+        staged!.BlobKey.Should().Be(BlobKeys.Compute(Png));
+        (await blobs.ExistsAsync(staged.BlobKey, Token)).Should().BeTrue();
         deleted.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        store.FindStaged(uploaded.Id).Should().BeNull();
+        (await store.FindStagedAsync(uploaded.Id, Token)).Should().BeNull();
     }
 
     [Fact]
@@ -62,7 +66,7 @@ public sealed class AttachmentsEndpointsTests
         using var response = await AttachmentApi.PostMessageAsync(server.Client, session.Id, "Look", [image.Id, document.Id], Token);
         var events = await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => AgentApi.IdleCount(list) == 2, Token);
         var store = server.GetRequiredService<AttachmentStore>();
-        var storedDocument = store.Find(session.Id, document.Id)!;
+        var storedDocument = (await store.FindAsync(session.Id, document.Id, Token))!;
         using var served = await server.Client.GetAsync(AttachmentApi.Route(session.Id, image.Id), Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.Accepted);
@@ -74,6 +78,7 @@ public sealed class AttachmentsEndpointsTests
         var reply = events.Last(agentEvent => agentEvent.Kind == AgentEventKindContract.Text).Text;
         reply.Should().Contain("[images:1 documents:0]").And.Contain(storedDocument.FilePath).And.NotContain("shot.png");
         storedDocument.FilePath.Should().StartWith(store.SessionDirectory(session.Id));
+        (await File.ReadAllBytesAsync(storedDocument.FilePath, Token)).Should().Equal(Docx);
         Directory.EnumerateFiles(session.Cwd, "*", SearchOption.AllDirectories)
             .Should().NotContain(path => path.EndsWith("shot.png", StringComparison.Ordinal) || path.EndsWith("notes.docx", StringComparison.Ordinal));
         served.StatusCode.Should().Be(HttpStatusCode.OK);
@@ -140,6 +145,7 @@ public sealed class AttachmentsEndpointsTests
 
         removed.IsSuccessStatusCode.Should().BeTrue();
         Directory.Exists(store.SessionDirectory(session.Id)).Should().BeFalse();
+        (await store.FindAsync(session.Id, image.Id, Token)).Should().BeNull();
     }
 
     [Fact]
@@ -180,8 +186,10 @@ public sealed class AttachmentsEndpointsTests
 
         queued.QueuedMessages.Single().Attachments.Should().ContainSingle(attachment =>
             attachment.Id == image.Id && attachment.Delivery == AgentAttachmentDeliveryContract.Path);
-        store.Find(session.Id, other.Id).Should().BeNull();
-        output.Reason.Should().Contain(store.Find(session.Id, image.Id)!.FilePath);
+        (await store.FindAsync(session.Id, other.Id, Token)).Should().BeNull();
+        var queuedImage = (await store.FindAsync(session.Id, image.Id, Token))!;
+        output.Reason.Should().Contain(queuedImage.FilePath);
+        File.Exists(queuedImage.FilePath).Should().BeTrue();
         var delivered = events.Last(agentEvent => agentEvent.Kind == AgentEventKindContract.Prompt);
         delivered.Text.Should().Be("See this");
         delivered.Attachments.Should().ContainSingle(attachment => attachment.Id == image.Id && attachment.Name == "shot.png");

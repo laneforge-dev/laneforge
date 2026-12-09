@@ -13,7 +13,7 @@ internal sealed partial class AgentSessionManager
         string laneName,
         string baseBranch,
         string prompt,
-        IReadOnlyList<StoredAttachment> stagedAttachments,
+        IReadOnlyList<StagedAttachment> stagedAttachments,
         string mode,
         bool conciseResponses,
         bool compactCommandOutput,
@@ -54,7 +54,7 @@ internal sealed partial class AgentSessionManager
             throw;
         }
 
-        var committed = attachments.Commit(session.Id, stagedAttachments);
+        var committed = await attachments.CommitAsync(session.Id, stagedAttachments, cancellationToken);
         await LaunchAndSendAsync(session, adapter, null, attachmentPlanner.Plan(vendor, prompt, committed), cancellationToken);
         return await GetContractAsync(session.Id, cancellationToken);
     }
@@ -62,18 +62,18 @@ internal sealed partial class AgentSessionManager
     public Task<AgentSessionContract> SendAsync(
         Guid sessionId,
         string text,
-        IReadOnlyList<StoredAttachment> stagedAttachments,
+        IReadOnlyList<StagedAttachment> stagedAttachments,
         CancellationToken cancellationToken) =>
         WithLifecycleLockAsync(sessionId, () => SendCoreAsync(sessionId, text, stagedAttachments, cancellationToken), cancellationToken);
 
     private async Task<AgentSessionContract> SendCoreAsync(
         Guid sessionId,
         string text,
-        IReadOnlyList<StoredAttachment> stagedAttachments,
+        IReadOnlyList<StagedAttachment> stagedAttachments,
         CancellationToken cancellationToken)
     {
         var session = await GetManagedAsync(sessionId, cancellationToken);
-        var committed = attachments.Commit(sessionId, stagedAttachments);
+        var committed = await attachments.CommitAsync(sessionId, stagedAttachments, cancellationToken);
         if (TryGetActiveLive(sessionId) is not null)
         {
             var byPath = AgentAttachmentPlanner.ByPath(text, committed);

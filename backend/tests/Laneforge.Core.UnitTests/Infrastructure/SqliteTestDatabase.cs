@@ -27,6 +27,8 @@ internal sealed class SqliteTestDatabase : IDisposable
 
     public string DatabasePath { get; }
 
+    public LaneforgeConnectionPool Pool => _pool;
+
     public static SqliteTestDatabase Create()
     {
         var rootPath = NewRootPath();

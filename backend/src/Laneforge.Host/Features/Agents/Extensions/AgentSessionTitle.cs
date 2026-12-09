@@ -6,7 +6,7 @@ internal static class AgentSessionTitle
 {
     private const int MaxLength = 80;
 
-    internal static string FromPrompt(string prompt, IReadOnlyList<StoredAttachment> attachments) =>
+    internal static string FromPrompt(string prompt, IReadOnlyList<StagedAttachment> attachments) =>
         string.IsNullOrWhiteSpace(prompt) && attachments.Count > 0
             ? FromPrompt(string.Join(", ", attachments.Select(attachment => attachment.Name)))
             : FromPrompt(prompt);

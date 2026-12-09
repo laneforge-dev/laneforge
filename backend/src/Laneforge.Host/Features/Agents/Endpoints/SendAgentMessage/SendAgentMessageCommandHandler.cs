@@ -15,7 +15,7 @@ internal sealed class SendAgentMessageCommandHandler(
     public async ValueTask<AgentSessionContract> Handle(SendAgentMessageCommand command, CancellationToken cancellationToken)
     {
         var session = await database.AgentSessions.GetRequiredAsync(command.AgentId, cancellationToken);
-        var staged = attachments.ResolveStaged(command.AttachmentIds);
+        var staged = await attachments.ResolveStagedAsync(command.AttachmentIds, cancellationToken);
         return session.Kind == AgentSessionKind.Observed
             ? await messenger.EnqueueAsync(session, command.Prompt, staged, cancellationToken)
             : await manager.SendAsync(command.AgentId, command.Prompt, staged, cancellationToken);
