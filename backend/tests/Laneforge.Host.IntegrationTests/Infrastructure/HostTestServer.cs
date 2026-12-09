@@ -105,6 +105,13 @@ internal sealed class HostTestServer : IAsyncDisposable
             services.AddSingleton(timeProvider);
         };
 
+    public static Action<IServiceCollection> WithMediaRegistry(ISessionMediaRegistry registry) =>
+        services =>
+        {
+            services.RemoveAll<ISessionMediaRegistry>();
+            services.AddSingleton(registry);
+        };
+
     public HttpClient CreateClient(string? token)
     {
         var client = new HttpClient { BaseAddress = BaseAddress, Timeout = TimeSpan.FromSeconds(30) };

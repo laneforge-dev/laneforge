@@ -50,6 +50,71 @@ internal sealed class HostClient
         }
     }
 
+    public async Task<TResponse> PostAsync<TRequest, TResponse>(
+        string route,
+        TRequest request,
+        JsonTypeInfo<TRequest> requestType,
+        JsonTypeInfo<TResponse> responseType,
+        TimeSpan timeout,
+        CancellationToken cancellationToken)
+    {
+        var discovery = await ReadDiscoveryFileAsync(cancellationToken) ?? throw new HostNotRunningException();
+        using var client = CreateClient(discovery);
+        client.Timeout = timeout;
+        using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(request, requestType));
+        content.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        HttpResponseMessage response;
+        try
+        {
+            response = await client.PostAsync(route, content, cancellationToken);
+        }
+        catch (HttpRequestException)
+        {
+            throw new HostNotRunningException();
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new HostRequestFailedException("Laneforge did not answer in time.");
+        }
+
+        using (response)
+        {
+            var body = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HostRequestFailedException(
+                    ProblemDetail(body) ?? $"Laneforge returned {(int)response.StatusCode} {response.ReasonPhrase}.");
+            }
+
+            try
+            {
+                return JsonSerializer.Deserialize(body, responseType)
+                       ?? throw new HostRequestFailedException("Laneforge returned an empty response.");
+            }
+            catch (JsonException)
+            {
+                throw new HostRequestFailedException("Laneforge returned an invalid response.");
+            }
+        }
+    }
+
+    private static string? ProblemDetail(byte[] body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            return document.RootElement.ValueKind == JsonValueKind.Object
+                   && document.RootElement.TryGetProperty("detail", out var detail)
+                   && detail.ValueKind == JsonValueKind.String
+                ? detail.GetString()
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     private static async Task<T> GetAsync<T>(string route, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
     {
         var discovery = await ReadDiscoveryFileAsync(cancellationToken) ?? throw new HostNotRunningException();

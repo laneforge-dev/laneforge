@@ -51,4 +51,6 @@ public static class ErrorCodes
     public const string PendingInputNotFound = "PendingInput.NotFound";
     public const string PendingInputResolved = "PendingInput.Resolved";
     public const string PendingInputNotDismissable = "PendingInput.NotDismissable";
-}
+    public const string ShareSessionNotFound = "Share.SessionNotFound";
+    public const string ShareFileNotFound = "Share.FileNotFound";
+    public const string ShareNotRegularFile = "Share.NotRegularFile";}
