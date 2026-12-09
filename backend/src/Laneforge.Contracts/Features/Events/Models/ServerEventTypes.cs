@@ -9,4 +9,5 @@ public static class ServerEventTypes
     public const string AgentMediaUpdated = "agent.media-updated";
     public const string PendingInputUpdated = "pending-input.updated";
     public const string UsageLimitsUpdated = "usage-limits.updated";
+    public const string PluginsUpdated = "plugins.updated";
 }

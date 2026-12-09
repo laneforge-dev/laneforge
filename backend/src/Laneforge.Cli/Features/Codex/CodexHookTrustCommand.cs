@@ -1,9 +1,9 @@
-using Laneforge.Core.Abstraction.Agents;
+using Laneforge.Core.Agents.Codex;
 
 namespace Laneforge.Cli.Features.Codex;
 
 [RegisterCommands]
-internal sealed class CodexHookTrustCommand(IAgentProcessLauncher launcher)
+internal sealed class CodexHookTrustCommand(CodexHookTrustClient client)
 {
     /// <summary>Trust the installed Laneforge Codex plugin hooks</summary>
     /// <param name="codexPath">Path to the Codex command</param>
@@ -14,7 +14,7 @@ internal sealed class CodexHookTrustCommand(IAgentProcessLauncher launcher)
         [Argument] string codexPath,
         [Argument] string folder,
         CancellationToken cancellationToken = default) =>
-        await new CodexHookTrustClient(launcher).TrustAsync(codexPath, folder, cancellationToken);
+        await client.TrustAsync(codexPath, folder, cancellationToken);
 
     /// <summary>Remove trust state for the installed Laneforge Codex plugin hooks</summary>
     /// <param name="codexPath">Path to the Codex command</param>
@@ -25,5 +25,5 @@ internal sealed class CodexHookTrustCommand(IAgentProcessLauncher launcher)
         [Argument] string codexPath,
         [Argument] string folder,
         CancellationToken cancellationToken = default) =>
-        await new CodexHookTrustClient(launcher).UntrustAsync(codexPath, folder, cancellationToken);
+        await client.UntrustAsync(codexPath, folder, cancellationToken);
 }

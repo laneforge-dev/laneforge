@@ -21,6 +21,9 @@ internal static class CodexMessages
     public static string AccountRead(long id) =>
         Request(id, "account/read", new AccountReadParams(false), Context.JsonRpcRequestAccountReadParams);
 
+    public static string HooksList(long id, string cwd) =>
+        Request(id, "hooks/list", new HooksListParams([cwd]), Context.JsonRpcRequestHooksListParams);
+
     public static string RateLimitsRead(long id) =>
         Request(id, "account/rateLimits/read", new RateLimitsReadParams(true), Context.JsonRpcRequestRateLimitsReadParams);
 

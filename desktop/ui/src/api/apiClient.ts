@@ -15,6 +15,7 @@ import type { BudgetConfiguration, BudgetStatus, CostQuery, CostSummary, UpdateB
 import type { AnswerPendingInputRequest, PendingInput, PendingInputQuery } from "./types/pendingInputs";
 import type { Health } from "./types/health";
 import type { AgentMediaPage, AgentMediaQuery } from "./types/media";
+import type { GetPluginsResponse } from "./types/plugins";
 import type { LaneDiff, LaneFile, LaneHistory, LaneRevisionFile, RadarSnapshot, RevisionKind } from "./types/radar";
 import type { RegisterRepositoryRequest, Repository, RepositoryBranches } from "./types/repositories";
 import type { AgentTools, Settings, UpdateSettingsRequest } from "./types/settings";
@@ -223,6 +224,16 @@ export class ApiClient {
     this.request<Settings>("POST", `/api/costs/insights/${encodeURIComponent(kind)}/apply`);
 
   updateBudgets = (budgets: UpdateBudgetsRequest) => this.request<BudgetConfiguration>("PUT", "/api/costs/budgets", budgets);
+
+  getPlugins = () => this.request<GetPluginsResponse>("GET", "/api/plugins");
+
+  recheckPlugins = () => this.request<GetPluginsResponse>("POST", "/api/plugins/recheck");
+
+  installPlugin = (vendor: AgentVendor) =>
+    this.request<GetPluginsResponse>("POST", "/api/plugins/install", { vendor });
+
+  removePlugin = (vendor: AgentVendor) =>
+    this.request<GetPluginsResponse>("POST", "/api/plugins/remove", { vendor });
 
   getUsageLimits = () => this.request<GetUsageLimitsResponse>("GET", "/api/usage-limits");
 

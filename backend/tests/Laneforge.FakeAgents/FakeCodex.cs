@@ -5,11 +5,24 @@ namespace Laneforge.FakeAgents;
 
 internal static class FakeCodex
 {
-    public static int Run(string[] args, string? account)
+    public static int Run(string[] args, string? account, string plugin = "untrusted")
     {
         if (args is ["--version", ..])
         {
             Send("codex-cli 0.74.0");
+            return 0;
+        }
+
+        if (args is ["plugin", "list", "--json", "--marketplace", "laneforge"])
+        {
+            Send(plugin == "missing"
+                ? """{"installed":[],"available":[]}"""
+                : """{"installed":[{"pluginId":"laneforge@laneforge","name":"laneforge","marketplaceName":"laneforge","version":"0.1.0","installed":true,"enabled":true}],"available":[]}""");
+            return 0;
+        }
+
+        if (args is ["plugin", "marketplace" or "add" or "remove", ..])
+        {
             return 0;
         }
 
@@ -55,6 +68,12 @@ internal static class FakeCodex
                     if (Environment.GetEnvironmentVariable("FAKE_CODEX_HOOKS_FAIL") == "1")
                     {
                         Send($$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32000,"message":"hooks unavailable"}}""");
+                        break;
+                    }
+
+                    if (plugin == "trusted")
+                    {
+                        Send($$$$$"""{"id":{{{{{id}}}}},"result":{"data":[{"cwd":"{{{{{Cwd}}}}}","hooks":[{"key":"laneforge@laneforge:hooks/hooks.json:session_start:0:0","pluginId":"laneforge@laneforge","currentHash":"sha256:start/sha256:content","trustStatus":"trusted"},{"key":"other@market:hooks/hooks.json:stop:0:0","pluginId":"other@market","currentHash":"sha256:other/sha256:content","trustStatus":"untrusted"}],"warnings":[],"errors":[]}]}}""");
                         break;
                     }
 

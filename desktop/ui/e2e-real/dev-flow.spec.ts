@@ -75,6 +75,12 @@ test("settings: register a repository and point Laneforge at the agent CLIs", as
   const stored = JSON.stringify(settings).replace(/\\+/g, "\\");
   expect(stored).toContain(fakeTool("claude"));
   expect(stored).toContain(fakeTool("codex"));
+
+  await app.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Plugins" }).click();
+  await expect(app.getByText("CLI not found")).toHaveCount(2);
+  await app.getByRole("button", { name: "Recheck" }).click();
+  await expect(app.getByText("Installed", { exact: true })).toHaveCount(2);
+  await expect(app.getByText(/plugin needs attention/)).toHaveCount(0);
 });
 
 test("start a Claude Code agent in a new lane", async ({ app, laneforge }) => {
@@ -322,7 +328,8 @@ test("an agent started in a terminal shows up as an observed, view-only session"
   await expect(observed).toBeVisible({ timeout: 30_000 });
   await observed.click();
   await expect(app.getByText("Looking at the login test now.")).toBeVisible();
-  await expect(app.getByText(/View only\./)).toBeVisible();
+  await expect(app.getByText("Not connected. Laneforge connects when Claude Code next calls the plugin.")).toBeVisible();
+  await expect(app.getByText(/plugin needs attention/)).toHaveCount(0);
   await expect(app.getByLabel("Message the agent")).toHaveCount(0);
 
   const rows = queryRows<SessionRow>(laneforge.sandbox.databasePath, "select * from agent_sessions where kind = 'observed'");

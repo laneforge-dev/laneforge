@@ -8,44 +8,21 @@ namespace Laneforge.Host.Features.LiveSessions.Services;
 [SingletonService(typeof(IClaudeTerminalProcesses))]
 internal sealed class ClaudeTerminalProcesses(
     IAgentExecutableLocator executables,
-    IAgentProcessLauncher launcher,
+    AgentCliRunner cli,
     IOptions<ClaudeCodeOptions> options) : IClaudeTerminalProcesses
 {
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(4);
+
     public async Task<bool?> IsActiveAsync(string externalSessionId, CancellationToken cancellationToken)
     {
-        if (executables.TryResolve("claude", options.Value.ExecutablePath) is not { } executable)
+        if (executables.TryResolve("claude", options.Value.ExecutablePath) is not { } executable
+            || await cli.RunAsync(executable, ["agents", "--json"], Timeout, cancellationToken) is not { } output)
         {
             return null;
         }
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(4));
-        var startInfo = launcher.CreateStartInfo(executable, null, ["agents", "--json"]);
-        foreach (var name in startInfo.Environment.Keys.Where(ClaudeCodeAdapter.IsInheritedClaudeVariable).ToArray())
-        {
-            startInfo.Environment.Remove(name);
-        }
-
-        Process? process = null;
         try
         {
-            process = launcher.Start(startInfo);
-            if (process is null)
-            {
-                return null;
-            }
-
-            process.StandardInput.Close();
-            var stdout = process.StandardOutput.ReadToEndAsync(timeout.Token);
-            var stderr = process.StandardError.ReadToEndAsync(timeout.Token);
-            await process.WaitForExitAsync(timeout.Token);
-            await stderr;
-            var output = await stdout;
-            if (process.ExitCode != 0)
-            {
-                return null;
-            }
-
             using var list = JsonDocument.Parse(output);
             if (list.RootElement.ValueKind != JsonValueKind.Array)
             {
@@ -58,29 +35,9 @@ internal sealed class ClaudeTerminalProcesses(
                 && id.ValueKind == JsonValueKind.String
                 && string.Equals(id.GetString(), externalSessionId, StringComparison.OrdinalIgnoreCase));
         }
-        catch (OperationCanceledException)
-        {
-            try
-            {
-                if (process is { HasExited: false })
-                {
-                    process.Kill();
-                }
-            }
-            catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
-            {
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            return null;
-        }
-        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException or IOException or JsonException)
+        catch (JsonException)
         {
             return null;
-        }
-        finally
-        {
-            process?.Dispose();
         }
     }
 

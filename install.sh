@@ -110,17 +110,22 @@ install_app_bundle() {
   fi
 }
 
+copy_plugin() {
+  source="$1"
+  destination="$2"
+  rm -rf "$destination"
+  mkdir -p "$(dirname "$destination")"
+  cp -R "$source" "$destination"
+  mkdir -p "$destination/laneforge/bin"
+  install_file "$cli" "$destination/laneforge/bin/laneforge-cli"
+}
+
 install_claude_plugin() {
+  copy_plugin "$root/plugins/claude-code" "$claude_plugin_dir"
   if ! command -v claude >/dev/null 2>&1; then
-    echo "Skipped the Claude Code plugin: the claude command was not found. Run ./install.sh again after installing Claude Code."
+    echo "Skipped the Claude Code plugin: the claude command was not found. After installing Claude Code, install the plugin in Laneforge under Settings > Plugins."
     return 0
   fi
-
-  rm -rf "$claude_plugin_dir"
-  mkdir -p "$(dirname "$claude_plugin_dir")"
-  cp -R "$root/plugins/claude-code" "$claude_plugin_dir"
-  mkdir -p "$claude_plugin_dir/laneforge/bin"
-  install_file "$cli" "$claude_plugin_dir/laneforge/bin/laneforge-cli"
 
   claude plugin marketplace remove laneforge >/dev/null 2>&1 || true
   if claude plugin marketplace add "$claude_plugin_dir" >/dev/null \
@@ -132,11 +137,12 @@ install_claude_plugin() {
 }
 
 uninstall_claude_plugin() {
-  command -v claude >/dev/null 2>&1 || return 0
-  if claude plugin uninstall "$plugin_id" --scope user >/dev/null 2>&1; then
-    echo "Removed the Claude Code plugin"
+  if command -v claude >/dev/null 2>&1; then
+    if claude plugin uninstall "$plugin_id" --scope user >/dev/null 2>&1; then
+      echo "Removed the Claude Code plugin"
+    fi
+    claude plugin marketplace remove laneforge >/dev/null 2>&1 || true
   fi
-  claude plugin marketplace remove laneforge >/dev/null 2>&1 || true
   rm -rf "$claude_plugin_dir"
 }
 
@@ -149,17 +155,12 @@ codex_command() {
 }
 
 install_codex_plugin() {
+  copy_plugin "$root/plugins/codex" "$codex_plugin_dir"
   codex="$(codex_command || true)"
   if [ -z "$codex" ]; then
-    echo "Skipped the Codex plugin: the codex command was not found. Run ./install.sh again after installing Codex."
+    echo "Skipped the Codex plugin: the codex command was not found. After installing Codex, install the plugin in Laneforge under Settings > Plugins."
     return 0
   fi
-
-  rm -rf "$codex_plugin_dir"
-  mkdir -p "$(dirname "$codex_plugin_dir")"
-  cp -R "$root/plugins/codex" "$codex_plugin_dir"
-  mkdir -p "$codex_plugin_dir/laneforge/bin"
-  install_file "$cli" "$codex_plugin_dir/laneforge/bin/laneforge-cli"
 
   "$codex" plugin remove "$plugin_id" >/dev/null 2>&1 || true
   "$codex" plugin marketplace remove laneforge >/dev/null 2>&1 || true

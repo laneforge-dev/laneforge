@@ -9,7 +9,10 @@ Console.Error.NewLine = "\n";
 return Path.GetFileNameWithoutExtension(Environment.ProcessPath) switch
 {
     "fake-claude" => FakeClaude.Run(args),
+    "fake-claude-no-plugin" => FakeClaude.Run(args, pluginInstalled: false),
     "fake-codex" => FakeCodex.Run(args, Environment.GetEnvironmentVariable("FAKE_CODEX_ACCOUNT")),
+    "fake-codex-no-plugin" => FakeCodex.Run(args, null, "missing"),
+    "fake-codex-trusted" => FakeCodex.Run(args, null, "trusted"),
     "fake-codex-logged-in" => FakeCodex.Run(args, "chatgpt"),
     "fake-gh" => FakeGitHubCli.Run(args),
     "fake-args" => FakeArguments.Run(args),

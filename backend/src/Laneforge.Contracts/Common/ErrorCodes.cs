@@ -53,4 +53,7 @@ public static class ErrorCodes
     public const string PendingInputNotDismissable = "PendingInput.NotDismissable";
     public const string ShareSessionNotFound = "Share.SessionNotFound";
     public const string ShareFileNotFound = "Share.FileNotFound";
-    public const string ShareNotRegularFile = "Share.NotRegularFile";}
+    public const string ShareNotRegularFile = "Share.NotRegularFile";
+    public const string PluginInstallFailed = "Plugin.InstallFailed";
+    public const string PluginRemoveFailed = "Plugin.RemoveFailed";
+}

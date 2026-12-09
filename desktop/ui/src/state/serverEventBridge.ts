@@ -1,6 +1,7 @@
 import type { AgentEvent, AgentSession } from "../api/types/agents";
 import type { AgentMedia } from "../api/types/media";
 import type { PendingInput } from "../api/types/pendingInputs";
+import type { GetPluginsResponse } from "../api/types/plugins";
 import { publishMediaUpdate } from "../features/agent/media/mediaUpdates";
 import type { RadarSnapshot } from "../api/types/radar";
 import type { UsageLimitsSnapshot } from "../api/types/usageLimits";
@@ -9,6 +10,7 @@ import { notifyPendingInput, notifyUnreadResponse } from "../features/pendingInp
 import { isNewUnreadResponse } from "../features/pendingInputs/unreadResponses";
 import { newOverlaps } from "../features/radar/overlapChanges";
 import { notifyOverlaps } from "../features/radar/overlapNotifier";
+import { loadPlugins, storePlugins } from "../features/plugins/pluginsStore";
 import { loadUsageLimits, storeUsageLimitsSnapshot, usageLimitsStore } from "../features/usageLimits/usageLimitsStore";
 import { refreshAgents, refreshRepositories, storeAgent, storeRadar } from "./actions";
 import { refreshPendingInputs, storePendingInput } from "./pendingInputs";
@@ -28,6 +30,7 @@ export function handleServerEvent(event: ServerSentEvent): void {
         if (usageLimitsStore.get().loaded) {
           void loadUsageLimits();
         }
+        void loadPlugins();
       }
 
       connectedBefore = true;
@@ -53,6 +56,9 @@ export function handleServerEvent(event: ServerSentEvent): void {
       break;
     case ServerEventTypes.agentMediaUpdated:
       publishMediaUpdate(JSON.parse(event.data) as AgentMedia);
+      break;
+    case ServerEventTypes.pluginsUpdated:
+      storePlugins((JSON.parse(event.data) as GetPluginsResponse).plugins);
       break;
   }
 }
