@@ -15,7 +15,13 @@ export function showPluginToast(plugins: PluginState[]): void {
     id: pluginToastId,
     duration: Infinity,
     description: [...problems, "Terminal sessions stay view only until fixed."].join("\n"),
-    classNames: { description: "whitespace-pre-line" },
+    classNames: {
+      toast: "flex-wrap! items-start!",
+      content: "basis-[calc(100%-2rem)]! shrink-0!",
+      description: "whitespace-pre-line",
+      cancelButton: "ml-auto!",
+      actionButton: "ml-0!"
+    },
     action: { label: "Open settings", onClick: () => openSettings("plugins") },
     cancel: { label: "Dismiss", onClick: () => undefined }
   });
