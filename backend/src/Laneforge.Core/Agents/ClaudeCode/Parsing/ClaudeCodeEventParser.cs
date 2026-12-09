@@ -4,8 +4,9 @@ using Laneforge.Core.Agents.Json;
 
 namespace Laneforge.Core.Agents.ClaudeCode;
 
-internal sealed class ClaudeCodeEventParser
+internal sealed class ClaudeCodeEventParser(ClaudeCodeMedia? media = null)
 {
+    private readonly ClaudeCodeMedia _media = media ?? new ClaudeCodeMedia();
     private readonly Dictionary<string, ClaudePendingPermission> _pending = new(StringComparer.Ordinal);
     private readonly Lock _pendingLock = new();
     private double _previousTotalCost;
@@ -33,7 +34,7 @@ internal sealed class ClaudeCodeEventParser
         {
             ClaudeSystemMessage system => ParseSystem(system),
             ClaudeAssistantMessage assistant => ParseAssistant(assistant),
-            ClaudeUserMessage user => ClaudeCodeContent.ToolResults(user.Message, user.ToolUseResult),
+            ClaudeUserMessage user => ClaudeCodeContent.ToolResults(user.Message, user.ToolUseResult, _media),
             ClaudeResultMessage result => ParseResult(result),
             ClaudeControlRequestMessage control => ParseControlRequest(control),
             ClaudeControlCancelMessage { RequestId: { Length: > 0 } requestId } => ParseCancel(requestId),
@@ -76,6 +77,7 @@ internal sealed class ClaudeCodeEventParser
         if (system.Subtype == "init")
         {
             _model = system.Model ?? _model;
+            _media.Scanner.Cwd = system.Cwd ?? _media.Scanner.Cwd;
             return [new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Running, ExternalSessionId: ExternalSessionId)];
         }
 
@@ -109,7 +111,7 @@ internal sealed class ClaudeCodeEventParser
             }
         }
 
-        var events = ClaudeCodeContent.Assistant(assistant.Message, assistant.IsApiError);
+        var events = ClaudeCodeContent.Assistant(assistant.Message, assistant.IsApiError, _media);
         if (assistant.IsApiError && events.LastOrDefault(agentEvent => agentEvent.Kind == AgentEventKind.Error) is { } error)
         {
             _apiErrorText = error.Text;

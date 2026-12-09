@@ -11,6 +11,9 @@ internal sealed record ClaudeSystemMessage : ClaudeStreamMessage
     [JsonPropertyName("apiKeySource")]
     public string? ApiKeySource { get; init; }
 
+    [JsonPropertyName("cwd")]
+    public string? Cwd { get; init; }
+
     [JsonPropertyName("model")]
     public string? Model { get; init; }
 

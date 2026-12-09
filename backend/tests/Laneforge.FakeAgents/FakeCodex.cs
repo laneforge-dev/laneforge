@@ -141,6 +141,33 @@ internal static class FakeCodex
                     {
                         Send("""{"method":"account/rateLimits/updated","params":{"rateLimits":{"limitId":"codex","primary":{"usedPercent":42,"windowDurationMins":300,"resetsAt":1796673662},"secondary":null,"credits":null,"planType":null,"rateLimitReachedType":null}}}""");
                     }
+                    else if (text.StartsWith(FakeMedia.ToolImagePrompt, StringComparison.Ordinal))
+                    {
+                        var imagePath = Escape(FakeMedia.WriteImage("viewed.png"));
+                        Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"imageView","id":"view-{{{{{turn}}}}}","path":"{{{{{imagePath}}}}}"}}}""");
+                        Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"mcpToolCall","id":"mcp-{{{{{turn}}}}}","server":"playwright","tool":"browser_take_screenshot","status":"completed","arguments":{},"result":{"content":[{"type":"image","data":"{{{{{FakeMedia.PngBase64}}}}}","mimeType":"image/png"}]},"error":null,"durationMs":1}}}""");
+                    }
+                    else if (text.StartsWith(FakeMedia.GenerateFailPrompt, StringComparison.Ordinal))
+                    {
+                        Send($$$$$"""{"method":"item/started","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","startedAtMs":1,"item":{"type":"imageGeneration","id":"ig-{{{{{turn}}}}}","status":"inProgress","revisedPrompt":null,"result":""}}}""");
+                        Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"imageGeneration","id":"ig-{{{{{turn}}}}}","status":"failed","revisedPrompt":null,"result":"","savedPath":null,"failure":{"type":"usageLimitExceeded","limitId":"images","resetsAt":1796673662}}}}""");
+                    }
+                    else if (text.StartsWith(FakeMedia.GeneratePrompt, StringComparison.Ordinal))
+                    {
+                        var savedPath = Escape(FakeMedia.WriteImage($"ig-{turn}.png"));
+                        Send($$$$$"""{"method":"item/started","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","startedAtMs":1,"item":{"type":"imageGeneration","id":"ig-{{{{{turn}}}}}","status":"inProgress","revisedPrompt":null,"result":""}}}""");
+                        Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"imageGeneration","id":"ig-{{{{{turn}}}}}","status":"completed","revisedPrompt":"A red square","result":"","savedPath":"{{{{{savedPath}}}}}"}}}""");
+                    }
+                    else if (text.StartsWith(FakeMedia.WritePrompt, StringComparison.Ordinal))
+                    {
+                        var writtenPath = Escape(FakeMedia.WriteText("written-outside.md", "written\n"));
+                        Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"fileChange","id":"patch-{{{{{turn}}}}}","status":"completed","changes":[{"path":"{{{{{writtenPath}}}}}","kind":{"type":"add"},"diff":"+written"}]}}}""");
+                    }
+                    else if (text.StartsWith(FakeMedia.MentionPrompt, StringComparison.Ordinal))
+                    {
+                        var mentionedPath = Escape(FakeMedia.WriteText("mentioned.txt", "mentioned\n"));
+                        Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"agentMessage","id":"mention-{{{{{turn}}}}}","text":"See `{{{{{mentionedPath}}}}}:1` for details."}}}""");
+                    }
                     else if (text.StartsWith("WRITE:", StringComparison.Ordinal))
                     {
                         var file = text["WRITE:".Length..];

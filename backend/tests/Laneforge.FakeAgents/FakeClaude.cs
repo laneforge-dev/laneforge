@@ -161,6 +161,24 @@ internal static class FakeClaude
                 Console.Error.WriteLine("fake claude crashed");
                 return 3;
             }
+            else if (prompt.StartsWith(FakeMedia.ToolImagePrompt, StringComparison.Ordinal))
+            {
+                var imagePath = Escape(FakeMedia.WriteImage("tool-image.png"));
+                Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_{{{{{turn}}}}}","name":"Read","input":{"file_path":"{{{{{imagePath}}}}}"}}]},"session_id":"{{{{{session}}}}}"}""");
+                Send($$$$$"""{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_{{{{{turn}}}}}","content":[{"type":"image","source":{"type":"base64","data":"{{{{{FakeMedia.PngBase64}}}}}","media_type":"image/png"}}]}]},"tool_use_result":{"type":"image","file":{"base64":"{{{{{FakeMedia.PngBase64}}}}}","type":"image/png","originalSize":70}},"session_id":"{{{{{session}}}}}"}""");
+            }
+            else if (prompt.StartsWith(FakeMedia.WritePrompt, StringComparison.Ordinal))
+            {
+                var writtenPath = Escape(FakeMedia.WriteText("written-outside.md", "written\n"));
+                Send($$$$$"""{"type":"assistant","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_{{{{{turn}}}}}","name":"Write","input":{"file_path":"{{{{{writtenPath}}}}}","content":"written"}}]},"session_id":"{{{{{session}}}}}"}""");
+                Send($$$$$"""{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_{{{{{turn}}}}}","content":"File created"}]},"session_id":"{{{{{session}}}}}"}""");
+            }
+            else if (prompt.StartsWith(FakeMedia.MentionPrompt, StringComparison.Ordinal))
+            {
+                var mentionedPath = Escape(FakeMedia.WriteText("mentioned.txt", "mentioned\n"));
+                Reply(session, turn, $"See `{mentionedPath}:1` for details.");
+                continue;
+            }
             else if (prompt.StartsWith("WRITE:", StringComparison.Ordinal))
             {
                 var file = prompt["WRITE:".Length..];

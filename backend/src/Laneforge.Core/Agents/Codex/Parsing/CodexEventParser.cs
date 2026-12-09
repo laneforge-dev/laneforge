@@ -3,11 +3,14 @@ using System.Text.Json;
 using Laneforge.Core.Agents.Codex.Protocol.Items;
 using Laneforge.Core.Agents.Codex.Protocol.Notifications;
 using Laneforge.Core.Agents.Json;
+using Laneforge.Core.Agents.Media;
+using Laneforge.Core.Media.Models;
 
 namespace Laneforge.Core.Agents.Codex;
 
-internal sealed class CodexEventParser
+internal sealed class CodexEventParser(AgentMediaScanner? media = null)
 {
+    private readonly HashSet<string> _startedImageGenerations = new(StringComparer.Ordinal);
     private TokenUsageBreakdown? _turnStartTotal;
     private TokenUsageBreakdown? _latestTotal;
     private long? _contextTokens;
@@ -19,12 +22,15 @@ internal sealed class CodexEventParser
 
     public string? ActiveTurnId { get; private set; }
 
+    public AgentMediaScanner Media { get; } = media ?? new AgentMediaScanner();
+
     private static CodexJsonContext Context => CodexJsonContext.Default;
 
     public IReadOnlyList<AgentEvent> Parse(string method, JsonElement parameters) => method switch
     {
         "turn/started" => TurnStarted(JsonLine.TryRead(parameters, Context.TurnStartedNotification)),
-        "item/completed" => JsonLine.TryRead(parameters, Context.ItemCompletedNotification)?.Item is { } item ? Item(item) : [],
+        "item/started" => ItemStarted(JsonLine.TryRead(parameters, Context.ItemStartedNotification)?.Item),
+        "item/completed" => JsonLine.TryRead(parameters, Context.ItemCompletedNotification)?.Item is { } item ? ItemCompleted(item) : [],
         "thread/tokenUsage/updated" => TokenUsageUpdated(JsonLine.TryRead(parameters, Context.ThreadTokenUsageUpdatedNotification)),
         "turn/completed" => TurnCompleted(JsonLine.TryRead(parameters, Context.TurnCompletedNotification)),
         "error" => ErrorNotification(JsonLine.TryRead(parameters, Context.ErrorNotification)),
@@ -44,13 +50,56 @@ internal sealed class CodexEventParser
         return [new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Running, ExternalSessionId: ThreadId)];
     }
 
-    public static List<AgentEvent> Item(CodexThreadItem item)
+    private List<AgentEvent> ItemStarted(CodexThreadItem? item)
+    {
+        if (item is not ImageGenerationItem { Id: { Length: > 0 } id } generation)
+        {
+            return [];
+        }
+
+        if (_startedImageGenerations.Count > 256)
+        {
+            _startedImageGenerations.Clear();
+        }
+
+        _startedImageGenerations.Add(id);
+        return [CodexImageGeneration.ToolUse(id, CodexImageGeneration.InProgress, generation.RevisedPrompt)];
+    }
+
+    private List<AgentEvent> ItemCompleted(CodexThreadItem item)
+    {
+        var events = Item(item, Media);
+        if (item is ImageGenerationItem { Id: { Length: > 0 } id } && _startedImageGenerations.Remove(id))
+        {
+            events.RemoveAll(agentEvent => agentEvent.Kind == AgentEventKind.ToolUse);
+        }
+
+        return events;
+    }
+
+    public static List<AgentEvent> Item(CodexThreadItem item, AgentMediaScanner? media = null)
     {
         var id = item.Id;
         switch (item)
         {
             case AgentMessageItem { Text: { } text }:
-                return [new AgentEvent(AgentEventKind.Text, Text: text)];
+                return [new AgentEvent(AgentEventKind.Text, Text: text, MediaCaptures: media?.Mentioned(text))];
+            case ImageViewItem imageView:
+                return
+                [
+                    new AgentEvent(AgentEventKind.ToolUse, ToolName: "imageView", ToolUseId: id, ToolInput: CodexToolData.PathInput(imageView.Path)),
+                    new AgentEvent(
+                        AgentEventKind.ToolResult,
+                        ToolUseId: id,
+                        MediaCaptures: (media ?? new AgentMediaScanner()).ImageFile(imageView.Path, MediaSources.Tool) is { } viewed ? [viewed] : null)
+                ];
+            case ImageGenerationItem generation:
+                var status = CodexImageGeneration.Status(generation.Status);
+                return
+                [
+                    CodexImageGeneration.ToolUse(id, status, generation.RevisedPrompt, generation.Failure),
+                    CodexImageGeneration.ToolResult(id, status, generation.RevisedPrompt, generation.Failure, generation.SavedPath, generation.Result, media)
+                ];
             case ReasoningItem reasoning:
                 return (Join(reasoning.Summary) ?? Join(reasoning.Content)) is { } thinking
                     ? [new AgentEvent(AgentEventKind.Thinking, Text: thinking)]
@@ -71,9 +120,11 @@ internal sealed class CodexEventParser
                         ToolResultData: CodexToolData.CommandResult(command.ExitCode, command.DurationMs, command.CommandActions))
                 ];
             case FileChangeItem fileChange:
-                return [.. FileChangeEvents(fileChange, id)];
+                return [.. FileChangeEvents(fileChange, id, media)];
             case CodexToolCallItem toolCall:
                 var tool = toolCall.Tool ?? "tool";
+                var isFailed = toolCall.Status is "failed" or "declined"
+                               || toolCall.Error.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null);
                 return
                 [
                     new AgentEvent(
@@ -87,9 +138,9 @@ internal sealed class CodexEventParser
                               ?? CodexToolData.RawText(toolCall.ContentItems)
                               ?? CodexToolData.RawText(toolCall.Error),
                         ToolUseId: id,
-                        IsError: toolCall.Status is "failed" or "declined"
-                                 || toolCall.Error.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null),
-                        ToolResultData: CodexToolData.DurationResult(toolCall.DurationMs))
+                        IsError: isFailed,
+                        ToolResultData: CodexToolData.DurationResult(toolCall.DurationMs),
+                        MediaCaptures: isFailed ? null : ToolCallMedia(toolCall, tool))
                 ];
             case WebSearchItem webSearch:
                 return [.. WebSearchEvents(webSearch, id)];
@@ -113,7 +164,17 @@ internal sealed class CodexEventParser
         }
     }
 
-    private static IEnumerable<AgentEvent> FileChangeEvents(FileChangeItem item, string? id)
+    private static IReadOnlyList<MediaCapture>? ToolCallMedia(CodexToolCallItem toolCall, string tool)
+    {
+        if (toolCall is McpToolCallItem mcp && SharedMediaResults.IsCodexShareFile(mcp.Server, tool))
+        {
+            return SharedMediaResults.Capture(toolCall.Result, SharedMediaResults.PathArgument(toolCall.Arguments)) is { } shared ? [shared] : null;
+        }
+
+        return ToolContentImages.From(toolCall.Result) ?? ToolContentImages.From(toolCall.ContentItems);
+    }
+
+    private static IEnumerable<AgentEvent> FileChangeEvents(FileChangeItem item, string? id, AgentMediaScanner? media)
     {
         var hasChanges = item.Changes.ValueKind == JsonValueKind.Array;
         yield return new AgentEvent(
@@ -131,7 +192,12 @@ internal sealed class CodexEventParser
         {
             if (change.Path is { Length: > 0 } path)
             {
-                yield return new AgentEvent(AgentEventKind.FileChange, ToolName: "fileChange", ToolUseId: id, FilePath: path);
+                yield return new AgentEvent(
+                    AgentEventKind.FileChange,
+                    ToolName: "fileChange",
+                    ToolUseId: id,
+                    FilePath: path,
+                    MediaCaptures: item.Status is "failed" or "declined" ? null : CodexToolData.Written(media, change.Kind?.Type, path, change.Kind?.MovePath));
             }
         }
 

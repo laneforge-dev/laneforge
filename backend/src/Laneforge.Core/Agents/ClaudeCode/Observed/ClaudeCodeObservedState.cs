@@ -1,3 +1,5 @@
+using Laneforge.Core.Agents.ClaudeCode;
+
 namespace Laneforge.Core.Agents.Observed;
 
 internal sealed class ClaudeCodeObservedState
@@ -21,4 +23,6 @@ internal sealed class ClaudeCodeObservedState
     public bool TurnCompleted { get; set; }
 
     public List<AgentEvent> Events { get; } = [];
+
+    public ClaudeCodeMedia Media { get; } = new();
 }

@@ -7,7 +7,7 @@ namespace Laneforge.Core.Agents.ClaudeCode;
 
 internal static class ClaudeCodeContent
 {
-    public static List<AgentEvent> Assistant(ClaudeApiMessage? message, bool isApiError)
+    public static List<AgentEvent> Assistant(ClaudeApiMessage? message, bool isApiError, ClaudeCodeMedia? media = null)
     {
         if (message?.Content?.Blocks is not { } blocks)
         {
@@ -22,13 +22,13 @@ internal static class ClaudeCodeContent
                 case ClaudeTextBlock { Text: { } text }:
                     events.Add(isApiError
                         ? new AgentEvent(AgentEventKind.Error, Text: text, IsError: true)
-                        : new AgentEvent(AgentEventKind.Text, Text: text));
+                        : new AgentEvent(AgentEventKind.Text, Text: text, MediaCaptures: media?.Mentioned(text)));
                     break;
                 case ClaudeThinkingBlock { Thinking: { Length: > 0 } thinking }:
                     events.Add(new AgentEvent(AgentEventKind.Thinking, Text: thinking));
                     break;
                 case ClaudeToolUseBlock toolUse:
-                    events.AddRange(ToolUse(toolUse));
+                    events.AddRange(ToolUse(toolUse, media));
                     break;
             }
         }
@@ -36,7 +36,7 @@ internal static class ClaudeCodeContent
         return events;
     }
 
-    public static List<AgentEvent> ToolResults(ClaudeApiMessage? message, JsonElement toolUseResult)
+    public static List<AgentEvent> ToolResults(ClaudeApiMessage? message, JsonElement toolUseResult, ClaudeCodeMedia? media = null)
     {
         if (message?.Content?.Blocks is not { } blocks)
         {
@@ -52,14 +52,16 @@ internal static class ClaudeCodeContent
                 Text: ReadToolResultText(result.Content),
                 ToolUseId: result.ToolUseId,
                 IsError: result.IsError == true,
-                ToolResultData: resultData))
+                ToolResultData: resultData,
+                MediaCaptures: media?.ToolResult(result, toolUseResult, results.Count == 1)))
         ];
     }
 
-    private static IEnumerable<AgentEvent> ToolUse(ClaudeToolUseBlock toolUse)
+    private static IEnumerable<AgentEvent> ToolUse(ClaudeToolUseBlock toolUse, ClaudeCodeMedia? media)
     {
         var name = toolUse.Name ?? "unknown";
         var hasInput = toolUse.Input.ValueKind != JsonValueKind.Undefined;
+        media?.RememberToolUse(toolUse.Id, name, toolUse.Input);
         yield return new AgentEvent(
             AgentEventKind.ToolUse,
             ToolName: name,
@@ -68,7 +70,12 @@ internal static class ClaudeCodeContent
 
         if (hasInput && EditedFilePath(name, toolUse.Input) is { Length: > 0 } filePath)
         {
-            yield return new AgentEvent(AgentEventKind.FileChange, ToolName: name, ToolUseId: toolUse.Id, FilePath: filePath);
+            yield return new AgentEvent(
+                AgentEventKind.FileChange,
+                ToolName: name,
+                ToolUseId: toolUse.Id,
+                FilePath: filePath,
+                MediaCaptures: media?.Written(filePath));
         }
     }
 

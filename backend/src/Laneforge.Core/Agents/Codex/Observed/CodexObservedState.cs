@@ -1,4 +1,5 @@
 using Laneforge.Core.Agents.Codex.Protocol.Rollout;
+using Laneforge.Core.Agents.Media;
 
 namespace Laneforge.Core.Agents.Observed;
 
@@ -17,4 +18,8 @@ internal sealed class CodexObservedState
     public bool TurnCompleted { get; set; }
 
     public List<AgentEvent> Events { get; } = [];
+
+    public AgentMediaScanner Media { get; } = new();
+
+    public HashSet<string> ImageGenerationIds { get; } = new(StringComparer.Ordinal);
 }
