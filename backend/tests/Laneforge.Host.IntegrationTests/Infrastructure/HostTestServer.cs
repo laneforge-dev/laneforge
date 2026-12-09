@@ -1,5 +1,6 @@
 using System.Net.Http.Headers;
 using Laneforge.Core.Abstraction.Blobs;
+using Laneforge.Core.Abstraction.Media;
 using Laneforge.Host.Common.Composition;
 using Laneforge.Host.Common.Infrastructure.Security;
 using Laneforge.Host.Features.Agents.Services;
