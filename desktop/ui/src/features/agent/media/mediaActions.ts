@@ -4,7 +4,7 @@ import { requireClient } from "../../../state/stores";
 import type { MediaTarget } from "./MediaTarget";
 
 function failure(error: unknown, fallback: string): void {
-  if (error instanceof ApiError && error.status === 404) {
+  if (error instanceof ApiError && (error.status === 410 || error.errorCode === "Media.FileMissing")) {
     toast.error("File no longer exists");
     return;
   }

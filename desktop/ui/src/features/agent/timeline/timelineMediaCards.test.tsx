@@ -133,7 +133,7 @@ describe("timeline media", () => {
 
   it("file_chip_should_report_missing_files_and_offer_menu_actions", async () => {
     const fetcher = connectFakeHost({
-      "POST /api/agents/agent-1/media/w1/open": { status: 404, body: { title: "Not found" } },
+      "POST /api/agents/agent-1/media/w1/open": { status: 410, body: { title: "File no longer exists", errorCode: "Media.FileMissing" } },
       "POST /api/agents/agent-1/media/w1/reveal": { status: 204 }
     });
     renderEvents([

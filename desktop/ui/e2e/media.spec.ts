@@ -165,7 +165,7 @@ async function mockHost(page: Page) {
     } else if (mediaMatch?.[2] === "content" && images[mediaMatch[1]]) {
       await route.fulfill({ status: 200, contentType: "image/svg+xml", headers: { "X-Content-Type-Options": "nosniff" }, body: images[mediaMatch[1]] });
     } else if (mediaMatch?.[2] === "open" && mediaMatch[1] === "notes") {
-      await fulfillJson(route, { title: "File no longer exists" }, 404);
+      await fulfillJson(route, { title: "File no longer exists", errorCode: "Media.FileMissing" }, 410);
     } else if (mediaMatch && request.method() === "POST") {
       opened.push(`${mediaMatch[2]} ${mediaMatch[1]}`);
       await route.fulfill({ status: 204 });
