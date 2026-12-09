@@ -1,5 +1,5 @@
 import type { ComponentPropsWithoutRef } from "react";
-import ReactMarkdown, { type Components } from "react-markdown";
+import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import "./MarkdownText.css";
 
@@ -19,12 +19,14 @@ const components: Components = {
 
 interface MarkdownTextProps {
   text: string;
+  components?: Components;
+  remarkPlugins?: Options["remarkPlugins"];
 }
 
-export function MarkdownText({ text }: MarkdownTextProps) {
+export function MarkdownText({ text, components: overrides, remarkPlugins = [] }: MarkdownTextProps) {
   return (
     <div className="markdown selectable">
-      <ReactMarkdown remarkPlugins={[remarkGfm]} components={components} skipHtml>
+      <ReactMarkdown remarkPlugins={[remarkGfm, ...(remarkPlugins ?? [])]} components={overrides ? { ...components, ...overrides } : components} skipHtml>
         {text}
       </ReactMarkdown>
     </div>

@@ -25,6 +25,12 @@ import { CreatePullRequestButton } from "./CreatePullRequestButton";
 import { findLaneContext } from "./timeline/laneFiles";
 import { AttachmentDropZone } from "./attachments/AttachmentDropZone";
 import { useAttachments } from "./attachments/useAttachments";
+import { outputMediaSources } from "../../api/types/media";
+import { MediaDialog } from "./media/MediaDialog";
+import type { MediaDialogRequest } from "./media/MediaDialogRequest";
+import type { MediaViewer } from "./media/MediaViewer";
+import { MediaViewerContext } from "./media/MediaViewerContext";
+import { OutputsButton } from "./media/OutputsButton";
 
 interface AgentViewProps {
   id: string;
@@ -50,6 +56,8 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
   const [loading, setLoading] = useState(true);
   const [missing, setMissing] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [mediaDialog, setMediaDialog] = useState<MediaDialogRequest | null>(null);
+  const [jump, setJump] = useState<{ sequence: number; token: number } | null>(null);
   const opened = useRef(false);
   const attachments = useAttachments(id);
   const unreadSequence = session && hasUnreadResponse(session) ? (session.lastResponseSequence ?? null) : null;
@@ -91,6 +99,16 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
     () => (session?.repositoryId ? findLaneContext(radar[session.repositoryId], session.cwd) : null),
     [radar, session?.repositoryId, session?.cwd]
   );
+
+  const viewer = useMemo<MediaViewer>(
+    () => ({ sessionId: id, open: (around) => setMediaDialog({ around, sources: [], title: "Media" }) }),
+    [id]
+  );
+
+  useEffect(() => {
+    setMediaDialog(null);
+    setJump(null);
+  }, [id]);
 
   if (missing && !session) {
     return <EmptyState title="Agent not found" body="This session no longer exists. It may have been removed." />;
@@ -135,6 +153,7 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
           {percent !== null && `${percent}% context · `}
           {formatCost(session.totalCostUsd, session.costEstimated)}
         </span>
+        <OutputsButton sessionId={id} onOpen={() => setMediaDialog({ around: null, sources: outputMediaSources, title: "Outputs" })} />
         {canEnd && (
           <Button variant="quietDanger" className="mr-3" onClick={() => void end()} disabled={ending}>
             {ending ? "Ending…" : "End session"}
@@ -152,25 +171,28 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
         )}
       </Topbar>
       <AttachmentDropZone onFiles={canAttach ? attachments.add : undefined} className="flex min-h-0 flex-1 flex-col">
-        <EventStream
-          vendor={session.vendor}
-          events={events}
-          context={context}
-          loading={loading}
-          focusSequence={focusSequence}
-          footer={pendingInputs.length > 0 ? (
-            <div className="mt-3 grid w-[min(82%,1000px)] gap-3 max-[780px]:w-full" aria-label="Pending requests">
-              {pendingInputs.map((input) => <PendingInputCard key={input.id} input={input} />)}
-            </div>
-          ) : (
-            <>
-              <WorkingIndicator session={session} events={events} />
-              {!loading && session.lastVerification && session.status !== "Running" && session.status !== "Starting" && (
-                <VerificationCard verification={session.lastVerification} />
-              )}
-            </>
-          )}
-        />
+        <MediaViewerContext.Provider value={viewer}>
+          <EventStream
+            vendor={session.vendor}
+            events={events}
+            context={context}
+            loading={loading}
+            focusSequence={jump?.sequence ?? focusSequence}
+            focusToken={jump?.token}
+            footer={pendingInputs.length > 0 ? (
+              <div className="mt-3 grid w-[min(82%,1000px)] gap-3 max-[780px]:w-full" aria-label="Pending requests">
+                {pendingInputs.map((input) => <PendingInputCard key={input.id} input={input} />)}
+              </div>
+            ) : (
+              <>
+                <WorkingIndicator session={session} events={events} />
+                {!loading && session.lastVerification && session.status !== "Running" && session.status !== "Starting" && (
+                  <VerificationCard verification={session.lastVerification} />
+                )}
+              </>
+            )}
+          />
+        </MediaViewerContext.Provider>
         {session.kind === "Managed" ? (
           <PromptBox session={session} events={events} context={context} attachments={attachments} />
         ) : session.isConnected ? (
@@ -189,6 +211,19 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
           </div>
         )}
       </AttachmentDropZone>
+      {mediaDialog && (
+        <MediaDialog
+          sessionId={id}
+          around={mediaDialog.around}
+          sources={mediaDialog.sources}
+          title={mediaDialog.title}
+          onClose={() => setMediaDialog(null)}
+          onJump={(sequence) => {
+            setMediaDialog(null);
+            setJump((current) => ({ sequence, token: (current?.token ?? 0) + 1 }));
+          }}
+        />
+      )}
     </section>
   );
 }
