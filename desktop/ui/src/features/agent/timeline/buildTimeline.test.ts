@@ -85,7 +85,7 @@ describe("buildTimeline", () => {
     ]);
 
     expect(items).toEqual([
-      { kind: "tool", key: "1", name: "fileChange", input: "[]", result: "Again.", resultData: "{\"exitCode\":0}", isError: false }
+      { kind: "tool", key: "1", name: "fileChange", input: "[]", result: "Again.", resultData: "{\"exitCode\":0}", isError: false, media: [] }
     ]);
   });
 

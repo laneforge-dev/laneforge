@@ -1,9 +1,10 @@
 import type { AgentAttachment, AgentEvent } from "../../../api/types/agents";
+import type { AgentMediaReference } from "../../../api/types/media";
 import { modeLabel } from "../../agents/modeLabels";
 
 export type TimelineItem =
   | { kind: "prompt"; key: string; text: string; sessionId: string; attachments: AgentAttachment[] }
-  | { kind: "text"; key: string; text: string }
+  | { kind: "text"; key: string; text: string; media: AgentMediaReference[] }
   | { kind: "thinking"; key: string; text: string }
   | {
       kind: "tool";
@@ -13,8 +14,9 @@ export type TimelineItem =
       result: string | null;
       resultData: string | null;
       isError: boolean;
+      media: AgentMediaReference[];
     }
-  | { kind: "files"; key: string; paths: string[] }
+  | { kind: "files"; key: string; paths: string[]; media: AgentMediaReference[] }
   | { kind: "error"; key: string; text: string }
   | {
       kind: "turn";
@@ -49,7 +51,7 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
         break;
       case "Text":
         if (event.text) {
-          items.push({ kind: "text", key, text: event.text });
+          items.push({ kind: "text", key, text: event.text, media: event.media ?? [] });
         }
         break;
       case "Thinking":
@@ -64,10 +66,11 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
         if (existing) {
           existing.name = name;
           existing.input = input;
+          addMedia(existing.media, event.media);
           break;
         }
 
-        const tool = { kind: "tool" as const, key, name, input, result: null, resultData: null, isError: false };
+        const tool = { kind: "tool" as const, key, name, input, result: null, resultData: null, isError: false, media: [...(event.media ?? [])] };
         items.push(tool);
         if (event.toolUseId) {
           tools.set(event.toolUseId, tool);
@@ -80,6 +83,7 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
           tool.result = event.text;
           tool.resultData = event.toolResultData ?? tool.resultData;
           tool.isError = event.isError;
+          addMedia(tool.media, event.media);
         } else {
           items.push({
             kind: "tool",
@@ -88,7 +92,8 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
             input: null,
             result: event.text,
             resultData: event.toolResultData,
-            isError: event.isError
+            isError: event.isError,
+            media: event.media ?? []
           });
         }
         break;
@@ -99,8 +104,9 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
           if (!last.paths.includes(event.filePath)) {
             last.paths.push(event.filePath);
           }
+          addMedia(last.media, event.media);
         } else if (event.filePath) {
-          items.push({ kind: "files", key, paths: [event.filePath] });
+          items.push({ kind: "files", key, paths: [event.filePath], media: [...(event.media ?? [])] });
         }
         break;
       }
@@ -140,4 +146,12 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
   }
 
   return items;
+}
+
+function addMedia(target: AgentMediaReference[], media: AgentMediaReference[] | undefined): void {
+  for (const entry of media ?? []) {
+    if (!target.some((existing) => existing.id === entry.id)) {
+      target.push(entry);
+    }
+  }
 }
