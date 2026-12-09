@@ -193,6 +193,9 @@ export class ApiClient {
   installPlugin = (vendor: AgentVendor) =>
     this.request<GetPluginsResponse>("POST", "/api/plugins/install", { vendor });
 
+  removePlugin = (vendor: AgentVendor) =>
+    this.request<GetPluginsResponse>("POST", "/api/plugins/remove", { vendor });
+
   getUsageLimits = () => this.request<GetUsageLimitsResponse>("GET", "/api/usage-limits");
 
   refreshUsageLimits = (provider?: AgentVendor) =>

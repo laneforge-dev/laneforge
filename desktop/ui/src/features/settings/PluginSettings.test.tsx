@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PluginStatus } from "../../api/types/plugins";
@@ -90,6 +90,49 @@ describe("PluginSettings", () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("The plugin files are missing."));
     expect(screen.getByRole("button", { name: "Trust hooks" })).toBeEnabled();
+  });
+
+  it("remove_should_explain_consequences_and_do_nothing_when_cancelled", async () => {
+    const remove = vi.fn();
+    connectFakeHost({
+      "GET /api/plugins": plugins("Installed", "Installed"),
+      "POST /api/plugins/remove": () => {
+        remove();
+        return plugins("NotInstalled", "Installed");
+      }
+    });
+
+    render(<PluginSettings />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Remove" }))[1]);
+
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("Remove the Laneforge plugin for Codex?")).toBeInTheDocument();
+    expect(within(dialog).getByText("New Codex sessions you start in a terminal no longer connect to Laneforge.")).toBeInTheDocument();
+    expect(within(dialog).getByText("Codex stops trusting the Laneforge hooks.")).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it("remove_should_send_vendor_and_show_new_status_when_confirmed", async () => {
+    const remove = vi.fn((body: unknown) => body);
+    connectFakeHost({
+      "GET /api/plugins": plugins("Installed", "Installed"),
+      "POST /api/plugins/remove": (init) => {
+        remove(JSON.parse(String(init?.body)));
+        return plugins("NotInstalled", "Installed");
+      }
+    });
+
+    render(<PluginSettings />);
+    await userEvent.click((await screen.findAllByRole("button", { name: "Remove" }))[0]);
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).queryByText("Codex stops trusting the Laneforge hooks.")).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Remove plugin" }));
+
+    expect(await screen.findByText("Not installed")).toBeInTheDocument();
+    expect(remove).toHaveBeenCalledWith({ vendor: "ClaudeCode" });
+    expect(toast.success).toHaveBeenCalledWith("Removed the Laneforge plugin for Claude Code.");
   });
 
   it("recheck_should_show_new_status", async () => {

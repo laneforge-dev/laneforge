@@ -16,12 +16,15 @@ internal sealed class PluginInstallSteps(AgentCliRunner cli, IOptions<PluginStat
                 $"The plugin files are missing at {directory}. Run the Laneforge install script once.");
     }
 
-    public async Task RunAsync(string executable, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
+    public async Task RunAsync(
+        string executable,
+        IReadOnlyList<string> arguments,
+        Func<string, Exception> failure,
+        CancellationToken cancellationToken)
     {
         if (await cli.RunAsync(executable, arguments, options.Value.InstallTimeout, cancellationToken) is null)
         {
-            throw new PluginInstallFailedException(
-                $"'{Path.GetFileNameWithoutExtension(executable)} {string.Join(' ', arguments)}' failed.");
+            throw failure($"'{Path.GetFileNameWithoutExtension(executable)} {string.Join(' ', arguments)}' failed.");
         }
     }
 

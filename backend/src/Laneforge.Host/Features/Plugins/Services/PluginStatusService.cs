@@ -47,13 +47,22 @@ internal sealed class PluginStatusService
         }
     }
 
-    public async Task<GetPluginsResponse> InstallAsync(AgentVendor vendor, CancellationToken cancellationToken)
+    public Task<GetPluginsResponse> InstallAsync(AgentVendor vendor, CancellationToken cancellationToken) =>
+        ChangeAsync(vendor, (installer, token) => installer.InstallAsync(token), cancellationToken);
+
+    public Task<GetPluginsResponse> RemoveAsync(AgentVendor vendor, CancellationToken cancellationToken) =>
+        ChangeAsync(vendor, (installer, token) => installer.RemoveAsync(token), cancellationToken);
+
+    private async Task<GetPluginsResponse> ChangeAsync(
+        AgentVendor vendor,
+        Func<IPluginInstaller, CancellationToken, Task> change,
+        CancellationToken cancellationToken)
     {
         var installer = _installers.First(candidate => candidate.Vendor == vendor);
         await _installGate.WaitAsync(cancellationToken);
         try
         {
-            await installer.InstallAsync(cancellationToken);
+            await change(installer, cancellationToken);
         }
         finally
         {

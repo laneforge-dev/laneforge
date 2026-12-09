@@ -50,4 +50,5 @@ public static class ErrorCodes
     public const string PendingInputResolved = "PendingInput.Resolved";
     public const string PendingInputNotDismissable = "PendingInput.NotDismissable";
     public const string PluginInstallFailed = "Plugin.InstallFailed";
+    public const string PluginRemoveFailed = "Plugin.RemoveFailed";
 }

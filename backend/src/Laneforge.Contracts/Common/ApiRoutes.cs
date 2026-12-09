@@ -73,6 +73,7 @@ public static class ApiRoutes
         public const string Collection = $"{Base}/plugins";
         public const string Recheck = $"{Base}/plugins/recheck";
         public const string Install = $"{Base}/plugins/install";
+        public const string Remove = $"{Base}/plugins/remove";
     }
 
     public static class PendingInputs

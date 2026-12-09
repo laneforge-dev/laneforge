@@ -5,4 +5,6 @@ internal interface IPluginInstaller
     AgentVendor Vendor { get; }
 
     Task InstallAsync(CancellationToken cancellationToken);
+
+    Task RemoveAsync(CancellationToken cancellationToken);
 }

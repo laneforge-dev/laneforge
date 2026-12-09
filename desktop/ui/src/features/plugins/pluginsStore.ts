@@ -11,10 +11,11 @@ export interface PluginsState {
   loading: boolean;
   rechecking: boolean;
   installing: AgentVendor[];
+  removing: AgentVendor[];
   error: string | null;
 }
 
-export const initialPluginsState: PluginsState = { plugins: [], loaded: false, loading: false, rechecking: false, installing: [], error: null };
+export const initialPluginsState: PluginsState = { plugins: [], loaded: false, loading: false, rechecking: false, installing: [], removing: [], error: null };
 
 export const pluginsStore = createStore<PluginsState>(initialPluginsState);
 
@@ -71,6 +72,15 @@ export async function installPlugin(vendor: AgentVendor): Promise<void> {
     storePlugins((await requireClient().installPlugin(vendor)).plugins);
   } finally {
     pluginsStore.set((current) => ({ ...current, installing: current.installing.filter((item) => item !== vendor) }));
+  }
+}
+
+export async function removePlugin(vendor: AgentVendor): Promise<void> {
+  pluginsStore.set((current) => ({ ...current, removing: [...current.removing, vendor] }));
+  try {
+    storePlugins((await requireClient().removePlugin(vendor)).plugins);
+  } finally {
+    pluginsStore.set((current) => ({ ...current, removing: current.removing.filter((item) => item !== vendor) }));
   }
 }
 

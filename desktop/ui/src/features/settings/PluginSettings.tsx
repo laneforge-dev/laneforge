@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { vendorLabel } from "../../lib/format";
 import { PluginFixButton } from "../plugins/PluginFixButton";
+import { PluginRemoveButton } from "../plugins/PluginRemoveButton";
 import { recheckPlugins, usePlugins } from "../plugins/pluginsStore";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
@@ -76,6 +77,7 @@ export function PluginSettings() {
           <SettingsRow key={plugin.vendor} label={vendorLabel(plugin.vendor)} description={description(plugin)}>
             <Badge variant={badgeVariant(plugin.status)}>{statusLabels[plugin.status]}</Badge>
             <PluginFixButton plugin={plugin} />
+            <PluginRemoveButton plugin={plugin} />
           </SettingsRow>
         ))
       )}

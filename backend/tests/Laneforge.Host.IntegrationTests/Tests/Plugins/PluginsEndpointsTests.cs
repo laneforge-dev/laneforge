@@ -2,6 +2,7 @@ using System.Text.Json;
 using Laneforge.Contracts.Features.Events.Models;
 using Laneforge.Contracts.Features.Plugins.Endpoints.GetPlugins;
 using Laneforge.Contracts.Features.Plugins.Endpoints.InstallPlugin;
+using Laneforge.Contracts.Features.Plugins.Endpoints.RemovePlugin;
 using Laneforge.Contracts.Features.Plugins.Models;
 using Laneforge.Host.Features.Events.Services;
 
@@ -169,6 +170,40 @@ public sealed class PluginsEndpointsTests : IDisposable
         Directory.CreateDirectory(Path.Combine(directory, "claude-code"));
         Directory.CreateDirectory(Path.Combine(directory, "codex"));
         return directory;
+    }
+
+    [Theory]
+    [InlineData(AgentVendorContract.ClaudeCode)]
+    [InlineData(AgentVendorContract.Codex)]
+    public async Task RemovePlugin_Should_RemoveAndRecheck_When_CliExists(AgentVendorContract vendor)
+    {
+        await using var server = await HostTestServer.StartAsync(Settings(FakeAgents.Claude, FakeAgents.CodexWithTrustedHooks), Token);
+
+        using var response = await server.Client.PostAsJsonAsync(
+            ApiRoutes.Plugins.Remove,
+            new RemovePluginRequest(vendor),
+            LaneforgeJsonContext.Default.RemovePluginRequest,
+            Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var body = (await response.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.GetPluginsResponse, Token))!;
+        body.Plugins.Should().NotContain(plugin => plugin.Status == PluginStatusContract.Checking);
+    }
+
+    [Fact]
+    public async Task RemovePlugin_Should_Fail_When_CliIsMissing()
+    {
+        var missing = Path.Combine(Path.GetTempPath(), $"laneforge-missing-{Guid.NewGuid():N}", "nothing");
+        await using var server = await HostTestServer.StartAsync(Settings(missing, missing), Token);
+
+        using var response = await server.Client.PostAsJsonAsync(
+            ApiRoutes.Plugins.Remove,
+            new RemovePluginRequest(AgentVendorContract.ClaudeCode),
+            LaneforgeJsonContext.Default.RemovePluginRequest,
+            Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+        (await ProblemResponse.ReadAsync(response, Token)).ErrorCode.Should().Be(ErrorCodes.PluginRemoveFailed);
     }
 
     private static Task<HttpResponseMessage> InstallAsync(HostTestServer server, AgentVendorContract vendor) =>

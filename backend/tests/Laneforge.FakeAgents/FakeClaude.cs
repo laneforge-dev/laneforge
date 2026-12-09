@@ -21,7 +21,7 @@ internal static class FakeClaude
             return 0;
         }
 
-        if (args is ["plugin", "marketplace" or "install", ..])
+        if (args is ["plugin", "marketplace" or "install" or "uninstall", ..])
         {
             return 0;
         }
