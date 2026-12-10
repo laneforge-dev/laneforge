@@ -29,4 +29,7 @@ internal sealed class LaneforgeStoreSets(LaneforgeConnection connection, StoreCh
 
     public IStoreSet<SessionMediaRecord> SessionMedia { get; } =
         new StoreSet<SessionMediaRecord>(connection.Table<SessionMediaRecord>(), changes);
+
+    public IStoreSet<LiveMessage> LiveMessages { get; } =
+        new StoreSet<LiveMessage>(connection.Table<LiveMessage>(), changes);
 }

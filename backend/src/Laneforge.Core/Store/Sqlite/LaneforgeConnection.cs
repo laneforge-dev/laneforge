@@ -141,5 +141,16 @@ internal sealed class LaneforgeConnection : SQLiteDatabase
             .HasColumnName(media => media.EventSequence, "event_sequence")
             .HasColumnName(media => media.CreatedAt, "created_at")
             .HasColumnName(media => media.UpdatedAt, "updated_at");
+
+        builder.Entity<LiveMessage>()
+            .ToTable("live_messages")
+            .HasKey(message => message.Id)
+            .HasColumnName(message => message.Id, "id")
+            .HasColumnName(message => message.SessionId, "session_id")
+            .HasColumnName(message => message.Text, "text")
+            .HasColumnName(message => message.AttachmentIds, "attachment_ids")
+            .HasColumnName(message => message.State, "state")
+            .HasColumnName(message => message.CreatedAt, "created_at")
+            .HasColumnName(message => message.UpdatedAt, "updated_at");
     }
 }

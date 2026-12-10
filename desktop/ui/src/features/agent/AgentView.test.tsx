@@ -224,7 +224,7 @@ describe("AgentView", () => {
         sent.push(prompt);
         return {
           status: 202,
-          body: { ...connected, revision: 1, queuedMessages: [{ id: "m-1", text: prompt, createdAt: "2026-11-25T10:00:00Z" }] }
+          body: { ...connected, revision: 1, queuedMessages: [{ id: "m-1", text: prompt, createdAt: "2026-11-25T10:00:00Z", state: "Queued", updatedAt: "2026-11-25T10:00:00Z" }] }
         };
       },
       "DELETE /api/agents/agent-1/messages/m-1": { body: { ...connected, revision: 2 } }
