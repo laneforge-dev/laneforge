@@ -1,4 +1,5 @@
 using Laneforge.Core.Agents.Observed;
+using Laneforge.Core.Agents.Observed.Models;
 using Laneforge.Core.Agents.Observed.Options;
 using Microsoft.Extensions.Options;
 
@@ -101,6 +102,75 @@ public sealed class ClaudeCodeObservedSourceTests : IDisposable
         var chunk = _source.Parse(lines);
 
         chunk.TurnCompleted.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Parse_Should_EndTurn_When_AssistantStopsWithEndTurn()
+    {
+        string[] lines =
+        [
+            """{"type":"user","isSidechain":false,"sessionId":"s","message":{"role":"user","content":"Run the shell command 'echo probe' and then reply with OK."},"timestamp":"2026-12-10T15:32:20.000Z"}""",
+            """{"type":"assistant","isSidechain":false,"sessionId":"s","message":{"model":"claude-opus-5-5","id":"msg_1","type":"message","role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"echo probe"}}],"stop_reason":"tool_use","usage":{"input_tokens":3,"output_tokens":20}},"timestamp":"2026-12-10T15:32:22.000Z"}""",
+            """{"type":"user","isSidechain":false,"sessionId":"s","message":{"role":"user","content":[{"tool_use_id":"toolu_1","type":"tool_result","content":"probe","is_error":false}]},"timestamp":"2026-12-10T15:32:23.000Z"}""",
+            """{"type":"assistant","isSidechain":false,"sessionId":"s","message":{"model":"claude-opus-5-5","id":"msg_2","type":"message","role":"assistant","content":[{"type":"text","text":"OK."}],"stop_reason":"end_turn","usage":{"input_tokens":3,"output_tokens":5}},"timestamp":"2026-12-10T15:32:25.000Z"}""",
+            """{"type":"system","subtype":"stop_hook_summary","isSidechain":false,"sessionId":"s","timestamp":"2026-12-10T15:32:26.000Z"}"""
+        ];
+
+        _source.Parse(lines).TurnPhase.Should().Be(ObservedTurnPhase.Ended);
+        _source.Parse(lines[..3]).TurnPhase.Should().Be(ObservedTurnPhase.Open);
+    }
+
+    [Fact]
+    public void Parse_Should_EndTurnWithoutPrompt_When_UserInterruptsTheTurn()
+    {
+        string[] lines =
+        [
+            """{"type":"user","isSidechain":false,"sessionId":"s","message":{"role":"user","content":"No tools. Write the numbers from 1 to 3000 spelled out in English words, one per line."},"timestamp":"2026-12-10T15:36:40.000Z"}""",
+            """{"type":"assistant","isSidechain":false,"sessionId":"s","message":{"model":"claude-opus-5-5","id":"msg_1","type":"message","role":"assistant","content":[{"type":"text","text":"one\ntwo\nthree"}],"stop_reason":null,"usage":{"input_tokens":3,"output_tokens":900}},"timestamp":"2026-12-10T15:37:03.000Z"}""",
+            """{"type":"user","isSidechain":false,"promptId":"p","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]},"rowSource":"harness","timestamp":"2026-12-10T15:37:03.992Z","interruptedMessageId":"msg_1","sessionId":"s"}"""
+        ];
+
+        var chunk = _source.Parse(lines);
+
+        _source.Parse(lines[..2]).TurnPhase.Should().Be(ObservedTurnPhase.Open);
+        chunk.TurnPhase.Should().Be(ObservedTurnPhase.Ended);
+        chunk.Events.Where(agentEvent => agentEvent.Kind == AgentEventKind.Prompt).Should().ContainSingle();
+    }
+
+    [Fact]
+    public void Parse_Should_EndTurn_When_UserInterruptsAToolUse()
+    {
+        string[] lines =
+        [
+            """{"type":"assistant","isSidechain":false,"sessionId":"s","message":{"role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"sleep 90"}}],"stop_reason":"tool_use"}}""",
+            """{"type":"user","isSidechain":false,"sessionId":"s","message":{"role":"user","content":[{"type":"tool_result","content":"The user doesn't want to proceed with this tool use.","is_error":true,"tool_use_id":"toolu_1"}]}}""",
+            """{"type":"user","isSidechain":false,"sessionId":"s","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}"""
+        ];
+
+        _source.Parse(lines).TurnPhase.Should().Be(ObservedTurnPhase.Ended);
+    }
+
+    [Fact]
+    public void Parse_Should_EndTurn_When_ApiErrorStopsTheTurn()
+    {
+        string[] lines =
+        [
+            """{"type":"user","isSidechain":false,"sessionId":"s","message":{"role":"user","content":"Fix it"}}""",
+            """{"type":"assistant","isSidechain":false,"sessionId":"s","message":{"model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"You've hit your 5-hour limit"}],"stop_reason":"stop_sequence"},"error":"rate_limit","isApiErrorMessage":true}"""
+        ];
+
+        var chunk = _source.Parse(lines);
+
+        chunk.TurnPhase.Should().Be(ObservedTurnPhase.Ended);
+        chunk.TurnCompleted.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Parse_Should_ReportNoTurnPhase_When_LogHasNoTurnEntries()
+    {
+        var chunk = _source.Parse(["""{"type":"custom-title","customTitle":"Login bug","sessionId":"s"}"""]);
+
+        chunk.TurnPhase.Should().BeNull();
     }
 
     [Fact]

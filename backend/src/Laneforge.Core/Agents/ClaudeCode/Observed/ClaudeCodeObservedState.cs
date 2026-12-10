@@ -1,4 +1,5 @@
 using Laneforge.Core.Agents.ClaudeCode;
+using Laneforge.Core.Agents.Observed.Models;
 
 namespace Laneforge.Core.Agents.Observed;
 
@@ -21,6 +22,8 @@ internal sealed class ClaudeCodeObservedState
     public int LastUsageIndex { get; set; } = -1;
 
     public bool TurnCompleted { get; set; }
+
+    public ObservedTurnPhase? TurnPhase { get; set; }
 
     public List<AgentEvent> Events { get; } = [];
 

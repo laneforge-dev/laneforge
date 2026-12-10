@@ -67,8 +67,20 @@ internal static class ObservedLogs
         return $$$$"""{"timestamp":"t","type":"response_item","ordinal":1,"payload":{"type":"message","role":"{{{{role}}}}","content":[{"type":"{{{{(role == "user" ? "input_text" : "output_text")}}}}","text":{{{{serializedText}}}}}]}}""" + "\n";
     }
 
+    public static string ClaudeInterrupt(string sessionId, string cwd) =>
+        $$$$"""{"type":"user","cwd":"{{{{Escape(cwd)}}}}","sessionId":"{{{{sessionId}}}}","isSidechain":false,"message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user]"}]}}""" + "\n";
+
+    public static string ClaudeCustomTitle(string sessionId, string title) =>
+        $$$$"""{"type":"custom-title","customTitle":"{{{{title}}}}","sessionId":"{{{{sessionId}}}}"}""" + "\n";
+
+    public static string CodexTaskStarted() =>
+        """{"timestamp":"t","type":"event_msg","ordinal":1,"payload":{"type":"task_started","turn_id":"turn-1"}}""" + "\n";
+
     public static string CodexTaskComplete() =>
         """{"timestamp":"t","type":"event_msg","ordinal":2,"payload":{"type":"task_complete","turn_id":"turn-1"}}""" + "\n";
+
+    public static string CodexTurnAborted() =>
+        """{"timestamp":"t","type":"event_msg","ordinal":2,"payload":{"type":"turn_aborted","turn_id":"turn-1","reason":"interrupted"}}""" + "\n";
 
     private static string Escape(string value) => JsonEncodedText.Encode(value).Value;
 }
