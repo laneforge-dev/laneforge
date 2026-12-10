@@ -377,6 +377,62 @@ test("needs you: a finished terminal response stays unread until it is opened", 
   await expect(app.getByText("Fixed the flaky login test.")).toHaveCount(0);
 });
 
+const takeOverSessionId = "8a2e4b6c-1d3f-4a5b-9c7d-0e1f2a3b4c5d";
+const takeOverTitle = "Speed up the startup path";
+
+test("cockpit: take over a terminal session from its card and keep working there", async ({ app, laneforge }) => {
+  const { repository, claudeProjects, databasePath } = laneforge.sandbox;
+  const folder = path.join(claudeProjects, repository.replace(/[\\/:]/g, "-"));
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(
+    path.join(folder, `${takeOverSessionId}.jsonl`),
+    JSON.stringify({
+      cwd: repository,
+      sessionId: takeOverSessionId,
+      isSidechain: false,
+      timestamp: new Date().toISOString(),
+      type: "user",
+      uuid: "u1",
+      message: { role: "user", content: takeOverTitle }
+    }) + "\n"
+  );
+
+  await openPage(app, "Cockpit");
+  const card = app.locator("article[data-session-card]").filter({ has: app.getByRole("heading", { name: takeOverTitle }) });
+  await expect(card.getByText("View only · not connected")).toBeVisible({ timeout: 30_000 });
+  await card.getByRole("button", { name: "Continue in Laneforge" }).click();
+  await app.getByRole("alertdialog").getByRole("button", { name: "Take ownership" }).click();
+
+  const composer = card.getByLabel(`Message ${takeOverTitle}`);
+  await expect(composer).toBeFocused();
+  await expect(card.getByText(/View only/)).toHaveCount(0);
+  const status = () =>
+    queryRows<SessionRow>(databasePath, "select * from agent_sessions where external_session_id = ?", takeOverSessionId)[0];
+  expect(status()).toMatchObject({ kind: "managed", status: "resumable" });
+
+  await composer.fill("Profile the startup");
+  await composer.press("Enter");
+  await expect(card.getByText("Done thinking about: Profile the startup")).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => status().status).toBe("idle");
+});
+
+test("restart: a taken-over session is still ready to continue after reopening the app", async ({ app, laneforge }) => {
+  await laneforge.restart();
+  await app.goto(laneforge.ui.url);
+
+  const card = app.locator("article[data-session-card]").filter({ has: app.getByRole("heading", { name: takeOverTitle }) });
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await card.getByRole("button", { name: "Expand to full width" }).click();
+  await expect(card.getByText("Ready to continue")).toBeVisible();
+  const row = queryRows<SessionRow>(laneforge.sandbox.databasePath, "select * from agent_sessions where external_session_id = ?", takeOverSessionId)[0];
+  expect(row).toMatchObject({ kind: "managed", status: "resumable" });
+
+  const composer = card.getByLabel(`Message ${takeOverTitle}`);
+  await composer.fill("Continue after the restart");
+  await composer.press("Enter");
+  await expect(card.getByText("Done thinking about: Continue after the restart")).toBeVisible({ timeout: 30_000 });
+});
+
 test("theme and fonts persist across a reload", async ({ app }) => {
   await openPage(app, "Settings");
   await app.getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Appearance" }).click();

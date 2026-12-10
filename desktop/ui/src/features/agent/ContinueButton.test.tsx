@@ -1,9 +1,13 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AgentSession } from "../../api/types/agents";
 import { agentsStore } from "../../state/stores";
 import { connectFakeHost } from "../../test/fakeHost";
 import { session } from "../../test/fixtures";
 import { ContinueButton } from "./ContinueButton";
+
+const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), info: vi.fn(), success: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
 const ROUTE = "POST /api/agents/agent-1/continue";
 
@@ -12,7 +16,10 @@ function bodyOf(init: RequestInit | undefined) {
 }
 
 describe("ContinueButton", () => {
-  beforeEach(() => agentsStore.set({}));
+  beforeEach(() => {
+    agentsStore.set({});
+    vi.clearAllMocks();
+  });
 
   it("click_should_take_over_directly_when_session_is_stopped", async () => {
     const calls: boolean[] = [];
@@ -62,5 +69,56 @@ describe("ContinueButton", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Take ownership" }));
 
     await waitFor(() => expect(agentsStore.get()["agent-1"]?.kind).toBe("Managed"));
+  });
+
+  it("click_should_report_the_updated_session_to_on_continued", async () => {
+    const continued: AgentSession[] = [];
+    connectFakeHost({ [ROUTE]: { body: session({ kind: "Managed", status: "Resumable" }) } });
+
+    render(<ContinueButton session={session({ kind: "Observed", status: "Stopped" })} onContinued={(updated) => continued.push(updated)} />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue in Laneforge" }));
+
+    await waitFor(() => expect(continued.map((updated) => updated.status)).toEqual(["Resumable"]));
+    expect(toast.success).toHaveBeenCalledWith("Laneforge now manages this session.");
+  });
+
+  it("click_should_inform_when_the_session_stays_observed", async () => {
+    connectFakeHost({ [ROUTE]: { body: session({ kind: "Observed", status: "Running", isConnected: true }) } });
+
+    render(<ContinueButton session={session({ kind: "Observed", status: "Running", isConnected: true })} />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue in Laneforge" }));
+
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Waiting for Claude to finish its terminal turn."));
+  });
+
+  it("click_should_show_an_error_and_enable_the_button_again_when_take_over_fails", async () => {
+    connectFakeHost({ [ROUTE]: { status: 500, body: { title: "Host exploded", errorCode: "Host.Failure" } } });
+
+    render(<ContinueButton session={session({ kind: "Observed", status: "Stopped" })} />);
+    const button = screen.getByRole("button", { name: "Continue in Laneforge" });
+    fireEvent.click(button);
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(button).toBeEnabled();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  });
+
+  it("click_should_disable_the_button_while_the_request_runs", async () => {
+    let calls = 0;
+    connectFakeHost({
+      [ROUTE]: () => {
+        calls += 1;
+        return { body: session({ kind: "Managed", status: "Resumable" }) };
+      }
+    });
+
+    render(<ContinueButton session={session({ kind: "Observed", status: "Stopped" })} />);
+    const button = screen.getByRole("button", { name: "Continue in Laneforge" });
+    fireEvent.click(button);
+
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(calls).toBe(1);
   });
 });

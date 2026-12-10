@@ -6,5 +6,6 @@ public enum AgentSessionStatusContract
     Running,
     Idle,
     Stopped,
-    Failed
+    Failed,
+    Resumable
 }

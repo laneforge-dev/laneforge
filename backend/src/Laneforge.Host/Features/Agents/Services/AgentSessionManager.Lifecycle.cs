@@ -165,7 +165,7 @@ internal sealed partial class AgentSessionManager
             await live.Run.StopAsync(cancellationToken);
             await live.Pump;
         }
-        else if (ActiveStatuses.Contains(session.Status))
+        else if (ActiveStatuses.Contains(session.Status) || session.Status == AgentSessionStatus.Resumable)
         {
             await ApplyEventAsync(sessionId, new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Stopped));
         }

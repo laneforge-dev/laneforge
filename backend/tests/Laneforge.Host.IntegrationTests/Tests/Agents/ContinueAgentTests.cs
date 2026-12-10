@@ -20,7 +20,7 @@ public sealed class ContinueAgentTests
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         continued.Id.Should().Be(observed.Id);
         continued.Kind.Should().Be(AgentSessionKindContract.Managed);
-        continued.Status.Should().Be(AgentSessionStatusContract.Stopped);
+        continued.Status.Should().Be(AgentSessionStatusContract.Resumable);
         continued.ExternalSessionId.Should().Be(sessionId);
         continued.RepositoryId.Should().Be(registered.Id);
         continued.LaneId.Should().BeNull();
@@ -126,7 +126,7 @@ public sealed class ContinueAgentTests
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         after.Kind.Should().Be(AgentSessionKindContract.Managed);
-        after.Status.Should().Be(AgentSessionStatusContract.Stopped);
+        after.Status.Should().Be(AgentSessionStatusContract.Resumable);
         events.Select(agentEvent => agentEvent.Text).Should().Equal("Before");
     }
 
@@ -171,7 +171,7 @@ public sealed class ContinueAgentTests
         continued.Id.Should().Be(observed.Id);
         continued.Vendor.Should().Be(AgentVendorContract.Codex);
         continued.Kind.Should().Be(AgentSessionKindContract.Managed);
-        continued.Status.Should().Be(AgentSessionStatusContract.Stopped);
+        continued.Status.Should().Be(AgentSessionStatusContract.Resumable);
         continued.ExternalSessionId.Should().Be(threadId);
         continued.RepositoryId.Should().Be(registered.Id);
     }

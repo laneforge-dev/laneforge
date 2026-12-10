@@ -74,6 +74,21 @@ public sealed class AgentSessionSetTests : StoreTestingBase
     }
 
     [Fact]
+    public async Task AddAsync_Should_RoundTripEveryStatus_When_StatusIsSet()
+    {
+        var sessions = Enum.GetValues<AgentSessionStatus>()
+            .Select(status => StoreFactory.NewSession() with { Status = status })
+            .ToList();
+
+        await SaveAsync(database => sessions.ForEach(database.AgentSessions.Add));
+
+        foreach (var session in sessions)
+        {
+            (await FindAsync(session.Id))!.Status.Should().Be(session.Status);
+        }
+    }
+
+    [Fact]
     public async Task Update_Should_ChangeNothing_When_SessionDoesNotExist()
     {
         var missing = StoreFactory.NewSession();

@@ -140,6 +140,7 @@ internal static class AgentContractExtensions
             AgentSessionStatus.Running => AgentSessionStatusContract.Running,
             AgentSessionStatus.Idle => AgentSessionStatusContract.Idle,
             AgentSessionStatus.Stopped => AgentSessionStatusContract.Stopped,
+            AgentSessionStatus.Resumable => AgentSessionStatusContract.Resumable,
             _ => AgentSessionStatusContract.Failed
         };
     }

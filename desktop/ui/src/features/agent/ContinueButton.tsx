@@ -11,9 +11,10 @@ const SESSION_ACTIVE = "Agent.SessionActive";
 
 interface ContinueButtonProps {
   session: AgentSession;
+  onContinued?: (updated: AgentSession) => void;
 }
 
-export function ContinueButton({ session }: ContinueButtonProps) {
+export function ContinueButton({ session, onContinued }: ContinueButtonProps) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -27,6 +28,7 @@ export function ContinueButton({ session }: ContinueButtonProps) {
       } else {
         toast.info("Waiting for Claude to finish its terminal turn.");
       }
+      onContinued?.(updated);
     } catch (error) {
       if (error instanceof ApiError && error.errorCode === SESSION_ACTIVE) {
         setConfirming(true);

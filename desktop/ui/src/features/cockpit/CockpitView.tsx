@@ -110,7 +110,7 @@ export function CockpitView() {
                     {group.needsYou > 0 && <Badge className="ml-1">{group.needsYou} need you</Badge>}
                   </RepoGroupToggle>
                   {open && (
-                    <div id={gridId} className="grid grid-cols-2 items-start gap-4 max-[780px]:grid-cols-1">
+                    <div id={gridId} className="grid grid-cols-2 gap-4 max-[780px]:grid-cols-1">
                       {group.sessions.map((session) => (
                         <SessionCard
                           key={session.id}

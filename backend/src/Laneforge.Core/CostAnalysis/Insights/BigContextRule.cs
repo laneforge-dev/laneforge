@@ -10,7 +10,7 @@ internal sealed class BigContextRule : ICostInsightRule
     public const double MinimumInputOutputRatio = 25;
     public const double NearlyFull = 0.8;
 
-    private static readonly AgentSessionStatus[] ActiveStatuses = [AgentSessionStatus.Running, AgentSessionStatus.Idle, AgentSessionStatus.Starting];
+    private static readonly AgentSessionStatus[] ActiveStatuses = [AgentSessionStatus.Running, AgentSessionStatus.Idle, AgentSessionStatus.Starting, AgentSessionStatus.Resumable];
 
     public IEnumerable<CostInsight> Evaluate(CostInsightContext context)
     {

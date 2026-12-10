@@ -93,6 +93,20 @@ describe("CockpitView", () => {
     await waitFor(() => expect(sent).toEqual([{ prompt: "Keep going" }]));
   });
 
+  it("lists_resumable_managed_sessions_and_stretches_cards_per_row", () => {
+    agentsStore.set({
+      "agent-1": session({ id: "agent-1", title: "OAuth refresh", cwd: "/code/api", status: "Idle" }),
+      "agent-4": session({ id: "agent-4", title: "Taken over", cwd: "/code/api", status: "Resumable" })
+    });
+
+    render(<CockpitView />);
+
+    expect(screen.getByRole("heading", { name: "Taken over" })).toBeInTheDocument();
+    const grid = screen.getAllByRole("article")[0].parentElement;
+    expect(grid).toHaveClass("grid-cols-2");
+    expect(grid).not.toHaveClass("items-start");
+  });
+
   it("jumps_to_a_session_with_command_number", async () => {
     render(<CockpitView />);
 

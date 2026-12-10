@@ -120,7 +120,7 @@ internal sealed partial class AgentSessionManager
 
     public async Task HandleRunEventAsync(Guid sessionId, Guid? repositoryId, LiveAgentRun live, AgentEvent agentEvent)
     {
-        if (live.Replacing && agentEvent is { Kind: AgentEventKind.Status, Status: AgentSessionStatus.Stopped })
+        if ((live.Replacing || live.ShuttingDown) && agentEvent is { Kind: AgentEventKind.Status, Status: AgentSessionStatus.Stopped })
         {
             return;
         }

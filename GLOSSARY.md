@@ -43,3 +43,19 @@ _Avoid_: file (when meaning stored bytes)
 **Share**:
 An agent handing a file or image to the user with the `share_file` tool; shared **Media** has the source sent.
 _Avoid_: upload, send file
+
+**Managed session**:
+An agent session Laneforge runs itself: it starts the agent process and the user writes to it from Laneforge.
+_Avoid_: owned session, Laneforge session
+
+**Observed session**:
+An agent session started in a terminal that Laneforge reads from the vendor's logs; the user can watch it but not write to it.
+_Avoid_: external session, terminal session (as a concept name)
+
+**Take-over**:
+Turning an **Observed session** into a **Managed session**, so Laneforge becomes its only writer; the user confirms first while the terminal still writes.
+_Avoid_: continue (as a concept name), adopt, import
+
+**Resumable**:
+The status of a **Managed session** without a running agent process that the next message resumes; set by a **Take-over** and by reopening the app after the session was idle.
+_Avoid_: idle (which means a running process waiting between turns), paused, stopped

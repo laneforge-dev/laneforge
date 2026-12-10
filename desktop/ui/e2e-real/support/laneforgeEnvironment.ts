@@ -4,13 +4,21 @@ import { UiServer } from "./uiServer";
 
 export class LaneforgeEnvironment {
   readonly sandbox: Sandbox;
-  readonly host: HostProcess;
-  readonly ui: UiServer;
+  private currentHost: HostProcess;
+  private currentUi: UiServer;
 
   private constructor(sandbox: Sandbox, host: HostProcess, ui: UiServer) {
     this.sandbox = sandbox;
-    this.host = host;
-    this.ui = ui;
+    this.currentHost = host;
+    this.currentUi = ui;
+  }
+
+  get host(): HostProcess {
+    return this.currentHost;
+  }
+
+  get ui(): UiServer {
+    return this.currentUi;
   }
 
   static async start(): Promise<LaneforgeEnvironment> {
@@ -26,9 +34,18 @@ export class LaneforgeEnvironment {
     }
   }
 
+  /** Closes the app like a user would and opens it again on the same database and UI URL. */
+  async restart(): Promise<void> {
+    const uiUrl = this.currentUi.url;
+    await this.currentUi.stop();
+    await this.currentHost.stop();
+    this.currentHost = await HostProcess.start(this.sandbox, uiUrl);
+    this.currentUi = await UiServer.start(uiUrl, this.currentHost.port, this.currentHost.token);
+  }
+
   async stop(keepFiles: boolean): Promise<void> {
-    await this.ui.stop();
-    await this.host.stop();
+    await this.currentUi.stop();
+    await this.currentHost.stop();
     if (!keepFiles) {
       this.sandbox.dispose();
     }

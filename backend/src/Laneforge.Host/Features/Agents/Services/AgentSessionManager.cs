@@ -58,7 +58,10 @@ internal sealed partial class AgentSessionManager(
         {
             if (session.Kind == AgentSessionKind.Managed && ActiveStatuses.Contains(session.Status) && !IsLive(session.Id))
             {
-                await ApplyEventAsync(session.Id, new AgentEvent(AgentEventKind.Status, Status: AgentSessionStatus.Stopped));
+                var status = session is { Status: AgentSessionStatus.Idle, ExternalSessionId: not null }
+                    ? AgentSessionStatus.Resumable
+                    : AgentSessionStatus.Stopped;
+                await ApplyEventAsync(session.Id, new AgentEvent(AgentEventKind.Status, Status: status));
             }
         }
     }
@@ -69,6 +72,7 @@ internal sealed partial class AgentSessionManager(
         {
             try
             {
+                live.ShuttingDown = true;
                 await live.Run.StopAsync(cancellationToken);
                 await live.Pump.WaitAsync(cancellationToken);
             }
