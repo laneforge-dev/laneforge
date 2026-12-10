@@ -122,7 +122,7 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
     );
   }
 
-  const canEnd = session.kind === "Managed" && session.isLive;
+  const canEnd = session.kind === "Managed" && (session.isLive || session.status === "Resumable");
   const canAttach = session.kind === "Managed" || session.isConnected;
   const repository = repositories.find((candidate) => candidate.id === session.repositoryId);
   const repositoryName = repository?.name ?? (session.repositoryId ? "Removed repository" : folderName(session.cwd));

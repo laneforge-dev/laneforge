@@ -1,5 +1,5 @@
 import { Maximize2, Minimize2 } from "lucide-react";
-import { useMemo, type Ref } from "react";
+import { useMemo, useRef, type Ref } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AgentEvent, AgentSession } from "../../api/types/agents";
@@ -9,6 +9,7 @@ import { StatusDot } from "../../components/StatusDot";
 import { vendorLabel } from "../../lib/format";
 import { keyLabel } from "../../lib/keys";
 import { navigate } from "../../router/useRoute";
+import { ContinueButton } from "../agent/ContinueButton";
 import { sessionState } from "../agents/sessionState";
 import { chatTail, contextPercent } from "./cockpitSessions";
 import { SessionApproval } from "./SessionApproval";
@@ -34,16 +35,26 @@ export function SessionCard({ session, index, repositoryName, pending, events, e
   const context = useMemo(() => contextPercent(events), [events]);
   const title = session.title ?? "Untitled session";
   const shortcut = index < 9 ? keyLabel({ key: `${index + 1}`, mod: true }) : null;
+  const card = useRef<HTMLElement>(null);
+
+  const focusComposerWhenManaged = (updated: AgentSession) => {
+    if (updated.kind === "Managed") {
+      requestAnimationFrame(() => card.current?.querySelector("textarea")?.focus({ preventScroll: true }));
+    }
+  };
 
   return (
     <article
+      ref={card}
       data-session-card={session.id}
       tabIndex={-1}
       onFocus={onFocusCard}
       className={cn(
-        "grid min-w-0 overflow-hidden rounded-[var(--r-md)] border border-line bg-surface outline-none",
+        "grid min-w-0 overflow-hidden rounded-[var(--r-md)] border border-line bg-surface outline-none focus:outline-2 focus:outline-offset-2 focus:outline-solid focus:outline-ring has-[textarea:focus]:outline-2 has-[textarea:focus]:outline-offset-2 has-[textarea:focus]:outline-solid has-[textarea:focus]:outline-ring",
         pending && "border-[color-mix(in_srgb,var(--accent)_62%,var(--line))]",
-        expanded ? "col-span-full h-[620px] grid-rows-[auto_auto_minmax(0,1fr)] max-[780px]:col-span-1" : "grid-rows-[auto_auto]"
+        expanded
+          ? "col-span-full h-[clamp(360px,70vh,900px)] grid-rows-[auto_auto_minmax(0,1fr)] max-[780px]:col-span-1"
+          : "grid-rows-[auto_minmax(0,1fr)]"
       )}
     >
       <header className="flex items-center justify-between gap-3 border-b border-line px-4 py-3 max-[780px]:flex-col max-[780px]:items-start">
@@ -94,9 +105,12 @@ export function SessionCard({ session, index, repositoryName, pending, events, e
           footer={pending ? <SessionApproval input={pending} /> : undefined}
         />
         {session.kind === "Observed" ? (
-          <div className="flex items-center justify-between gap-3 border-t border-line bg-surface p-3 text-[11px] text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface p-3 text-[11px] text-muted-foreground">
             <span>{observedCardLabel(session)}</span>
-            <Button onClick={() => navigate({ name: "agent", id: session.id })}>Open session</Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <ContinueButton session={session} onContinued={focusComposerWhenManaged} />
+              <Button onClick={() => navigate({ name: "agent", id: session.id })}>Open session</Button>
+            </div>
           </div>
         ) : (
           <SessionComposer session={session} compact={!expanded} inputRef={inputRef} />

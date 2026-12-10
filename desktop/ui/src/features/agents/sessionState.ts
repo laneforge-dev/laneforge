@@ -53,6 +53,8 @@ export function sessionState(session: AgentSession, pending: PendingInput | unde
       return { tone: "failed", label: "Failed", pending: null };
     case "Stopped":
       return { tone: "idle", label: "Stopped", pending: null };
+    case "Resumable":
+      return { tone: "idle", label: hasUnreadResponse(session) ? "Response ready" : "Ready to continue", pending: null };
     default:
       if (hasUnreadResponse(session)) {
         return { tone: observed ? "observed" : "idle", label: "Response ready", pending: null };

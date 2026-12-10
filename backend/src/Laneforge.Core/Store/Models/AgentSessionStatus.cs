@@ -6,5 +6,6 @@ internal enum AgentSessionStatus
     Running,
     Idle,
     Stopped,
-    Failed
+    Failed,
+    Resumable
 }

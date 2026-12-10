@@ -4,7 +4,7 @@ export type AgentVendor = "ClaudeCode" | "Codex";
 
 export type AgentSessionKind = "Managed" | "Observed";
 
-export type AgentSessionStatus = "Starting" | "Running" | "Idle" | "Stopped" | "Failed";
+export type AgentSessionStatus = "Starting" | "Running" | "Idle" | "Stopped" | "Failed" | "Resumable";
 
 export type AgentEventKind =
   | "Prompt"

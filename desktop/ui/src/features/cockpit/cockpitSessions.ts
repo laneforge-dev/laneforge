@@ -31,7 +31,7 @@ export function isCockpitSession(session: AgentSession, pending: Map<string, Pen
     return true;
   }
 
-  return session.kind === "Managed" && session.status === "Idle";
+  return session.kind === "Managed" && (session.status === "Idle" || session.status === "Resumable");
 }
 
 export function cockpitSessions(sessions: AgentSession[], pending: Map<string, PendingInput>): AgentSession[] {

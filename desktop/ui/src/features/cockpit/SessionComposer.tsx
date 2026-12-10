@@ -59,7 +59,7 @@ export function SessionComposer({ session, compact, inputRef }: SessionComposerP
 
   return (
     <AttachmentDropZone onFiles={attachments.add}>
-      <form onSubmit={onSubmit} className="grid gap-2 border-t border-line bg-surface p-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ring">
+      <form onSubmit={onSubmit} className="grid gap-2 border-t border-line bg-surface p-3">
         <AttachmentTray items={attachments.items} onRemove={attachments.remove} />
         <textarea
           ref={inputRef}
@@ -75,7 +75,11 @@ export function SessionComposer({ session, compact, inputRef }: SessionComposerP
           }}
           aria-label={`Message ${title}`}
           placeholder={`Message ${vendorLabel(session.vendor)}`}
-          className={cn("w-full resize-none border-0 bg-transparent text-text outline-none placeholder:text-faint", compact ? "h-9 min-h-9" : "min-h-12")}
+          className={cn(
+            "w-full resize-none rounded-sm border-0 bg-transparent px-2 py-1.5 text-text outline-none placeholder:text-faint",
+            "focus:shadow-[0_0_0_1px_color-mix(in_srgb,var(--text)_22%,transparent)]",
+            compact ? "h-9 min-h-9" : "min-h-12"
+          )}
         />
         <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
           <span className="flex min-w-0 items-center gap-1">

@@ -73,7 +73,7 @@ internal sealed partial class ObservedSessionIngestor(
                                   RepositoryId = repositoryId ?? fresh.RepositoryId,
                                   LaneId = laneId,
                                   Mode = mode,
-                                  Status = AgentSessionStatus.Stopped
+                                  Status = AgentSessionStatus.Resumable
                               },
                               cancellationToken)
                           ?? throw new AgentNotFoundException(sessionId);

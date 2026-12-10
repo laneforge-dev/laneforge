@@ -14,5 +14,7 @@ internal sealed class LiveAgentRun(IAgentRun run, string mode, AgentVendor vendo
 
     public bool Replacing { get; set; }
 
+    public bool ShuttingDown { get; set; }
+
     public Task Pump { get; set; } = Task.CompletedTask;
 }

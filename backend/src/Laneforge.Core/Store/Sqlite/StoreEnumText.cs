@@ -25,6 +25,7 @@ internal static class StoreEnumText
         AgentSessionStatus.Idle => "idle",
         AgentSessionStatus.Stopped => "stopped",
         AgentSessionStatus.Failed => "failed",
+        AgentSessionStatus.Resumable => "resumable",
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
     };
 
@@ -49,6 +50,7 @@ internal static class StoreEnumText
         "idle" => AgentSessionStatus.Idle,
         "stopped" => AgentSessionStatus.Stopped,
         "failed" => AgentSessionStatus.Failed,
+        "resumable" => AgentSessionStatus.Resumable,
         _ => throw new InvalidDataException($"Unknown agent session status '{value}'.")
     };
 }
