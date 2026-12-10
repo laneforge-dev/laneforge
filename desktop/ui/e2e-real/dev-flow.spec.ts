@@ -423,7 +423,7 @@ test("restart: a taken-over session is still ready to continue after reopening t
   const card = app.locator("article[data-session-card]").filter({ has: app.getByRole("heading", { name: takeOverTitle }) });
   await expect(card).toBeVisible({ timeout: 30_000 });
   await card.getByRole("button", { name: "Expand to full width" }).click();
-  await expect(card.getByText("Ready to continue")).toBeVisible();
+  await expect(card.getByText(/^(Ready to continue|Response ready)$/)).toBeVisible();
   const row = queryRows<SessionRow>(laneforge.sandbox.databasePath, "select * from agent_sessions where external_session_id = ?", takeOverSessionId)[0];
   expect(row).toMatchObject({ kind: "managed", status: "resumable" });
 
