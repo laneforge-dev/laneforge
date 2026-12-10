@@ -1,4 +1,5 @@
 using Laneforge.Core.Agents.Observed;
+using Laneforge.Core.Agents.Observed.Models;
 using Laneforge.Core.Agents.Observed.Options;
 using Microsoft.Extensions.Options;
 
@@ -55,6 +56,57 @@ public sealed class CodexObservedSourceTests : IDisposable
         var chunk = _source.Parse(lines);
 
         chunk.TurnCompleted.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Parse_Should_OpenAndEndTurn_When_RolloutHasTaskStartedAndTaskComplete()
+    {
+        string[] lines =
+        [
+            """{"timestamp":"2026-12-10T15:33:03.000Z","ordinal":1,"type":"event_msg","payload":{"type":"task_started","turn_attribution":{"turn_id":"turn-1","turn_trigger":"exec","parent_turn_id":null,"root_turn_id":"turn-1"},"turn_id":"turn-1","root_turn_id":"turn-1","started_at":1796916783,"model_context_window":258400,"collaboration_mode_kind":"default"}}""",
+            """{"timestamp":"2026-12-10T15:33:05.000Z","ordinal":11,"type":"response_item","payload":{"type":"message","id":"msg_1","role":"user","content":[{"type":"input_text","text":"Run the shell command 'echo probe' and then reply with OK."}]}}""",
+            """{"timestamp":"2026-12-10T15:33:07.000Z","ordinal":15,"type":"response_item","payload":{"type":"custom_tool_call","id":"ctc_1","status":"completed","call_id":"call_1","name":"exec","input":"const r = await tools.exec_command({\"cmd\":\"echo probe\"});"}}""",
+            """{"timestamp":"2026-12-10T15:33:08.000Z","ordinal":17,"type":"response_item","payload":{"type":"custom_tool_call_output","call_id":"call_1","output":"probe"}}""",
+            """{"timestamp":"2026-12-10T15:33:09.000Z","ordinal":19,"type":"response_item","payload":{"type":"message","id":"msg_2","role":"assistant","content":[{"type":"output_text","text":"OK"}]}}""",
+            """{"timestamp":"2026-12-10T15:33:09.100Z","ordinal":21,"type":"event_msg","payload":{"type":"task_complete","turn_id":"turn-1","last_agent_message":"OK"}}"""
+        ];
+
+        _source.Parse(lines[..1]).TurnPhase.Should().Be(ObservedTurnPhase.Open);
+        _source.Parse(lines[..5]).TurnPhase.Should().Be(ObservedTurnPhase.Open);
+        _source.Parse(lines).TurnPhase.Should().Be(ObservedTurnPhase.Ended);
+        _source.Parse(lines[5..]).TurnPhase.Should().Be(ObservedTurnPhase.Ended);
+    }
+
+    [Fact]
+    public void Parse_Should_EndTurn_When_RolloutHasTurnAborted()
+    {
+        string[] lines =
+        [
+            """{"timestamp":"2026-12-10T15:33:40.602Z","ordinal":1,"type":"event_msg","payload":{"type":"task_started","turn_id":"turn-1","root_turn_id":"turn-1","started_at":1796916820,"model_context_window":258400,"collaboration_mode_kind":"default"}}""",
+            """{"timestamp":"2026-12-10T15:33:42.535Z","ordinal":11,"type":"response_item","payload":{"type":"message","id":"msg_1","role":"user","content":[{"type":"input_text","text":"Run the shell command Start-Sleep -Seconds 90 and then reply with OK."}]}}""",
+            """{"timestamp":"2026-12-10T15:33:44.853Z","ordinal":15,"type":"response_item","payload":{"type":"custom_tool_call","id":"ctc_1","status":"completed","call_id":"call_1","name":"exec","input":"const r = await tools.exec_command({\"cmd\":\"Start-Sleep -Seconds 90\"});"}}""",
+            """{"timestamp":"2026-12-10T15:34:08.540Z","ordinal":19,"type":"response_item","payload":{"type":"message","id":"msg_2","role":"user","content":[{"type":"input_text","text":"<turn_aborted>\nThe user interrupted the previous turn on purpose.\n</turn_aborted>"}]}}""",
+            """{"timestamp":"2026-12-10T15:34:08.550Z","ordinal":20,"type":"event_msg","payload":{"type":"turn_aborted","root_turn_id":"turn-1","turn_id":"turn-1","reason":"interrupted","started_at":1796916820,"completed_at":1796916848,"duration_ms":27955}}""",
+            """{"timestamp":"2026-12-10T15:34:08.624Z","ordinal":21,"type":"event_msg","payload":{"type":"item_completed","thread_id":"thread-1","turn_id":"turn-1","item":{"type":"commandExecution","id":"exec-1","command":"Start-Sleep -Seconds 90","cwd":"C:\\ws","status":"failed","aggregatedOutput":"","exitCode":-1}}}"""
+        ];
+
+        var chunk = _source.Parse(lines);
+
+        _source.Parse(lines[..3]).TurnPhase.Should().Be(ObservedTurnPhase.Open);
+        chunk.TurnPhase.Should().Be(ObservedTurnPhase.Ended);
+        chunk.TurnCompleted.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Parse_Should_ReportOpenTurnPhase_When_PromptFollowsTaskComplete()
+    {
+        string[] lines =
+        [
+            """{"timestamp":"t","type":"event_msg","ordinal":1,"payload":{"type":"task_complete","turn_id":"turn-1"}}""",
+            """{"timestamp":"t","type":"response_item","ordinal":2,"payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Next task"}]}}"""
+        ];
+
+        _source.Parse(lines).TurnPhase.Should().Be(ObservedTurnPhase.Open);
     }
 
     [Fact]

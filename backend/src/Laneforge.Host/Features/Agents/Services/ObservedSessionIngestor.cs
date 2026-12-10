@@ -139,16 +139,13 @@ internal sealed partial class ObservedSessionIngestor(
     {
         var file = new FileInfo(path);
         var lastWrite = file.LastWriteTimeUtc;
-        var status = now - new DateTimeOffset(lastWrite, TimeSpan.Zero) <= options.Value.ActiveWindow
-            ? AgentSessionStatus.Running
-            : AgentSessionStatus.Stopped;
-
         if (files.States.TryGetValue(path, out var known) && known.Length == file.Length && known.LastWriteUtc == lastWrite)
         {
-            if (known is { SessionId: { } knownSessionId } && known.Status != status)
+            var current = StatusAt(known.TurnEnded, lastWrite, now);
+            if (known is { SessionId: { } knownSessionId } && known.Status != current)
             {
-                await UpdateStatusAsync(knownSessionId, status, cancellationToken);
-                files.States[path] = known with { Status = status };
+                await UpdateStatusAsync(knownSessionId, current, cancellationToken);
+                files.States[path] = known with { Status = current };
             }
 
             return;
@@ -187,6 +184,13 @@ internal sealed partial class ObservedSessionIngestor(
             return;
         }
 
+        var turnEnded = chunk.TurnPhase switch
+        {
+            ObservedTurnPhase.Ended => true,
+            ObservedTurnPhase.Open => false,
+            _ => known is { SessionId: not null } ? known.TurnEnded : session?.Status == AgentSessionStatus.Idle
+        };
+        var status = StatusAt(turnEnded, lastWrite, now);
         var lastActivity = new DateTimeOffset(lastWrite, TimeSpan.Zero);
         if (lines.Restarted && session is not null)
         {
@@ -256,7 +260,19 @@ internal sealed partial class ObservedSessionIngestor(
             sessionId,
             status,
             lastUsageMessageId,
-            importing && lines.HasMore);
+            importing && lines.HasMore,
+            turnEnded);
+    }
+
+    private AgentSessionStatus StatusAt(bool turnEnded, DateTime lastWrite, DateTimeOffset now)
+    {
+        var quiet = now - new DateTimeOffset(lastWrite, TimeSpan.Zero);
+        if (turnEnded)
+        {
+            return quiet <= options.Value.IdleWindow ? AgentSessionStatus.Idle : AgentSessionStatus.Stopped;
+        }
+
+        return quiet <= options.Value.ActiveWindow ? AgentSessionStatus.Running : AgentSessionStatus.Stopped;
     }
 
     private static AgentSession WithVerification(AgentSession session, VerificationOutcome? verification, DateTimeOffset lastActivity) =>
