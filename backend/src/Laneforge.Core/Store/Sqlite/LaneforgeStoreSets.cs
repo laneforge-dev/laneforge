@@ -29,6 +29,7 @@ internal sealed class LaneforgeStoreSets(LaneforgeConnection connection, StoreCh
 
     public IStoreSet<SessionMediaRecord> SessionMedia { get; } =
         new StoreSet<SessionMediaRecord>(connection.Table<SessionMediaRecord>(), changes);
+
     public IStoreSet<LaneDeletion> LaneDeletions { get; } = new StoreSet<LaneDeletion>(connection.Table<LaneDeletion>(), changes);
 
     public IStoreSet<DeletedSession> DeletedSessions { get; } =
@@ -39,4 +40,7 @@ internal sealed class LaneforgeStoreSets(LaneforgeConnection connection, StoreCh
 
     public IStoreSet<DeletedUsageEvent> DeletedUsageEvents { get; } =
         new StoreSet<DeletedUsageEvent>(connection.Table<DeletedUsageEvent>(), changes);
+
+    public IStoreSet<LiveMessage> LiveMessages { get; } =
+        new StoreSet<LiveMessage>(connection.Table<LiveMessage>(), changes);
 }

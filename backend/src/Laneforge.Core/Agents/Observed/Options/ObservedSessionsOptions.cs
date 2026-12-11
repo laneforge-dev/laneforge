@@ -9,6 +9,8 @@ internal sealed class ObservedSessionsOptions
 
     public TimeSpan ActiveWindow { get; set; } = TimeSpan.FromMinutes(2);
 
+    public TimeSpan IdleWindow { get; set; } = TimeSpan.FromMinutes(30);
+
     public TimeSpan MaxAge { get; set; } = TimeSpan.FromDays(7);
 
     public TimeSpan ImportMaxAge { get; set; } = TimeSpan.FromDays(30);

@@ -64,6 +64,22 @@ internal static class LaneforgeSchema
         CREATE INDEX ix_session_media_blob_key ON session_media (blob_key);
         """;
 
+    private const string LiveMessages = """
+        CREATE TABLE live_messages (
+            id TEXT NOT NULL PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES agent_sessions (id) ON DELETE CASCADE,
+            text TEXT NOT NULL,
+            attachment_ids TEXT NOT NULL,
+            state TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX ix_live_messages_session_state ON live_messages (session_id, state);
+
+        CREATE INDEX ix_live_messages_state ON live_messages (state);
+        """;
+
     private const string UsageLimitSnapshots = """
         CREATE TABLE usage_limit_snapshots (
             provider TEXT NOT NULL PRIMARY KEY,
@@ -208,6 +224,8 @@ internal static class LaneforgeSchema
         {UsageLimitSnapshots}
 
         {MediaTables}
+
+        {LiveMessages}
         """;
 
     private const string NextUserTable =

@@ -184,6 +184,157 @@ public sealed class ObservedSessionsTests
     }
 
     [Fact]
+    public async Task ObservedClaudeSession_Should_GoIdleAndRunningAgain_When_TurnEndsAndNextPromptArrives()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var sessionId = Guid.NewGuid().ToString();
+        var cwd = await server.ObservedWorkspaceAsync(Token);
+        var log = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId);
+        await File.WriteAllTextAsync(
+            log,
+            ObservedLogs.ClaudeUser(sessionId, cwd, "Fix it") + ObservedLogs.ClaudeBash(sessionId, cwd, "toolu_1", "ls"),
+            Token);
+
+        var running = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
+        await File.AppendAllTextAsync(log, ObservedLogs.ClaudeFinalAssistant(sessionId, cwd, "Done."), Token);
+        var idle = await AgentApi.WaitForSessionAsync(
+            server.Client,
+            candidate => candidate.ExternalSessionId == sessionId && candidate.Status == AgentSessionStatusContract.Idle,
+            Token);
+        await File.AppendAllTextAsync(log, ObservedLogs.ClaudeUser(sessionId, cwd, "Next"), Token);
+        var again = await AgentApi.WaitForSessionAsync(
+            server.Client,
+            candidate => candidate.ExternalSessionId == sessionId && candidate.Status == AgentSessionStatusContract.Running,
+            Token);
+
+        running.Status.Should().Be(AgentSessionStatusContract.Running);
+        idle.Status.Should().Be(AgentSessionStatusContract.Idle);
+        again.Id.Should().Be(running.Id);
+    }
+
+    [Fact]
+    public async Task ObservedClaudeSession_Should_BeIdle_When_TurnIsInterrupted()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var sessionId = Guid.NewGuid().ToString();
+        var cwd = await server.ObservedWorkspaceAsync(Token);
+        await File.WriteAllTextAsync(
+            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId),
+            ObservedLogs.ClaudeUser(sessionId, cwd, "Count")
+            + ObservedLogs.ClaudeAssistant(sessionId, cwd, "one two")
+            + ObservedLogs.ClaudeInterrupt(sessionId, cwd),
+            Token);
+
+        var session = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
+        var events = await AgentApi.GetEventsAsync(server.Client, session.Id, Token);
+
+        session.Status.Should().Be(AgentSessionStatusContract.Idle);
+        events.Select(agentEvent => agentEvent.Text).Should().Equal("Count", "one two");
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ObservedCodexSession_Should_BeIdle_When_TurnCompletesOrIsAborted(bool aborted)
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var threadId = Guid.NewGuid().ToString();
+        var cwd = await server.ObservedWorkspaceAsync(Token);
+        await File.WriteAllTextAsync(
+            ObservedLogs.CodexRolloutPath(server.CodexSessionsPath, threadId),
+            ObservedLogs.CodexMeta(threadId, cwd)
+            + ObservedLogs.CodexTaskStarted()
+            + ObservedLogs.CodexMessage("user", "Add tests")
+            + (aborted ? ObservedLogs.CodexTurnAborted() : ObservedLogs.CodexMessage("assistant", "Added.") + ObservedLogs.CodexTaskComplete()),
+            Token);
+
+        var session = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == threadId, Token);
+
+        session.Status.Should().Be(AgentSessionStatusContract.Idle);
+    }
+
+    [Fact]
+    public async Task ObservedCodexSession_Should_BeRunning_When_TaskStartedWithoutEnd()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var threadId = Guid.NewGuid().ToString();
+        var cwd = await server.ObservedWorkspaceAsync(Token);
+        await File.WriteAllTextAsync(
+            ObservedLogs.CodexRolloutPath(server.CodexSessionsPath, threadId),
+            ObservedLogs.CodexMeta(threadId, cwd)
+            + ObservedLogs.CodexMessage("assistant", "Done.")
+            + ObservedLogs.CodexTaskComplete()
+            + ObservedLogs.CodexTaskStarted(),
+            Token);
+
+        var session = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == threadId, Token);
+
+        session.Status.Should().Be(AgentSessionStatusContract.Running);
+    }
+
+    [Theory]
+    [InlineData(10, AgentSessionStatusContract.Idle)]
+    [InlineData(45, AgentSessionStatusContract.Stopped)]
+    public async Task ObservedSession_Should_ExpireIdleOnlyAfterIdleWindow_When_TurnEnded(int ageMinutes, AgentSessionStatusContract expected)
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var sessionId = Guid.NewGuid().ToString();
+        var cwd = await server.ObservedWorkspaceAsync(Token);
+        await ObservedLogs.WriteOldLogAsync(
+            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId),
+            ObservedLogs.ClaudeUser(sessionId, cwd, "Fix it") + ObservedLogs.ClaudeFinalAssistant(sessionId, cwd, "Done."),
+            TimeSpan.FromMinutes(ageMinutes),
+            Token);
+
+        var session = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
+
+        session.Status.Should().Be(expected);
+    }
+
+    [Fact]
+    public async Task ObservedSession_Should_StayIdle_When_HostRestartsAndLogGrowsWithoutTurnMarker()
+    {
+        using var repository = GitTestRepository.Create();
+        var shared = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
+        Dictionary<string, string?> settings = new()
+        {
+            ["StoreOptions:DatabasePath"] = Path.Combine(shared, "laneforge.db"),
+            ["ObservedSessionsOptions:ClaudeProjectsPath"] = Path.Combine(shared, "projects"),
+            ["ObservedSessionsOptions:CodexSessionsPath"] = Path.Combine(shared, "codex")
+        };
+        var sessionId = Guid.NewGuid().ToString();
+        var log = ObservedLogs.ClaudeLogPath(Path.Combine(shared, "projects"), repository.Path, sessionId);
+        await File.WriteAllTextAsync(
+            log,
+            ObservedLogs.ClaudeUser(sessionId, repository.Path, "Fix it") + ObservedLogs.ClaudeFinalAssistant(sessionId, repository.Path, "Done."),
+            Token);
+
+        try
+        {
+            await using (var first = await HostTestServer.StartAsync(settings, Token))
+            {
+                await HostApi.RegisterAsync(first.Client, repository.Path, Token);
+                await HostApi.SetDiscoveryAsync(first.Client, true, Token);
+                (await AgentApi.WaitForSessionAsync(first.Client, candidate => candidate.ExternalSessionId == sessionId, Token))
+                    .Status.Should().Be(AgentSessionStatusContract.Idle);
+            }
+
+            await File.AppendAllTextAsync(log, ObservedLogs.ClaudeCustomTitle(sessionId, "Renamed"), Token);
+            await using var second = await HostTestServer.StartAsync(settings, Token);
+            var session = await AgentApi.WaitForSessionAsync(
+                second.Client,
+                candidate => candidate.ExternalSessionId == sessionId && candidate.Title == "Renamed",
+                Token);
+
+            session.Status.Should().Be(AgentSessionStatusContract.Idle);
+        }
+        finally
+        {
+            Directory.Delete(shared, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task ObservedSession_Should_NotBeCreated_When_LogBelongsToManagedSession()
     {
         using var repository = GitTestRepository.Create();

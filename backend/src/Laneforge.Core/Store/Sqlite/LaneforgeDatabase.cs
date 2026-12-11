@@ -39,6 +39,8 @@ internal sealed class LaneforgeDatabase(LaneforgeConnectionPool pool, EventColle
 
     public IStoreSet<DeletedUsageEvent> DeletedUsageEvents => Sets.DeletedUsageEvents;
 
+    public IStoreSet<LiveMessage> LiveMessages => Sets.LiveMessages;
+
     private LaneforgeStoreSets Sets
     {
         get

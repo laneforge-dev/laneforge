@@ -5,6 +5,7 @@ export const ServerEventTypes = {
   agentUpdated: "agent.updated",
   agentMediaUpdated: "agent.media-updated",
   agentDeleted: "agent.deleted",
+  agentMessageUpdated: "agent.message-updated",
   pendingInputUpdated: "pending-input.updated",
   usageLimitsUpdated: "usage-limits.updated",
   pluginsUpdated: "plugins.updated"

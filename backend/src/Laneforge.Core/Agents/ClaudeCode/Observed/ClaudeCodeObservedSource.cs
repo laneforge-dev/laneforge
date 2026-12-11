@@ -12,6 +12,9 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
     : ObservedSessionSourceBase<ClaudeTranscriptEntry, ClaudeCodeObservedState>
 {
     private const string EndTurn = "end_turn";
+    private const string InterruptMarker = "[Request interrupted by user";
+
+    private static readonly string?[] TurnEndReasons = [EndTurn, "stop_sequence", "refusal"];
 
     public override AgentVendor Vendor => AgentVendor.ClaudeCode;
 
@@ -45,11 +48,17 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
             case ClaudeTranscriptUser user:
                 var userEvents = UserEvents(user, state.Media).ToList();
                 state.TurnCompleted &= !userEvents.Exists(agentEvent => agentEvent.Kind == AgentEventKind.Prompt);
+                state.TurnPhase = IsInterrupt(user)
+                    ? ObservedTurnPhase.Ended
+                    : userEvents.Count > 0 ? ObservedTurnPhase.Open : state.TurnPhase;
                 state.Events.AddRange(userEvents);
                 break;
             case ClaudeTranscriptAssistant assistant:
                 state.Events.AddRange(ClaudeCodeContent.Assistant(assistant.Message, assistant.IsApiError, state.Media));
                 state.TurnCompleted |= assistant is { IsApiError: false, Message.StopReason: EndTurn };
+                state.TurnPhase = assistant.IsApiError || TurnEndReasons.Contains(assistant.Message?.StopReason)
+                    ? ObservedTurnPhase.Ended
+                    : ObservedTurnPhase.Open;
                 break;
             case ClaudeTranscriptCostState { TotalCostUsd: { } cost }:
                 state.TotalCost = cost;
@@ -64,7 +73,20 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
     }
 
     protected override ObservedLogChunk Build(ClaudeCodeObservedState state) =>
-        new(state.SessionId, state.Cwd, state.CustomTitle ?? state.AgentName, state.TotalCost, state.Events, state.TurnCompleted, state.Branch);
+        new(state.SessionId, state.Cwd, state.CustomTitle ?? state.AgentName, state.TotalCost, state.Events, state.TurnCompleted, state.Branch, state.TurnPhase);
+
+    private static bool IsInterrupt(ClaudeTranscriptUser user) =>
+        user.Message?.Content is { } content
+        && (content.Blocks is { } blocks
+                ? blocks.OfType<ClaudeTextBlock>().Select(block => block.Text)
+                : [content.Text])
+            .Any(IsInterruptText);
+
+    private static bool IsInterruptText(string? text) =>
+        text?.StartsWith(InterruptMarker, StringComparison.Ordinal) == true;
+
+    private static bool IsPrompt(string? text) =>
+        ObservedPromptFilter.IsUserPrompt(text) && !IsInterruptText(text);
 
     private static void AddUsage(ClaudeCodeObservedState state, AgentUsage usage)
     {
@@ -113,7 +135,7 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
 
         if (content.Blocks is not { } blocks)
         {
-            return ObservedPromptFilter.IsUserPrompt(content.Text) ? [new AgentEvent(AgentEventKind.Prompt, Text: content.Text)] : [];
+            return IsPrompt(content.Text) ? [new AgentEvent(AgentEventKind.Prompt, Text: content.Text)] : [];
         }
 
         List<AgentEvent> events =
@@ -121,7 +143,7 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
             .. blocks
                 .OfType<ClaudeTextBlock>()
                 .Select(block => block.Text)
-                .Where(ObservedPromptFilter.IsUserPrompt)
+                .Where(IsPrompt)
                 .Select(text => new AgentEvent(AgentEventKind.Prompt, Text: text))
         ];
         events.AddRange(ClaudeCodeContent.ToolResults(user.Message, user.ToolUseResult, media));

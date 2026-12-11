@@ -7,4 +7,5 @@ internal sealed record ObservedLogChunk(
     double? TotalCostUsd,
     IReadOnlyList<AgentEvent> Events,
     bool TurnCompleted = false,
-    string? Branch = null);
+    string? Branch = null,
+    ObservedTurnPhase? TurnPhase = null);

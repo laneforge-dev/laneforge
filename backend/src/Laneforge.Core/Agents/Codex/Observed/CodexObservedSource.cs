@@ -52,16 +52,27 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
                 break;
             case CodexRolloutResponseItem { Payload: RolloutMessageItem message }:
                 var messageEvents = MessageEvents(message, state.Media).ToList();
-                state.TurnCompleted &= !messageEvents.Exists(agentEvent => agentEvent.Kind == AgentEventKind.Prompt);
+                var prompted = messageEvents.Exists(agentEvent => agentEvent.Kind == AgentEventKind.Prompt);
+                state.TurnCompleted &= !prompted;
+                state.TurnPhase = prompted ? ObservedTurnPhase.Open : state.TurnPhase;
                 state.Events.AddRange(messageEvents);
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutTaskStarted }:
+                state.TurnPhase = ObservedTurnPhase.Open;
                 break;
             case CodexRolloutEventMsg { Payload: RolloutTaskComplete }:
                 state.TurnCompleted = true;
+                state.TurnPhase = ObservedTurnPhase.Ended;
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutTurnAborted }:
+                state.TurnPhase = ObservedTurnPhase.Ended;
                 break;
             case CodexRolloutResponseItem { Payload: RolloutFunctionCall call }:
+                state.TurnPhase = ObservedTurnPhase.Open;
                 state.Events.AddRange(CodexRolloutTools.FunctionCall(call));
                 break;
             case CodexRolloutResponseItem { Payload: RolloutCustomToolCall call }:
+                state.TurnPhase = ObservedTurnPhase.Open;
                 state.Events.AddRange(CodexRolloutTools.CustomToolCall(call));
                 break;
             case CodexRolloutResponseItem { Payload: RolloutToolCallOutput output }:
@@ -95,7 +106,7 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
     }
 
     protected override ObservedLogChunk Build(CodexObservedState state) =>
-        new(state.SessionId, state.Cwd, null, null, state.Events, state.TurnCompleted, state.Branch);
+        new(state.SessionId, state.Cwd, null, null, state.Events, state.TurnCompleted, state.Branch, state.TurnPhase);
 
     private static AgentUsage? TokenCountUsage(CodexObservedState state, RolloutTokenInfo info, DateTimeOffset? occurredAt)
     {

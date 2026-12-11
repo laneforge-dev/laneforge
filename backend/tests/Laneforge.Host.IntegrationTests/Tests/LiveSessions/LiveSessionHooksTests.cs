@@ -714,14 +714,7 @@ public sealed class LiveSessionHooksTests
         string? externalId = null)
     {
         Cwd = await server.ObservedWorkspaceAsync(Token);
-        externalId ??= Guid.NewGuid().ToString();
-        await File.WriteAllTextAsync(
-            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, Cwd, externalId),
-            ObservedLogs.ClaudeUser(externalId, Cwd, "Look around"),
-            Token);
-        var session = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == externalId, Token);
-        await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => list.Count == 1, Token);
-        return (externalId, session);
+        return await ObservedSessionApi.CreateClaudeAsync(server, Cwd, externalId, Token);
     }
 
     private async Task<(string ExternalId, AgentSessionContract Session)> CreateObservedCodexSessionAsync(
@@ -729,16 +722,6 @@ public sealed class LiveSessionHooksTests
         string? externalId = null)
     {
         Cwd = await server.ObservedWorkspaceAsync(Token);
-        externalId ??= Guid.NewGuid().ToString();
-        await File.WriteAllTextAsync(
-            ObservedLogs.CodexRolloutPath(server.CodexSessionsPath, externalId),
-            ObservedLogs.CodexMeta(externalId, Cwd) + ObservedLogs.CodexMessage("user", "Look around"),
-            Token);
-        var session = await AgentApi.WaitForSessionAsync(
-            server.Client,
-            candidate => candidate.Vendor == AgentVendorContract.Codex && candidate.ExternalSessionId == externalId,
-            Token);
-        await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => list.Count == 1, Token);
-        return (externalId, session);
+        return await ObservedSessionApi.CreateCodexAsync(server, Cwd, externalId, Token);
     }
 }

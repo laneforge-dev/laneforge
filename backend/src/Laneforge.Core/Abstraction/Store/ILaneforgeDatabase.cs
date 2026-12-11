@@ -29,5 +29,7 @@ internal interface ILaneforgeDatabase
 
     IStoreSet<DeletedUsageEvent> DeletedUsageEvents { get; }
 
+    IStoreSet<LiveMessage> LiveMessages { get; }
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

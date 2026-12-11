@@ -97,6 +97,7 @@ namespace Laneforge.Host.Common.Infrastructure.Json;
 [JsonSerializable(typeof(AgentEventContract))]
 [JsonSerializable(typeof(IReadOnlyList<AgentEventContract>))]
 [JsonSerializable(typeof(AgentMediaContract))]
+[JsonSerializable(typeof(AgentMessageUpdatedContract))]
 [JsonSerializable(typeof(GetAgentMediaResponse))]
 [JsonSerializable(typeof(ShareFileRequest))]
 [JsonSerializable(typeof(ShareFileResponse))]

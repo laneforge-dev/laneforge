@@ -73,11 +73,20 @@ export interface AgentVerification {
   finishedAt: string;
 }
 
+export type QueuedAgentMessageState = "Queued" | "Delivered" | "Dropped";
+
 export interface QueuedAgentMessage {
   id: string;
   text: string;
   createdAt: string;
   attachments?: AgentAttachment[];
+  state: QueuedAgentMessageState;
+  updatedAt: string;
+}
+
+export interface AgentMessageUpdated {
+  agentId: string;
+  message: QueuedAgentMessage;
 }
 
 export type AgentAttachmentKind = "Image" | "File";

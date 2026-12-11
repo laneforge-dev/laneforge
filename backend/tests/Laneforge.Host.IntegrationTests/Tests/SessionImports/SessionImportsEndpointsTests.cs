@@ -153,7 +153,7 @@ public sealed class SessionImportsEndpointsTests
 
     [Theory]
     [MemberData(nameof(Vendors))]
-    public async Task ImportedRun_Should_RunAndLeaveResponseUnread_When_LogGetsNewTurnAfterImport(AgentVendorContract vendor)
+    public async Task ImportedRun_Should_BeIdleAndLeaveResponseUnread_When_LogGetsCompletedTurnAfterImport(AgentVendorContract vendor)
     {
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
@@ -166,7 +166,7 @@ public sealed class SessionImportsEndpointsTests
         await server.ScanObservedSessionsAsync(Token);
         var continued = await AgentApi.GetSessionAsync(server.Client, imported.Id, Token);
 
-        continued.Status.Should().Be(AgentSessionStatusContract.Running);
+        continued.Status.Should().Be(AgentSessionStatusContract.Idle);
         continued.LastResponseSequence.Should().BeGreaterThan(imported.LastResponseSequence!.Value);
         continued.ReviewedSequence.Should().Be(imported.ReviewedSequence);
     }

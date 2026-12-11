@@ -2,6 +2,7 @@ using System.Text.Json;
 using Laneforge.Core.Agents.Json;
 using Laneforge.Core.Attachments;
 using Laneforge.Core.Attachments.Models;
+using Laneforge.Host.Features.LiveSessions.Extensions;
 using Laneforge.Host.Features.LiveSessions.Services;
 using Laneforge.Host.Features.Media.Extensions;
 
@@ -33,11 +34,7 @@ internal static class AgentContractExtensions
                 liveSessions.IsConnected(session.Vendor, session.ExternalSessionId),
                 [
                     .. liveSessions.Queued(session.Vendor, session.ExternalSessionId)
-                        .Select(message => new QueuedAgentMessageContract(
-                            message.Id,
-                            message.Text,
-                            message.CreatedAt,
-                            [.. message.Attachments.Select(attachment => attachment.ToReference(AttachmentDelivery.Path).ToContract())]))
+                        .Select(message => message.ToContract(LiveMessageState.Queued, message.CreatedAt))
                 ],
                 session.ArchivedAt,
                 session is { LastVerificationCommand: { } command, LastVerificationPassed: { } passed, LastVerificationAt: { } finishedAt }

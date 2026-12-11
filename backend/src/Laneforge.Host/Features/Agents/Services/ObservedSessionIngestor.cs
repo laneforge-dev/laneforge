@@ -230,14 +230,10 @@ internal sealed partial class ObservedSessionIngestor(
     {
         var file = new FileInfo(path);
         var lastWrite = file.LastWriteTimeUtc;
-        var writeStatus = now - new DateTimeOffset(lastWrite, TimeSpan.Zero) <= options.Value.ActiveWindow
-            ? AgentSessionStatus.Running
-            : AgentSessionStatus.Stopped;
-
         if (files.States.TryGetValue(path, out var known)
             && known.Length == file.Length && known.LastWriteUtc == lastWrite && !(forced && known.SessionId is null))
         {
-            var knownStatus = known.Settled ? AgentSessionStatus.Stopped : writeStatus;
+            var knownStatus = known.Settled ? AgentSessionStatus.Stopped : StatusAt(known.TurnEnded, lastWrite, now);
             if (known is { SessionId: { } knownSessionId } && known.Status != knownStatus)
             {
                 await UpdateStatusAsync(knownSessionId, knownStatus, cancellationToken);
@@ -260,10 +256,6 @@ internal sealed partial class ObservedSessionIngestor(
             cursor?.BoundaryHash,
             cancellationToken);
         var chunk = source.Parse(lines.Lines);
-        var turnEnded = chunk.TurnCompleted
-                        || (known?.TurnEnded == true && !chunk.Events.Any(agentEvent => agentEvent.Kind == AgentEventKind.Prompt));
-        var settled = forced && !lines.HasMore && turnEnded;
-        var status = settled ? AgentSessionStatus.Stopped : writeStatus;
 
         var session = cursor is null ? null : await database.AgentSessions.FindAsync(cursor.SessionId, cancellationToken);
         var externalSessionId = chunk.ExternalSessionId ?? session?.ExternalSessionId;
@@ -290,6 +282,16 @@ internal sealed partial class ObservedSessionIngestor(
             return false;
         }
 
+        var turnEnded = chunk.TurnPhase switch
+        {
+            ObservedTurnPhase.Ended => true,
+            ObservedTurnPhase.Open => false,
+            _ => chunk.TurnCompleted
+                 || (known?.TurnEnded == true && !chunk.Events.Any(agentEvent => agentEvent.Kind == AgentEventKind.Prompt))
+                 || (known is null && session?.Status == AgentSessionStatus.Idle)
+        };
+        var settled = forced && !lines.HasMore && turnEnded;
+        var status = settled ? AgentSessionStatus.Stopped : StatusAt(turnEnded, lastWrite, now);
         var lastActivity = new DateTimeOffset(lastWrite, TimeSpan.Zero);
         if (lines.Restarted && session is not null)
         {
@@ -403,6 +405,17 @@ internal sealed partial class ObservedSessionIngestor(
 
         var (repositoryId, _) = await repositoryResolver.ResolveAsync(cwd, cancellationToken);
         return repositoryId is not null;
+    }
+
+    private AgentSessionStatus StatusAt(bool turnEnded, DateTime lastWrite, DateTimeOffset now)
+    {
+        var quiet = now - new DateTimeOffset(lastWrite, TimeSpan.Zero);
+        if (turnEnded)
+        {
+            return quiet <= options.Value.IdleWindow ? AgentSessionStatus.Idle : AgentSessionStatus.Stopped;
+        }
+
+        return quiet <= options.Value.ActiveWindow ? AgentSessionStatus.Running : AgentSessionStatus.Stopped;
     }
 
     private static AgentSession WithVerification(AgentSession session, VerificationOutcome? verification, DateTimeOffset lastActivity) =>

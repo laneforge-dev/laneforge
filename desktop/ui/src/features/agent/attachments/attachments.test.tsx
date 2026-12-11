@@ -90,7 +90,7 @@ describe("Sent attachments", () => {
     render(
       <QueuedMessageList
         session={session({
-          queuedMessages: [{ id: "q1", text: "", createdAt: "2026-12-07T10:00:00Z", attachments: [attachment({ delivery: "Path" })] }]
+          queuedMessages: [{ id: "q1", text: "", createdAt: "2026-12-07T10:00:00Z", state: "Queued", updatedAt: "2026-12-07T10:00:00Z", attachments: [attachment({ delivery: "Path" })] }]
         })}
       />
     );
