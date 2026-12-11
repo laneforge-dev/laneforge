@@ -34,12 +34,16 @@ Early access supports macOS 13 and later on Apple Silicon and Intel Macs, and Wi
 |---|---|
 | Agent cockpit | One card per active lane across every registered repository: repository, lane, branch, status, latest messages, changed files and any pending approval, with a message box for the lane's agent. A card opens its lane. |
 | Managed agents | Work always starts from a repository and gets its own lane: an `lf/<name>` branch and worktree. Create an empty lane with New lane… (⌘N), or type a prompt in a repository's "Start a lane…" box to create a lane and start Claude Code or Codex in it. Then prompt, interrupt, stop, or continue the session. No agent starts on the main checkout. |
-| Observed agents | Import Claude Code and Codex sessions started in a terminal or another app with Import sessions… (repository tree, a repository's menu or ⌘K), then follow them through their local session logs. Each lands in its lane: the branch lane of its worktree or the read-only "main" lane. A folder that is not registered can be added first, and a folder without Git can be initialized with one commit. Settings → Agent defaults → Discover sessions automatically (off by default) imports new sessions in registered repositories on its own. |
+| Observed agents | Import Claude Code and Codex sessions started in a terminal or another app with Import sessions… (repository tree, a repository's menu or ⌘K), then follow them through their local session logs. Each lands in its lane: the branch lane of its worktree or the read-only "main" lane. A folder that is not registered can be added first, and a folder without Git can be initialized with one commit. Settings → Agent defaults → Discover sessions automatically (off by default) imports new sessions in registered repositories on its own. Turn markers in the transcripts show when a session is Idle rather than still running. |
+| Terminal sessions | With the Laneforge plugin connected, message a running terminal session from Laneforge: messages wait until the agent finishes its turn, survive a host restart, and can be cancelled until delivered. Continue in Laneforge, in the session or on its cockpit card, takes the session over so Laneforge runs it from then on. Settings → Plugins shows each plugin's status with Install plugin, Trust hooks (Codex) and Recheck, and a notice points there while a plugin needs attention. |
+| Chat and attachments | Tool calls show as readable cards: commands, edits with highlighted diffs, reads, searches, web and MCP calls, tasks and to-dos. Attach screenshots and other files to a message with Attach files, drag and drop, or paste; Laneforge sends them natively where the agent supports it, else by path, and never writes them into the worktree. |
+| Agent outputs | Images and files an agent returns, generates or shares appear in the timeline as thumbnails, generated-image cards and file chips (Open, Show in folder, Copy path). Outputs lists them all for a session with search, filters and a preview. |
+| Usage limits | The Limits page shows the account-wide Claude Code and Codex limits: 5-hour, weekly and model windows, reset times, plan and credits, with "Limit reached" when one is used up. Compact meters next to Send open it, and `/usage` prints a summary in the chat. Limits are read without spending model tokens. |
 | Repositories and lanes | Every piece of agent work is a lane in a registered Git repository. The Repositories page lists active lanes first, then each repository with its lanes; a lane opens its chat and its diff side by side behind a Chat \| Diff switch, with later runs shown as dividers in one chat. Sessions on the main checkout sit in a read-only "main" lane, and sessions outside registered repositories stay hidden. Add repository… (⌘⇧O) adds one repository, or offers Scan a folder… to list the Git repositories up to three levels inside a folder (skipping hidden folders, `node_modules` and linked worktrees) with their branch and last commit, and add the selected ones at once. The base branch is `main`, else `master`, else the remote's default branch, else the checked-out branch. |
 | Archive and delete | Archive lane moves a lane's chats out of the tree until Show archived is on. Delete lane… removes its chats from Laneforge (history, attachments; their spend stays in Costs and budgets as "Deleted lanes"), the Claude Code and Codex transcripts on disk (Codex threads through Codex itself), and, with a checkbox on by default, its worktree and `lf/<name>` branch. Other agent files such as file history or shell snapshots go only if you tick them. The "main" lane offers Delete chat…, which never touches Git. A lane whose agent still works can be deleted when it finishes: it shows as deleting, survives a restart, and Cancel deletion keeps it. A repository's menu archives or deletes all its lanes after one confirmation and lists any that failed. Deleted sessions are never imported again. The Git dialog's "Delete the lane afterwards" uses the same deletion. |
 | Lane Git | A lane's header shows how far it is ahead of or behind the base branch and `origin`, its uncommitted files and its pull request with checks and review. Update from base, Pull, Push, Create pull request or Merge locally, and Merge pull request (merge, squash or rebase) run the installed `git` with your own Git config and `gh`. A shared dialog commits uncommitted files first. Conflicts abort and list the files: ask the lane's agent to resolve them, or open them in your editor and finish or abort the merge from a banner. Conflicts never reach the main checkout. Without a GitHub remote or a signed-in `gh`, only the GitHub actions are off. Settings → Tools picks the editor: one Laneforge detects, or a custom command. |
 | Radar | Each repository opens its Radar, which finds lanes changing the same files before their branches collide. Lanes without changes show "No changes yet". |
-| Attention queue | Handle approval requests, agent questions and finished responses from one screen, grouped by lane ("lf/login waits for approval"). |
+| Needs you | Handle approval requests, agent questions, unread finished responses and conflicts from one screen, grouped by lane ("lf/login waits for approval"). A response counts as read once you open its session or mark it read, and a desktop notification announces a finished response while Laneforge is in the background. |
 | Cost tracking | Review token use and cost per repository, then per lane, with agent, model and outcome breakdowns. Runs on the main checkout count under the "main" lane; Optimization names the repository and lane of each finding. |
 | Personalization | Choose light, dark, or automatic appearance plus separate themes, UI fonts, and code fonts. |
 
@@ -160,15 +164,16 @@ Start Claude Code with `laneforge-cli claude [args]` to hand an idle terminal se
 ```text
 Laneforge desktop
   ├─ Tauri shell
-  ├─ React interface
+  ├─ React interface ◄── live updates (server-sent events)
   └─ Local .NET host on 127.0.0.1
        ├─ Git branches and worktrees
        ├─ Claude Code and Codex processes
        ├─ Local agent session logs
-       └─ Local SQLite state
+       ├─ Local SQLite state
+       └─ Local blob store for attachments and agent images
 ```
 
-The host binds to a random loopback port and protects every route with a per-launch bearer token. Source code, prompts, session data, and costs stay on your machine unless an agent tool sends them elsewhere. See [PRIVACY.md](PRIVACY.md) for the complete data and network behavior.
+The interface reads state over HTTP and receives live updates from the host as server-sent events. Attachments and images that agents return are stored once by content hash in a local blob store in the Laneforge data folder; unreferenced blobs are swept automatically. The host binds to a random loopback port and protects every route with a per-launch bearer token. Source code, prompts, session data, and costs stay on your machine unless an agent tool sends them elsewhere. See [PRIVACY.md](PRIVACY.md) for the complete data and network behavior.
 
 ## Development
 
@@ -185,10 +190,13 @@ Run the main checks:
 ```bash
 dotnet build backend/Laneforge.slnx
 dotnet test --solution backend/Laneforge.slnx
-pnpm --dir desktop/ui test
-pnpm --dir desktop/ui build
 cargo check --manifest-path desktop/shell/Cargo.toml
+cd desktop/ui
+pnpm test
+pnpm build
 ```
+
+Run `pnpm` from `desktop/ui`, where corepack picks the pinned pnpm version. For browser tests, also from `desktop/ui`: `pnpm test:e2e` runs the UI E2E tests (run `pnpm test:e2e:install` once first), and `pnpm test:e2e:real` runs the real host against fake agents (see [real E2E tests](docs/agents/e2e-real.md)).
 
 Maintainer automation uses [RTK](https://github.com/rtk-ai/rtk) to compress command output for coding agents. Contributors can run every documented command directly; RTK is not required to develop, install, or run Laneforge.
 
