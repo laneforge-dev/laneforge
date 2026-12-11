@@ -9,12 +9,15 @@ using Laneforge.Host.Features.Agents.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
 
 namespace Laneforge.Host.IntegrationTests.Infrastructure;
 
 internal sealed class HostTestServer : IAsyncDisposable
 {
     public const string Token = "integration-test-token";
+
+    private static readonly TimeSpan ShutdownTimeout = TimeSpan.FromSeconds(30);
 
     private readonly WebApplication _app;
     private readonly string _rootPath;
@@ -85,6 +88,7 @@ internal sealed class HostTestServer : IAsyncDisposable
             configuration,
             services =>
             {
+                services.Configure<HostOptions>(options => options.ShutdownTimeout = ShutdownTimeout);
                 services.TryAddSingleton<IBlobStore, RecordingBlobStore>();
                 services.RemoveAll<IGitCommandRunner>();
                 services.AddSingleton<IGitCommandRunner>(provider =>
@@ -151,10 +155,12 @@ internal sealed class HostTestServer : IAsyncDisposable
         return client;
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => StopAndDisposeAsync(CancellationToken.None);
+
+    public async ValueTask StopAndDisposeAsync(CancellationToken stopToken)
     {
         Client.Dispose();
-        await _app.StopAsync();
+        await _app.StopAsync(stopToken);
         await _app.DisposeAsync();
         _observedWorkspace?.Dispose();
         if (Directory.Exists(_rootPath))
