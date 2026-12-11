@@ -51,51 +51,59 @@ Early access supports macOS 13 and later on Apple Silicon and Intel Macs, and Wi
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/overview.png">
-  <img src="docs/assets/overview-light.png" alt="Laneforge cockpit showing parallel Claude Code and Codex sessions">
+  <img src="docs/assets/overview-light.png" alt="Cockpit with one card per active lane across two repositories, a Needs you strip and a command approval on a Codex lane">
 </picture>
 
-<table>
-  <tr>
-    <td width="50%">
-      <strong>Catch conflicts early</strong><br>
-      <sub>Radar maps overlapping files across parallel lanes.</sub><br><br>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/conflict-radar.png">
-        <img src="docs/assets/conflict-radar-light.png" alt="Conflict Radar showing overlapping file changes">
-      </picture>
-    </td>
-    <td width="50%">
-      <strong>Review focused diffs</strong><br>
-      <sub>Inspect changes, conflicts, commits, and verification together.</sub><br><br>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diff.png">
-        <img src="docs/assets/diff-light.png" alt="Focused Git diff with conflict context and verification result">
-      </picture>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <strong>Track cost and outcomes</strong><br>
-      <sub>Break spend down by agent, model, task, and repository.</sub><br><br>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/costs.png">
-        <img src="docs/assets/costs-light.png" alt="Cost dashboard with spend breakdowns">
-      </picture>
-    </td>
-    <td width="50%">
-      <strong>Make it yours</strong><br>
-      <sub>Pick appearance, theme, UI font, and code font independently.</sub><br><br>
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/assets/appearance.png">
-        <img src="docs/assets/appearance-light.png" alt="Appearance settings with theme and font controls">
-      </picture>
-    </td>
-  </tr>
-</table>
+### Catch conflicts early
 
-Theme families include Laneforge, Catppuccin, Nord, Gruvbox, Tokyo Night, Solarized, and Rosé Pine. UI choices include SF Pro, Inter, Geist, and JetBrains Mono. Code choices include JetBrains Mono, MesloLGS NF, Geist Mono, IBM Plex Mono, Iosevka, and Commit Mono.
+Radar finds lanes that change the same files before their branches collide.
 
-_Screenshots use the repository's design-reference mockups and illustrative data._
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/conflict-radar.png">
+  <img src="docs/assets/conflict-radar-light.png" alt="Radar with a high-risk overlap between two lanes, their shared files and a summary">
+</picture>
+
+### Answer every agent in one place
+
+Needs you collects approvals and questions from all lanes.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/needs-you.png">
+  <img src="docs/assets/needs-you-light.png" alt="Needs you card with a question from a Claude Code lane and two answer options">
+</picture>
+
+### Review each lane before it lands
+
+Diff shows the changed files, files shared with other lanes, and the code side by side.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/diff.png">
+  <img src="docs/assets/diff-light.png" alt="Diff tab of a lane with the changed-file tree and an inline diff">
+</picture>
+
+### See what agents produced
+
+Outputs lists the images and files an agent generated, with a preview.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/outputs.png">
+  <img src="docs/assets/outputs-light.png" alt="Outputs dialog with a generated image selected and its preview">
+</picture>
+
+### Track cost and outcomes
+
+Break spend down by agent, model, repository, and lane.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/costs.png">
+  <img src="docs/assets/costs-light.png" alt="Costs page with spend, budget pace, merged and abandoned lanes, and daily spend">
+</picture>
+
+### Make it yours
+
+Choose light, dark, or automatic appearance, a theme, a UI font, and a code font. Theme families include Laneforge, Catppuccin, Nord, Gruvbox, Tokyo Night, Solarized, and Rosé Pine. UI choices include SF Pro, Inter, Geist, and JetBrains Mono. Code choices include JetBrains Mono, MesloLGS NF, Geist Mono, IBM Plex Mono, Iosevka, and Commit Mono.
+
+_Screenshots show the app with illustrative demo data. Regenerate them with `pnpm --dir desktop/ui screenshots`._
 
 ## Requirements
 

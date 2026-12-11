@@ -85,6 +85,16 @@ Install Playwright's browser once before browser tests:
 pnpm --dir desktop/ui test:e2e:install
 ```
 
+### README screenshots
+
+When a change alters a view shown in the README, regenerate the screenshots:
+
+```bash
+pnpm --dir desktop/ui screenshots
+```
+
+The command renders the real UI against a mocked host with the demo data in `desktop/ui/screenshots/demoData.ts` and writes every dark and light image to `docs/assets/`. It needs the Playwright browser from `test:e2e:install`.
+
 If a check cannot run in your environment, explain why in the pull request. Do not mark an unrun check as passing.
 
 ## Pull requests
