@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { connectFakeHost } from "../test/fakeHost";
 import { event } from "../test/fixtures";
+import { ServerEventTypes } from "../api/types/serverEvents";
 import { EVENT_PAGE, loadOlderAgentEvents, openAgentEvents } from "./actions";
+import { handleServerEvent } from "./serverEventBridge";
 import { agentEventsStore, agentHistoryStore } from "./stores";
 
 function range(from: number, to: number) {
@@ -79,5 +81,18 @@ describe("agent event paging", () => {
     expect(requested(fetcher)).toEqual([`?after=30&limit=${EVENT_PAGE}`, `?before=0&limit=${EVENT_PAGE}`]);
     expect(sequences()[0]).toBe(41);
     expect(agentHistoryStore.get()["agent-1"]).toEqual({ hasOlder: true });
+  });
+
+  it("keeps_live_events_that_arrive_while_the_first_page_loads", async () => {
+    connectFakeHost({
+      "GET /api/agents/agent-1/events": () => {
+        handleServerEvent({ type: ServerEventTypes.agentEvent, data: JSON.stringify(event(4, { text: "live" })) });
+        return { body: range(1, 3) };
+      }
+    });
+
+    await openAgentEvents("agent-1");
+
+    expect(sequences()).toEqual([1, 2, 3, 4]);
   });
 });

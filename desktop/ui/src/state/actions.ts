@@ -265,6 +265,7 @@ export function openAgentEvents(id: string, limit = EVENT_PAGE): Promise<void> {
       }
     }
 
+    agentEventsStore.set((current) => (current[id] ? current : { ...current, [id]: [] }));
     const tail = await client.getAgentEventTail(id, limit);
     const live = (agentEventsStore.get()[id] ?? []).filter((event) => event.sequence > (tail.at(-1)?.sequence ?? 0));
     setHistory(id, mergeEvents(tail, live), tail.length === limit);
