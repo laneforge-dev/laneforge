@@ -417,6 +417,7 @@ test("cockpit: take over a terminal session from its card and keep working there
 });
 
 test("restart: a taken-over session is still ready to continue after reopening the app", async ({ app, laneforge }) => {
+  await app.goto("about:blank");
   await laneforge.restart();
   await app.goto(laneforge.ui.url);
 
