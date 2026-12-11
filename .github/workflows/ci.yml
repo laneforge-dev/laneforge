@@ -3,6 +3,12 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '*.md'
+      - '**/AGENTS.md'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+      - 'docs/**'
+      - 'LICENSE'
   pull_request:
 
 permissions:
