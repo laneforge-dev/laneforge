@@ -17,4 +17,6 @@ internal interface IAgentRun : IAsyncDisposable
     Task RespondAsync(string requestId, PendingInputAnswer answer, CancellationToken cancellationToken);
 
     Task StopAsync(CancellationToken cancellationToken);
+
+    void Terminate();
 }

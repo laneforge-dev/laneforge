@@ -68,6 +68,12 @@ internal abstract partial class AgentProcessRun : IAgentRun
         await _pump.WaitAsync(cancellationToken);
     }
 
+    public void Terminate()
+    {
+        _stopRequested = true;
+        Kill();
+    }
+
     public async ValueTask DisposeAsync()
     {
         if (!_pump.IsCompleted)
