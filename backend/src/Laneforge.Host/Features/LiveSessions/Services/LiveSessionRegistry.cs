@@ -33,20 +33,43 @@ internal sealed class LiveSessionRegistry(TimeProvider timeProvider)
         }
     }
 
-    public void Disconnect(AgentVendor vendor, string externalSessionId)
+    public IReadOnlyList<QueuedLiveMessage> Disconnect(AgentVendor vendor, string externalSessionId)
     {
         if (!_sessions.TryRemove((vendor, externalSessionId), out var state))
         {
-            return;
+            return [];
         }
 
         lock (state.Gate)
         {
             state.Connected = false;
-            state.Messages.Clear();
+            var dropped = Take(state);
             var waiter = state.Waiter;
             state.Waiter = null;
             waiter?.TrySetResult();
+            return dropped;
+        }
+    }
+
+    public void Restore(AgentVendor vendor, string externalSessionId, IReadOnlyList<QueuedLiveMessage> messages)
+    {
+        if (messages.Count == 0)
+        {
+            return;
+        }
+
+        var state = Get(vendor, externalSessionId);
+        lock (state.Gate)
+        {
+            List<QueuedLiveMessage> merged =
+            [
+                .. messages.Where(message => state.Messages.All(queued => queued.Id != message.Id))
+                    .Concat(state.Messages)
+                    .OrderBy(message => message.CreatedAt)
+            ];
+            state.Messages.Clear();
+            state.Messages.AddRange(merged);
+            state.Waiter?.TrySetResult();
         }
     }
 

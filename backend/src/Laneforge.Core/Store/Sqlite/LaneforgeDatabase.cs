@@ -32,6 +32,8 @@ internal sealed class LaneforgeDatabase(LaneforgeConnectionPool pool, EventColle
 
     public IStoreSet<SessionMediaRecord> SessionMedia => Sets.SessionMedia;
 
+    public IStoreSet<LiveMessage> LiveMessages => Sets.LiveMessages;
+
     private LaneforgeStoreSets Sets
     {
         get

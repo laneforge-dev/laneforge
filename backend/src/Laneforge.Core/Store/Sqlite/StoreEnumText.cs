@@ -29,6 +29,22 @@ internal static class StoreEnumText
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
     };
 
+    public static string From(LiveMessageState value) => value switch
+    {
+        LiveMessageState.Queued => "queued",
+        LiveMessageState.Delivered => "delivered",
+        LiveMessageState.Dropped => "dropped",
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, null)
+    };
+
+    public static LiveMessageState ToLiveMessageState(string value) => value switch
+    {
+        "queued" => LiveMessageState.Queued,
+        "delivered" => LiveMessageState.Delivered,
+        "dropped" => LiveMessageState.Dropped,
+        _ => throw new InvalidDataException($"Unknown live message state '{value}'.")
+    };
+
     public static AgentSessionKind ToKind(string value) => value switch
     {
         "managed" => AgentSessionKind.Managed,

@@ -22,5 +22,7 @@ internal interface ILaneforgeDatabase
 
     IStoreSet<SessionMediaRecord> SessionMedia { get; }
 
+    IStoreSet<LiveMessage> LiveMessages { get; }
+
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

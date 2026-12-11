@@ -668,34 +668,13 @@ public sealed class LiveSessionHooksTests
             TimeSpan.FromMilliseconds(50),
             Token);
 
-    private static async Task<(string ExternalId, AgentSessionContract Session)> CreateObservedSessionAsync(
+    private static Task<(string ExternalId, AgentSessionContract Session)> CreateObservedSessionAsync(
         HostTestServer server,
-        string? externalId = null)
-    {
-        externalId ??= Guid.NewGuid().ToString();
-        await File.WriteAllTextAsync(
-            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, Cwd, externalId),
-            ObservedLogs.ClaudeUser(externalId, Cwd, "Look around"),
-            Token);
-        var session = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == externalId, Token);
-        await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => list.Count == 1, Token);
-        return (externalId, session);
-    }
+        string? externalId = null) =>
+        ObservedSessionApi.CreateClaudeAsync(server, Cwd, externalId, Token);
 
-    private static async Task<(string ExternalId, AgentSessionContract Session)> CreateObservedCodexSessionAsync(
+    private static Task<(string ExternalId, AgentSessionContract Session)> CreateObservedCodexSessionAsync(
         HostTestServer server,
-        string? externalId = null)
-    {
-        externalId ??= Guid.NewGuid().ToString();
-        await File.WriteAllTextAsync(
-            ObservedLogs.CodexRolloutPath(server.CodexSessionsPath, externalId),
-            ObservedLogs.CodexMeta(externalId, Cwd) + ObservedLogs.CodexMessage("user", "Look around"),
-            Token);
-        var session = await AgentApi.WaitForSessionAsync(
-            server.Client,
-            candidate => candidate.Vendor == AgentVendorContract.Codex && candidate.ExternalSessionId == externalId,
-            Token);
-        await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => list.Count == 1, Token);
-        return (externalId, session);
-    }
+        string? externalId = null) =>
+        ObservedSessionApi.CreateCodexAsync(server, Cwd, externalId, Token);
 }

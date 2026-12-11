@@ -50,4 +50,10 @@ internal static class StoreFinders
         string path,
         CancellationToken cancellationToken) =>
         cursors.FirstOrDefaultAsync(cursor => cursor.Path == path, cancellationToken);
+
+    public static Task<LiveMessage?> FindAsync(
+        this IQueryable<LiveMessage> messages,
+        Guid id,
+        CancellationToken cancellationToken) =>
+        messages.FirstOrDefaultAsync(message => message.Id == id, cancellationToken);
 }

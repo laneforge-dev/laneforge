@@ -27,6 +27,7 @@ internal sealed class LaneforgeDatabaseOptions(IOptions<StoreOptions> options)
             .AddTypeConverter<AgentSessionKind>(new AgentSessionKindConverter())
             .AddTypeConverter<AgentVendor>(new AgentVendorConverter())
             .AddTypeConverter<AgentSessionStatus>(new AgentSessionStatusConverter())
+            .AddTypeConverter<LiveMessageState>(new LiveMessageStateConverter())
             .UseGeneratedMaterializers()
             .DisableReflectionFallback()
             .Build();

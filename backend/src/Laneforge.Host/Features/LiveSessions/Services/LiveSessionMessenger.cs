@@ -13,6 +13,7 @@ namespace Laneforge.Host.Features.LiveSessions.Services;
 [ScopedService]
 internal sealed class LiveSessionMessenger(
     LiveSessionRegistry registry,
+    LiveMessageStore store,
     ILaneforgeDatabase database,
     AgentSessionWriter writer,
     AttachmentStore attachments,
@@ -25,15 +26,27 @@ internal sealed class LiveSessionMessenger(
         IReadOnlyList<StagedAttachment> staged,
         CancellationToken cancellationToken)
     {
-        if (session is not { Kind: AgentSessionKind.Observed, ExternalSessionId: { } externalSessionId })
+        if (session is not { Kind: AgentSessionKind.Observed, ExternalSessionId: { } externalSessionId }
+            || !registry.IsConnected(session.Vendor, externalSessionId))
         {
             throw new AgentNotManagedException(session.Id);
         }
 
         var committed = await attachments.CommitAsync(session.Id, staged, cancellationToken);
-        var message = new QueuedLiveMessage(Guid.NewGuid(), text, timeProvider.GetUtcNow(), committed);
+        var message = new QueuedLiveMessage(Guid.NewGuid(), session.Id, text, timeProvider.GetUtcNow(), committed);
+        try
+        {
+            await store.AddAsync(message, cancellationToken);
+        }
+        catch
+        {
+            await attachments.DeleteAsync(session.Id, committed.Select(attachment => attachment.Id), CancellationToken.None);
+            throw;
+        }
+
         if (!registry.TryEnqueue(session.Vendor, externalSessionId, message))
         {
+            await store.RemoveAsync(message.Id, CancellationToken.None);
             await attachments.DeleteAsync(session.Id, committed.Select(attachment => attachment.Id), CancellationToken.None);
             throw new AgentNotManagedException(session.Id);
         }
@@ -51,6 +64,16 @@ internal sealed class LiveSessionMessenger(
             || registry.Cancel(session.Vendor, externalSessionId, messageId) is not { } cancelled)
         {
             throw new QueuedMessageNotFoundException(messageId);
+        }
+
+        try
+        {
+            await store.RemoveAsync(cancelled.Id, CancellationToken.None);
+        }
+        catch
+        {
+            registry.Restore(session.Vendor, externalSessionId, [cancelled]);
+            throw;
         }
 
         await attachments.DeleteAsync(session.Id, cancelled.Attachments.Select(attachment => attachment.Id), cancellationToken);
@@ -73,7 +96,8 @@ internal sealed class LiveSessionMessenger(
 
     public async Task DisconnectAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken)
     {
-        registry.Disconnect(vendor, externalSessionId);
+        var dropped = registry.Disconnect(vendor, externalSessionId);
+        await store.MarkAsync(dropped, LiveMessageState.Dropped, CancellationToken.None);
         await PublishAsync(vendor, externalSessionId);
     }
 
@@ -116,6 +140,16 @@ internal sealed class LiveSessionMessenger(
         if (messages.Count == 0)
         {
             return null;
+        }
+
+        try
+        {
+            await store.MarkAsync(messages, LiveMessageState.Delivered, cancellationToken);
+        }
+        catch
+        {
+            registry.Restore(vendor, externalSessionId, await store.StillQueuedAsync(messages));
+            throw;
         }
 
         await PublishAsync(vendor, externalSessionId);
