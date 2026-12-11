@@ -374,7 +374,7 @@ public sealed class LiveSessionHooksTests
         await HookApi.ReadDiscoveryAsync(server, Token);
         var (externalId, session) = await CreateObservedSessionAsync(server);
         var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
-        var input = $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}","hook_event_name":"Stop","stop_hook_active":false}""";
+        var input = $$"""{"session_id":"{{externalId}}","cwd":"{{JsonEncodedText.Encode(Cwd)}}","hook_event_name":"Stop","stop_hook_active":false}""";
 
         var started = await RunClaudeHookAsync("session-start", input, environment);
         using var send = await AgentApi.PostMessageAsync(server.Client, session.Id, "From the app", Token);
@@ -396,7 +396,7 @@ public sealed class LiveSessionHooksTests
         await HookApi.ReadDiscoveryAsync(server, Token);
         var (externalId, session) = await CreateObservedSessionAsync(server);
         var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
-        var input = $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}"}""";
+        var input = $$"""{"session_id":"{{externalId}}","cwd":"{{JsonEncodedText.Encode(Cwd)}}"}""";
 
         var waiting = RunClaudeHookAsync("wait", input, environment);
         await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.Id == session.Id && candidate.IsConnected, Token);
@@ -500,7 +500,7 @@ public sealed class LiveSessionHooksTests
         var (externalId, session) = await CreateObservedSessionAsync(server);
         var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
 
-        var waiting = RunClaudeHookAsync("wait", $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}"}""", environment);
+        var waiting = RunClaudeHookAsync("wait", $$"""{"session_id":"{{externalId}}","cwd":"{{JsonEncodedText.Encode(Cwd)}}"}""", environment);
         await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.Id == session.Id && candidate.IsConnected, Token);
         var newer = HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeWait, externalId, Token);
         var result = await waiting;
@@ -532,7 +532,7 @@ public sealed class LiveSessionHooksTests
         await HookApi.ReadDiscoveryAsync(server, Token);
         var (externalId, session) = await CreateObservedCodexSessionAsync(server);
         var environment = new Dictionary<string, string> { ["LANEFORGE_HOOK_FILE"] = server.DiscoveryFilePath };
-        var input = $$"""{"session_id":"{{externalId}}","cwd":"{{Cwd}}"}""";
+        var input = $$"""{"session_id":"{{externalId}}","cwd":"{{JsonEncodedText.Encode(Cwd)}}"}""";
 
         var started = await RunCodexHookAsync("session-start", input, environment);
         var ended = await RunCodexHookAsync("session-end", input, environment);

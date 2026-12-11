@@ -34,6 +34,7 @@ export class HostProcess {
         HOME: sandbox.home,
         USERPROFILE: sandbox.home,
         PATH: `${sandbox.toolsBin}${path.delimiter}${systemPath}`,
+        GIT_CONFIG_NOSYSTEM: "1",
         TMPDIR: process.env.TMPDIR ?? "/tmp",
         DOTNET_ROOT: path.dirname(realpathSync(dotnet)),
         DOTNET_NOLOGO: "1",
