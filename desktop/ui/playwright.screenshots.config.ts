@@ -4,6 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 // Run with `pnpm screenshots`.
 export default defineConfig({
   testDir: "./screenshots",
+  testMatch: "readme.spec.ts",
   fullyParallel: false,
   workers: 1,
   reporter: "list",

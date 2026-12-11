@@ -559,12 +559,60 @@ export const costSummary = {
   ),
   models: [bucket("claude-sonnet-5-5", "Claude Sonnet 5.5", 42.4, 4), bucket("gpt-5.6", "GPT-5.6", 33.0, 3), bucket("claude-haiku-5-5", "Claude Haiku 5.5", 6.2, 1)],
   agents: agents.map((agent) => bucket(agent.id, agent.title, agent.totalCostUsd, 1)),
-  insights: [],
+  insights: [
+    {
+      kind: "retry-loop",
+      severity: "High",
+      agentId: "agent-retry",
+      agentTitle: "Harden HTTP retries",
+      title: "Repeated test retries after the same failure",
+      detail: "4 reruns of tests/http with no code change in between",
+      savingsUsd: 3.4,
+      measured: true,
+      setting: null
+    },
+    {
+      kind: "verbose-output",
+      severity: "Medium",
+      agentId: null,
+      agentTitle: null,
+      title: "Long command output fills the context",
+      detail: "Test and build logs average 9k tokens per run; compact output keeps the failures",
+      savingsUsd: 5.8,
+      measured: false,
+      setting: "CompactCommandOutput"
+    },
+    {
+      kind: "long-answers",
+      severity: "Medium",
+      agentId: null,
+      agentTitle: null,
+      title: "Answers repeat the plan before every step",
+      detail: "Concise responses cut output tokens on routine turns",
+      savingsUsd: 4.1,
+      measured: false,
+      setting: "ConciseResponses"
+    },
+    {
+      kind: "large-context",
+      severity: "Medium",
+      agentId: "agent-checkout",
+      agentTitle: "Redesign the checkout summary",
+      title: "Context is 60% full after the first hour",
+      detail: "Start a fresh session for the mobile layout instead of continuing this one",
+      savingsUsd: 2.2,
+      measured: false,
+      setting: null
+    }
+  ],
   budgets: [
     { period: "Week", limitUsd: 120, spentUsd: 81.6, projectedUsd: 104.3, state: "Under", periodStart: daysAgo(4), periodEnd: daysAgo(-3) }
   ],
   budgetSettings: { dailyUsd: null, weeklyUsd: 120, monthlyUsd: null, perAgentUsd: null, warnAtPercent: 80, atLimit: "WarnOnly" },
-  optimizations: [],
+  optimizations: [
+    { vendor: "ClaudeCode", model: "claude-sonnet-5-5", standardSamples: 412, standardOutputTokens: 1_840, conciseSamples: 128, conciseOutputTokens: 1_210, optimizedSamples: 96, optimizedOutputTokens: 1_050 },
+    { vendor: "Codex", model: "gpt-5.6", standardSamples: 305, standardOutputTokens: 2_260, conciseSamples: 84, conciseOutputTokens: 1_620, optimizedSamples: 0, optimizedOutputTokens: null }
+  ],
   yield: { productiveUsd: 75.4, revertedUsd: 0, abandonedUsd: 6.2, ambiguousUsd: 0 },
   sessions: agents.map((agent) => ({
     agentId: agent.id,

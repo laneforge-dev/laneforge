@@ -15,7 +15,8 @@
     "test:e2e": "playwright test",
     "test:e2e:real": "playwright test --config playwright.real.config.ts",
     "test:e2e:install": "playwright install chromium",
-    "screenshots": "playwright test --config playwright.screenshots.config.ts"
+    "screenshots": "playwright test --config playwright.screenshots.config.ts",
+    "screenshots:website": "playwright test --config playwright.website.config.ts"
   },
   "dependencies": {
     "@number-flow/react": "^0.6.2",
