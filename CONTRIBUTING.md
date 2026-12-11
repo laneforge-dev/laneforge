@@ -95,6 +95,16 @@ pnpm --dir desktop/ui screenshots
 
 The command renders the real UI against a mocked host with the demo data in `desktop/ui/screenshots/demoData.ts` and writes every dark and light image to `docs/assets/`. It needs the Playwright browser from `test:e2e:install`.
 
+### Website screenshots
+
+The carousel on [laneforge.dev](https://laneforge.dev) uses full-window captures of the same UI: a 1104×621 window at 2× scale, so every slide is a 2208×1242 PNG in dark and light. Regenerate them into the website checkout:
+
+```bash
+SCREENSHOT_DIR=/path/to/laneforge-website/src/assets pnpm --dir desktop/ui screenshots:website
+```
+
+Without `SCREENSHOT_DIR` the images land in `desktop/ui/website-screenshots/`. Open a pull request in `laneforge-website` with them.
+
 If a check cannot run in your environment, explain why in the pull request. Do not mark an unrun check as passing.
 
 ## Pull requests
@@ -108,3 +118,10 @@ Keep each pull request focused. Its description should include:
 - Follow-up work intentionally left out of scope.
 
 Maintainers may ask for a change to be split when unrelated work is bundled together.
+
+## Release checklist
+
+Before publishing a release:
+
+- [ ] README screenshots updated when a README view changed (`pnpm --dir desktop/ui screenshots`).
+- [ ] Website screenshots updated when a carousel view changed (`pnpm --dir desktop/ui screenshots:website`, see [Website screenshots](#website-screenshots)).
