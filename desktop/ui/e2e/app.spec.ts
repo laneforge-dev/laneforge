@@ -57,6 +57,25 @@ const radar = {
   overlaps: [],
   error: null
 };
+const releaseLanePath = `/api/repos/${repository.id}/lanes/branch%3Alf%2Frelease`;
+const laneGitStatus = {
+  branch: "lf/release",
+  baseBranch: "main",
+  aheadOfBase: 2,
+  behindBase: 1,
+  upstream: null,
+  aheadOfUpstream: 0,
+  behindUpstream: 0,
+  hasRemote: true,
+  uncommittedFiles: [{ path: "README.md", changeKind: "Modified" }],
+  operation: "None",
+  conflictedFiles: [],
+  conflictMarkersRemain: false,
+  agentRunning: false,
+  localMergeBlocker: null,
+  commitSubjects: ["Prepare public release"]
+};
+const laneGitPosts: { path: string; body: unknown }[] = [];
 const pending = {
   id: "pending-1",
   sessionId: agent.id,
@@ -174,7 +193,41 @@ async function mockUnreadResponse(page: Page) {
   });
 }
 
+async function keepEventStreamOpen(page: Page) {
+  await page.addInitScript(() => {
+    const realFetch = window.fetch.bind(window);
+    const streams = new Set<ReadableStreamDefaultController<Uint8Array>>();
+    let dropped = false;
+    Object.assign(window, {
+      dropEventStream: () => {
+        dropped = true;
+        streams.forEach((stream) => stream.error(new Error("dropped")));
+        streams.clear();
+      },
+      restoreEventStream: () => {
+        dropped = false;
+      }
+    });
+    window.fetch = (input, init) => {
+      if (!String(input instanceof Request ? input.url : input).endsWith("/api/events")) {
+        return realFetch(input, init);
+      }
+      if (dropped) {
+        return Promise.reject(new TypeError("Failed to fetch"));
+      }
+      const body = new ReadableStream<Uint8Array>({
+        start: (controller) => {
+          streams.add(controller);
+          controller.enqueue(new TextEncoder().encode(": connected\n\n"));
+        }
+      });
+      return Promise.resolve(new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } }));
+    };
+  });
+}
+
 async function mockHost(page: Page, failingPath?: string) {
+  await keepEventStreamOpen(page);
   await page.route(`${apiBase}/api/**`, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -212,6 +265,48 @@ async function mockHost(page: Page, failingPath?: string) {
         uncommitted: [{ path: "README.md", changeKind: "Modified" }],
         stashes: []
       });
+      return;
+    }
+    if (url.pathname === `${releaseLanePath}/file`) {
+      await fulfillJson(route, {
+        repositoryId: repository.id,
+        laneId: "branch:lf/release",
+        path: url.searchParams.get("path"),
+        mergeBaseCommit: "b".repeat(40),
+        original: "# Laneforge\n",
+        modified: "# Laneforge\n\nRelease notes.\n",
+        isBinary: false,
+        isTooLarge: false
+      });
+      return;
+    }
+    if (url.pathname === `${releaseLanePath}/diff`) {
+      await fulfillJson(route, {
+        repositoryId: repository.id,
+        laneId: "branch:lf/release",
+        baseBranch: "main",
+        mergeBaseCommit: "b".repeat(40),
+        headCommit: "a".repeat(40),
+        changedFiles: radar.lanes[0].changedFiles
+      });
+      return;
+    }
+    if (url.pathname === `${releaseLanePath}/git` && request.method() === "GET") {
+      await fulfillJson(route, laneGitStatus);
+      return;
+    }
+    if (url.pathname === `${releaseLanePath}/pull-request` && request.method() === "GET") {
+      await fulfillJson(route, { gitHub: "Available", message: null, pullRequest: null });
+      return;
+    }
+    if (url.pathname.startsWith(releaseLanePath) && request.method() === "POST") {
+      laneGitPosts.push({ path: url.pathname.slice(releaseLanePath.length), body: request.postDataJSON() });
+      await fulfillJson(
+        route,
+        url.pathname.endsWith("/pull-request")
+          ? { url: "https://github.com/acme/laneforge/pull/12" }
+          : { outcome: "Succeeded", output: "", conflictedFiles: [], conflictsKept: false }
+      );
       return;
     }
     if (url.pathname === "/api/agents") {
@@ -255,15 +350,38 @@ test("navigates the primary release-critical views", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Cockpit" })).toBeVisible();
+  const card = page.getByRole("article", { name: "Lane lf/release" });
+  await expect(card.getByRole("heading", { name: "lf/release" })).toBeVisible();
+  await expect(card).toContainText("lf/release · 2 changed files");
+
+  const rail = page.getByRole("navigation", { name: "Main" });
+  await expect(rail.getByRole("button", { name: "Sessions", exact: true })).toHaveCount(0);
+  await expect(rail.getByRole("button", { name: agent.title })).toHaveCount(0);
+
+  await rail.getByRole("button", { name: "Repositories", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Repositories" })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("button", { name: /^release/ })).toBeVisible();
+
+  const repositories = page.getByRole("navigation", { name: "Repositories" });
+  await expect(repositories.getByRole("group", { name: "Active" }).getByRole("button", { name: /^lf\/release/ })).toBeVisible();
+  await repositories.getByRole("button", { name: new RegExp(`^${repository.name}`) }).click();
+  await expect(page.getByRole("heading", { name: repository.name })).toBeVisible();
+  await expect(page.getByRole("button", { name: /sessions? →/ })).toHaveCount(0);
+
+  const lanes = repositories.getByRole("group", { name: repository.name });
+  await lanes.getByRole("button", { name: /^lf\/release/ }).click();
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease$/);
+  await expect(page.getByRole("heading", { name: "lf/release" })).toBeVisible();
   await expect(page.getByRole("heading", { name: agent.title })).toBeVisible();
+  await expect(page.getByRole("button", { name: /Use (light|dark) theme/ })).toHaveCount(1);
+  await expect(lanes.getByRole("button", { name: /^lf\/release/ })).toHaveAttribute("aria-current", "page");
 
-  await page.getByRole("button", { name: "Agents", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Agents" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("button", { name: agent.title }).first()).toBeVisible();
+  await page.getByRole("radio", { name: "Diff" }).click();
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease\?view=diff$/);
+  await expect(page.getByRole("button", { name: "Back to repository" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Radar", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Radar" })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^release/ })).toBeVisible();
+  await page.goto(`/#/sessions/${agent.id}`);
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease\?run=agent-1$/);
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
@@ -302,22 +420,164 @@ test("resolves a pending approval", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "You’re all caught up" })).toBeVisible();
 });
 
+test("groups costs by repository and lane and opens the lane", async ({ page }) => {
+  await mockHost(page);
+  const bucket = { key: agent.id, label: agent.title, costUsd: 1.25, estimatedUsd: 0, tokens: 4200, sessions: 1, codexCredits: null };
+  await page.route(`${apiBase}/api/costs*`, (route) =>
+    fulfillJson(route, {
+      from: "2026-11-21T00:00:00Z",
+      to: "2026-11-27T23:59:59Z",
+      codexCredits: null,
+      totalUsd: 1.25,
+      estimatedUsd: 0,
+      tokens: 4200,
+      cachedInputTokens: 0,
+      unpricedTokens: 0,
+      unpricedModels: [],
+      pricesAsOf: null,
+      days: [],
+      repositories: [{ ...bucket, key: repository.id, label: repository.name }],
+      lanes: [],
+      models: [{ ...bucket, key: "claude-sonnet-5-5", label: "claude-sonnet-5-5" }],
+      agents: [bucket],
+      insights: [],
+      budgets: [],
+      budgetSettings: { dailyUsd: null, weeklyUsd: null, monthlyUsd: null, perAgentUsd: null },
+      optimizations: [],
+      yield: { productiveUsd: 0, revertedUsd: 0, abandonedUsd: 0, ambiguousUsd: 1.25 },
+      sessions: [
+        { agentId: agent.id, title: agent.title, repositoryId: repository.id, vendor: "ClaudeCode", model: "claude-sonnet-5-5", tokens: 4200, costUsd: 1.25, outcome: "Open" }
+      ]
+    })
+  );
+  await page.goto("/#/costs");
+
+  await expect(page.getByText("All agents · 1 lane · 1 repository")).toBeVisible();
+  const row = page.getByRole("button", { name: /^lf\/release/ });
+  await expect(row).toContainText("$1.25");
+  await expect(page.getByText(agent.title)).toHaveCount(0);
+  await row.click();
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease$/);
+});
+
+for (const width of [800, 1280]) {
+  test(`keeps the needs you queue beside or above the feed without overlap at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mockHost(page);
+    await mockUnreadResponse(page);
+    const longText = [
+      ...Array.from({ length: 12 }, (_, index) => `Paragraph ${index + 1} of the release notes with enough words to wrap across the card.`),
+      "```",
+      `pnpm --dir desktop/ui exec playwright test ${"--grep needs-you ".repeat(12)}`,
+      "```"
+    ].join("\n\n");
+    await page.route(`${apiBase}/api/agents/${finished.id}/events*`, (route) =>
+      fulfillJson(route, [finishedEvents[0], { ...finishedEvents[1], text: longText }].filter((event) => event.sequence > Number(new URL(route.request().url()).searchParams.get("after") ?? "0")))
+    );
+    await page.goto("/#/needs-you");
+
+    const preview = page.locator("[data-clamped]");
+    await expect(preview).toHaveCount(1);
+    await expect(page.getByRole("button", { name: "Show more" })).toBeVisible();
+
+    const cards = await page.getByRole("main").getByRole("article").evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()));
+    const panels = await page.locator("aside section").evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().toJSON()));
+    expect(cards.length).toBeGreaterThan(0);
+    for (const card of cards) {
+      for (const panel of panels) {
+        const overlaps = card.left < panel.right && panel.left < card.right && card.top < panel.bottom && panel.top < card.bottom;
+        expect(overlaps).toBe(false);
+      }
+    }
+
+    const clipped = await page.getByRole("radiogroup", { name: "Show" }).getByRole("radio").evaluateAll((elements) =>
+      elements.filter((element) => element.scrollWidth > element.clientWidth).map((element) => element.textContent)
+    );
+    expect(clipped).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath(`needs-you-${width}.png`), animations: "disabled" });
+
+    await page.getByRole("button", { name: "Show more" }).click();
+    await expect(preview).toHaveCount(0);
+  });
+}
+
 test("opens an unread response from needs you and clears it", async ({ page }) => {
   await mockHost(page);
   await mockUnreadResponse(page);
   await page.goto("/#/needs-you");
 
-  const responses = page.getByRole("list", { name: "Unread responses" });
+  const responses = page.getByRole("list", { name: "Responses in lf/release" });
   await expect(responses.getByText("The release notes are ready for review.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Needs you\s*2\s*waiting/ })).toBeVisible();
 
   await responses.getByRole("link", { name: "Open response" }).click();
-  await expect(page).toHaveURL(/#\/agent\/agent-2\?event=2$/);
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease\?run=agent-2&event=2$/);
   await expect(page.getByText("The release notes are ready for review.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Needs you\s*1\s*waiting/ })).toBeVisible();
 
   await page.getByRole("button", { name: /Needs you/ }).click();
-  await expect(page.getByRole("list", { name: "Unread responses" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Responses in lf/release" })).toHaveCount(0);
+});
+
+test("imports a terminal session from the repository tree", async ({ page }) => {
+  await mockHost(page);
+  const imported = {
+    ...agent,
+    id: "imported-1",
+    kind: "Observed",
+    laneId: null,
+    externalSessionId: "terminal-1",
+    cwd: repository.path,
+    status: "Idle",
+    title: "Fix the flaky login test",
+    isLive: false,
+    isConnected: false,
+    revision: 1
+  };
+  const imports: unknown[] = [];
+  await page.route(`${apiBase}/api/session-imports`, async (route) => {
+    if (route.request().method() === "POST") {
+      imports.push(route.request().postDataJSON());
+      await fulfillJson(route, { imported: [imported], skipped: [] });
+      return;
+    }
+    await fulfillJson(route, {
+      folders: [
+        {
+          path: repository.path,
+          state: "Registered",
+          repositoryId: repository.id,
+          repositoryPath: repository.path,
+          sessions: [
+            { vendor: "ClaudeCode", externalSessionId: "terminal-1", title: imported.title, lastActivityAt: new Date().toISOString(), imported: false, sessionId: null }
+          ]
+        }
+      ]
+    });
+  });
+  await page.route(`${apiBase}/api/agents/${imported.id}/events*`, (route) => fulfillJson(route, []));
+  await page.goto("/#/repositories");
+
+  await page.getByRole("button", { name: "Import sessions…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Import sessions" });
+  await expect(dialog.getByRole("region", { name: "Folder laneforge" })).toContainText(`${repository.name} · lane main`);
+  const box = await dialog.boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(900);
+  expect(await dialog.evaluate((element) => [...element.querySelectorAll("*")].some((node) => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflowX !== "hidden" && getComputedStyle(node).overflowX !== "visible"))).toBe(false);
+  await page.route(`${apiBase}/api/session-imports/ClaudeCode/terminal-1`, (route) => fulfillJson(route, { vendor: "ClaudeCode", externalSessionId: "terminal-1", title: imported.title, firstPrompt: "Fix the flaky login test in the auth suite; it fails one run in ten.", messageCount: 12, model: "claude-sonnet-5-5", cwd: repository.path, branch: "main", transcriptPath: "/Users/test/.claude/projects/laneforge/terminal-1.jsonl", lastActivityAt: new Date().toISOString(), truncated: false }));
+  await dialog.getByRole("button", { name: /Show details for/ }).click();
+  await expect(dialog.getByText("claude-sonnet-5-5")).toBeVisible();
+  await dialog.getByRole("button", { name: /Hide details for/ }).click();
+  await dialog.getByRole("searchbox", { name: "Search sessions" }).fill("flaky");
+  await expect(dialog.getByRole("checkbox", { name: /Fix the flaky login test/ })).toBeVisible();
+  const results = await new AxeBuilder({ page }).include("[role=dialog]").analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  await dialog.getByRole("checkbox", { name: /Fix the flaky login test/ }).check();
+  await dialog.getByRole("button", { name: "Import 1 session" }).click();
+
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/main\?run=imported-1$/);
+  expect(imports).toEqual([{ sessions: [{ vendor: "ClaudeCode", externalSessionId: "terminal-1" }] }]);
 });
 
 test("surfaces host startup failures", async ({ page }) => {
@@ -331,73 +591,554 @@ test("keeps the minimum supported window free of page-level overflow", async ({ 
   await page.setViewportSize({ width: 800, height: 500 });
   await mockHost(page);
   await page.goto("/#/radar/repo-1");
-  await expect(page.getByRole("heading", { name: "Radar" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: repository.name })).toBeVisible();
 
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 });
 
-test("keeps usage and settings visible while many repositories scroll", async ({ page }) => {
+for (const width of [1280, 800]) {
+  test(`keeps radar cards one line high with many long overlapping lanes at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockHost(page);
+    const names = [1, 2, 3, 4, 5, 6].map((index) => `lf/${index}-tool-cards-with-a-very-long-generated-branch-name-e029bd`);
+    const lanes = names.map((name, index) => ({
+      ...radar.lanes[0],
+      id: `branch:${name}`,
+      name,
+      branch: name,
+      worktreePath: `/Users/test/lanes/${index}`,
+      changedFiles: [{ path: `src/shared-${index % 2}.ts`, changeKind: "Modified", committed: true, uncommitted: false }]
+    }));
+    const overlaps = [0, 1].map((group) => ({
+      path: `src/shared-${group}.ts`,
+      lanes: lanes.filter((_, index) => index % 2 === group || group === 0).map((lane) => ({ laneId: lane.id, laneName: lane.name, changeKind: "Modified", committed: true, uncommitted: false })),
+      risk: group === 0 ? "High" : "Low"
+    }));
+    await page.route(`${apiBase}/api/repos/${repository.id}/radar`, (route) => fulfillJson(route, { ...radar, lanes, overlaps }));
+    await page.goto(`/#/repositories/${repository.id}`);
+
+    const summaries = page.locator("details > summary");
+    await expect(summaries).toHaveCount(2);
+    expect(await page.locator("details[open]").count()).toBe(0);
+    const summaryHeights = await summaries.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
+    expect(new Set(summaryHeights).size).toBe(1);
+    await expect(summaries.first()).toContainText("+4");
+    const radii = await summaries.first().evaluate((element) => [
+      parseFloat(getComputedStyle(element).borderTopRightRadius),
+      parseFloat(getComputedStyle(element.parentElement!).borderTopRightRadius),
+      parseFloat(getComputedStyle(element.parentElement!).borderTopWidth)
+    ]);
+    expect(radii[0]).toBeGreaterThan(0);
+    expect(radii[0]).toBe(radii[1] - radii[2]);
+
+    const cards = page.locator("[data-radar-map] > div > button:first-child");
+    await expect(cards).toHaveCount(6);
+    const cardHeights = await cards.evaluateAll((elements) => elements.map((element) => element.getBoundingClientRect().height));
+    expect(new Set(cardHeights).size).toBe(1);
+    const lines = await cards.evaluateAll((elements) =>
+      elements.flatMap((element) => [...element.querySelectorAll("strong, small")].map((child) => child.getBoundingClientRect().height))
+    );
+    expect(Math.max(...lines)).toBeLessThan(24);
+    const overlapping = await cards.evaluateAll((elements) =>
+      elements.some((element) => {
+        const meta = element.querySelector("small")?.getBoundingClientRect();
+        const overlap = element.querySelector("[data-lane-overlaps]")?.getBoundingClientRect();
+        return Boolean(meta && overlap && overlap.top < meta.bottom && meta.right > overlap.left + 1 && overlap.bottom > meta.top);
+      })
+    );
+    expect(overlapping).toBe(false);
+    await cards.first().hover();
+    const trashCovers = await page.locator("[data-radar-map] > div").evaluateAll((rows) =>
+      rows.some((row) => {
+        const trash = row.querySelector("[data-remove-lane]")?.getBoundingClientRect();
+        const card = row.querySelector("button")!.getBoundingClientRect();
+        const texts = [...row.querySelectorAll("[data-lane-overlaps], strong, small")].map((element) => element.getBoundingClientRect());
+        return Boolean(
+          trash &&
+            (trash.right > card.right ||
+              trash.top < card.top ||
+              trash.bottom > card.bottom ||
+              texts.some((text) => text.right > trash.left && text.left < trash.right && text.bottom > trash.top && text.top < trash.bottom))
+        );
+      })
+    );
+    expect(trashCovers).toBe(false);
+    await expect(page.locator("[data-remove-lane]").first()).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath(`radar-cards-${width}.png`), animations: "disabled" });
+    await cards.first().click({ button: "right" });
+    await expect(page.getByRole("menuitem", { name: "Delete lane…" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
+
+for (const width of [1280, 800]) {
+  test(`keeps a conflict with many files compact and searchable at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockHost(page);
+    const paths = Array.from({ length: 110 }, (_, index) => `desktop/ui/src/features/generated/deeply/nested/file-${index + 1}.ts`);
+    const lanes = ["lf/first", "lf/second"].map((name, index) => ({
+      ...radar.lanes[0],
+      id: `branch:${name}`,
+      name,
+      branch: name,
+      worktreePath: `/Users/test/lanes/${index}`,
+      changedFiles: paths.map((path) => ({ path, changeKind: "Modified", committed: true, uncommitted: false }))
+    }));
+    const overlaps = paths.map((path) => ({
+      path,
+      lanes: lanes.map((lane) => ({ laneId: lane.id, laneName: lane.name, changeKind: "Modified", committed: true, uncommitted: false })),
+      risk: "High"
+    }));
+    await page.route(`${apiBase}/api/repos/${repository.id}/radar`, (route) => fulfillJson(route, { ...radar, lanes, overlaps }));
+    await page.goto(`/#/repositories/${repository.id}`);
+
+    const summary = page.locator("details > summary").first();
+    await summary.dblclick();
+    expect(await page.evaluate(() => window.getSelection()?.toString() ?? "")).toBe("");
+    if (!(await page.locator("details[open]").count())) {
+      await summary.click();
+    }
+
+    const files = page.getByRole("list", { name: "Shared files" });
+    await expect(files.getByRole("listitem")).toHaveCount(110);
+    await expect(files.getByRole("listitem").nth(1)).toHaveAttribute("title", paths[1]);
+    const box = await files.evaluate((element) => ({ client: element.clientHeight, scroll: element.scrollHeight }));
+    expect(box.client).toBeLessThan(300);
+    expect(box.scroll).toBeGreaterThan(box.client);
+    const details = await page.locator("details[open]").boundingBox();
+    expect(details!.height).toBeLessThan(560);
+    await expect(page.getByRole("button", { name: "Open diff" })).toBeVisible();
+    const nameVisible = await files.getByRole("listitem").first().evaluate((element) => {
+      const code = element.querySelector("code")!;
+      return code.scrollWidth <= code.clientWidth || code.textContent!.endsWith("file-1.ts");
+    });
+    expect(nameVisible).toBe(true);
+    await page.screenshot({ path: test.info().outputPath(`conflict-files-${width}.png`), animations: "disabled" });
+
+    await page.getByRole("searchbox", { name: "Search files" }).fill("file-10");
+    await expect(files.getByRole("listitem")).toHaveCount(11);
+    await expect(page.getByText("11 of 110 files")).toBeVisible();
+    await page.getByRole("searchbox", { name: "Search files" }).fill("nothing-like-this");
+    await expect(page.getByText("No files match")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
+
+  test(`covers the window while the host connection is down at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mockHost(page);
+    await page.goto("/#/cockpit");
+    await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
+    await page.waitForTimeout(2000);
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
+
+    await page.evaluate(() => (window as unknown as { dropEventStream: () => void }).dropEventStream());
+    const overlay = page.getByRole("alertdialog", { name: "Reconnecting to Laneforge…" });
+    await expect(overlay).toBeVisible({ timeout: 5000 });
+    await expect(page.getByText("Reconnecting", { exact: false }).and(page.locator("nav *"))).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath(`reconnect-${width}.png`), animations: "disabled" });
+
+    const costs = await page.getByRole("button", { name: "Costs" }).boundingBox();
+    await page.mouse.click(costs!.x + costs!.width / 2, costs!.y + costs!.height / 2);
+    await page.keyboard.press("Tab");
+    expect(new URL(page.url()).hash).toBe("#/cockpit");
+
+    await page.evaluate(() => (window as unknown as { restoreEventStream: () => void }).restoreEventStream());
+    await expect(overlay).toBeHidden({ timeout: 15000 });
+    await page.getByRole("button", { name: "Costs" }).click();
+    await expect(page).toHaveURL(/#\/costs/);
+  });
+}
+
+test("opens a long session at its newest messages and loads older ones while scrolling up", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockHost(page);
+  const history = Array.from({ length: 2000 }, (_, index) => ({
+    sessionId: agent.id,
+    sequence: index + 1,
+    kind: "Text",
+    createdAt: "2026-11-27T10:00:00Z",
+    text: `Message ${index + 1}`,
+    toolName: null,
+    toolUseId: null,
+    toolInput: null,
+    isError: false
+  }));
+  const requests: string[] = [];
+  await page.route(`${apiBase}/api/agents/${agent.id}/events*`, async (route) => {
+    const url = new URL(route.request().url());
+    requests.push(url.search);
+    const limit = Number(url.searchParams.get("limit"));
+    const before = url.searchParams.get("before");
+    const after = Number(url.searchParams.get("after") ?? 0);
+    const body =
+      before === null
+        ? history.filter((item) => item.sequence > after).slice(0, limit)
+        : history.filter((item) => Number(before) === 0 || item.sequence < Number(before)).slice(-limit);
+    await fulfillJson(route, body);
+  });
+  await page.goto(`/#/repositories/${repository.id}/lanes/branch%3Alf%2Frelease`);
+
+  const conversation = page.getByRole("list", { name: "Conversation" });
+  await expect(conversation.getByText("Message 2000", { exact: true })).toBeInViewport();
+  await expect(conversation.getByRole("listitem")).toHaveCount(200);
+  expect(requests).toEqual(["?before=0&limit=200"]);
+
+  const scroller = page.locator("div:has(> div > ol[aria-label='Conversation'])");
+  const oldest = conversation.getByText("Message 1801", { exact: true });
+  await scroller.evaluate((element) => (element.scrollTop = 120));
+  const before = (await oldest.boundingBox())!.y;
+  await scroller.evaluate((element) => (element.scrollTop = 20));
+  await expect(conversation.getByRole("listitem")).toHaveCount(400);
+  expect(requests.at(-1)).toBe("?before=1801&limit=200");
+  expect(Math.abs((await oldest.boundingBox())!.y - before - 100)).toBeLessThan(4);
+  await expect(conversation.getByText("Message 2000", { exact: true })).not.toBeInViewport();
+});
+
+for (const size of [
+  { width: 1280, height: 800 },
+  { width: 800, height: 500 },
+  { width: 700, height: 500 }
+]) {
+  test(`shows every rail link at ${size.width}x${size.height}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await mockHost(page);
+    await page.goto("/#/cockpit");
+
+    const rail = page.getByRole("navigation", { name: "Main" });
+    for (const name of ["Cockpit", "Needs you", "Repositories", "Costs", "Optimization", "Limits", "Settings"]) {
+      await expect(rail.getByRole("button", { name: new RegExp(`^${name}`) })).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
+test("scrolls the rail instead of cutting links off in a very short window", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 260 });
+  await mockHost(page);
+  await page.goto("/#/cockpit");
+
+  const rail = page.getByRole("navigation", { name: "Main" });
+  const settings = rail.getByRole("button", { name: "Settings", exact: true });
+  await expect(settings).not.toBeInViewport({ ratio: 1 });
+
+  await rail.getByRole("button", { name: "Cockpit", exact: true }).hover();
+  await page.mouse.wheel(0, 600);
+
+  await expect(settings).toBeInViewport({ ratio: 1 });
+  await expect(rail.getByRole("button", { name: "Limits", exact: true })).toBeInViewport({ ratio: 1 });
+});
+
+for (const width of [1280, 800]) {
+  for (const kind of ["Managed", "Observed"] as const) {
+    test(`keeps the ${kind === "Managed" ? "agent" : "terminal"} message box readable at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await mockHost(page);
+      const session = { ...agent, kind, status: "Idle", isConnected: true };
+      await page.route(`${apiBase}/api/agents`, (route) => fulfillJson(route, [session]));
+      await page.route(`${apiBase}/api/agents/${agent.id}`, (route) => fulfillJson(route, session));
+      await page.goto(`/#/repositories/${repository.id}/lanes/branch%3Alf%2Frelease`);
+
+      const box = page.locator("form:has(textarea)");
+      const send = box.getByRole("button", { name: /^Send/ });
+      await expect(send).toBeVisible();
+      const formBox = (await box.boundingBox())!;
+      const sendBox = (await send.boundingBox())!;
+      expect(sendBox.x).toBeGreaterThanOrEqual(formBox.x);
+      expect(sendBox.x + sendBox.width).toBeLessThanOrEqual(formBox.x + formBox.width);
+      expect(await box.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+      if (kind === "Observed") {
+        const note = box.getByText(/runs in a terminal/);
+        const lines = await note.evaluate((element) => element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight));
+        expect(Math.round(lines)).toBeLessThanOrEqual(3);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      await box.screenshot({ path: test.info().outputPath(`composer-${kind}-${width}.png`), animations: "disabled" });
+    });
+  }
+}
+
+test("draws the limits icon as a full circle like the other rail icons", async ({ page }) => {
+  await mockHost(page);
+  await page.goto("/#/cockpit");
+
+  const rail = page.getByRole("navigation", { name: "Main" });
+  const iconHeight = (name: string) =>
+    rail.getByRole("button", { name, exact: true }).locator("svg").evaluate((svg) => (svg as SVGSVGElement).getBBox().height);
+  expect(Math.abs((await iconHeight("Limits")) - (await iconHeight("Costs")))).toBeLessThan(1);
+});
+
+for (const width of [1280, 800]) {
+  test(`shows a busy overlay while a repository is added at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mockHost(page);
+    const added = { ...repository, id: "repo-2", name: "notes", path: "/Users/test/notes" };
+    let release: () => void = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await page.route(`${apiBase}/api/repos`, async (route) => {
+      if (route.request().method() !== "POST") {
+        await route.fallback();
+        return;
+      }
+      await gate;
+      await fulfillJson(route, added);
+    });
+    await page.route(`${apiBase}/api/repos/${added.id}/radar`, (route) => fulfillJson(route, { ...radar, repositoryId: added.id, lanes: [], overlaps: [] }));
+    page.on("dialog", (dialog) => void dialog.accept(added.path));
+    await page.goto("/#/repositories");
+
+    await page.getByRole("button", { name: "Add repository…" }).click();
+    await page.getByRole("menuitem", { name: "Choose a repository…" }).click();
+
+    const overlay = page.getByRole("alertdialog", { name: "Adding notes…" });
+    await expect(overlay).toBeVisible();
+    await expect(overlay).toHaveAccessibleDescription("Reading the repository and mapping its lanes.");
+    const costs = (await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Costs" }).boundingBox())!;
+    await page.mouse.click(costs.x + costs.width / 2, costs.y + costs.height / 2);
+    expect(new URL(page.url()).hash).toBe("#/repositories");
+    await page.screenshot({ path: test.info().outputPath(`adding-repository-${width}.png`), animations: "disabled" });
+
+    release();
+    await expect(overlay).toBeHidden();
+    await expect(page).toHaveURL(/#\/repositories\/repo-2$/);
+  });
+}
+
+test("scans a folder and adds the selected repositories", async ({ page }) => {
+  await mockHost(page);
+  const recent = new Date().toISOString();
+  const added = { ...repository, id: "repo-2", name: "notes", path: "/Users/test/code/notes" };
+  const posted: unknown[] = [];
+  await page.route(`${apiBase}/api/repos/discover?**`, (route) =>
+    fulfillJson(route, {
+      path: "/Users/test/code",
+      maxDepth: 3,
+      repositories: [
+        { path: repository.path, name: "laneforge", relativePath: "laneforge", branch: "main", lastCommitAt: recent, baseBranch: "main", repositoryId: repository.id },
+        { path: added.path, name: "notes", relativePath: "notes", branch: "main", lastCommitAt: recent, baseBranch: "main", repositoryId: null },
+        { path: "/Users/test/code/tools/empty", name: "empty", relativePath: "tools/empty", branch: "main", lastCommitAt: null, baseBranch: null, repositoryId: null }
+      ]
+    })
+  );
+  await page.route(`${apiBase}/api/repos`, async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.fallback();
+      return;
+    }
+    posted.push(route.request().postDataJSON());
+    await fulfillJson(route, added, 201);
+  });
+  await page.route(`${apiBase}/api/repos/${added.id}/radar`, (route) => fulfillJson(route, { ...radar, repositoryId: added.id, lanes: [], overlaps: [] }));
+  page.on("dialog", (dialog) => void dialog.accept("/Users/test/code"));
+  await page.goto("/#/repositories");
+
+  await page.getByRole("button", { name: "Add repository…" }).click();
+  await page.getByRole("menuitem", { name: "Scan a folder…" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Scan a folder for repositories" });
+  await expect(dialog.getByRole("checkbox", { name: "Select laneforge" })).toBeDisabled();
+  await expect(dialog.getByRole("checkbox", { name: "Select laneforge" })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: "Select empty" })).toBeDisabled();
+  await expect(dialog.getByText("3 repositories · 1 already added")).toBeVisible();
+  const results = await new AxeBuilder({ page }).include("[role=dialog]").analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  await page.screenshot({ path: test.info().outputPath("scan-folder.png"), animations: "disabled" });
+
+  await dialog.getByRole("checkbox", { name: "Select all repositories" }).check();
+  await dialog.getByRole("button", { name: "Add 1 repository" }).click();
+
+  await expect(page).toHaveURL(/#\/repositories\/repo-2$/);
+  await expect(dialog).toBeHidden();
+  expect(posted).toEqual([{ path: added.path, baseBranch: null }]);
+});
+
+test("cancels a folder scan without blocking the window", async ({ page }) => {
+  await mockHost(page);
+  await page.route(`${apiBase}/api/repos/discover?**`, () => new Promise<void>(() => {}));
+  page.on("dialog", (dialog) => void dialog.accept("/Users/test"));
+  await page.goto("/#/repositories");
+
+  await page.getByRole("button", { name: "Add repository…" }).click();
+  await page.getByRole("menuitem", { name: "Scan a folder…" }).click();
+
+  const dialog = page.getByRole("dialog", { name: "Scan a folder for repositories" });
+  await expect(dialog.getByRole("status")).toHaveText("Scanning test…");
+  await expect(page.getByRole("alertdialog")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel scan" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("Scan cancelled.");
+  await expect(dialog.getByRole("button", { name: "Scan again" })).toBeVisible();
+});
+
+test("creates an empty lane from the repository header and opens it", async ({ page }) => {
+  await mockHost(page);
+  const created = {
+    ...radar.lanes[0],
+    id: "branch:lf/empty-lane",
+    name: "lf/empty-lane",
+    branch: "lf/empty-lane",
+    worktreePath: "/Users/test/laneforge/.laneforge/empty-lane",
+    aheadBy: 0,
+    hasUncommittedChanges: false,
+    changedFiles: []
+  };
+  let posted: unknown = null;
+  await page.route(`${apiBase}/api/repos/${repository.id}/lanes`, async (route) => {
+    if (route.request().method() !== "POST") {
+      await route.fallback();
+      return;
+    }
+    posted = route.request().postDataJSON();
+    await fulfillJson(route, created, 201);
+  });
+  await page.route(`${apiBase}/api/repos/${repository.id}/radar`, (route) =>
+    fulfillJson(route, posted ? { ...radar, lanes: [...radar.lanes, created] } : radar)
+  );
+  await page.goto(`/#/repositories/${repository.id}`);
+  await expect(page.getByLabel("Start a lane…")).toBeVisible();
+
+  await page.locator("header").getByRole("button", { name: "New lane…" }).click();
+  const dialog = page.getByRole("dialog", { name: "New lane" });
+  await expect(dialog.getByLabel("Repository")).toHaveValue(repository.id);
+  await dialog.getByLabel("Lane name").fill("empty-lane");
+  const results = await new AxeBuilder({ page }).include("[role=dialog]").analyze();
+  expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  await dialog.getByRole("button", { name: "Create lane" }).click();
+
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Fempty-lane$/);
+  await expect(page.getByRole("heading", { name: "No agent in this lane yet" })).toBeVisible();
+  await expect(page.getByLabel("Start an agent in this lane")).toBeVisible();
+  expect(posted).toEqual({ name: "empty-lane" });
+
+  await page.goto(`/#/repositories/${repository.id}`);
+  await expect(page.locator("[data-radar-map]").getByRole("button", { name: /empty-lane.*No changes yet/ })).toBeVisible();
+});
+
+test("shows what deleting a lane removes and a busy overlay while it is deleted", async ({ page }) => {
+  await mockHost(page);
+  const longRoot = "/Users/test/.claude/projects/-Users-test--laneforge-worktrees-laneforge-68a3e2c3f2f04b6b8cef89e81dfe5e79-release";
+  let release: () => void = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let removed = false;
+  let posted: unknown = null;
+  await page.route(/\/lanes\/branch%3Alf%2Frelease\/deletion$/, async (route) => {
+    if (route.request().method() === "GET") {
+      await fulfillJson(route, {
+        laneId: "branch:lf/release",
+        isMain: false,
+        worktreePath: `${longRoot}/worktree`,
+        branch: "lf/release",
+        canRemoveWorktree: true,
+        pending: false,
+        runs: [
+          {
+            id: "agent-1",
+            vendor: "ClaudeCode",
+            title: "Release",
+            running: false,
+            transcripts: [`${longRoot}/agent-1.jsonl`],
+            agentFiles: [`${longRoot}/file-history/agent-1`],
+            attachments: 0
+          }
+        ]
+      });
+      return;
+    }
+    posted = route.request().postDataJSON();
+    await gate;
+    removed = true;
+    await fulfillJson(route, { deletedRuns: 1, pendingRuns: 0, worktreeRemoved: true });
+  });
+  await page.route(`${apiBase}/api/repos/${repository.id}/radar`, (route) => fulfillJson(route, removed ? { ...radar, lanes: [] } : radar));
+  await page.goto(`/#/repositories/${repository.id}`);
+
+  await page.locator("[data-radar-map] > div").first().hover();
+  await page.locator("[data-remove-lane]").first().click();
+  const dialog = page.getByRole("alertdialog", { name: "Delete release?" });
+  await expect(dialog.getByText(`${longRoot}/agent-1.jsonl`)).toBeVisible();
+  await expect(dialog.getByRole("checkbox", { name: /Delete the worktree and branch lf\/release/ })).toBeChecked();
+  await expect(dialog.getByRole("checkbox", { name: /Also delete 1 other agent file/ })).not.toBeChecked();
+  expect(await dialog.evaluate((element) => element.scrollWidth)).toBe(await dialog.evaluate((element) => element.clientWidth));
+  await page.screenshot({ path: test.info().outputPath("delete-lane-dialog.png"), animations: "disabled" });
+  await dialog.getByRole("button", { name: "Delete lane" }).click();
+
+  const overlay = page.getByRole("alertdialog", { name: "Deleting release…" });
+  await expect(overlay).toBeVisible();
+  await expect(overlay).toHaveAccessibleDescription("Deleting its chats, the worktree and the branch.");
+  expect(posted).toEqual({ removeWorktree: true, removeAgentFiles: false, whenFinished: false });
+  release();
+  await expect(overlay).toBeHidden();
+  await expect(page.locator("[data-radar-map] > div")).toHaveCount(0);
+});
+
+test("keeps usage and settings visible while many lanes scroll", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 500 });
   await mockHost(page);
   const repositories = [1, 2, 3, 4].map((index) => ({ ...repository, id: `repo-${index}`, name: `repository-${index}`, path: `/Users/test/repository-${index}` }));
-  const agents = repositories.flatMap((candidate) =>
-    [1, 2, 3, 4, 5, 6].map((index) => ({
-      ...agent,
-      id: `${candidate.id}-agent-${index}`,
-      repositoryId: candidate.id,
-      laneId: null,
-      cwd: candidate.path,
-      title: `${candidate.name} session ${index}`
-    }))
-  );
   await page.route(`${apiBase}/api/repos`, (route) => fulfillJson(route, repositories));
-  await page.route(`${apiBase}/api/agents`, (route) => fulfillJson(route, agents));
-  await page.route(/\/api\/repos\/[^/]+\/radar$/, (route) =>
-    fulfillJson(route, { ...radar, repositoryId: new URL(route.request().url()).pathname.split("/")[3], lanes: [] })
-  );
-  await page.goto("/");
+  await page.route(`${apiBase}/api/agents`, (route) => fulfillJson(route, []));
+  await page.route(/\/api\/repos\/[^/]+\/radar$/, (route) => {
+    const repositoryId = new URL(route.request().url()).pathname.split("/")[3];
+    const lanes = [1, 2, 3, 4, 5, 6].map((index) => ({
+      ...radar.lanes[0],
+      id: `branch:lf/${repositoryId}-${index}`,
+      name: `${repositoryId} lane ${index}`,
+      branch: `lf/${repositoryId}-${index}`,
+      worktreePath: `/Users/test/lanes/${repositoryId}-${index}`
+    }));
+    return fulfillJson(route, { ...radar, repositoryId, lanes });
+  });
+  await page.goto("/#/repositories");
 
   const rail = page.getByRole("navigation", { name: "Main" });
-  const lastSession = rail.getByRole("button", { name: "repository-4 session 6", exact: true });
-  await expect(lastSession).toBeAttached();
+  const tree = page.getByRole("navigation", { name: "Repositories" });
+  const lastLane = tree.getByRole("button", { name: /^repo-4 lane 6/ });
+  await expect(lastLane).toBeAttached();
   await expect(rail.getByRole("button", { name: "Costs" })).toBeInViewport();
   await expect(rail.getByRole("button", { name: "Settings" })).toBeInViewport();
-  await lastSession.scrollIntoViewIfNeeded();
+  await lastLane.scrollIntoViewIfNeeded();
 
-  await expect(lastSession).toBeInViewport();
+  await expect(lastLane).toBeInViewport();
   await expect(rail.getByRole("button", { name: "Costs" })).toBeInViewport();
   await expect(rail.getByRole("button", { name: "Settings" })).toBeInViewport();
   await expect(rail.getByRole("button", { name: "Cockpit" })).toBeInViewport();
 });
 
-test("opens a sidebar lane menu beside the right-click position", async ({ page }) => {
+test("truncates long lane names in the tree and shows them in a tooltip", async ({ page }) => {
+  const longName = "lf/release-with-a-branch-name-that-is-far-too-long-for-the-sidebar";
   await mockHost(page);
-  await page.goto("/");
+  await page.route(`${apiBase}/api/repos/${repository.id}/radar`, (route) =>
+    fulfillJson(route, { ...radar, lanes: [{ ...radar.lanes[0], name: longName, branch: longName }] })
+  );
+  await page.goto("/#/repositories");
 
-  const lane = page.getByRole("button", { name: agent.title, exact: true }).first();
-  const rail = page.getByRole("navigation", { name: "Main" });
-  const [laneBox, railBox] = await Promise.all([lane.boundingBox(), rail.boundingBox()]);
+  const tree = page.getByRole("navigation", { name: "Repositories" });
+  const row = tree.getByRole("group", { name: repository.name }).getByRole("button", { name: new RegExp(`^${longName}`) });
+  expect(await tree.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await row.locator("span").first().evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
+  await row.hover();
+  await expect(page.getByRole("tooltip")).toHaveText(longName, { timeout: 3_000 });
+});
+
+test("opens a lane menu beside the right-click position", async ({ page }) => {
+  await mockHost(page);
+  await page.goto("/#/repositories");
+
+  const tree = page.getByRole("navigation", { name: "Repositories" });
+  const lane = tree.getByRole("group", { name: repository.name }).getByRole("button", { name: /^lf\/release/ });
+  const [laneBox, treeBox] = await Promise.all([lane.boundingBox(), tree.boundingBox()]);
   expect(laneBox).not.toBeNull();
-  expect(railBox).not.toBeNull();
-  if (!laneBox || !railBox) return;
+  expect(treeBox).not.toBeNull();
+  if (!laneBox || !treeBox) return;
 
-  expect(await rail.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
-  const laneLabel = lane.locator("span").last();
-  expect(await laneLabel.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true);
-  await lane.hover();
-  await expect(page.getByRole("tooltip")).toHaveText(agent.title, { timeout: 3_000 });
-
-  const clickPosition = { x: laneBox.x + laneBox.width / 2, y: laneBox.y + laneBox.height / 2 };
-  await page.mouse.click(clickPosition.x, clickPosition.y, { button: "right" });
+  await page.mouse.click(laneBox.x + laneBox.width / 2, laneBox.y + laneBox.height / 2, { button: "right" });
 
   const menu = page.getByRole("menu");
-  await expect(menu.getByRole("menuitem", { name: "Remove lane…" })).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Delete lane…" })).toBeVisible();
   const menuBox = await menu.boundingBox();
   expect(menuBox).not.toBeNull();
   if (!menuBox) return;
 
-  expect(Math.abs(menuBox.x - (railBox.x + railBox.width + 4))).toBeLessThan(4);
+  expect(Math.abs(menuBox.x - (treeBox.x + treeBox.width + 4))).toBeLessThan(4);
   expect(Math.abs(menuBox.y - laneBox.y)).toBeLessThan(4);
 });
 
@@ -477,3 +1218,55 @@ for (const theme of ["dark", "light"] as const) {
     expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   });
 }
+
+for (const [name, path, heading] of [
+  ["lane", "/#/repositories/repo-1/lanes/branch%3Alf%2Frelease", agent.title],
+  ["repositories", "/#/repositories/repo-1", repository.name]
+] as const) {
+  test(`has no serious accessibility violations on the ${name} page`, async ({ page }) => {
+    await mockHost(page);
+    await page.goto(path);
+    await expect(page.getByRole("heading", { name: heading })).toBeVisible();
+
+    const results = await new AxeBuilder({ page }).exclude("[data-testid=\"usage-limits-indicator\"]").analyze();
+    expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
+  });
+}
+
+test("commits the lane's changes and opens a pull request from the lane Git panel", async ({ page }) => {
+  laneGitPosts.length = 0;
+  await mockHost(page);
+  await page.goto("/#/repositories/repo-1/lanes/branch%3Alf%2Frelease");
+
+  const status = page.getByLabel("Lane Git status");
+  await expect(status).toContainText("↑2 ↓1 main");
+  await expect(status).toContainText("1 uncommitted");
+  await expect(page.getByRole("button", { name: "Update from main" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Create pull request", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Create pull request" });
+  await expect(dialog.getByRole("checkbox", { name: "Commit README.md" })).toBeChecked();
+  await expect(dialog.getByLabel("Commit message")).toHaveValue(agent.title);
+  await dialog.getByRole("checkbox", { name: "Create as draft" }).check();
+  await dialog.getByRole("button", { name: "Commit and create pull request" }).click();
+
+  await expect(page.getByText("Pull request created")).toBeVisible();
+  expect(laneGitPosts.map((post) => post.path)).toEqual(["/git/commit", "/pull-request"]);
+  expect(laneGitPosts[0].body).toEqual({ message: agent.title, paths: ["README.md"] });
+  expect(laneGitPosts[1].body).toMatchObject({ draft: true, confirmed: true });
+});
+
+test("marks uncommitted files in the lane diff and discards one after confirmation", async ({ page }) => {
+  laneGitPosts.length = 0;
+  await mockHost(page);
+  await page.goto("/#/repositories/repo-1/lanes/branch%3Alf%2Frelease?view=diff&path=README.md");
+
+  const files = page.getByRole("list", { name: "Changed files" });
+  await expect(files.getByRole("button", { name: "README.md, uncommitted" })).toBeVisible();
+  await files.getByRole("button", { name: "README.md, uncommitted" }).hover();
+  await files.getByRole("button", { name: "Discard changes to README.md" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+
+  await expect(page.getByText("Discarded README.md")).toBeVisible();
+  expect(laneGitPosts).toEqual([{ path: "/git/discard", body: { paths: ["README.md"] } }]);
+});

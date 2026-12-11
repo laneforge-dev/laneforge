@@ -27,13 +27,13 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
         switch (line)
         {
             case CodexRolloutSessionMeta { Payload: { IsGuardianReview: true } }:
-                // Codex's automatic approval reviewer writes its own rollouts; they are not user sessions.
                 state.IsGuardianReview = true;
                 state.SessionId = null;
                 break;
             case CodexRolloutSessionMeta { Payload: { } meta } when !state.IsGuardianReview:
                 state.SessionId = meta.Id ?? state.SessionId;
                 state.Cwd = meta.Cwd ?? state.Cwd;
+                state.Branch = string.IsNullOrWhiteSpace(meta.Git?.Branch) ? state.Branch : meta.Git.Branch;
                 break;
             case CodexRolloutTurnContext { Payload: { } context }:
                 state.Cwd = context.Cwd ?? state.Cwd;
@@ -95,7 +95,7 @@ internal sealed class CodexObservedSource(IOptions<ObservedSessionsOptions> opti
     }
 
     protected override ObservedLogChunk Build(CodexObservedState state) =>
-        new(state.SessionId, state.Cwd, null, null, state.Events, state.TurnCompleted);
+        new(state.SessionId, state.Cwd, null, null, state.Events, state.TurnCompleted, state.Branch);
 
     private static AgentUsage? TokenCountUsage(CodexObservedState state, RolloutTokenInfo info, DateTimeOffset? occurredAt)
     {

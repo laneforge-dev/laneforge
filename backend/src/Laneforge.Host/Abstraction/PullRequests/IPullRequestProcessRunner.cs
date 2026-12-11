@@ -1,4 +1,4 @@
-using Laneforge.Host.Features.Agents.Models;
+using Laneforge.Host.Features.LaneGit.Models;
 
 namespace Laneforge.Host.Abstraction.PullRequests;
 

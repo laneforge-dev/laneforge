@@ -15,11 +15,11 @@ export function OverlapCallout({ repositoryId, path, lanes }: OverlapCalloutProp
       <p className="text-muted-foreground">Whichever lane merges second has to reconcile these changes.</p>
       <div className="mt-1 flex flex-wrap gap-2">
         {lanes.map((lane) => (
-          <Button key={lane.laneId} onClick={() => navigate({ name: "diff", repositoryId, laneId: lane.laneId, path })}>
+          <Button key={lane.laneId} onClick={() => navigate({ name: "lane", view: "diff", repositoryId, laneId: lane.laneId, path })}>
             Show {lane.laneName}
           </Button>
         ))}
-        <Button variant="default" onClick={() => navigate({ name: "radar", repositoryId })}>
+        <Button variant="default" onClick={() => navigate({ name: "repositories", repositoryId })}>
           Open in Radar
         </Button>
       </div>

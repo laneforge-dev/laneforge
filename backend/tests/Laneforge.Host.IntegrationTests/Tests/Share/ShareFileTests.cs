@@ -18,7 +18,7 @@ public sealed class ShareFileTests : IAsyncLifetime
     ];
 
     private readonly RecordingSessionMediaRegistry _media = new();
-    private readonly string _cwd = Path.Combine(Path.GetTempPath(), "laneforge-tests", "share-" + Guid.NewGuid().ToString("N"));
+    private string _cwd = null!;
     private HostTestServer _server = null!;
     private HttpClient _hooks = null!;
 
@@ -26,8 +26,8 @@ public sealed class ShareFileTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
-        Directory.CreateDirectory(_cwd);
         _server = await HostTestServer.StartAsync(cancellationToken: Token, configureServices: HostTestServer.WithMediaRegistry(_media));
+        _cwd = await _server.ObservedWorkspaceAsync(Token);
         _hooks = await HookApi.CreateClientAsync(_server, Token);
     }
 
@@ -35,7 +35,6 @@ public sealed class ShareFileTests : IAsyncLifetime
     {
         _hooks.Dispose();
         await _server.DisposeAsync();
-        Directory.Delete(_cwd, true);
     }
 
     [Fact]

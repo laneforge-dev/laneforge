@@ -120,6 +120,7 @@ public sealed class SessionRuntimeRevisionTests
         var lanePath = repository.AddWorktree("terminal", "feature/terminal");
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        await HostApi.SetDiscoveryAsync(server.Client, true, Token);
         var sessionId = Guid.NewGuid().ToString();
         await File.WriteAllTextAsync(
             ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, lanePath, sessionId),

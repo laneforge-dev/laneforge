@@ -45,7 +45,8 @@ internal static class AgentContractExtensions
                     : null,
                 session.Revision,
                 session.LastResponseSequence,
-                session.ReviewedSequence);
+                session.ReviewedSequence,
+                session.LaneDeletionId is not null);
     }
 
     extension(AgentEventRecord record)

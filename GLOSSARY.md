@@ -5,7 +5,7 @@ Laneforge is a local desktop app for monitoring and controlling coding agents ac
 ## Language
 
 **Repository**:
-A git repository Laneforge watches, identified by its **Main worktree**.
+A registered Git repository, identified by its **Main worktree**. It is the only entry point for work: Laneforge manages only work inside a registered **Repository**. The Repositories page lists each one with its **Lanes**, its radar and their diffs.
 _Avoid_: repo (in code and copy), project
 
 **Main worktree**:
@@ -13,12 +13,52 @@ The primary working directory of a **Repository**, as opposed to its linked work
 _Avoid_: root, repository path
 
 **Base branch**:
-The branch every **Lane** of a **Repository** is compared against; `main`, else `master`, unless one is named.
+The branch every **Lane** of a **Repository** is compared against. Unless one is named it is `main`, else `master`, else the remote's default branch (`origin/HEAD`), else the branch checked out; it must have commits.
 _Avoid_: trunk, target branch
 
 **Lane**:
-One line of work in a **Repository**, a branch or a worktree, that the radar compares against the **Base branch**.
+One isolated unit of agent work in a **Repository**. A branch lane has a branch, usually with its own worktree on `lf/<name>`, that the radar compares against the **Base branch**. An **Output lane** has no branch or worktree. A **Lane** is how you reach agent work: its view holds one chat over all its **Sessions**, with a divider per run, plus either a diff or its outputs. A **Lane** may exist without a **Session**: New lane… creates one empty, and an agent started later reuses it. Prompting from a **Repository** always creates a **Lane** first; no agent starts on the **Main worktree**. The "main" **Lane** holds sessions imported from the **Main worktree**; it is read-only.
 _Avoid_: workspace, track
+
+**Output lane**:
+A **Lane** for non-code work such as research, reports, diagrams, images, and PDFs. It has a read-only snapshot of its **Base branch** and a separate writable output folder outside Git. Its files can be reviewed in Laneforge, exported, or delivered into a branch lane for normal Git review. It never writes to the **Main worktree**.
+_Avoid_: artifact lane, media lane, non-code lane
+
+**Lane Git**:
+The Git actions in a **Lane**'s header: commit, discard, update from the **Base branch**, pull, push, create or merge a **Pull request**, and merge locally into the **Base branch** on the **Main worktree**. They run the installed `git` with the user's Git config, never while the **Lane**'s agent runs, and refuse the **Main worktree** itself.
+_Avoid_: source control, VCS panel
+
+**Pull request**:
+A GitHub pull request for a **Lane**'s branch, created and merged through the GitHub CLI (`gh`). Its number, state, checks and review show in the **Lane**'s header and refresh every minute while the **Lane** is open. Once Laneforge merges it, or GitHub reports it merged, Costs counts the **Lane** as merged, also after a squash or rebase merge.
+_Avoid_: PR (in copy), merge request
+
+**Merge locally**:
+Merging a **Lane**'s branch into the **Base branch** in the **Main worktree** with a merge commit, without pushing. It runs only when the **Main worktree** is clean, on the **Base branch** and the **Lane** is not behind it, so conflicts never reach the **Main worktree**.
+_Avoid_: local merge, fast-forward
+
+**Session**:
+One agent run that powers a **Lane**, from its first prompt until it is archived. It is never a navigation item, card or row of its own: you open it through its **Lane**, and Cockpit, Needs you, Costs and Optimization show its **Lane** instead. A managed **Session** was started by Laneforge in its own **Lane**; an observed **Session** was started elsewhere and is read from the agent's local logs. An observed **Session** shows only once it is imported, and a **Session** outside a registered **Repository** is never shown.
+_Avoid_: agent (when meaning the conversation), chat, thread
+
+**Archive**:
+Hiding a **Lane**'s **Sessions** from the tree and Cockpit while keeping everything: chats, costs, transcripts, worktree and branch. "Show archived" lists them again, and Unarchive lane restores them.
+_Avoid_: hide, close
+
+**Delete**:
+Removing a **Lane**'s **Sessions** for good: their rows, events and attachments in Laneforge (their priced usage stays, so Costs and budgets still count it under "Deleted lanes"), their Claude Code or Codex transcripts on disk, and, when asked, the **Lane**'s worktree and `lf/<name>` branch and the agent's other files for those **Sessions**. A deleted **Session** is remembered by its agent id and never imported again. On the "main" **Lane** only the chat is deleted. "Delete when finished" waits for a running agent to end its turn or wait for input; until then the **Lane** shows as deleting and the deletion can be cancelled.
+_Avoid_: remove (for chats), purge, clear
+
+**Import**:
+Attaching an observed **Session** to its **Repository** so it shows in its **Lane**: the branch **Lane** of its worktree, or the read-only "main" **Lane** for the **Main worktree**. "Import sessions…" lists the Claude Code and Codex sessions of the last 30 days by folder; a Git folder that is not registered can be added, and a folder without Git can be initialized first. Importing again changes nothing.
+_Avoid_: adopt, attach (in copy), sync
+
+**Folder scan**:
+"Scan a folder…" under "Add repository…": lists the Git repositories up to three levels inside a chosen folder, with their current branch and last commit, and adds the selected ones as **Repositories**. Hidden folders, `node_modules`, linked worktrees and repositories nested inside another are skipped. Registered ones are shown but can't be selected; a repository without a **Base branch** (no commits yet) can't be added. The scan can be cancelled.
+_Avoid_: import (for repositories), discover (in copy)
+
+**Session discovery**:
+The setting "Discover sessions automatically", off by default. When on, every new observed **Session** inside a registered **Repository** is imported as soon as its log appears. It never imports sessions outside a registered **Repository**.
+_Avoid_: auto-import, watching
 
 **Host**:
 The running Laneforge backend process that the desktop app starts and local clients talk to.

@@ -64,6 +64,7 @@ public sealed class ResumableSessionTests : IDisposable
         await using (var first = await HostTestServer.StartAsync(Settings, Token))
         {
             await HostApi.RegisterAsync(first.Client, repository.Path, Token);
+            await HostApi.SetDiscoveryAsync(first.Client, true, Token);
             var log = ObservedLogs.ClaudeLogPath(ClaudeProjectsPath, repository.Path, sessionId);
             await File.WriteAllTextAsync(log, ObservedLogs.ClaudeUser(sessionId, repository.Path, "Earlier work"), Token);
             File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddMinutes(-30));

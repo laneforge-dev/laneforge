@@ -41,4 +41,8 @@ internal sealed record StoredLane
     public string? ForkCommit { get; set; }
 
     public string? LastHeadCommit { get; set; }
+
+    public DateTimeOffset? MergedAt { get; set => field = value?.ToUniversalTime(); }
+
+    public DateTimeOffset? ArchivedAt { get; set => field = value?.ToUniversalTime(); }
 }

@@ -5,9 +5,10 @@ interface TopbarProps {
   title: ReactNode;
   subtitle?: ReactNode;
   children?: ReactNode;
+  showThemeToggle?: boolean;
 }
 
-export function Topbar({ title, subtitle, children }: TopbarProps) {
+export function Topbar({ title, subtitle, children, showThemeToggle = true }: TopbarProps) {
   return (
     <header
       data-tauri-drag-region
@@ -18,7 +19,7 @@ export function Topbar({ title, subtitle, children }: TopbarProps) {
         {subtitle && <p className="truncate text-muted-foreground max-[720px]:hidden">{subtitle}</p>}
       </div>
       {children && <div className="flex flex-none items-center gap-2 max-[720px]:flex-wrap">{children}</div>}
-      <ThemeToggle />
+      {showThemeToggle && <ThemeToggle />}
     </header>
   );
 }

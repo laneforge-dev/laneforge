@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { useStore } from "../../state/createStore";
 import { settingsStore } from "../../state/stores";
 import { CodexAccountRow } from "./CodexAccountRow";
+import { EditorSettingsRow } from "./EditorSettingsRow";
 import { SettingsRow } from "./SettingsRow";
 import { ExecutablePathRow, type DetectedPath } from "./ExecutablePathRow";
 import { SettingsSection } from "./SettingsSection";
@@ -33,7 +34,7 @@ export function ExecutableSettings() {
     <SettingsSection
       id="settings-executables"
       title="Tools"
-      description="Executables available to local agents. Leave a path empty to find the tool automatically."
+      description="Executables available to local agents and the editor lanes open in. Leave a path empty to find the tool automatically."
     >
       <ExecutablePathRow
         id="settings-claude"
@@ -84,6 +85,7 @@ export function ExecutableSettings() {
       {agentTools.tools?.codexLogin === "NotLoggedIn" && (
         <CodexAccountRow checking={agentTools.checking} onCheckAgain={() => void agentTools.refresh()} />
       )}
+      <EditorSettingsRow />
     </SettingsSection>
   );
 }

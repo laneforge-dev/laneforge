@@ -72,6 +72,47 @@ internal static class LaneforgeSchema
         );
         """;
 
+    private const string LaneDeletionTables = """
+        CREATE TABLE lane_deletions (
+            id TEXT NOT NULL PRIMARY KEY,
+            repository_id TEXT NOT NULL REFERENCES repositories (id) ON DELETE CASCADE,
+            lane_id TEXT NOT NULL,
+            worktree_path TEXT NULL,
+            branch TEXT NULL,
+            remove_worktree INTEGER NOT NULL DEFAULT 0,
+            remove_agent_files INTEGER NOT NULL DEFAULT 0,
+            requested_at TEXT NOT NULL,
+            UNIQUE (repository_id, lane_id)
+        );
+
+        CREATE TABLE deleted_sessions (
+            id TEXT NOT NULL PRIMARY KEY,
+            vendor TEXT NOT NULL,
+            external_session_id TEXT NOT NULL,
+            deleted_at TEXT NOT NULL,
+            UNIQUE (vendor, external_session_id)
+        );
+
+        CREATE TABLE deleted_session_costs (
+            id TEXT NOT NULL PRIMARY KEY,
+            repository_id TEXT NULL REFERENCES repositories (id) ON DELETE SET NULL,
+            vendor TEXT NOT NULL,
+            title TEXT NULL,
+            cwd TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            deleted_at TEXT NOT NULL
+        );
+
+        CREATE TABLE deleted_usage_events (
+            id TEXT NOT NULL PRIMARY KEY,
+            session_id TEXT NOT NULL REFERENCES deleted_session_costs (id) ON DELETE CASCADE,
+            payload TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX ix_deleted_usage_events_created_at ON deleted_usage_events (created_at);
+        """;
+
     private const string Schema = $"""
         CREATE TABLE installation (
             singleton INTEGER NOT NULL PRIMARY KEY CHECK (singleton = 1),
@@ -95,8 +136,12 @@ internal static class LaneforgeSchema
             created_at TEXT NOT NULL,
             fork_commit TEXT NULL,
             last_head_commit TEXT NULL,
+            merged_at TEXT NULL,
+            archived_at TEXT NULL,
             UNIQUE (repository_id, name)
         );
+
+        {LaneDeletionTables}
 
         CREATE TABLE agent_sessions (
             id TEXT NOT NULL PRIMARY KEY,
@@ -122,6 +167,7 @@ internal static class LaneforgeSchema
             revision INTEGER NOT NULL DEFAULT 0,
             last_response_sequence INTEGER NULL,
             reviewed_sequence INTEGER NULL,
+            lane_deletion_id TEXT NULL REFERENCES lane_deletions (id) ON DELETE SET NULL,
             UNIQUE (vendor, external_session_id)
         );
 
@@ -167,7 +213,7 @@ internal static class LaneforgeSchema
     private const string NextUserTable =
         "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' LIMIT 1;";
 
-    public const int LatestVersion = 13;
+    public const int LatestVersion = 15;
 
     public static void Apply(SQLiteDatabase database)
     {

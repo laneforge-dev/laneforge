@@ -1,5 +1,4 @@
 import { useId, useState, type ReactNode, type Ref } from "react";
-import { ArrowUpRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -7,15 +6,14 @@ import { Select } from "../../components/Select";
 import { Textarea } from "@/components/ui/textarea";
 import type { AgentMode } from "../../api/types/agents";
 import type { AnswerPendingInputRequest, PendingInput, PendingInputKind } from "../../api/types/pendingInputs";
+import { ClampedPreview } from "../../components/ClampedPreview";
 import { MarkdownText } from "../../components/MarkdownText";
 import { relativeTime } from "../../lib/format";
-import { formatRoute } from "../../router/route";
 import { resolvePendingInput } from "../../state/pendingInputs";
 import { PendingQuestionField, selectedAnswer, type QuestionSelection } from "./PendingQuestionField";
 
 interface PendingInputCardProps {
   input: PendingInput;
-  sessionName?: string;
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
@@ -27,8 +25,9 @@ const kindLabels: Record<PendingInputKind, string> = {
 };
 
 const emptySelection: QuestionSelection = { selected: [], other: "" };
+const planPreviewHeight = 240;
 
-export function PendingInputCard({ input, sessionName, headingRef }: PendingInputCardProps) {
+export function PendingInputCard({ input, headingRef }: PendingInputCardProps) {
   const id = useId();
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
@@ -142,7 +141,7 @@ export function PendingInputCard({ input, sessionName, headingRef }: PendingInpu
       aria-labelledby={id}
       aria-busy={working}
       className={cn(
-        "grid gap-3 rounded-[var(--r-md)] border border-line bg-surface p-4",
+        "grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-[var(--r-md)] border border-line bg-surface p-4",
         input.kind === "Approval" && "border-l-[3px] border-l-brand"
       )}
     >
@@ -158,21 +157,12 @@ export function PendingInputCard({ input, sessionName, headingRef }: PendingInpu
         <h3 ref={headingRef} id={id} tabIndex={-1} className="[overflow-wrap:anywhere]">
           {input.title}
         </h3>
-        {sessionName && (
-          <a
-            href={formatRoute({ name: "agent", id: input.sessionId })}
-            className="flex w-fit max-w-full items-center gap-1 text-muted-foreground hover:text-text"
-          >
-            <span className="truncate">{sessionName}</span>
-            <ArrowUpRight aria-hidden="true" className="size-3 shrink-0" />
-          </a>
-        )}
       </div>
       {input.detail &&
         (input.kind === "Plan" ? (
-          <div className="max-h-72 overflow-auto rounded-[var(--r-md)] border border-line bg-raised px-4">
+          <ClampedPreview maxHeight={planPreviewHeight} moreLabel="Show full plan">
             <MarkdownText text={input.detail} />
-          </div>
+          </ClampedPreview>
         ) : (
           <pre className="selectable m-0 max-h-40 overflow-auto rounded-[var(--r-md)] border border-line bg-raised p-4 text-xs whitespace-pre-wrap [overflow-wrap:anywhere]">
             {input.detail}

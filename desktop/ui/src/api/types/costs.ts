@@ -84,6 +84,7 @@ export interface CostSession {
   tokens: number;
   costUsd: number;
   outcome: CostSessionOutcome;
+  deleted?: boolean;
 }
 
 export interface CostPeriodTotals {

@@ -81,15 +81,16 @@ public sealed class RadarCommandTests
     }
 
     [Fact]
-    public async Task Radar_Should_ReturnOne_When_NoDefaultBaseBranchExists()
+    public async Task Radar_Should_ReturnOne_When_NoBranchHasCommits()
     {
         using var repository = GitTestRepository.Create("trunk");
+        repository.Git(null, "checkout", "--quiet", "--orphan", "empty");
 
         var result = await CliTest.RunAsync(["radar", "--repo", repository.Path, "--json"]);
 
         result.ExitCode.Should().Be(1);
         result.Output.Should().BeEmpty();
-        result.Error.Should().Be($"Neither 'main' nor 'master' exists. Pass the base branch explicitly.{Environment.NewLine}");
+        result.Error.Should().Be($"No branch with commits was found to use as the base branch. Pass the base branch explicitly.{Environment.NewLine}");
     }
 
     [Fact]

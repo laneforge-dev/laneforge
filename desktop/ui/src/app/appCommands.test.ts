@@ -3,14 +3,14 @@ import { appCommands, shortcutLabel } from "./appCommands";
 
 describe("shortcutLabel", () => {
   it("shortcutLabel_should_use_symbols_on_macos", () => {
-    expect(shortcutLabel(appCommands.radar.shortcut, "mac")).toBe("⌘R");
-    expect(shortcutLabel(appCommands.agents.shortcut, "mac")).toBe("⇧⌘A");
+    expect(shortcutLabel(appCommands.repositories.shortcut, "mac")).toBe("⌘R");
+    expect(shortcutLabel(appCommands.costs.shortcut, "mac")).toBe("⇧⌘C");
     expect(shortcutLabel(appCommands["toggle-sidebar"].shortcut, "mac")).toBe("⌥⌘S");
   });
 
   it("shortcutLabel_should_use_ctrl_on_windows", () => {
-    expect(shortcutLabel(appCommands.radar.shortcut, "windows")).toBe("Ctrl+R");
-    expect(shortcutLabel(appCommands.agents.shortcut, "windows")).toBe("Ctrl+Shift+A");
+    expect(shortcutLabel(appCommands.repositories.shortcut, "windows")).toBe("Ctrl+R");
+    expect(shortcutLabel(appCommands.costs.shortcut, "windows")).toBe("Ctrl+Shift+C");
     expect(shortcutLabel(appCommands["toggle-sidebar"].shortcut, "windows")).toBe("Ctrl+Alt+S");
     expect(shortcutLabel(appCommands.settings.shortcut, "windows")).toBe("Ctrl+,");
   });

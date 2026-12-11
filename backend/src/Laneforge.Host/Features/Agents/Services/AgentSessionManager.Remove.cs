@@ -5,7 +5,6 @@ namespace Laneforge.Host.Features.Agents.Services;
 
 internal sealed partial class AgentSessionManager
 {
-    /// <summary>Stops a managed session if it is running and deletes it with its events.</summary>
     public async Task DeleteManagedAsync(Guid sessionId, CancellationToken cancellationToken) =>
         await WithLifecycleLockAsync(sessionId, async () =>
         {
@@ -26,7 +25,6 @@ internal sealed partial class AgentSessionManager
             return true;
         }, cancellationToken);
 
-    /// <summary>Deletes every managed session that belongs to a lane or, when <paramref name="laneId"/> is null, to a repository.</summary>
     public async Task DeleteManagedSessionsAsync(Guid repositoryId, Guid? laneId, CancellationToken cancellationToken)
     {
         var sessions = await database.AgentSessions.NewestFirst().ToListAsync(cancellationToken);

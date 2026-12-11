@@ -1,11 +1,14 @@
-import type { AgentMode, AgentSession, StartAgentRequest } from "../api/types/agents";
-import type { RadarSnapshot } from "../api/types/radar";
-import type { RepositoryBranches } from "../api/types/repositories";
+import type { AgentEvent, AgentMode, AgentSession, StartAgentRequest } from "../api/types/agents";
+import type { DeleteLaneRequest, LaneDeletionPreview, LaneDeletionResult } from "../api/types/laneDeletions";
+import type { CreateLaneRequest, Lane, RadarSnapshot } from "../api/types/radar";
+import type { Repository, RepositoryBranches } from "../api/types/repositories";
+import type { ImportSessionsResponse, SessionImportKey } from "../api/types/sessionImports";
 import type { Settings } from "../api/types/settings";
-import { refreshPendingInputs } from "./pendingInputs";
+import { forgetPendingInputs, refreshPendingInputs } from "./pendingInputs";
 import { mergeEvents } from "./mergeEvents";
 import {
   agentEventsStore,
+  agentHistoryStore,
   agentsStore,
   radarStore,
   repositoriesStore,
@@ -13,8 +16,9 @@ import {
   settingsStore
 } from "./stores";
 
-const EVENT_PAGE = 500;
-const completeHistories = new Set<string>();
+export const EVENT_PAGE = 200;
+const openLoads = new Map<string, Promise<void>>();
+const olderLoads = new Map<string, Promise<void>>();
 
 export async function loadInitialData(): Promise<void> {
   const results = await Promise.allSettled([
@@ -89,7 +93,7 @@ export async function saveSettings(settings: Settings): Promise<Settings> {
   return saved;
 }
 
-export async function registerRepository(path: string, baseBranch?: string): Promise<void> {
+export async function registerRepository(path: string, baseBranch?: string): Promise<Repository> {
   const repository = await requireClient().registerRepository({ path, baseBranch: baseBranch || null });
   repositoriesStore.set((current) =>
     [...current.filter((existing) => existing.id !== repository.id), repository].sort((left, right) =>
@@ -97,6 +101,32 @@ export async function registerRepository(path: string, baseBranch?: string): Pro
     )
   );
   await refreshRadar(repository.id);
+  return repository;
+}
+
+export async function initializeRepository(path: string): Promise<Repository> {
+  const repository = await requireClient().initializeRepository(path);
+  repositoriesStore.set((current) =>
+    [...current.filter((existing) => existing.id !== repository.id), repository].sort((left, right) =>
+      left.name.localeCompare(right.name)
+    )
+  );
+  await refreshRadar(repository.id);
+  return repository;
+}
+
+export async function importSessions(keys: SessionImportKey[]): Promise<ImportSessionsResponse> {
+  const result = await requireClient().importSessions(keys);
+  for (const session of result.imported) {
+    storeAgent(session);
+  }
+
+  await Promise.all(
+    [...new Set(result.imported.map((session) => session.repositoryId).filter((id): id is string => Boolean(id)))].map((id) =>
+      refreshRadar(id).catch(() => undefined)
+    )
+  );
+  return result;
 }
 
 export async function removeRepository(id: string): Promise<void> {
@@ -106,9 +136,50 @@ export async function removeRepository(id: string): Promise<void> {
   await refreshAgents();
 }
 
-export async function removeLane(repositoryId: string, laneId: string, deleteFromDisk: boolean): Promise<void> {
-  await requireClient().removeLane(repositoryId, laneId, deleteFromDisk);
-  await Promise.all([refreshRadar(repositoryId), refreshAgents()]);
+export async function createLane(repositoryId: string, request: CreateLaneRequest): Promise<Lane> {
+  const lane = await requireClient().createLane(repositoryId, request);
+  await refreshRadar(repositoryId);
+  return lane;
+}
+
+export async function setEmptyLaneArchived(repositoryId: string, laneId: string, archived: boolean): Promise<void> {
+  if (archived) {
+    await requireClient().archiveLane(repositoryId, laneId);
+  } else {
+    await requireClient().unarchiveLane(repositoryId, laneId);
+  }
+  await refreshRadar(repositoryId);
+}
+
+export function forgetAgent(id: string): void {
+  const without = <T>(current: Record<string, T>): Record<string, T> => {
+    if (!(id in current)) {
+      return current;
+    }
+
+    const next = { ...current };
+    delete next[id];
+    return next;
+  };
+  agentsStore.set(without);
+  agentEventsStore.set(without);
+  agentHistoryStore.set(without);
+  forgetPendingInputs(id);
+}
+
+export async function loadLaneDeletion(repositoryId: string, laneId: string): Promise<LaneDeletionPreview> {
+  return requireClient().getLaneDeletion(repositoryId, laneId);
+}
+
+export async function deleteLane(repositoryId: string, laneId: string, request: DeleteLaneRequest): Promise<LaneDeletionResult> {
+  const result = await requireClient().deleteLane(repositoryId, laneId, request);
+  await Promise.all([refreshRadar(repositoryId).catch(() => undefined), refreshAgents()]);
+  return result;
+}
+
+export async function cancelLaneDeletion(repositoryId: string, laneId: string): Promise<void> {
+  await requireClient().cancelLaneDeletion(repositoryId, laneId);
+  await refreshAgents();
 }
 
 export async function startAgent(request: StartAgentRequest): Promise<AgentSession> {
@@ -141,14 +212,6 @@ export async function stopAgent(id: string): Promise<void> {
   storeAgent(await requireClient().stopAgent(id));
 }
 
-export async function loadAgentEventTail(id: string, limit: number): Promise<void> {
-  if (completeHistories.has(id)) {
-    return;
-  }
-
-  const tail = await requireClient().getAgentEventTail(id, limit);
-  agentEventsStore.set((current) => ({ ...current, [id]: mergeEvents(current[id] ?? [], tail) }));
-}
 
 export async function loadRepositoryBranches(repositoryId: string): Promise<RepositoryBranches> {
   return requireClient().getRepositoryBranches(repositoryId);
@@ -172,17 +235,50 @@ export async function continueAgent(id: string, terminalClosed: boolean) {
   return session;
 }
 
-export async function loadAgentEvents(id: string): Promise<void> {
-  const client = requireClient();
-  let after = completeHistories.has(id) ? (agentEventsStore.get()[id]?.at(-1)?.sequence ?? 0) : 0;
-  for (;;) {
-    const page = await client.getAgentEvents(id, after, EVENT_PAGE);
-    agentEventsStore.set((current) => ({ ...current, [id]: mergeEvents(current[id] ?? [], page) }));
-    if (page.length < EVENT_PAGE) {
-      completeHistories.add(id);
+function once(loads: Map<string, Promise<void>>, id: string, load: () => Promise<void>): Promise<void> {
+  const running = loads.get(id);
+  if (running) {
+    return running;
+  }
+
+  const next = load().finally(() => loads.delete(id));
+  loads.set(id, next);
+  return next;
+}
+
+function setHistory(id: string, events: AgentEvent[], hasOlder: boolean): void {
+  agentEventsStore.set((current) => ({ ...current, [id]: events }));
+  agentHistoryStore.set((current) => ({ ...current, [id]: { hasOlder } }));
+}
+
+export function openAgentEvents(id: string, limit = EVENT_PAGE): Promise<void> {
+  return once(openLoads, id, async () => {
+    const client = requireClient();
+    const known = agentHistoryStore.get()[id];
+    const cached = agentEventsStore.get()[id] ?? [];
+    const last = cached.at(-1)?.sequence;
+    if (known && last !== undefined) {
+      const newer = await client.getAgentEvents(id, last, limit);
+      if (newer.length < limit) {
+        agentEventsStore.set((current) => ({ ...current, [id]: mergeEvents(current[id] ?? [], newer) }));
+        return;
+      }
+    }
+
+    const tail = await client.getAgentEventTail(id, limit);
+    const live = (agentEventsStore.get()[id] ?? []).filter((event) => event.sequence > (tail.at(-1)?.sequence ?? 0));
+    setHistory(id, mergeEvents(tail, live), tail.length === limit);
+  });
+}
+
+export function loadOlderAgentEvents(id: string): Promise<void> {
+  return once(olderLoads, id, async () => {
+    const first = agentEventsStore.get()[id]?.[0]?.sequence;
+    if (first === undefined || !agentHistoryStore.get()[id]?.hasOlder) {
       return;
     }
 
-    after = page[page.length - 1].sequence;
-  }
+    const page = await requireClient().getAgentEventsBefore(id, first, EVENT_PAGE);
+    setHistory(id, mergeEvents(agentEventsStore.get()[id] ?? [], page), page.length === EVENT_PAGE);
+  });
 }

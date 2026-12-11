@@ -32,7 +32,8 @@ internal static class RadarSnapshotExtensions
                 lane.BehindBy,
                 lane.HasUncommittedChanges,
                 [.. lane.ChangedFiles.Select(file => file.ToContract())],
-                lane.Error);
+                lane.Error,
+                null);
     }
 
     extension(ChangedFile file)

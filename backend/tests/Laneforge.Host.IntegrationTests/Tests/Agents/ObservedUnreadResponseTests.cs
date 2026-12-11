@@ -9,7 +9,7 @@ public sealed class ObservedUnreadResponseTests
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var sessionId = Guid.NewGuid().ToString();
-        const string cwd = "/tmp/claude-unread";
+        var cwd = await server.ObservedWorkspaceAsync(Token);
         var log = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId);
         await File.WriteAllTextAsync(log, ObservedLogs.ClaudeUser(sessionId, cwd, "Fix it"), Token);
         var created = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
@@ -30,7 +30,7 @@ public sealed class ObservedUnreadResponseTests
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var sessionId = Guid.NewGuid().ToString();
-        const string cwd = "/tmp/claude-continued";
+        var cwd = await server.ObservedWorkspaceAsync(Token);
         var log = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId);
         await File.WriteAllTextAsync(log, ObservedLogs.ClaudeUser(sessionId, cwd, "Fix it"), Token);
         var created = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
@@ -48,7 +48,7 @@ public sealed class ObservedUnreadResponseTests
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var threadId = Guid.NewGuid().ToString();
-        const string cwd = "/tmp/codex-unread";
+        var cwd = await server.ObservedWorkspaceAsync(Token);
         var rollout = ObservedLogs.CodexRolloutPath(server.CodexSessionsPath, threadId);
         await File.WriteAllTextAsync(
             rollout,
@@ -71,7 +71,7 @@ public sealed class ObservedUnreadResponseTests
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var sessionId = Guid.NewGuid().ToString();
-        const string cwd = "/tmp/claude-history";
+        var cwd = await server.ObservedWorkspaceAsync(Token);
         var log = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId);
         await ObservedLogs.WriteOldLogAsync(
             log,

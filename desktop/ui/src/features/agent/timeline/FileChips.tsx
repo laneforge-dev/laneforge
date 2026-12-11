@@ -34,7 +34,7 @@ export function FileChips({ paths, context, media = noMedia }: FileChipsProps) {
                 type="button"
                 className={cn(chipClass, "cursor-pointer hover:bg-raised", otherLanes && "border-warn")}
                 onClick={() =>
-                  navigate({ name: "diff", repositoryId: context.repositoryId, laneId: context.lane.id, path: relative })
+                  navigate({ name: "lane", view: "diff", repositoryId: context.repositoryId, laneId: context.lane.id, path: relative })
                 }
               >
                 {otherLanes ? <TriangleAlert className="size-3 flex-none text-warn" /> : <FileText className="size-3 flex-none text-muted-foreground" />}

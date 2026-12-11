@@ -116,7 +116,7 @@ describe("RevisionDiffView", () => {
     render(<RevisionDiffView repositoryId="repo-1" laneId="lane-1" kind="commit" sha={commitSha} path={null} />);
     fireEvent.click(await screen.findByRole("button", { name: /src\/new\.ts/ }));
 
-    expect(window.location.hash).toBe(`#/commit/repo-1/lane-1/${commitSha}?path=src%2Fnew.ts`);
+    expect(window.location.hash).toBe(`#/repositories/repo-1/lanes/lane-1/commit/${commitSha}?path=src%2Fnew.ts`);
   });
 
   it("rerender_back_to_loaded_file_should_use_cache_without_request", async () => {
@@ -156,6 +156,6 @@ describe("RevisionDiffView", () => {
     render(<RevisionDiffView repositoryId="repo-1" laneId="lane-1" kind="commit" sha={commitSha} path={null} />);
     fireEvent.click(screen.getByRole("button", { name: "Whole lane" }));
 
-    expect(window.location.hash).toBe("#/diff/repo-1/lane-1");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/lane-1?view=diff");
   });
 });

@@ -82,5 +82,12 @@ public sealed class GitWorktreeRemoveRetryTests
                 ? throw new GitCommandException(string.Join(' ', arguments), 1, standardError)
                 : Task.FromResult(string.Empty);
         }
+
+        public Task<GitCommandResult> ExecuteAsync(
+            string workingDirectory,
+            IReadOnlyList<string> arguments,
+            IReadOnlyDictionary<string, string>? environment,
+            CancellationToken cancellationToken) =>
+            throw new NotSupportedException();
     }
 }

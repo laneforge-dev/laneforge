@@ -40,7 +40,7 @@ export function relativeToLane(context: LaneContext | null, absolutePath: string
   return relativeTo(stripPrivate(root), stripPrivate(absolutePath));
 }
 
-function isUnderLane(path: string, root: string): boolean {
+export function isUnderLane(path: string, root: string): boolean {
   return isUnder(stripPrivate(path), stripPrivate(root));
 }
 

@@ -1,8 +1,13 @@
+using System.Globalization;
+
 namespace Laneforge.Core.Git;
 
 [SingletonService(typeof(IGitRepositoryReader))]
 internal sealed class GitRepositoryReader(IGitCommandRunner git, IPathRules pathRules) : IGitRepositoryReader
 {
+    private const string RemoteName = "origin";
+    private static readonly int[] AbsentRefExitCodes = [0, 1, 128];
+
     public async Task<string?> FindWorktreeRootAsync(string path, CancellationToken cancellationToken)
     {
         try
@@ -32,6 +37,31 @@ internal sealed class GitRepositoryReader(IGitCommandRunner git, IPathRules path
 
     public Task<string?> FindBranchCommitAsync(string repositoryPath, string branch, CancellationToken cancellationToken) =>
         ResolveCommitAsync(repositoryPath, $"refs/heads/{branch}", cancellationToken);
+
+    public async Task<string?> GetCurrentBranchAsync(string repositoryPath, CancellationToken cancellationToken)
+    {
+        var output = await git.RunAsync(repositoryPath, ["branch", "--show-current"], cancellationToken);
+        return string.IsNullOrWhiteSpace(output) ? null : output.Trim();
+    }
+
+    public async Task<string?> FindRemoteDefaultBranchAsync(string repositoryPath, CancellationToken cancellationToken)
+    {
+        var output = (await git.RunAsync(
+                repositoryPath,
+                ["symbolic-ref", "--quiet", "--short", $"refs/remotes/{RemoteName}/HEAD"],
+                AbsentRefExitCodes,
+                cancellationToken))
+            .Trim();
+        return output.StartsWith($"{RemoteName}/", StringComparison.Ordinal) && output.Length > RemoteName.Length + 1
+            ? output[(RemoteName.Length + 1)..]
+            : null;
+    }
+
+    public async Task<DateTimeOffset?> GetLastCommitDateAsync(string repositoryPath, CancellationToken cancellationToken)
+    {
+        var output = (await git.RunAsync(repositoryPath, ["log", "-1", "--format=%cI"], AbsentRefExitCodes, cancellationToken)).Trim();
+        return DateTimeOffset.TryParse(output, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+    }
 
     private async Task<string?> ResolveCommitAsync(
         string repositoryPath,

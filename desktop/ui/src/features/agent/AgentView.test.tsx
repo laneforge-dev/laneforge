@@ -99,32 +99,6 @@ describe("AgentView", () => {
     expect(screen.getByRole("button", { name: "Send ↑" })).toBeInTheDocument();
   });
 
-  it("create_pr_should_wait_for_explicit_confirmation_and_send_title_and_body", async () => {
-    const requests: unknown[] = [];
-    connectFakeHost({
-      "GET /api/agents/agent-1": { body: session() },
-      "GET /api/agents/agent-1/events": { body: [] },
-      "POST /api/agents/agent-1/pull-request": (init) => {
-        requests.push(JSON.parse(String(init?.body)));
-        return { body: { url: "https://github.com/laneforge-dev/laneforge/pull/42" } };
-      }
-    });
-
-    render(<AgentView id="agent-1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Create PR…" }));
-
-    expect(requests).toEqual([]);
-    fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Ship safe PR creation" } });
-    fireEvent.change(screen.getByLabelText("Summary"), { target: { value: "Checks every prerequisite first." } });
-    fireEvent.click(screen.getByRole("button", { name: "Create PR" }));
-
-    await waitFor(() => expect(requests).toEqual([{
-      title: "Ship safe PR creation",
-      body: "Checks every prerequisite first.",
-      confirmed: true
-    }]));
-  });
-
   it.each(["ClaudeCode", "Codex"] as const)("render_should_say_ended_without_plugin_hint_for_stopped_observed_%s_session", async (vendor) => {
     connectFakeHost({
       "GET /api/agents/agent-1": { body: session({ kind: "Observed", vendor, status: "Stopped", isLive: false }) },

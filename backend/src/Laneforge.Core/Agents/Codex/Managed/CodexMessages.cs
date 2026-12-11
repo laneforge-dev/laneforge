@@ -77,6 +77,9 @@ internal static class CodexMessages
                 ]),
             Context.JsonRpcRequestTurnStartParams);
 
+    public static string ThreadDelete(long id, string threadId) =>
+        Request(id, "thread/delete", new ThreadDeleteParams(threadId), Context.JsonRpcRequestThreadDeleteParams);
+
     public static string TurnInterrupt(long id, string threadId, string turnId) =>
         Request(id, "turn/interrupt", new TurnInterruptParams(threadId, turnId), Context.JsonRpcRequestTurnInterruptParams);
 

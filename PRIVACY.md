@@ -18,4 +18,6 @@ Installing from source downloads build dependencies from their package registrie
 
 `./install.sh --uninstall` removes the app and launchers. Local data is retained by default. Use `./install.sh --uninstall --delete-data` to request deletion; the installer refuses unattended deletion when managed worktrees contain uncommitted changes.
 
+Delete lane… or Delete chat… removes the chosen sessions from `~/.laneforge/laneforge.db`, their attachments, and their Claude Code transcripts under `~/.claude/projects` or Codex rollouts under `~/.codex/sessions` (Codex threads through `codex app-server`). Other agent files for those sessions, such as Claude Code file history or Codex shell snapshots, are deleted only when you tick that option. Laneforge keeps the agent's session id in `deleted_sessions` so the session is never imported again, and keeps the session's priced usage (repository, title, model, tokens and time, no prompts or replies) in `deleted_session_costs` and `deleted_usage_events` so Costs and budgets still count it.
+
 Laneforge does not modify or delete the source repositories themselves during uninstall.

@@ -115,7 +115,8 @@ kbd.shortcut { padding: 0; border: 0; background: none; font-size: inherit; }
 .modal-actions { justify-content: flex-end; margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .modal .actions { justify-content: flex-end; margin-top: var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--line); }
 .sheet { position: absolute; inset: 0 0 0 auto; width: min(430px, 92%); padding: var(--space-6); overflow: auto; border-left: 1px solid var(--line); background: var(--surface); box-shadow: var(--shadow); }
-.sheet-head { display: flex; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
+.sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-5); }
+.sheet-head > button { width: 36px; height: 36px; min-height: 36px; flex: none; justify-content: center; padding: 0; }
 .sheet-head p { margin-top: var(--space-1); color: var(--muted); }
 .form-stack { display: grid; gap: var(--space-3); }
 .menu { position: absolute; top: 75px; left: 50%; width: min(480px, calc(100% - 32px)); padding: 8px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--surface); box-shadow: var(--shadow); transform: translateX(-50%); }

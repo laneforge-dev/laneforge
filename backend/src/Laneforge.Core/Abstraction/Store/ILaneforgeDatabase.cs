@@ -21,6 +21,13 @@ internal interface ILaneforgeDatabase
     IStoreSet<UsageLimitSnapshot> UsageLimitSnapshots { get; }
 
     IStoreSet<SessionMediaRecord> SessionMedia { get; }
+    IStoreSet<LaneDeletion> LaneDeletions { get; }
+
+    IStoreSet<DeletedSession> DeletedSessions { get; }
+
+    IStoreSet<DeletedSessionCost> DeletedSessionCosts { get; }
+
+    IStoreSet<DeletedUsageEvent> DeletedUsageEvents { get; }
 
     Task SaveChangesAsync(CancellationToken cancellationToken);
 }

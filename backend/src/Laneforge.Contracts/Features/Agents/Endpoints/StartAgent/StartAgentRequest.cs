@@ -11,4 +11,5 @@ public sealed record StartAgentRequest(
     bool? ConciseResponses = null,
     bool? CompactCommandOutput = null,
     string? BaseBranch = null,
-    IReadOnlyList<Guid>? AttachmentIds = null);
+    IReadOnlyList<Guid>? AttachmentIds = null,
+    bool? ExistingLane = null);

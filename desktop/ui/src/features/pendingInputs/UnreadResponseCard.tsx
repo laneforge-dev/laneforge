@@ -2,27 +2,31 @@ import { useEffect, useId, useState, type Ref } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgentEvent, AgentSession } from "../../api/types/agents";
+import { ClampedPreview } from "../../components/ClampedPreview";
 import { MarkdownText } from "../../components/MarkdownText";
-import { folderName, relativeTime, vendorLabel } from "../../lib/format";
+import { relativeTime, vendorLabel } from "../../lib/format";
 import { formatRoute } from "../../router/route";
+import type { LaneEntry } from "../repositories/laneModel";
 import { markAgentRead } from "../../state/actions";
 import { loadResponseEvent } from "../../state/responseEvent";
 import { responseExcerpt } from "./responseExcerpt";
 
 interface UnreadResponseCardProps {
   session: AgentSession;
+  lane: LaneEntry;
   headingRef?: Ref<HTMLHeadingElement>;
 }
 
 const excerptLength = 600;
+const responsePreviewHeight = 120;
 
-export function UnreadResponseCard({ session, headingRef }: UnreadResponseCardProps) {
+export function UnreadResponseCard({ session, lane, headingRef }: UnreadResponseCardProps) {
   const id = useId();
   const [response, setResponse] = useState<AgentEvent | null>(null);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const sequence = session.lastResponseSequence ?? null;
-  const name = `${session.title ?? folderName(session.cwd)} · ${vendorLabel(session.vendor)}`;
+  const name = `${vendorLabel(session.vendor)} finished a turn in ${lane.name}`;
 
   useEffect(() => {
     let current = true;
@@ -47,7 +51,7 @@ export function UnreadResponseCard({ session, headingRef }: UnreadResponseCardPr
 
   const completedAt = response?.createdAt ?? session.updatedAt;
   return (
-    <article aria-labelledby={id} aria-busy={working} className="grid gap-3 rounded-[var(--r-md)] border border-line bg-surface p-4">
+    <article aria-labelledby={id} aria-busy={working} className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 rounded-[var(--r-md)] border border-line bg-surface p-4">
       <div className="flex flex-wrap items-center gap-2">
         <Badge variant="secondary" className="uppercase">Response ready</Badge>
         {session.kind === "Observed" && <Badge variant="secondary">Terminal</Badge>}
@@ -59,9 +63,9 @@ export function UnreadResponseCard({ session, headingRef }: UnreadResponseCardPr
         {name}
       </h3>
       {response?.text && (
-        <div className="max-h-72 overflow-auto rounded-[var(--r-md)] border border-line bg-raised px-4">
+        <ClampedPreview maxHeight={responsePreviewHeight} moreLabel="Show more">
           <MarkdownText text={responseExcerpt(response.text, excerptLength, false)} />
-        </div>
+        </ClampedPreview>
       )}
       {error && (
         <p role="alert" className="text-warn">
@@ -73,7 +77,7 @@ export function UnreadResponseCard({ session, headingRef }: UnreadResponseCardPr
           Mark as read
         </Button>
         <Button asChild>
-          <a href={formatRoute({ name: "agent", id: session.id, ...(sequence === null ? {} : { event: sequence }) })}>Open response</a>
+          <a href={formatRoute({ name: "session", id: session.id, ...(sequence === null ? {} : { event: sequence }) })}>Open response</a>
         </Button>
       </div>
     </article>

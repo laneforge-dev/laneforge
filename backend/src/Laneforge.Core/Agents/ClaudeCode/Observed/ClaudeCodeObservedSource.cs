@@ -64,7 +64,7 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
     }
 
     protected override ObservedLogChunk Build(ClaudeCodeObservedState state) =>
-        new(state.SessionId, state.Cwd, state.CustomTitle ?? state.AgentName, state.TotalCost, state.Events, state.TurnCompleted);
+        new(state.SessionId, state.Cwd, state.CustomTitle ?? state.AgentName, state.TotalCost, state.Events, state.TurnCompleted, state.Branch);
 
     private static void AddUsage(ClaudeCodeObservedState state, AgentUsage usage)
     {

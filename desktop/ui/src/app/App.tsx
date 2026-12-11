@@ -3,16 +3,18 @@ import { useEffect } from "react";
 import { Toaster } from "sonner";
 import { isTauri } from "../api/hostConnection";
 import { CommandMenu } from "../components/CommandMenu";
+import { ReconnectOverlay, useReconnecting } from "../components/ReconnectOverlay";
+import { WindowOverlay } from "../components/WindowOverlay";
+import { busyTasksStore } from "../state/busyTask";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppRail } from "../components/shell/AppRail";
-import { AgentView } from "../features/agent/AgentView";
-import { AgentsView } from "../features/agents/AgentsView";
 import { CockpitView } from "../features/cockpit/CockpitView";
-import { NewAgentDialog } from "../features/agents/NewAgentDialog";
-import { DiffView } from "../features/diff/DiffView";
-import { RevisionDiffView } from "../features/diff/RevisionDiffView";
+import { ImportSessionsDialog } from "../features/repositories/ImportSessionsDialog";
+import { InitializeGitDialog } from "../features/repositories/InitializeGitDialog";
+import { NewLaneDialog } from "../features/repositories/NewLaneDialog";
+import { ScanFolderDialog } from "../features/repositories/ScanFolderDialog";
 import { NeedsYouView } from "../features/pendingInputs/NeedsYouView";
-import { RadarView } from "../features/radar/RadarView";
+import { RepositoriesPage } from "../features/repositories/RepositoriesPage";
 import { CostsView } from "../features/costs/CostsView";
 import { OptimizationView } from "../features/optimization/OptimizationView";
 import { UsageLimitsView } from "../features/usageLimits/UsageLimitsView";
@@ -30,6 +32,8 @@ export function App() {
   const route = useRoute();
   const ui = useStore(uiStore);
   const theme = useStore(resolvedThemeStore);
+  const reconnecting = useReconnecting();
+  const busyTask = useStore(busyTasksStore)[0];
 
   useEffect(() => {
     if (isTauri()) {
@@ -76,13 +80,17 @@ export function App() {
 
   return (
     <TooltipProvider>
-      <div className="app">
+      <div className="app" inert={reconnecting || busyTask !== undefined}>
         {!ui.sidebarHidden && <AppRail route={route} />}
         <main className="app__main">{renderRoute(route)}</main>
-        <NewAgentDialog />
+        <NewLaneDialog />
+        <ImportSessionsDialog />
+        <ScanFolderDialog />
+        <InitializeGitDialog />
         <CommandMenu />
         <Toaster theme={theme} position="bottom-right" toastOptions={{ className: "toast" }} />
       </div>
+      {reconnecting ? <ReconnectOverlay /> : busyTask && <WindowOverlay title={busyTask.title} body={busyTask.body} />}
     </TooltipProvider>
   );
 }
@@ -93,24 +101,11 @@ function renderRoute(route: Route) {
       return <NeedsYouView />;
     case "cockpit":
       return <CockpitView />;
-    case "agents":
-      return <AgentsView />;
-    case "agent":
-      return <AgentView key={route.id} id={route.id} focusSequence={route.event ?? null} />;
-    case "radar":
-      return <RadarView repositoryId={route.repositoryId} />;
-    case "diff":
-      return <DiffView repositoryId={route.repositoryId} laneId={route.laneId} path={route.path} />;
+    case "session":
+    case "repositories":
+    case "lane":
     case "revision":
-      return (
-        <RevisionDiffView
-          repositoryId={route.repositoryId}
-          laneId={route.laneId}
-          kind={route.kind}
-          sha={route.sha}
-          path={route.path}
-        />
-      );
+      return <RepositoriesPage route={route} />;
     case "costs":
       return <CostsView />;
     case "optimization":

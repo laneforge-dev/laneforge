@@ -26,8 +26,10 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
         .build()?;
 
     let file_menu = SubmenuBuilder::new(app, "File")
-        .item(&item("new-agent", "New Agent", "CmdOrCtrl+N")?)
+        .item(&item("new-lane", "New Lane…", "CmdOrCtrl+N")?)
         .item(&item("add-repository", "Add Repository…", "CmdOrCtrl+Shift+O")?)
+        .item(&MenuItemBuilder::with_id(format!("{PREFIX}scan-folder"), "Scan a Folder for Repositories…").build(app)?)
+        .item(&MenuItemBuilder::with_id(format!("{PREFIX}import-sessions"), "Import Sessions…").build(app)?)
         .separator()
         .item(&PredefinedMenuItem::close_window(app, None)?)
         .build()?;
@@ -44,9 +46,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
 
     let view_menu = SubmenuBuilder::new(app, "View")
         .item(&item("cockpit", "Cockpit", "CmdOrCtrl+0")?)
-        .item(&item("agents", "Agents", "CmdOrCtrl+Shift+A")?)
         .item(&item("needs-you", "Needs You", "CmdOrCtrl+I")?)
-        .item(&item("radar", "Radar", "CmdOrCtrl+R")?)
+        .item(&item("repositories", "Repositories", "CmdOrCtrl+R")?)
         .separator()
         .item(&item("costs", "Costs", "CmdOrCtrl+Shift+C")?)
         .item(&MenuItemBuilder::with_id(format!("{PREFIX}optimization"), "Optimization").build(app)?)
@@ -86,7 +87,7 @@ mod tests {
 
     #[test]
     fn command_of_should_strip_prefix_when_item_belongs_to_app_menu() {
-        assert_eq!(command_of("menu.new-agent"), Some("new-agent"));
+        assert_eq!(command_of("menu.new-lane"), Some("new-lane"));
     }
 
     #[test]

@@ -1,6 +1,8 @@
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Hint } from "../../components/Hint";
 import { RiskTag } from "../../components/RiskTag";
+import { ConflictFileList } from "./ConflictFileList";
 import { navigate } from "../../router/useRoute";
 import { cn } from "@/lib/utils";
 import type { RadarConflictModel } from "./workspaceRadar";
@@ -15,8 +17,10 @@ interface RadarConflictItemProps {
 export function RadarConflictItem({ repositoryId, conflict, open, onToggle }: RadarConflictItemProps) {
   const count = conflict.paths.length;
   const [first, ...rest] = conflict.lanes;
+  const second = rest[0];
+  const more = rest.length - 1;
   const target = conflict.lanes.find((lane) => !lane.isMain) ?? first;
-  const openDiff = () => navigate({ name: "diff", repositoryId, laneId: target.laneId, path: conflict.paths[0] ?? null });
+  const openDiff = () => navigate({ name: "lane", view: "diff", repositoryId, laneId: target.laneId, path: conflict.paths[0] ?? null });
 
   return (
     <details
@@ -27,36 +31,38 @@ export function RadarConflictItem({ repositoryId, conflict, open, onToggle }: Ra
         conflict.risk === "high" ? "border-[color-mix(in_srgb,var(--warn)_45%,var(--line))]" : "border-line"
       )}
     >
-      <summary className="grid min-h-7 cursor-pointer list-none grid-cols-[6ch_minmax(0,1fr)_auto_16px] items-center gap-4 rounded-[inherit] px-4 py-3 hover:bg-raised max-[780px]:grid-cols-[auto_minmax(0,1fr)_16px] max-[780px]:gap-x-3 [&::-webkit-details-marker]:hidden">
+      <summary className="grid min-h-7 cursor-pointer list-none select-none grid-cols-[6ch_minmax(0,1fr)_auto_16px] items-center gap-4 rounded-[calc(var(--r-md)-1px)] px-4 py-3 group-open:rounded-b-none hover:bg-raised @max-xl/radar:grid-cols-[auto_minmax(0,1fr)_16px] @max-xl/radar:gap-x-3 [&::-webkit-details-marker]:hidden">
         <RiskTag level={conflict.risk}>{conflict.risk === "high" ? "High" : "Low"}</RiskTag>
-        <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-          <strong>{first.label}</strong>
-          {rest.map((lane) => (
-            <span key={lane.laneId} className="contents">
-              <span className="text-muted-foreground" aria-label="overlaps with">
-                ↔
+        <Hint label={conflict.lanes.map((lane) => lane.label).join(" ↔ ")}>
+          <span className="flex min-w-0 items-baseline gap-2 whitespace-nowrap" data-conflict-lanes="">
+            <span className="sr-only">{`${first.label} overlaps with ${rest.map((lane) => lane.label).join(", ")}`}</span>
+            <strong className="min-w-0 truncate" aria-hidden="true">{first.label}</strong>
+            {second && (
+              <>
+                <span className="flex-none text-muted-foreground" aria-hidden="true">
+                  ↔
+                </span>
+                <strong className="min-w-0 truncate" aria-hidden="true">{second.label}</strong>
+              </>
+            )}
+            {more > 0 && (
+              <span className="flex-none text-muted-foreground" aria-hidden="true">
+                +{more}
               </span>
-              <strong>{lane.label}</strong>
-            </span>
-          ))}
-        </span>
-        <small className="whitespace-nowrap text-muted-foreground max-[780px]:col-start-2 max-[780px]:row-start-2 max-[780px]:whitespace-normal">
+            )}
+          </span>
+        </Hint>
+        <small className="whitespace-nowrap text-muted-foreground @max-xl/radar:col-start-2 @max-xl/radar:row-start-2">
           {count} shared {count === 1 ? "file" : "files"}
         </small>
         <ChevronRight
-          className="size-4 text-muted-foreground transition-[rotate] duration-150 group-open:rotate-90 max-[780px]:col-start-3 max-[780px]:row-start-1"
+          className="size-4 text-muted-foreground transition-[rotate] duration-150 group-open:rotate-90 @max-xl/radar:col-start-3 @max-xl/radar:row-start-1"
           strokeWidth={1.8}
           aria-hidden="true"
         />
       </summary>
-      <div className="grid gap-3 pt-1 pr-4 pb-4 pl-[calc(16px+6ch+14px)] max-[780px]:px-3.5">
-        <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
-          {conflict.paths.map((path) => (
-            <li key={path}>
-              <code className="inline-block rounded-[6px] border border-line bg-raised px-2 py-[3px] text-xs">{path}</code>
-            </li>
-          ))}
-        </ul>
+      <div className="grid gap-3 pt-1 pr-4 pb-4 pl-[calc(16px+6ch+14px)] @max-xl/radar:px-3.5">
+        <ConflictFileList paths={conflict.paths} />
         <p className="max-w-[620px] text-muted-foreground">
           {conflict.summary ??
             `These lanes change the same ${count === 1 ? "file" : "files"}. Whichever merges second has to reconcile the changes.`}

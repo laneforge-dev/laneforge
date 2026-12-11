@@ -2,6 +2,7 @@ import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { RepoGroupToggle } from "../../components/RepoGroupToggle";
 import { estimatedCostHint, formatCost, formatTokens, vendorLabel } from "../../lib/format";
+import { laneRoute } from "../../router/route";
 import { navigate } from "../../router/useRoute";
 import type { RepositoryCostGroup } from "./costView";
 
@@ -11,15 +12,15 @@ interface UsageTableProps {
 }
 
 const gridClass =
-  "grid grid-cols-[minmax(0,1fr)_64px_120px_64px_72px_92px] items-center gap-x-4 px-4 py-3 max-[780px]:grid-cols-[minmax(0,1fr)_auto]";
+  "grid grid-cols-[minmax(0,1fr)_96px_120px_64px_72px_92px] items-center gap-x-4 px-4 py-3 max-[780px]:grid-cols-[minmax(0,1fr)_auto]";
 
 export function UsageTable({ groups, total }: UsageTableProps) {
-  const [closed, setClosed] = useState<Set<string>>(() => new Set(groups.slice(2).map((group) => group.name)));
-  const toggle = (name: string) =>
+  const [closed, setClosed] = useState<Set<string>>(() => new Set(groups.slice(2).map((group) => group.id)));
+  const toggle = (id: string) =>
     setClosed((current) => {
       const next = new Set(current);
-      if (!next.delete(name)) {
-        next.add(name);
+      if (!next.delete(id)) {
+        next.add(id);
       }
       return next;
     });
@@ -27,24 +28,24 @@ export function UsageTable({ groups, total }: UsageTableProps) {
   return (
     <div className="overflow-hidden rounded-[var(--r-md)] border border-line bg-surface">
       <div className={cn(gridClass, "border-b border-line text-[11px] text-muted-foreground max-[780px]:hidden")} aria-hidden="true">
-        <span>Session</span>
+        <span>Lane</span>
         <span>Agent</span>
         <span>Model</span>
         <span className="text-right">Tokens</span>
         <span className="text-right">Cost</span>
         <span>Outcome</span>
       </div>
-      {groups.length === 0 && <p className="px-4 py-8 text-center text-muted-foreground">No sessions spent anything in this period.</p>}
+      {groups.length === 0 && <p className="px-4 py-8 text-center text-muted-foreground">No lanes spent anything in this period.</p>}
       {groups.map((group) => {
-        const open = !closed.has(group.name);
+        const open = !closed.has(group.id);
         return (
-          <section key={group.name} className="border-b border-line last:border-b-0">
+          <section key={group.id} className="border-b border-line last:border-b-0">
             <RepoGroupToggle
               band
               name={group.name}
-              meta={`${group.rows.length} ${group.rows.length === 1 ? "session" : "sessions"}`}
+              meta={`${group.lanes.length} ${group.lanes.length === 1 ? "lane" : "lanes"}`}
               expanded={open}
-              onToggle={() => toggle(group.name)}
+              onToggle={() => toggle(group.id)}
             >
               <span className="ml-auto flex items-baseline gap-2 pr-[108px] max-[780px]:pr-0">
                 <strong className="font-mono">{formatCost(group.costUsd)}</strong>
@@ -52,16 +53,23 @@ export function UsageTable({ groups, total }: UsageTableProps) {
               </span>
             </RepoGroupToggle>
             {open &&
-              group.rows.map((row) => (
+              group.lanes.map((row) => (
                 <button
-                  key={row.id}
+                  key={row.key}
                   type="button"
-                  onClick={() => navigate({ name: "agent", id: row.id })}
-                  className={cn(gridClass, "w-full cursor-pointer border-t border-line text-left hover:bg-raised")}
+                  disabled={row.deleted}
+                  title={row.deleted ? "These lanes were deleted. Their spend still counts." : undefined}
+                  onClick={() => navigate(laneRoute(row.repositoryId, row.laneId))}
+                  className={cn(gridClass, "w-full border-t border-line text-left", row.deleted ? "text-muted-foreground" : "cursor-pointer hover:bg-raised")}
                 >
-                  <strong className="truncate font-medium">{row.title}</strong>
-                  <span className="text-xs text-muted-foreground max-[780px]:hidden">
-                    {row.vendor ? vendorLabel(row.vendor).replace(" Code", "") : "—"}
+                  <span className="grid min-w-0">
+                    <strong className="truncate font-medium">{row.name}</strong>
+                    <small className="text-[11px] text-muted-foreground">
+                      {row.runs} {row.runs === 1 ? "run" : "runs"}
+                    </small>
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground max-[780px]:hidden">
+                    {row.vendors.length > 0 ? row.vendors.map((vendor) => vendorLabel(vendor).replace(" Code", "")).join(", ") : "—"}
                   </span>
                   <span className="truncate font-mono text-xs text-muted-foreground max-[780px]:hidden">{row.model ?? "—"}</span>
                   <span className="text-right font-mono text-xs text-muted-foreground tabular-nums max-[780px]:hidden">{formatTokens(row.tokens)}</span>

@@ -12,10 +12,11 @@ internal sealed class GetLaneFileEndpoint : IEndpoint
                     [FromRoute] Guid repositoryId,
                     [FromRoute] string laneId,
                     [FromQuery] string? path,
+                    [FromQuery] bool? uncommittedOnly,
                     [FromServices] IMediator mediator,
                     CancellationToken cancellationToken) =>
                     TypedResults.Ok(await mediator.Send(
-                        new GetLaneFileQuery(repositoryId, Uri.UnescapeDataString(laneId), path ?? string.Empty),
+                        new GetLaneFileQuery(repositoryId, Uri.UnescapeDataString(laneId), path ?? string.Empty, uncommittedOnly ?? false),
                         cancellationToken)))
             .WithName("GetLaneFile")
             .WithTags("Radar")

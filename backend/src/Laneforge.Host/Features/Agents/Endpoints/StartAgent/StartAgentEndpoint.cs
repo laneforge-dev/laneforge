@@ -23,7 +23,8 @@ internal sealed class StartAgentEndpoint : IEndpoint
                             request.ConciseResponses,
                             request.CompactCommandOutput,
                             request.BaseBranch,
-                            request.AttachmentIds ?? []),
+                            request.AttachmentIds ?? [],
+                            request.ExistingLane ?? false),
                         cancellationToken);
                     return TypedResults.Created(ApiRoutes.Agents.ById.Replace("{agentId}", session.Id.ToString()), session);
                 })

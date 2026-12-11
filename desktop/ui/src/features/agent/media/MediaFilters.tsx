@@ -33,6 +33,9 @@ export function MediaFilters({ search, kind, sources, onSearch, onKind, onToggle
           value={search}
           onChange={(event) => onSearch(event.target.value)}
           placeholder="Search name or path"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           className="min-w-0 flex-1 bg-transparent text-[13px] outline-none"
         />
       </label>

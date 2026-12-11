@@ -2,11 +2,16 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { costSummary } from "../costs/costFixtures";
 import { costsStore } from "../costs/costsStore";
+import { agentsStore, radarStore, repositoriesStore } from "../../state/stores";
 import { connectFakeHost } from "../../test/fakeHost";
+import { lane, session, snapshot } from "../../test/fixtures";
 import { OptimizationView } from "./OptimizationView";
 
 describe("OptimizationView", () => {
   beforeEach(() => {
+    repositoriesStore.set([{ id: "repo-1", name: "shop", path: "/shop", baseBranch: "main", registeredAt: "" }]);
+    radarStore.set({ "repo-1": snapshot({ repositoryId: "repo-1", lanes: [lane()] }) });
+    agentsStore.set({ "agent-1": session(), "agent-2": session({ id: "agent-2", cwd: "/elsewhere", repositoryId: null }) });
     costsStore.set({ period: "week", vendor: "all", summary: null, loading: false, error: null });
     connectFakeHost({ "GET /api/costs": { body: costSummary() } });
   });
@@ -17,7 +22,21 @@ describe("OptimizationView", () => {
     expect(await screen.findByRole("group", { name: "Potential" })).toHaveTextContent("$0.12");
     expect(screen.getByRole("group", { name: "Cache hit rate" })).toHaveTextContent("60%");
     expect(screen.getByText("Re-reads the same files")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Inspect" })).toBeInTheDocument();
+    expect(screen.getByText(/^shop \/ lf\/login · Read app\.ts/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Inspect" }));
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Flogin");
+  });
+
+  it("hides_findings_of_sessions_outside_registered_repositories", async () => {
+    const [reread] = costSummary().insights;
+    connectFakeHost({
+      "GET /api/costs": { body: costSummary({ insights: [{ ...reread, agentId: "agent-2", agentTitle: "Elsewhere" }] }) }
+    });
+    render(<OptimizationView />);
+
+    expect(await screen.findByRole("group", { name: "Potential" })).toHaveTextContent("$0.00");
+    expect(screen.queryByText("Re-reads the same files")).not.toBeInTheDocument();
+    expect(screen.getByText("No waste found in this period.")).toBeInTheDocument();
   });
 
   it("shows_retry_cost_and_applies_a_setting_backed_insight", async () => {

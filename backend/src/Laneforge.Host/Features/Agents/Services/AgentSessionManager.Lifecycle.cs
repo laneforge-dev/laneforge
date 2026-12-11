@@ -19,10 +19,57 @@ internal sealed partial class AgentSessionManager
         bool compactCommandOutput,
         CancellationToken cancellationToken)
     {
-        var adapter = FindAdapter(vendor);
+        _ = FindAdapter(vendor);
         var lane = await laneManager.CreateAsync(repository, laneName, baseBranch, cancellationToken);
         radarRefreshRequests.Request(repository.Id);
+        return await StartInLaneCoreAsync(
+            repository,
+            vendor,
+            lane,
+            ownsLane: true,
+            prompt,
+            stagedAttachments,
+            mode,
+            conciseResponses,
+            compactCommandOutput,
+            cancellationToken);
+    }
 
+    public Task<AgentSessionContract> StartInLaneAsync(
+        StoredRepository repository,
+        AgentVendor vendor,
+        StoredLane lane,
+        string prompt,
+        IReadOnlyList<StagedAttachment> stagedAttachments,
+        string mode,
+        bool conciseResponses,
+        bool compactCommandOutput,
+        CancellationToken cancellationToken) =>
+        StartInLaneCoreAsync(
+            repository,
+            vendor,
+            lane,
+            ownsLane: false,
+            prompt,
+            stagedAttachments,
+            mode,
+            conciseResponses,
+            compactCommandOutput,
+            cancellationToken);
+
+    private async Task<AgentSessionContract> StartInLaneCoreAsync(
+        StoredRepository repository,
+        AgentVendor vendor,
+        StoredLane lane,
+        bool ownsLane,
+        string prompt,
+        IReadOnlyList<StagedAttachment> stagedAttachments,
+        string mode,
+        bool conciseResponses,
+        bool compactCommandOutput,
+        CancellationToken cancellationToken)
+    {
+        var adapter = FindAdapter(vendor);
         var now = timeProvider.GetUtcNow();
         var session = new AgentSession(
             Guid.NewGuid(),
@@ -44,7 +91,7 @@ internal sealed partial class AgentSessionManager
         {
             session = await writer.AddAsync(session, cancellationToken);
         }
-        catch
+        catch when (ownsLane)
         {
             using (radarWatcher.Suspend(repository.Id, lane.WorktreePath))
             {

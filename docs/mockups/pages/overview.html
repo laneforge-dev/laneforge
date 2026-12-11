@@ -57,8 +57,8 @@ function setWidthButton(button, wide) {
 function sessionCardHtml(session) {
   const index = sessionCards.indexOf(session) + 1;
   return `<article class="card session-card collapsed ${session.approval ? "needs-attention" : ""}" data-session-card="${session.id}" tabindex="-1">
-    <header class="session-card-head"><div class="session-identity"><i class="dot ${session.stateClass === "waiting" ? "waiting" : ""}"></i><div><h3>${session.title}</h3><p>${session.agent} · ${session.repo}</p></div></div><div class="session-card-actions">${index <= 9 ? `<kbd class="shortcut session-key" data-tooltip="Jump to session (⌘${index})">⌘${index}</kbd>` : ""}<span>${session.context}</span><button type="button" class="ghost icon-button" data-card-expand aria-pressed="false" aria-label="Expand to full width" data-tooltip="Expand to full width">${icons.maximize}</button></div></header>
-    <div class="session-card-meta"><span>${session.state}</span></div>
+    <header class="session-card-head"><div class="session-identity"><i class="dot ${session.stateClass === "waiting" ? "waiting" : ""}"></i><div><h3>${session.title}</h3><p>${session.agent} · ${session.repo}${session.laneKind === "output" ? " · Output lane" : ""}</p></div></div><div class="session-card-actions">${index <= 9 ? `<kbd class="shortcut session-key" data-tooltip="Jump to session (⌘${index})">⌘${index}</kbd>` : ""}<span>${session.context}</span><button type="button" class="ghost icon-button" data-card-expand aria-pressed="false" aria-label="Expand to full width" data-tooltip="Expand to full width">${icons.maximize}</button></div></header>
+    <div class="session-card-meta"><span>${session.state}</span>${session.outputCount ? `<a href="output-lane.html?repo=${session.repo}&lane=${session.id}">${session.outputCount} outputs →</a>` : ""}</div>
     ${sessionBodyHtml(session)}
   </article>`;
 }

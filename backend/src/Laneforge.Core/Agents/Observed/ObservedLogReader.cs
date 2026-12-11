@@ -80,6 +80,62 @@ internal static class ObservedLogReader
             await ReadBoundaryHashAsync(stream, nextOffset, cancellationToken));
     }
 
+    public static async Task<IReadOnlyList<string>> ReadHeadLinesAsync(
+        string path,
+        int maximumBytes,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 1,
+            FileOptions.Asynchronous);
+
+        var buffer = new byte[(int)Math.Min(stream.Length, maximumBytes)];
+        await stream.ReadExactlyAsync(buffer, cancellationToken);
+        var lastNewline = Array.LastIndexOf(buffer, (byte)'\n');
+        if (lastNewline < 0)
+        {
+            return [];
+        }
+
+        return [.. Encoding.UTF8.GetString(buffer, 0, lastNewline)
+            .Split('\n')
+            .Select(line => line.TrimEnd('\r'))
+            .Where(line => line.Length > 0)];
+    }
+
+    public static async Task<IReadOnlyList<string>> ReadTailLinesAsync(
+        string path,
+        int maximumBytes,
+        CancellationToken cancellationToken)
+    {
+        await using var stream = new FileStream(
+            path,
+            FileMode.Open,
+            FileAccess.Read,
+            FileShare.ReadWrite | FileShare.Delete,
+            bufferSize: 1,
+            FileOptions.Asynchronous);
+
+        var start = Math.Max(0, stream.Length - maximumBytes);
+        var buffer = new byte[(int)(stream.Length - start)];
+        stream.Seek(start, SeekOrigin.Begin);
+        await stream.ReadExactlyAsync(buffer, cancellationToken);
+        var firstLine = start == 0 ? 0 : Array.IndexOf(buffer, (byte)'\n') + 1;
+        if (firstLine <= 0 && start > 0)
+        {
+            return [];
+        }
+
+        return [.. Encoding.UTF8.GetString(buffer, firstLine, buffer.Length - firstLine)
+            .Split('\n')
+            .Select(line => line.TrimEnd('\r'))
+            .Where(line => line.Length > 0)];
+    }
+
     private static async Task<string> ReadBoundaryHashAsync(
         FileStream stream,
         long offset,

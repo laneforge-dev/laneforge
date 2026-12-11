@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import type { AgentTools } from "../../api/types/settings";
@@ -131,5 +131,46 @@ describe("ExecutableSettings", () => {
     await userEvent.tab();
 
     expect(putCalls(fetcher)).toHaveLength(0);
+  });
+
+  it("editor_should_offer_detected_editors_and_save_a_choice", async () => {
+    const fetcher = connectFakeHost({
+      [toolsRoute]: tools(),
+      "GET /api/settings/editors": { body: { editors: [{ id: "vscode", name: "Visual Studio Code" }, { id: "zed", name: "Zed" }] } },
+      "PUT /api/settings": (init) => ({ body: JSON.parse(String(init?.body)) })
+    });
+    render(<ExecutableSettings />);
+
+    expect(await screen.findByRole("option", { name: "Automatic (Visual Studio Code)" })).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText("Editor"), "zed");
+
+    await vi.waitFor(() => expect(putCalls(fetcher)).toHaveLength(1));
+    expect(JSON.parse(String((putCalls(fetcher)[0][1] as RequestInit).body))).toMatchObject({ editor: "zed" });
+  });
+
+  it("editor_should_show_a_stored_custom_command", async () => {
+    settingsStore.set({ defaultMode: "acceptEdits", claudePath: null, codexPath: null, editor: "nvim-qt {path}" });
+    connectFakeHost({ [toolsRoute]: tools(), "GET /api/settings/editors": { body: { editors: [] } } });
+    render(<ExecutableSettings />);
+
+    expect(await screen.findByLabelText("Custom editor command")).toHaveValue("nvim-qt {path}");
+  });
+
+  it("editor_should_save_a_custom_command_on_blur_without_a_save_button", async () => {
+    const fetcher = connectFakeHost({
+      [toolsRoute]: tools(),
+      "GET /api/settings/editors": { body: { editors: [] } },
+      "PUT /api/settings": (init) => ({ body: JSON.parse(String(init?.body)) })
+    });
+    render(<ExecutableSettings />);
+
+    await userEvent.selectOptions(await screen.findByLabelText("Editor"), "custom");
+    const command = screen.getByLabelText("Custom editor command");
+    fireEvent.change(command, { target: { value: "zed --wait {path}" } });
+    fireEvent.blur(command);
+
+    await vi.waitFor(() => expect(putCalls(fetcher)).toHaveLength(1));
+    expect(JSON.parse(String((putCalls(fetcher)[0][1] as RequestInit).body))).toMatchObject({ editor: "zed --wait {path}" });
+    expect(screen.queryByRole("button", { name: "Save" })).not.toBeInTheDocument();
   });
 });

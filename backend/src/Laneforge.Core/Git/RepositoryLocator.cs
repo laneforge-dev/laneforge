@@ -49,6 +49,11 @@ internal sealed class RepositoryLocator(IGitRepositoryReader gitReader)
                 : null;
         }
 
+        return await FindDefaultBaseBranchAsync(repositoryPath, cancellationToken);
+    }
+
+    public async Task<string?> FindDefaultBaseBranchAsync(string repositoryPath, CancellationToken cancellationToken)
+    {
         foreach (var candidate in DefaultBaseBranches)
         {
             if (await gitReader.FindBranchCommitAsync(repositoryPath, candidate, cancellationToken) is not null)
@@ -57,6 +62,16 @@ internal sealed class RepositoryLocator(IGitRepositoryReader gitReader)
             }
         }
 
-        return null;
+        var remoteDefault = await gitReader.FindRemoteDefaultBranchAsync(repositoryPath, cancellationToken);
+        if (await HasCommitAsync(repositoryPath, remoteDefault, cancellationToken))
+        {
+            return remoteDefault;
+        }
+
+        var current = await gitReader.GetCurrentBranchAsync(repositoryPath, cancellationToken);
+        return await HasCommitAsync(repositoryPath, current, cancellationToken) ? current : null;
     }
+
+    private async Task<bool> HasCommitAsync(string repositoryPath, string? branch, CancellationToken cancellationToken) =>
+        branch is not null && await gitReader.FindBranchCommitAsync(repositoryPath, branch, cancellationToken) is not null;
 }

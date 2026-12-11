@@ -13,9 +13,9 @@ function agent(id: string, title: string, overrides: Record<string, unknown>, mi
     kind: "Managed",
     vendor: "ClaudeCode",
     repositoryId: repository.id,
-    laneId: null,
+    laneId: `lane-${id}`,
     externalSessionId: `external-${id}`,
-    cwd: repository.path,
+    cwd: `/Users/test/lanes/${id}`,
     mode: "acceptEdits",
     status: "Idle",
     title,
@@ -128,7 +128,22 @@ async function mockHost(page: Page, options: HostOptions = {}): Promise<HostStat
       return;
     }
     if (path === `/api/repos/${repository.id}/radar`) {
-      await fulfillJson(route, { repositoryId: repository.id, baseBranch: "main", baseCommit: "b".repeat(40), analyzedAt: "2026-11-27T10:05:00Z", lanes: [], overlaps: [], error: null });
+      const lanes = [...state.agents.values()].map((candidate) => ({
+        id: `branch:lf/${candidate.id}`,
+        name: candidate.title,
+        kind: "Worktree",
+        branch: `lf/${candidate.id}`,
+        worktreePath: String(candidate.cwd),
+        isMainWorktree: false,
+        headCommit: "c".repeat(40),
+        aheadBy: 1,
+        behindBy: 0,
+        hasUncommittedChanges: false,
+        changedFiles: [],
+        error: null,
+        archivedAt: null
+      }));
+      await fulfillJson(route, { repositoryId: repository.id, baseBranch: "main", baseCommit: "b".repeat(40), analyzedAt: "2026-11-27T10:05:00Z", lanes, overlaps: [], error: null });
       return;
     }
     if (path === "/api/agents") {
@@ -200,14 +215,12 @@ async function mockHost(page: Page, options: HostOptions = {}): Promise<HostStat
 }
 
 function card(page: Page, title: string): Locator {
-  return page.locator("article[data-session-card]").filter({ has: page.getByRole("heading", { name: title }) });
+  return page.locator("article[data-lane-card]").filter({ has: page.getByRole("heading", { name: title }) });
 }
 
 async function openCockpitFromScratch(page: Page) {
-  await page.goto("/");
+  await page.goto("/#/settings");
   const rail = page.getByRole("navigation", { name: "Main" });
-  await rail.getByRole("button", { name: "Agents", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Agents" })).toBeVisible();
   await rail.getByRole("button", { name: "Cockpit", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Cockpit" })).toBeVisible();
 }
@@ -253,21 +266,15 @@ test.describe("cockpit take-over", () => {
     ]);
   });
 
-  test("moves a taken-over session from the Observed to the Managed filter", async ({ page }) => {
+  test("turns a taken-over card into a managed composer", async ({ page }) => {
     await mockHost(page);
     await openCockpitFromScratch(page);
 
     await card(page, connected.title).getByRole("button", { name: "Continue in Laneforge" }).click();
     await expect(page.getByText("Laneforge now manages this session.")).toBeVisible();
 
-    await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Agents", exact: true }).click();
-    const main = page.getByRole("main");
-    await main.getByRole("radio", { name: /^Observed/ }).click();
-    await expect(main.getByText(viewOnly.title)).toBeVisible();
-    await expect(main.getByText(connected.title)).toHaveCount(0);
-
-    await main.getByRole("radio", { name: /^Managed/ }).click();
-    await expect(main.getByText(connected.title)).toBeVisible();
+    await expect(card(page, connected.title).getByLabel(`Message ${connected.title}`)).toBeVisible();
+    await expect(card(page, viewOnly.title).getByText("View only · not connected")).toBeVisible();
   });
 
   test("keeps cards in a row the same height with aligned footers", async ({ page }) => {
@@ -277,8 +284,8 @@ test.describe("cockpit take-over", () => {
 
     const [left, right] = await Promise.all([box(card(page, connected.title)), box(card(page, viewOnly.title))]);
     const [leftOpen, rightOpen] = await Promise.all([
-      box(card(page, connected.title).getByRole("button", { name: "Open session" })),
-      box(card(page, viewOnly.title).getByRole("button", { name: "Open session" }))
+      box(card(page, connected.title).getByRole("button", { name: "Open lane" })),
+      box(card(page, viewOnly.title).getByRole("button", { name: "Open lane" }))
     ]);
 
     expect(Math.abs(left.y - right.y)).toBeLessThan(1);
@@ -359,8 +366,8 @@ test.describe("cockpit take-over", () => {
   });
 
   for (const viewport of [
-    { width: 1024, height: 600, expected: 420 },
-    { width: 1600, height: 1400, expected: 900 }
+    { width: 1024, height: 600, expected: 620 },
+    { width: 1600, height: 1400, expected: 620 }
   ]) {
     test(`expands a card to a clamped height at ${viewport.width}x${viewport.height}`, async ({ page }) => {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
@@ -385,7 +392,7 @@ test.describe("cockpit take-over", () => {
 
     const first = card(page, connected.title);
     await expect(first.getByRole("button", { name: "Continue in Laneforge" })).toBeInViewport();
-    await expect(first.getByRole("button", { name: "Open session" })).toBeInViewport();
+    await expect(first.getByRole("button", { name: "Open lane" })).toBeInViewport();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     expect(await first.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);

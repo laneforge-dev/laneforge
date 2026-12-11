@@ -31,6 +31,13 @@ internal sealed class LaneforgeDatabase(LaneforgeConnectionPool pool, EventColle
     public IStoreSet<UsageLimitSnapshot> UsageLimitSnapshots => Sets.UsageLimitSnapshots;
 
     public IStoreSet<SessionMediaRecord> SessionMedia => Sets.SessionMedia;
+    public IStoreSet<LaneDeletion> LaneDeletions => Sets.LaneDeletions;
+
+    public IStoreSet<DeletedSession> DeletedSessions => Sets.DeletedSessions;
+
+    public IStoreSet<DeletedSessionCost> DeletedSessionCosts => Sets.DeletedSessionCosts;
+
+    public IStoreSet<DeletedUsageEvent> DeletedUsageEvents => Sets.DeletedUsageEvents;
 
     private LaneforgeStoreSets Sets
     {

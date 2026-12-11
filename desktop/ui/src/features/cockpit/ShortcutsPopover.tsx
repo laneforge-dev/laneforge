@@ -5,9 +5,9 @@ import { currentPlatform, keyLabel } from "../../lib/keys";
 
 function shortcuts(): [string, string][] {
   return [
-    ["Jump to session", keyLabel({ key: "1–9", mod: true })],
-    ["Next session", "J"],
-    ["Previous session", "K"],
+    ["Jump to lane", keyLabel({ key: "1–9", mod: true })],
+    ["Next lane", "J"],
+    ["Previous lane", "K"],
     ["Leave chat", "Esc"]
   ];
 }

@@ -1,6 +1,6 @@
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { event, lane } from "../../test/fixtures";
 import { EventStream } from "./EventStream";
 
@@ -68,7 +68,7 @@ describe("EventStream", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "src/session.ts" }));
 
-    expect(window.location.hash).toBe("#/diff/repo-1/branch%3Alf%2Flogin?path=src%2Fsession.ts");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Flogin?view=diff&path=src%2Fsession.ts");
   });
 
   it("file_chips_should_mark_overlaps_and_open_diff_when_clicked", async () => {
@@ -86,6 +86,64 @@ describe("EventStream", () => {
     expect(screen.getByText("also in lf/rate")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /src\/session.ts/ }));
 
-    expect(window.location.hash).toBe("#/diff/repo-1/branch%3Alf%2Flogin?path=src%2Fsession.ts");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Flogin?view=diff&path=src%2Fsession.ts");
+  });
+  function withLayout(element: HTMLElement, layout: { scrollHeight: number; clientHeight: number }) {
+    Object.defineProperty(element, "scrollHeight", { configurable: true, get: () => layout.scrollHeight });
+    Object.defineProperty(element, "clientHeight", { configurable: true, get: () => layout.clientHeight });
+  }
+
+  function prompts(from: number, to: number) {
+    return Array.from({ length: to - from + 1 }, (_, index) => event(from + index, { kind: "Prompt", text: `Prompt ${from + index}` }));
+  }
+
+  it("loads_older_messages_near_the_top_and_keeps_the_reading_position", async () => {
+    let finish = () => {};
+    const onLoadOlder = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    const view = (events: ReturnType<typeof prompts>, hasOlder: boolean) => (
+      <EventStream loading={false} context={null} events={events} hasOlder={hasOlder} onLoadOlder={onLoadOlder} earlier={<p>Run 1</p>} />
+    );
+    const { container, rerender } = render(view(prompts(11, 20), true));
+    const scroller = container.firstElementChild as HTMLElement;
+    const layout = { scrollHeight: 1000, clientHeight: 400 };
+    withLayout(scroller, layout);
+    expect(screen.queryByText("Run 1")).not.toBeInTheDocument();
+
+    scroller.scrollTop = 30;
+    fireEvent.scroll(scroller);
+
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status")).toHaveTextContent("Loading earlier messages…");
+    fireEvent.scroll(scroller);
+    expect(onLoadOlder).toHaveBeenCalledTimes(1);
+
+    layout.scrollHeight = 1600;
+    rerender(view(prompts(1, 20), false));
+    await act(async () => finish());
+
+    expect(scroller.scrollTop).toBe(630);
+    expect(screen.getByText("Prompt 1")).toBeInTheDocument();
+    expect(screen.getByText("Run 1")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("follows_new_messages_only_while_at_the_bottom", () => {
+    const view = (events: ReturnType<typeof prompts>) => <EventStream loading={false} context={null} events={events} />;
+    const { container, rerender } = render(view(prompts(1, 5)));
+    const scroller = container.firstElementChild as HTMLElement;
+    const layout = { scrollHeight: 1000, clientHeight: 400 };
+    withLayout(scroller, layout);
+
+    scroller.scrollTop = 580;
+    fireEvent.scroll(scroller);
+    layout.scrollHeight = 1100;
+    rerender(view(prompts(1, 6)));
+    expect(scroller.scrollTop).toBe(1100);
+
+    scroller.scrollTop = 200;
+    fireEvent.scroll(scroller);
+    layout.scrollHeight = 1200;
+    rerender(view(prompts(1, 7)));
+    expect(scroller.scrollTop).toBe(200);
   });
 });

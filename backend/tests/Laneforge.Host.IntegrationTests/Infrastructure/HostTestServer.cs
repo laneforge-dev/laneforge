@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
 using Laneforge.Core.Abstraction.Blobs;
 using Laneforge.Core.Abstraction.Media;
+using Laneforge.Core.Abstraction.Git;
+using Laneforge.Core.Git;
 using Laneforge.Host.Common.Composition;
 using Laneforge.Host.Common.Infrastructure.Security;
 using Laneforge.Host.Features.Agents.Services;
@@ -16,6 +18,7 @@ internal sealed class HostTestServer : IAsyncDisposable
 
     private readonly WebApplication _app;
     private readonly string _rootPath;
+    private GitTestRepository? _observedWorkspace;
 
     private HostTestServer(WebApplication app, string rootPath, int port, IReadOnlyDictionary<string, string?> configuration)
     {
@@ -25,6 +28,8 @@ internal sealed class HostTestServer : IAsyncDisposable
         Client = CreateClient(Token);
         ClaudeProjectsPath = configuration["ObservedSessionsOptions:ClaudeProjectsPath"]!;
         CodexSessionsPath = configuration["ObservedSessionsOptions:CodexSessionsPath"]!;
+        ClaudeHomePath = configuration["ObservedSessionsOptions:ClaudeHomePath"]!;
+        CodexHomePath = configuration["ObservedSessionsOptions:CodexHomePath"]!;
         DiscoveryFilePath = configuration["LiveSessionOptions:DiscoveryFilePath"]!;
     }
 
@@ -33,6 +38,10 @@ internal sealed class HostTestServer : IAsyncDisposable
     public string ClaudeProjectsPath { get; }
 
     public string CodexSessionsPath { get; }
+
+    public string ClaudeHomePath { get; }
+
+    public string CodexHomePath { get; }
 
     public int Port { get; }
 
@@ -56,8 +65,10 @@ internal sealed class HostTestServer : IAsyncDisposable
             ["LaneOptions:WorktreeRoot"] = Path.Combine(rootPath, "worktrees"),
             ["ClaudeCodeOptions:ExecutablePath"] = FakeAgents.Claude,
             ["CodexOptions:ExecutablePath"] = FakeAgents.Codex,
-            ["ObservedSessionsOptions:ClaudeProjectsPath"] = Path.Combine(rootPath, "claude-projects"),
-            ["ObservedSessionsOptions:CodexSessionsPath"] = Path.Combine(rootPath, "codex-sessions"),
+            ["ObservedSessionsOptions:ClaudeHomePath"] = Path.Combine(rootPath, "claude"),
+            ["ObservedSessionsOptions:ClaudeProjectsPath"] = Path.Combine(rootPath, "claude", "projects"),
+            ["ObservedSessionsOptions:CodexHomePath"] = Path.Combine(rootPath, "codex"),
+            ["ObservedSessionsOptions:CodexSessionsPath"] = Path.Combine(rootPath, "codex", "sessions"),
             ["ObservedSessionsOptions:ScanInterval"] = "00:00:00.200",
             ["LiveSessionOptions:DiscoveryFilePath"] = Path.Combine(rootPath, "hook.json"),
             ["UsageLimitsOptions:Enabled"] = "false",
@@ -75,11 +86,26 @@ internal sealed class HostTestServer : IAsyncDisposable
             services =>
             {
                 services.TryAddSingleton<IBlobStore, RecordingBlobStore>();
+                services.RemoveAll<IGitCommandRunner>();
+                services.AddSingleton<IGitCommandRunner>(provider =>
+                    new IsolatedGitCommandRunner(new GitCommandRunner(provider.GetRequiredService<IGitPlatformProfile>())));
                 configureServices?.Invoke(services);
             });
         await app.StartAsync(cancellationToken);
         var port = app.Services.GetRequiredService<ServerAddress>().Port;
         return new HostTestServer(app, rootPath, port, configuration);
+    }
+
+    public async Task<string> ObservedWorkspaceAsync(CancellationToken cancellationToken)
+    {
+        if (_observedWorkspace is null)
+        {
+            _observedWorkspace = GitTestRepository.Create();
+            await HostApi.RegisterAsync(Client, _observedWorkspace.Path, cancellationToken);
+            await HostApi.SetDiscoveryAsync(Client, true, cancellationToken);
+        }
+
+        return _observedWorkspace.Path;
     }
 
     public Task ScanObservedSessionsAsync(CancellationToken cancellationToken) =>
@@ -130,6 +156,7 @@ internal sealed class HostTestServer : IAsyncDisposable
         Client.Dispose();
         await _app.StopAsync();
         await _app.DisposeAsync();
+        _observedWorkspace?.Dispose();
         if (Directory.Exists(_rootPath))
         {
             Directory.Delete(_rootPath, recursive: true);

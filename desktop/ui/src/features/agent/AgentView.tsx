@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import type { AgentSession } from "../../api/types/agents";
 import { EmptyState } from "../../components/EmptyState";
 import { Topbar } from "@/components/shell/Topbar";
 import { estimatedCostHint, folderName, formatCost, vendorLabel } from "../../lib/format";
-import { contextPercent } from "../cockpit/cockpitSessions";
+import { contextPercent } from "../cockpit/cockpitLanes";
 import { laneBranch } from "../agents/laneBranch";
 import { modeLabel } from "../agents/modeLabels";
-import { loadAgentEvents, markAgentRead, stopAgent, storeAgent } from "../../state/actions";
+import { loadOlderAgentEvents, markAgentRead, openAgentEvents, stopAgent, storeAgent } from "../../state/actions";
 import { PendingInputCard } from "../pendingInputs/PendingInputCard";
 import { hasUnreadResponse } from "../pendingInputs/unreadResponses";
 import { pendingInputsStore } from "../../state/pendingInputs";
 import { useStore } from "../../state/createStore";
-import { agentEventsStore, agentsStore, radarStore, repositoriesStore, requireClient } from "../../state/stores";
+import { agentEventsStore, agentHistoryStore, agentsStore, radarStore, repositoriesStore, requireClient } from "../../state/stores";
 import { ContinueButton } from "./ContinueButton";
 import { ObservedSessionBar } from "./ObservedSessionBar";
 import { LoadingOverlay } from "../../components/LoadingOverlay";
@@ -21,7 +22,7 @@ import { LiveMessageBox } from "./LiveMessageBox";
 import { PromptBox } from "./PromptBox";
 import { VerificationCard } from "./VerificationCard";
 import { WorkingIndicator } from "./WorkingIndicator";
-import { CreatePullRequestButton } from "./CreatePullRequestButton";
+import { EarlierRuns } from "./EarlierRuns";
 import { findLaneContext } from "./timeline/laneFiles";
 import { AttachmentDropZone } from "./attachments/AttachmentDropZone";
 import { useAttachments } from "./attachments/useAttachments";
@@ -31,13 +32,19 @@ import type { MediaDialogRequest } from "./media/MediaDialogRequest";
 import type { MediaViewer } from "./media/MediaViewer";
 import { MediaViewerContext } from "./media/MediaViewerContext";
 import { OutputsButton } from "./media/OutputsButton";
+import { BusyLabel } from "../../components/BusyLabel";
 
 interface AgentViewProps {
   id: string;
+  focusRunId?: string | null;
   focusSequence?: number | null;
+  earlierRuns?: AgentSession[];
+  readOnly?: boolean;
+  showThemeToggle?: boolean;
 }
 
 const noEvents: never[] = [];
+const noRuns: AgentSession[] = [];
 
 function isAttending(): boolean {
   return document.visibilityState === "visible" && document.hasFocus();
@@ -47,9 +54,10 @@ function markRead(id: string): void {
   void markAgentRead(id).catch(() => undefined);
 }
 
-export function AgentView({ id, focusSequence = null }: AgentViewProps) {
+export function AgentView({ id, focusRunId = null, focusSequence = null, earlierRuns = noRuns, readOnly = false, showThemeToggle = true }: AgentViewProps) {
   const session = useStore(agentsStore)[id];
   const events = useStore(agentEventsStore)[id] ?? noEvents;
+  const hasOlder = useStore(agentHistoryStore)[id]?.hasOlder ?? false;
   const radar = useStore(radarStore);
   const repositories = useStore(repositoriesStore);
   const pendingInputs = useStore(pendingInputsStore).filter((input) => input.sessionId === id);
@@ -87,10 +95,7 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
   useEffect(() => {
     setLoading(true);
     setMissing(false);
-    requireClient()
-      .getAgent(id)
-      .then(storeAgent)
-      .then(() => loadAgentEvents(id))
+    Promise.all([requireClient().getAgent(id).then(storeAgent), openAgentEvents(id)])
       .catch(() => setMissing(true))
       .finally(() => setLoading(false));
   }, [id]);
@@ -122,8 +127,8 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
     );
   }
 
-  const canEnd = session.kind === "Managed" && (session.isLive || session.status === "Resumable");
-  const canAttach = session.kind === "Managed" || session.isConnected;
+  const canEnd = !readOnly && session.kind === "Managed" && (session.isLive || session.status === "Resumable");
+  const canAttach = !readOnly && (session.kind === "Managed" || session.isConnected);
   const repository = repositories.find((candidate) => candidate.id === session.repositoryId);
   const repositoryName = repository?.name ?? (session.repositoryId ? "Removed repository" : folderName(session.cwd));
   const percent = contextPercent(events);
@@ -148,7 +153,7 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
 
   return (
     <section className="flex h-full min-w-0 flex-col">
-      <Topbar title={session.title ?? "Untitled session"} subtitle={subtitle}>
+      <Topbar title={session.title ?? "Untitled session"} subtitle={subtitle} showThemeToggle={showThemeToggle}>
         <span className="text-muted-foreground max-[720px]:hidden" title={session.costEstimated ? estimatedCostHint : undefined}>
           {percent !== null && `${percent}% context · `}
           {formatCost(session.totalCostUsd, session.costEstimated)}
@@ -156,19 +161,10 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
         <OutputsButton sessionId={id} onOpen={() => setMediaDialog({ around: null, sources: outputMediaSources, title: "Outputs" })} />
         {canEnd && (
           <Button variant="quietDanger" className="mr-3" onClick={() => void end()} disabled={ending}>
-            {ending ? "Ending…" : "End session"}
+            <BusyLabel busy={ending} label="End session" busyLabel="Ending…" />
           </Button>
         )}
-        {session.kind === "Observed" && session.isConnected && <ContinueButton session={session} />}
-        {session.kind === "Managed" && session.repositoryId && session.laneId && (repository || repositories.length === 0) && (
-          <CreatePullRequestButton
-            session={session}
-            changedFiles={context?.lane.changedFiles.length ?? null}
-            additions={context?.lane.changedFiles.reduce((sum, changed) => sum + (changed.additions ?? 0), 0) ?? 0}
-            deletions={context?.lane.changedFiles.reduce((sum, changed) => sum + (changed.deletions ?? 0), 0) ?? 0}
-            verification={session.lastVerification ?? null}
-          />
-        )}
+        {!readOnly && session.kind === "Observed" && session.isConnected && <ContinueButton session={session} />}
       </Topbar>
       <AttachmentDropZone onFiles={canAttach ? attachments.add : undefined} className="flex min-h-0 flex-1 flex-col">
         <MediaViewerContext.Provider value={viewer}>
@@ -177,8 +173,13 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
             events={events}
             context={context}
             loading={loading}
-            focusSequence={jump?.sequence ?? focusSequence}
+            focusSequence={jump?.sequence ?? (focusRunId === null || focusRunId === id ? focusSequence : null)}
             focusToken={jump?.token}
+            hasOlder={hasOlder}
+            onLoadOlder={() => loadOlderAgentEvents(id)}
+            earlier={earlierRuns.length > 0 ? (
+              <EarlierRuns runs={earlierRuns} latest={session} context={context} focusRunId={focusRunId} focusSequence={focusSequence} />
+            ) : undefined}
             footer={pendingInputs.length > 0 ? (
               <div className="mt-3 grid w-[min(82%,1000px)] gap-3 max-[780px]:w-full" aria-label="Pending requests">
                 {pendingInputs.map((input) => <PendingInputCard key={input.id} input={input} />)}
@@ -193,7 +194,11 @@ export function AgentView({ id, focusSequence = null }: AgentViewProps) {
             )}
           />
         </MediaViewerContext.Provider>
-        {session.kind === "Managed" ? (
+        {readOnly ? (
+          <p className="mx-[clamp(16px,2.5vw,32px)] mb-4 rounded-[var(--r-md)] border border-line-strong bg-raised p-3 text-muted-foreground">
+            Read only. Sessions on the main checkout can't be prompted from Laneforge; agents work in their own lanes.
+          </p>
+        ) : session.kind === "Managed" ? (
           <PromptBox session={session} events={events} context={context} attachments={attachments} />
         ) : session.isConnected ? (
           <LiveMessageBox session={session} attachments={attachments} />

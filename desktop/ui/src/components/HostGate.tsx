@@ -7,6 +7,7 @@ import { loadInitialData } from "../state/actions";
 import { useStore } from "../state/createStore";
 import { handleServerEvent } from "../state/serverEventBridge";
 import { hostStore } from "../state/stores";
+import { WindowOverlay } from "./WindowOverlay";
 
 interface HostGateProps {
   children: ReactNode;
@@ -50,17 +51,16 @@ export function HostGate({ children }: HostGateProps) {
     return <>{children}</>;
   }
 
+  if (host.kind === "starting") {
+    return <WindowOverlay title="Starting Laneforge…" body="Starting the local host. This usually takes a few seconds." />;
+  }
+
   return (
     <main className="flex h-full flex-col items-center justify-center gap-2">
-      <span className="mb-1 grid size-[34px] place-items-center rounded-[10px] bg-text font-extrabold text-bg">L</span>
       <h2>Laneforge</h2>
-      {host.kind === "starting" ? (
-        <p className="text-muted-foreground">Starting the local host…</p>
-      ) : (
-        <p className="text-warn" role="alert">
-          {host.message}
-        </p>
-      )}
+      <p className="text-warn" role="alert">
+        {host.message}
+      </p>
     </main>
   );
 }

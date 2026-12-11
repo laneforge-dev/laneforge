@@ -52,7 +52,13 @@ internal sealed class CostReportService(
         var previousFrom = from - (to - from);
         var loadFrom = budgetStart is { } start && start < previousFrom ? start : previousFrom;
 
-        var sessions = await database.AgentSessions.NewestFirst().ToListAsync(cancellationToken);
+        var deletedSessions = await eventReader.ListDeletedSessionsAsync(cancellationToken);
+        var deletedIds = deletedSessions.Select(session => session.Id).ToHashSet();
+        List<AgentSession> sessions =
+        [
+            .. await database.AgentSessions.ListVisibleAsync(cancellationToken),
+            .. deletedSessions
+        ];
         var events = await eventReader.ReadAsync(Kinds, loadFrom, cancellationToken);
 
         var vendorFilter = vendor?.ToVendor();
@@ -126,7 +132,8 @@ internal sealed class CostReportService(
                         SessionActivity.MainModel(input),
                         input.Records.Sum(CostAggregator.Tokens),
                         input.CostUsd,
-                        (yield.Sessions.TryGetValue(input.Session.Id, out var sessionYield) ? sessionYield : (CostYieldKind?)null).ToOutcome()))
+                        (yield.Sessions.TryGetValue(input.Session.Id, out var sessionYield) ? sessionYield : (CostYieldKind?)null).ToOutcome(),
+                        deletedIds.Contains(input.Session.Id)))
                     .OrderByDescending(row => row.CostUsd)
                     .ThenBy(row => row.AgentId)
             ],

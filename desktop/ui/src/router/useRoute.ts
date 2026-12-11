@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { parseRoute, type Route } from "./route";
 
-export { navigate } from "./navigationService";
+export { navigate, replaceRoute } from "./navigationService";
 
 function subscribe(listener: () => void): () => void {
   window.addEventListener("hashchange", listener);

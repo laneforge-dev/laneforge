@@ -14,7 +14,7 @@ Run it:
 Each Playwright worker gets its own sandbox (`support/laneforgeEnvironment.ts`):
 
 - A temporary `HOME`, so `~/.laneforge` (SQLite DB, worktrees), `~/.claude/projects` and `~/.codex` are isolated.
-- A Git repository `demo-app`, with a bare `origin` remote that `main` is pushed to.
+- A Git repository `demo-app` whose `origin` is `https://github.com/laneforge-e2e/demo-app.git`, rewritten by `url.<bare remote>.insteadOf` to a local bare repository that `main` is pushed to. Laneforge therefore sees a GitHub remote while every push stays local.
 - `Laneforge.Host` is started with `dotnet <dll>`, a random token and a minimal `PATH`. The port comes from the stdout handshake.
 - Vite is started with `VITE_HOST_PORT` and `VITE_HOST_TOKEN`. Its origin is added through `SidecarOptions__AllowedOrigins__0`.
 
@@ -26,25 +26,27 @@ Agents are deterministic fakes in `e2e-real/fixtures/bin/`. They speak the same 
   - `VERIFY` runs `pnpm test` three times, with output over 4 KB each.
   - Any other prompt gets a plain streamed reply.
 - `codex` speaks the app-server JSON-RPC and supports `EDIT` too.
-- `gh` answers `--version`, `auth status` and `pr create`, and logs each call to the file in `LANEFORGE_E2E_GH_LOG`.
+- `gh` answers `--version`, `auth status`, `pr create` and the pull request `api graphql` query (no pull request until `pr create` ran), and logs each call to the file in `LANEFORGE_E2E_GH_LOG`.
 
 ## Scenario
 
 `dev-flow.spec.ts` is one serial dev flow:
 
 1. Settings: register a repository and set the agent paths.
-2. Start a Claude lane; chat with it.
-3. Allow an approval in Needs you.
-4. Start a parallel Codex lane that edits the same file; check the Radar overlap and the diff.
-5. Costs and Optimization: Apply an opportunity.
-6. Create a PR against the bare remote.
-7. End the session and resume it.
-8. Check an observed terminal session is view-only.
-9. A finished terminal response shows in Needs you until it is opened.
-10. Check theme and fonts persist across a reload.
-11. Archive the sessions and remove the lanes.
+2. Scan the sandbox folder: the registered repository shows as added, an empty one can't be selected, `node_modules` is skipped, and nothing is added.
+3. Start a Claude lane; chat with it.
+4. Allow an approval in Needs you, under its lane.
+5. Start a parallel Codex lane that edits the same file; check the Radar overlap and the diff.
+6. Costs lists the lane; Optimization: Apply an opportunity.
+7. Create a pull request from the lane Git panel against the remote; the header then shows it.
+8. Commit an uncommitted file from the Git dialog and merge the Codex lane locally into `main`.
+9. End the session and resume it.
+10. Check a terminal session stays hidden until it is imported through Import sessions…, then lands view-only in the "main" lane.
+11. A finished terminal response shows in Needs you under the "main" lane until it is opened.
+12. Check theme and fonts persist across a reload.
+13. Archive the sessions, then delete both lanes with their worktrees and branches, and delete the imported chat of the "main" lane.
 
 Assertions cover the UI plus real side effects: Git branches, worktrees and the remote, the `gh` call log, and SQLite rows (read with `node:sqlite`).
 
-Laneforge has no "delete lane" feature, so the test removes worktrees and branches with Git after archiving.
+Deleting runs against the sandbox only: the host gets `ObservedSessionsOptions__ClaudeHomePath` and `ObservedSessionsOptions__CodexHomePath` under the sandbox home, so no real transcript is touched. The test checks the worktrees, branches, transcript file, `agent_sessions` and `deleted_sessions` rows afterwards.
 

@@ -4,7 +4,7 @@
 <section class="kpi-strip kpi-4" aria-label="Key figures">
 <div class="kpi"><small>Spend</small><strong data-kpi-spend></strong><span data-kpi-spend-delta></span></div>
 <div class="kpi"><small>Budget pace</small><strong data-kpi-budget></strong><span class="kpi-detail" data-kpi-budget-detail></span><div class="progress"><i data-kpi-budget-bar></i></div></div>
-<div class="kpi"><small>Cost per merged lane</small><strong data-kpi-merged></strong><span class="kpi-detail" data-kpi-merged-detail></span></div>
+<div class="kpi"><small>Cost per completed lane</small><strong data-kpi-merged></strong><span class="kpi-detail" data-kpi-merged-detail></span></div>
 <div class="kpi"><small>Abandoned lanes</small><strong data-kpi-abandoned></strong><span class="kpi-detail" data-kpi-abandoned-detail></span></div>
 </section>
 <section class="card trend-card" aria-labelledby="trend-title">
@@ -36,6 +36,7 @@ const costData = {
       ["laneforge", "Reduce startup latency", "Claude", "Claude Sonnet", 210, 3.18, "Open", "Debugging"],
       ["laneforge", "Polish cost insights", "Codex", "GPT-5.6", 96, 1.41, "Merged", "Coding"],
       ["laneforge", "Update README showcase", "Claude", "Claude Haiku", 40, 0.27, "Open", "Docs"],
+      ["laneforge", "Prepare launch brief", "Claude", "Claude Sonnet", 44, 0.73, "Delivered", "Docs", "Output"],
       ["api-gateway", "OAuth refresh regression", "Codex", "GPT-5.6", 180, 3.92, "Open", "Testing"],
       ["api-gateway", "Harden database retries", "Codex", "GPT-5.6", 64, 1.20, "Open", "Coding"],
       ["website", "Build website showcase", "Claude", "Claude Sonnet", 92, 1.86, "Merged", "Coding"]
@@ -49,6 +50,7 @@ const costData = {
       ["laneforge", "Polish cost insights", "Codex", "GPT-5.6", 410, 8.42, "Merged", "Coding"],
       ["laneforge", "Fix SDK handshake", "Codex", "GPT-5.6", 160, 3.43, "Merged", "Debugging"],
       ["laneforge", "Update README showcase", "Claude", "Claude Haiku", 180, 1.27, "Open", "Docs"],
+      ["laneforge", "Prepare launch brief", "Claude", "Claude Sonnet", 120, 2.08, "Delivered", "Docs", "Output"],
       ["api-gateway", "OAuth refresh regression", "Codex", "GPT-5.6", 690, 14.38, "Open", "Testing"],
       ["api-gateway", "Login redesign spike", "Claude", "Claude Sonnet", 390, 7.93, "Abandoned", "Exploration"],
       ["api-gateway", "Harden database retries", "Codex", "GPT-5.6", 280, 5.81, "Open", "Coding"],
@@ -64,6 +66,7 @@ const costData = {
       ["laneforge", "Polish cost insights", "Codex", "GPT-5.6", 1900, 31.44, "Merged", "Coding"],
       ["laneforge", "Document plugin contract", "Claude", "Claude Sonnet", 1400, 24.80, "Merged", "Docs"],
       ["laneforge", "Update README showcase", "Claude", "Claude Haiku", 1600, 22.74, "Open", "Docs"],
+      ["laneforge", "Prepare launch brief", "Claude", "Claude Sonnet", 620, 10.74, "Delivered", "Docs", "Output"],
       ["laneforge", "Fix SDK handshake", "Codex", "GPT-5.6", 820, 12.18, "Merged", "Debugging"],
       ["api-gateway", "OAuth refresh regression", "Codex", "GPT-5.6", 2400, 38.92, "Open", "Testing"],
       ["api-gateway", "Harden database retries", "Codex", "GPT-5.6", 1300, 21.06, "Open", "Coding"],
@@ -87,15 +90,16 @@ const groupBy = (rows, index) => {
   return [...groups].map(([name, items]) => ({ name, items, cost: sum(items) })).sort((a, b) => b.cost - a.cost);
 };
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-const outcomeClass = { Merged: "merged", Open: "open", Abandoned: "abandoned" };
+const outcomeClass = { Merged: "merged", Delivered: "merged", Open: "open", Abandoned: "abandoned" };
 function breakdownHtml(groups, total) {
   return groups.map(({ name, cost }) => {
     const share = total ? Math.round((cost / total) * 100) : 0;
     return `<div class="share-row"><span>${name}</span><strong>${money(cost)}</strong><small>${share}%</small><div class="share-bar"><i style="width:${share}%"></i></div></div>`;
   }).join("");
 }
-function rowHtml([, title, agent, model, tokenCount, cost, outcome]) {
-  return `<a class="usage-row" href="agent-session.html"><strong class="usage-title">${title}</strong><span class="usage-agent">${agent}</span><span class="usage-model">${model}</span><span class="usage-tokens">${tokens(tokenCount)}</span><strong class="usage-cost">${money(cost)}</strong><span class="outcome ${outcomeClass[outcome]}">${outcome}</span></a>`;
+function rowHtml([repo, title, agent, model, tokenCount, cost, outcome, , laneKind]) {
+  const href = laneKind === "Output" ? `output-lane.html?repo=${repo}&lane=launch-brief` : "sessions.html";
+  return `<a class="usage-row" href="${href}"><strong class="usage-title">${title}${laneKind ? `<small>${laneKind} lane</small>` : ""}</strong><span class="usage-agent">${agent}</span><span class="usage-model">${model}</span><span class="usage-tokens">${tokens(tokenCount)}</span><strong class="usage-cost">${money(cost)}</strong><span class="outcome ${outcomeClass[outcome]}">${outcome}</span></a>`;
 }
 function render() {
   const data = costData[activeRange];
@@ -105,6 +109,8 @@ function render() {
   const previous = data.previous * share;
   const change = Math.round(((total - previous) / previous) * 100);
   const merged = rows.filter((row) => row[6] === "Merged");
+  const delivered = rows.filter((row) => row[6] === "Delivered");
+  const completed = [...merged, ...delivered];
   const abandoned = rows.filter((row) => row[6] === "Abandoned");
   const budgetShare = Math.round((total / data.budget) * 100);
   document.querySelector("[data-cost-subtitle]").textContent = `${activeAgent} · ${plural(rows.length, "session")} · ${plural(new Set(rows.map((row) => row[0])).size, "repository").replace("repositorys", "repositories")}`;
@@ -115,8 +121,8 @@ function render() {
   document.querySelector("[data-kpi-budget]").textContent = `${budgetShare}%`;
   document.querySelector("[data-kpi-budget-detail]").textContent = `of $${data.budget} ${data.budgetLabel} · ${data.projected}`;
   document.querySelector("[data-kpi-budget-bar]").style.width = `${Math.min(budgetShare, 100)}%`;
-  document.querySelector("[data-kpi-merged]").textContent = merged.length ? money(total / merged.length) : "—";
-  document.querySelector("[data-kpi-merged-detail]").textContent = `${plural(merged.length, "lane")} merged to main`;
+  document.querySelector("[data-kpi-merged]").textContent = completed.length ? money(sum(completed) / completed.length) : "—";
+  document.querySelector("[data-kpi-merged-detail]").textContent = `${merged.length} merged · ${delivered.length} delivered`;
   document.querySelector("[data-kpi-abandoned]").textContent = money(sum(abandoned));
   document.querySelector("[data-kpi-abandoned-detail]").textContent = abandoned.length ? `${plural(abandoned.length, "lane")} closed without merge` : "No abandoned lanes";
   const barTotal = data.bars.reduce((a, b) => a + b, 0);

@@ -9,10 +9,11 @@ import { formatCost, formatCredits } from "../../lib/format";
 import { navigate } from "../../router/useRoute";
 import { useStore } from "../../state/createStore";
 import { agentsStore, repositoriesStore } from "../../state/stores";
+import { useRepositoryLanes } from "../repositories/useRepositoryLanes";
 import { costPeriods, periodDays, type CostPeriod } from "./costPeriods";
 import { dayBars } from "./costStats";
 import { costsStore, loadCosts } from "./costsStore";
-import { budgetFor, groupByRepository, percentChange, potentialSavings, sessionRows, shares, vendorShares } from "./costView";
+import { budgetFor, groupByRepository, laneCostRows, percentChange, potentialSavings, repositoryShares, runCosts, shares, vendorShares } from "./costView";
 import { ShareBreakdown } from "./ShareBreakdown";
 import { TrendCard } from "./TrendCard";
 import { UsageTable } from "./UsageTable";
@@ -59,8 +60,10 @@ export function CostsView() {
     return () => window.clearTimeout(timer);
   }, [agents]);
 
-  const rows = useMemo(() => (summary ? sessionRows(summary, agents, repositories) : []), [summary, agents, repositories]);
-  const groups = useMemo(() => groupByRepository(rows), [rows]);
+  const { bySession } = useRepositoryLanes();
+  const runs = useMemo(() => (summary ? runCosts(summary, agents, bySession) : []), [summary, agents, bySession]);
+  const rows = useMemo(() => laneCostRows(runs), [runs]);
+  const groups = useMemo(() => groupByRepository(rows, repositories), [rows, repositories]);
   const total = summary?.totalUsd ?? 0;
   const change = percentChange(total, summary?.previous?.totalUsd);
   const budget = summary ? budgetFor(summary, period) : null;
@@ -119,7 +122,7 @@ export function CostsView() {
     <section className="flex h-full min-w-0 flex-col">
       <Topbar
         title="Costs"
-        subtitle={`${vendor === "all" ? "All agents" : vendor === "ClaudeCode" ? "Claude" : "Codex"} · ${plural(rows.length, "session")} · ${plural(groups.length, "repository", "repositories")}`}
+        subtitle={`${vendor === "all" ? "All agents" : vendor === "ClaudeCode" ? "Claude" : "Codex"} · ${plural(rows.length, "lane")} · ${plural(groups.length, "repository", "repositories")}`}
       >
         <Segmented
           label="Period"
@@ -154,11 +157,11 @@ export function CostsView() {
               <KpiStrip label="Key figures" items={kpis} />
               <TrendCard title={period === "today" && summary.hours?.length ? "Hourly spend" : "Daily spend"} bars={bars} />
               <section aria-label="Breakdowns" className="grid grid-cols-3 gap-4 max-[780px]:grid-cols-1">
-                <ShareBreakdown title="By agent" rows={vendorShares(rows)} />
+                <ShareBreakdown title="By agent" rows={vendorShares(runs)} />
                 <ShareBreakdown title="By model" rows={shares(summary.models.map((bucket) => ({ name: bucket.label, costUsd: bucket.costUsd })))} mono />
                 <ShareBreakdown
                   title="By repository"
-                  rows={shares(summary.repositories.map((bucket) => ({ name: bucket.label, costUsd: bucket.costUsd })))}
+                  rows={repositoryShares(groups)}
                 />
               </section>
               <button

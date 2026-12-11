@@ -2,9 +2,9 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { PendingInput } from "../../api/types/pendingInputs";
 import { pendingInputsStore } from "../../state/pendingInputs";
-import { agentEventsStore, agentsStore, repositoriesStore } from "../../state/stores";
+import { agentEventsStore, agentsStore, radarStore, repositoriesStore } from "../../state/stores";
 import { connectFakeHost } from "../../test/fakeHost";
-import { event, session } from "../../test/fixtures";
+import { changedFile, event, lane, session, snapshot } from "../../test/fixtures";
 import { CockpitView } from "./CockpitView";
 
 const repository = { id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", registeredAt: "2026-11-01T00:00:00Z" };
@@ -38,19 +38,34 @@ describe("CockpitView", () => {
     sent = [];
     window.localStorage.clear();
     repositoriesStore.set([repository]);
+    radarStore.set({
+      "repo-1": snapshot({
+        repositoryId: "repo-1",
+        lanes: [
+          lane({ id: "branch:lf/oauth", name: "oauth", branch: "lf/oauth", worktreePath: "/lanes/api/oauth", changedFiles: [changedFile("src/auth.ts"), changedFile("src/token.ts")] }),
+          lane({ id: "branch:lf/latency", name: "latency", branch: "lf/latency", worktreePath: "/lanes/api/latency" }),
+          lane({ id: "branch:lf/old", name: "old", branch: "lf/old", worktreePath: "/lanes/api/old" }),
+          lane({ id: "branch:lf/ready", name: "ready", branch: "lf/ready", worktreePath: "/lanes/api/ready" }),
+          lane({ id: "branch:lf/empty", name: "empty", branch: "lf/empty", worktreePath: "/lanes/api/empty" })
+        ]
+      })
+    });
     agentsStore.set({
-      "agent-1": session({ id: "agent-1", title: "OAuth refresh", cwd: "/code/api", status: "Idle" }),
-      "agent-2": session({ id: "agent-2", title: "Startup latency", cwd: "/code/api", status: "Running" }),
-      "agent-3": session({ id: "agent-3", title: "Old work", cwd: "/code/api", status: "Stopped" })
+      "agent-1": session({ id: "agent-1", title: "OAuth refresh", cwd: "/lanes/api/oauth", status: "Idle" }),
+      "agent-2": session({ id: "agent-2", title: "Startup latency", cwd: "/lanes/api/latency", status: "Running" }),
+      "agent-3": session({ id: "agent-3", title: "Old work", cwd: "/lanes/api/old", status: "Stopped" }),
+      "agent-5": session({ id: "agent-5", title: "Ready", cwd: "/lanes/api/ready", status: "Idle", reviewedSequence: 9, lastResponseSequence: 9 }),
+      "agent-4": session({ id: "agent-4", title: "Elsewhere", cwd: "/elsewhere", repositoryId: null, status: "Running" })
     });
     pendingInputsStore.set([approval("agent-1")]);
     agentEventsStore.set({});
     connectFakeHost({
       "GET /api/agents/agent-1/events": { body: [event(1, { sessionId: "agent-1", kind: "Text", text: "The fix is ready." })] },
       "GET /api/agents/agent-2/events": { body: [] },
+      "GET /api/agents/agent-5/events": { body: [] },
       "POST /api/agents/agent-2/messages": (init) => {
         sent.push(JSON.parse(String(init?.body)));
-        return { body: session({ id: "agent-2", title: "Startup latency", cwd: "/code/api", status: "Running" }) };
+        return { body: session({ id: "agent-2", title: "Startup latency", cwd: "/lanes/api/latency", status: "Running" }) };
       },
       "POST /api/pending-inputs/input-1/answer": { body: { ...approval("agent-1"), status: "Answered" } }
     });
@@ -59,59 +74,74 @@ describe("CockpitView", () => {
   afterEach(() => {
     agentsStore.set({});
     repositoriesStore.set([]);
+    radarStore.set({});
     pendingInputsStore.set([]);
   });
 
-  it("shows_active_sessions_grouped_by_repository_with_waiting_first", async () => {
+  it("shows_one_card_per_active_lane_with_waiting_first", async () => {
     render(<CockpitView />);
 
-    expect(screen.getByText("2 active · 1 waiting")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /api/, expanded: true })).toBeInTheDocument();
-    expect(screen.queryByText("Old work")).not.toBeInTheDocument();
+    expect(screen.getByText("3 active lanes · 1 waiting")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /api\s*3 lanes/, expanded: true })).toBeInTheDocument();
     const titles = screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent);
-    expect(titles).toEqual(["OAuth refresh", "Startup latency"]);
-    expect(await screen.findByText("The fix is ready.")).toBeInTheDocument();
+    expect(titles).toEqual(["oauth", "latency", "ready"]);
+    expect(screen.queryByText("old")).not.toBeInTheDocument();
+    expect(screen.queryByText("empty")).not.toBeInTheDocument();
+    expect(screen.queryByText("Elsewhere")).not.toBeInTheDocument();
+    const card = screen.getByRole("article", { name: "Lane oauth" });
+    expect(card).toHaveTextContent("api · lf/oauth · 2 changed files");
+    expect(card).toHaveTextContent("Waiting for approval");
+    expect(await within(card).findByText("The fix is ready.")).toBeInTheDocument();
+    expect(screen.getByText("One lane is waiting.")).toBeInTheDocument();
+  });
+
+  it("opens_the_lane_view_from_the_card_title", () => {
+    render(<CockpitView />);
+
+    fireEvent.click(screen.getByRole("button", { name: "latency" }));
+
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Flatency");
   });
 
   it("answers_an_approval_inline", async () => {
     render(<CockpitView />);
 
-    const card = screen.getAllByRole("article").find((article) => within(article).queryByText("OAuth refresh"))!;
+    const card = screen.getByRole("article", { name: "Lane oauth" });
     expect(within(card).getByText("dotnet test --filter OAuth")).toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Allow once" }));
 
     await waitFor(() => expect(pendingInputsStore.get()).toHaveLength(0));
   });
 
-  it("sends_a_message_from_the_card_composer", async () => {
+  it("sends_a_message_to_the_lane_run", async () => {
     render(<CockpitView />);
 
-    const input = screen.getByLabelText("Message Startup latency");
+    const input = screen.getByLabelText("Message latency");
     fireEvent.change(input, { target: { value: "Keep going" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
     await waitFor(() => expect(sent).toEqual([{ prompt: "Keep going" }]));
   });
 
-  it("lists_resumable_managed_sessions_and_stretches_cards_per_row", () => {
+  it("lists_resumable_managed_lanes_and_stretches_cards_per_row", () => {
     agentsStore.set({
-      "agent-1": session({ id: "agent-1", title: "OAuth refresh", cwd: "/code/api", status: "Idle" }),
-      "agent-4": session({ id: "agent-4", title: "Taken over", cwd: "/code/api", status: "Resumable" })
+      "agent-1": session({ id: "agent-1", title: "OAuth refresh", cwd: "/lanes/api/oauth", status: "Idle" }),
+      "agent-4": session({ id: "agent-4", title: "Taken over", cwd: "/lanes/api/ready", status: "Resumable" })
     });
 
     render(<CockpitView />);
 
-    expect(screen.getByRole("heading", { name: "Taken over" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "ready" })).toBeInTheDocument();
     const grid = screen.getAllByRole("article")[0].parentElement;
     expect(grid).toHaveClass("grid-cols-2");
     expect(grid).not.toHaveClass("items-start");
   });
 
-  it("jumps_to_a_session_with_command_number", async () => {
+  it("jumps_to_a_lane_with_command_number", async () => {
     render(<CockpitView />);
 
     fireEvent.keyDown(window, { key: "2", metaKey: true });
 
-    await waitFor(() => expect(screen.getByLabelText("Message Startup latency")).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText("Message latency")).toHaveFocus());
   });
 });

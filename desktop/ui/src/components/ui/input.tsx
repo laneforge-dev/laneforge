@@ -11,6 +11,9 @@ function Input({ className, type, ...props }: React.ComponentProps<"input">) {
         className
       )}
       {...props}
+      autoCapitalize="none"
+      autoCorrect="off"
+      spellCheck={false}
     />
   )
 }

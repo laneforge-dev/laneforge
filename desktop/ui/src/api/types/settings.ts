@@ -7,6 +7,8 @@ export interface Settings {
   preferredVendor?: AgentVendor;
   conciseResponses?: boolean;
   compactCommandOutput?: boolean;
+  editor?: string | null;
+  discoverSessions?: boolean;
 }
 
 export interface UpdateSettingsRequest {
@@ -16,6 +18,8 @@ export interface UpdateSettingsRequest {
   preferredVendor?: AgentVendor | null;
   conciseResponses?: boolean | null;
   compactCommandOutput?: boolean | null;
+  editor?: string | null;
+  discoverSessions?: boolean | null;
 }
 
 export type CodexLoginStatus = "Unknown" | "LoggedIn" | "NotLoggedIn";
@@ -29,4 +33,13 @@ export interface AgentTools {
   gitHubCliPath?: string | null;
   gitHubCliVersion?: string | null;
   gitHubAuthenticated?: boolean | null;
+}
+
+export interface Editor {
+  id: string;
+  name: string;
+}
+
+export interface EditorsResponse {
+  editors: Editor[];
 }

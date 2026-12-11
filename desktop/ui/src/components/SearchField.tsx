@@ -34,6 +34,8 @@ export function SearchField({ value, onChange, label = "Search files", className
         aria-label={label}
         value={value}
         placeholder={label}
+        autoCapitalize="none"
+        autoCorrect="off"
         spellCheck={false}
         className="min-w-0 flex-1 border-0 bg-transparent text-text outline-none placeholder:text-faint"
         onChange={(event) => onChange(event.target.value)}

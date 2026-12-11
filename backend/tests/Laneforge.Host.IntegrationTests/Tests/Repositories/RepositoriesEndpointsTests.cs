@@ -106,6 +106,17 @@ public sealed class RepositoriesEndpointsTests
     }
 
     [Fact]
+    public async Task RegisterRepository_Should_UseCurrentBranch_When_MainAndMasterDoNotExist()
+    {
+        using var repository = GitTestRepository.Create("trunk");
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+
+        var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+
+        registered.BaseBranch.Should().Be("trunk");
+    }
+
+    [Fact]
     public async Task GetRepositories_Should_ListRegisteredRepositories_When_RepositoriesExist()
     {
         using var first = GitTestRepository.Create();

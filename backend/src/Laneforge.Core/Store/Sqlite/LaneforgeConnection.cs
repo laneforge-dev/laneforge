@@ -46,7 +46,9 @@ internal sealed class LaneforgeConnection : SQLiteDatabase
             .HasColumnName(lane => lane.WorktreePath, "worktree_path")
             .HasColumnName(lane => lane.CreatedAt, "created_at")
             .HasColumnName(lane => lane.ForkCommit, "fork_commit")
-            .HasColumnName(lane => lane.LastHeadCommit, "last_head_commit");
+            .HasColumnName(lane => lane.LastHeadCommit, "last_head_commit")
+            .HasColumnName(lane => lane.MergedAt, "merged_at")
+            .HasColumnName(lane => lane.ArchivedAt, "archived_at");
 
         builder.Entity<AgentSession>()
             .ToTable("agent_sessions")
@@ -73,7 +75,8 @@ internal sealed class LaneforgeConnection : SQLiteDatabase
             .HasColumnName(session => session.LastVerificationPassed, "last_verification_passed")
             .HasColumnName(session => session.LastVerificationAt, "last_verification_at")
             .HasColumnName(session => session.LastResponseSequence, "last_response_sequence")
-            .HasColumnName(session => session.ReviewedSequence, "reviewed_sequence");
+            .HasColumnName(session => session.ReviewedSequence, "reviewed_sequence")
+            .HasColumnName(session => session.LaneDeletionId, "lane_deletion_id");
 
         builder.Entity<AgentEventRecord>()
             .ToTable("agent_events")
@@ -117,6 +120,45 @@ internal sealed class LaneforgeConnection : SQLiteDatabase
             .HasColumnName(input => input.IsSubagent, "is_subagent")
             .HasColumnName(input => input.CreatedAt, "created_at")
             .HasColumnName(input => input.ResolvedAt, "resolved_at");
+
+        builder.Entity<LaneDeletion>()
+            .ToTable("lane_deletions")
+            .HasKey(deletion => deletion.Id)
+            .HasColumnName(deletion => deletion.Id, "id")
+            .HasColumnName(deletion => deletion.RepositoryId, "repository_id")
+            .HasColumnName(deletion => deletion.LaneId, "lane_id")
+            .HasColumnName(deletion => deletion.WorktreePath, "worktree_path")
+            .HasColumnName(deletion => deletion.Branch, "branch")
+            .HasColumnName(deletion => deletion.RemoveWorktree, "remove_worktree")
+            .HasColumnName(deletion => deletion.RemoveAgentFiles, "remove_agent_files")
+            .HasColumnName(deletion => deletion.RequestedAt, "requested_at");
+
+        builder.Entity<DeletedSession>()
+            .ToTable("deleted_sessions")
+            .HasKey(deleted => deleted.Id)
+            .HasColumnName(deleted => deleted.Id, "id")
+            .HasColumnName(deleted => deleted.Vendor, "vendor")
+            .HasColumnName(deleted => deleted.ExternalSessionId, "external_session_id")
+            .HasColumnName(deleted => deleted.DeletedAt, "deleted_at");
+
+        builder.Entity<DeletedSessionCost>()
+            .ToTable("deleted_session_costs")
+            .HasKey(deleted => deleted.Id)
+            .HasColumnName(deleted => deleted.Id, "id")
+            .HasColumnName(deleted => deleted.RepositoryId, "repository_id")
+            .HasColumnName(deleted => deleted.Vendor, "vendor")
+            .HasColumnName(deleted => deleted.Title, "title")
+            .HasColumnName(deleted => deleted.Cwd, "cwd")
+            .HasColumnName(deleted => deleted.CreatedAt, "created_at")
+            .HasColumnName(deleted => deleted.DeletedAt, "deleted_at");
+
+        builder.Entity<DeletedUsageEvent>()
+            .ToTable("deleted_usage_events")
+            .HasKey(usage => usage.Id)
+            .HasColumnName(usage => usage.Id, "id")
+            .HasColumnName(usage => usage.SessionId, "session_id")
+            .HasColumnName(usage => usage.Payload, "payload")
+            .HasColumnName(usage => usage.CreatedAt, "created_at");
 
         builder.Entity<UsageLimitSnapshot>()
             .ToTable("usage_limit_snapshots")

@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { RepoGroupToggle } from "../../components/RepoGroupToggle";
 import { RiskTag } from "../../components/RiskTag";
 import { Segmented } from "../../components/Segmented";
@@ -15,6 +14,8 @@ import { RadarConflictItem } from "./RadarConflictItem";
 import { RadarLaneMap } from "./RadarLaneMap";
 import { RadarLaneTable } from "./RadarLaneTable";
 import { buildWorkspaceRadar } from "./workspaceRadar";
+import { LanePrompt } from "../repositories/LanePrompt";
+import { openNewLane, startLaneFromPrompt } from "../repositories/newLane";
 
 interface RadarViewProps {
   repositoryId: string | null;
@@ -36,7 +37,12 @@ export function RadarView({ repositoryId }: RadarViewProps) {
   const [openConflicts, setOpenConflicts] = useState<Set<string>>(new Set());
   const [now] = useState(() => Date.now());
   const pending = useMemo(() => pendingBySession(inputs), [inputs]);
-  const repos = useMemo(() => buildWorkspaceRadar(repositories, radar, Object.values(agents)), [repositories, radar, agents]);
+  const scoped = useMemo(
+    () => (repositoryId ? repositories.filter((repository) => repository.id === repositoryId) : repositories),
+    [repositories, repositoryId]
+  );
+  const repos = useMemo(() => buildWorkspaceRadar(scoped, radar, Object.values(agents)), [scoped, radar, agents]);
+  const selected = repositoryId ? scoped[0] : undefined;
   const conflictKeys = repos.flatMap((repo) => repo.conflicts.map((conflict) => `${repo.repository.id}:${conflict.key}`));
   const allOpen = closedRepos.size === 0 && conflictKeys.every((key) => openConflicts.has(key));
   const totalLanes = repos.reduce((sum, repo) => sum + repo.lanes.filter((lane) => !lane.isMain).length, 0);
@@ -56,14 +62,8 @@ export function RadarView({ repositoryId }: RadarViewProps) {
         ? new Set()
         : new Set(repos.filter((repo) => repo.conflicts.length === 0 && repo.repository.id !== repositoryId).map((repo) => repo.repository.id))
     );
-    setOpenConflicts(new Set(repos.flatMap((repo) => repo.conflicts.slice(0, 1).map((conflict) => `${repo.repository.id}:${conflict.key}`))));
+    setOpenConflicts(new Set());
   }, [repositoryId, repos.length]);
-
-  useEffect(() => {
-    if (repositoryId) {
-      document.getElementById(`radar-${repositoryId}`)?.scrollIntoView({ block: "start" });
-    }
-  }, [repositoryId]);
 
   const toggleRepo = (id: string) =>
     setClosedRepos((current) => {
@@ -97,18 +97,52 @@ export function RadarView({ repositoryId }: RadarViewProps) {
 
   return (
     <section className="flex h-full min-w-0 flex-col">
-      <Topbar
-        title="Radar"
-        subtitle={`${plural(repos.length, "repository").replace("repositorys", "repositories")} · ${plural(totalLanes, "lane")} · ${plural(totalFiles, "changed file")}${latest ? ` · updated ${relativeTime(latest)}` : ""}`}
-      />
+      {selected ? (
+        <Topbar
+          title={selected.name}
+          subtitle={`${selected.path} · based on ${selected.baseBranch} · ${plural(totalLanes, "lane")}${latest ? ` · updated ${relativeTime(latest)}` : ""}`}
+        >
+          <Button variant="default" onClick={() => openNewLane(selected.id)}>
+            New lane…
+          </Button>
+        </Topbar>
+      ) : (
+        <Topbar
+          title="Repositories"
+          subtitle={`${plural(repos.length, "repository").replace("repositorys", "repositories")} · ${plural(totalLanes, "lane")} · ${plural(totalFiles, "changed file")}${latest ? ` · updated ${relativeTime(latest)}` : ""}`}
+        />
+      )}
       <Page>
-        {repos.length === 0 ? (
+        {repositoryId && !selected ? (
+          <div className="rounded-[var(--r-md)] border border-line bg-surface p-6">
+            <h3>Repository not found</h3>
+            <p className="mt-1 text-muted-foreground">It may have been removed from Laneforge.</p>
+          </div>
+        ) : repos.length === 0 ? (
           <div className="rounded-[var(--r-md)] border border-line bg-surface p-6">
             <h3>No repositories yet</h3>
             <p className="mt-1 text-muted-foreground">Add a repository in Settings to see its lanes and overlaps.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-5">
+            {selected && (
+              <LanePrompt
+                key={selected.id}
+                id="start-lane-prompt"
+                label="Start a lane…"
+                placeholder={`Describe the task. Laneforge creates a lane from ${selected.baseBranch} and starts an agent in it.`}
+                submitLabel="Start lane"
+                busyLabel="Starting…"
+                extra={(prompt) => (
+                  <Button type="button" variant="ghost" size="sm" className="mr-auto" onClick={() => openNewLane(selected.id, prompt.trim() || undefined)}>
+                    More options…
+                  </Button>
+                )}
+                onSubmit={async (prompt) => {
+                  await startLaneFromPrompt(selected.id, prompt);
+                }}
+              />
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <div className="mr-auto flex flex-wrap gap-2" aria-label="Overlap summary">
                 <span className="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-2 text-xs">
@@ -124,9 +158,11 @@ export function RadarView({ repositoryId }: RadarViewProps) {
                   {plural(clearLanes, "lane")} clear
                 </span>
               </div>
-              <Button variant="ghost" onClick={toggleAll}>
-                {allOpen ? "Collapse all" : "Expand all"}
-              </Button>
+              {!selected && (
+                <Button variant="ghost" onClick={toggleAll}>
+                  {allOpen ? "Collapse all" : "Expand all"}
+                </Button>
+              )}
               <Segmented
                 label="Lanes view"
                 value={layout}
@@ -141,10 +177,11 @@ export function RadarView({ repositoryId }: RadarViewProps) {
             {repos.map((repo) => {
               const id = repo.repository.id;
               const open = !closedRepos.has(id);
-              const lanes = repo.lanes.filter((lane) => lane.fileCount > 0);
+              const lanes = repo.lanes.filter((lane) => !lane.isMain || lane.fileCount > 0);
               const agentLanes = lanes.filter((lane) => !lane.isMain).length;
               return (
                 <section key={id} id={`radar-${id}`} className="grid grid-cols-1 gap-3">
+                  {!selected && (
                   <RepoGroupToggle
                     name={repo.repository.name}
                     meta={`${plural(agentLanes, "lane")} · ${plural(repo.fileCount, "file")}`}
@@ -159,8 +196,9 @@ export function RadarView({ repositoryId }: RadarViewProps) {
                       {repo.conflicts.length > 0 ? plural(repo.conflicts.length, "conflict") : "Clear"}
                     </RiskTag>
                   </RepoGroupToggle>
+                  )}
                   {open && (
-                    <div id={`radar-body-${id}`} className={cn("grid grid-cols-1 gap-3")}>
+                    <div id={`radar-body-${id}`} className="@container/radar grid grid-cols-1 gap-3">
                       {repo.snapshot?.error && <p className="text-warn">{repo.snapshot.error}</p>}
                       {repo.conflicts.map((conflict) => {
                         const key = `${id}:${conflict.key}`;
@@ -176,7 +214,7 @@ export function RadarView({ repositoryId }: RadarViewProps) {
                       })}
                       {lanes.length === 0 ? (
                         <p className="rounded-[var(--r-md)] border border-line bg-surface p-4 text-muted-foreground">
-                          No lane has changes against {repo.repository.baseBranch} yet.
+                          No lanes yet. Start one to see its changes against {repo.repository.baseBranch} here.
                         </p>
                       ) : layout === "map" ? (
                         <RadarLaneMap repositoryId={id} baseBranch={repo.snapshot?.baseBranch ?? repo.repository.baseBranch} lanes={lanes} pending={pending} />

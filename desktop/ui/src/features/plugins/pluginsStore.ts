@@ -3,7 +3,7 @@ import type { AgentVendor } from "../../api/types/agents";
 import type { PluginState } from "../../api/types/plugins";
 import { createStore, useStore } from "../../state/createStore";
 import { hostStore, requireClient } from "../../state/stores";
-import { showPluginToast } from "./showPluginToast";
+import { dismissPluginToastIfHealthy, showPluginToast } from "./showPluginToast";
 
 export interface PluginsState {
   plugins: PluginState[];
@@ -28,6 +28,7 @@ export function resetPluginAnnouncement(): void {
 
 export function storePlugins(plugins: PluginState[]): void {
   pluginsStore.set((current) => ({ ...current, plugins, loaded: true, error: null }));
+  dismissPluginToastIfHealthy(plugins);
   if (!announced && plugins.length > 0 && plugins.every((plugin) => plugin.status !== "Checking")) {
     announced = true;
     showPluginToast(plugins);

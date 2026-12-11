@@ -9,7 +9,7 @@ namespace Laneforge.Host.IntegrationTests.Tests.LiveSessions;
 
 public sealed class LiveSessionHooksTests
 {
-    private const string Cwd = "/tmp/live-session";
+    private string Cwd { get; set; } = "/tmp/live-session";
     private const string Marker = "The user sent this message through Laneforge.";
 
     private static readonly string SessionStartOutput =
@@ -317,13 +317,54 @@ public sealed class LiveSessionHooksTests
             Token,
             HostTestServer.WithTimeProvider(timeProvider));
         using var hookClient = await HookApi.CreateClientAsync(server, Token);
+        var (externalId, _) = await CreateObservedSessionAsync(server);
 
         using var response = await timeProvider.AdvanceUntilCompletedAsync(
-            HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeWait, "quiet", Token),
+            HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeWait, externalId, Token),
             waitTimeout,
             Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task WaitHook_Should_Return404_When_SessionIsNotImported()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        using var hookClient = await HookApi.CreateClientAsync(server, Token);
+
+        using var response = await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeWait, "terminal-only", Token);
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+        (await ProblemResponse.ReadAsync(response, Token)).ErrorCode.Should().Be(ErrorCodes.HookSessionNotImported);
+    }
+
+    [Fact]
+    public async Task Hooks_Should_IgnoreTerminalSession_When_ItIsNotImported()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        using var hookClient = await HookApi.CreateClientAsync(server, Token);
+        using var repository = GitTestRepository.Create();
+        await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        var externalId = Guid.NewGuid().ToString();
+        await File.WriteAllTextAsync(
+            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, repository.Path, externalId),
+            ObservedLogs.ClaudeUser(externalId, repository.Path, "Look around"),
+            Token);
+        await server.ScanObservedSessionsAsync(Token);
+
+        using var start = await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token);
+        using var permission = await hookClient.PostAsync(
+            "/api/hooks/claude-code/pending-input",
+            JsonContent($$"""{"session_id":"{{externalId}}","hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"ls"} }"""),
+            Token);
+        var agents = await AgentApi.ListSessionsAsync(server.Client, Token);
+        var inputs = await PendingInputApi.ListAsync(server.Client, Token);
+
+        start.StatusCode.Should().Be(HttpStatusCode.OK);
+        permission.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        agents.Should().BeEmpty();
+        inputs.Should().BeEmpty();
     }
 
     [Fact]
@@ -668,10 +709,11 @@ public sealed class LiveSessionHooksTests
             TimeSpan.FromMilliseconds(50),
             Token);
 
-    private static async Task<(string ExternalId, AgentSessionContract Session)> CreateObservedSessionAsync(
+    private async Task<(string ExternalId, AgentSessionContract Session)> CreateObservedSessionAsync(
         HostTestServer server,
         string? externalId = null)
     {
+        Cwd = await server.ObservedWorkspaceAsync(Token);
         externalId ??= Guid.NewGuid().ToString();
         await File.WriteAllTextAsync(
             ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, Cwd, externalId),
@@ -682,10 +724,11 @@ public sealed class LiveSessionHooksTests
         return (externalId, session);
     }
 
-    private static async Task<(string ExternalId, AgentSessionContract Session)> CreateObservedCodexSessionAsync(
+    private async Task<(string ExternalId, AgentSessionContract Session)> CreateObservedCodexSessionAsync(
         HostTestServer server,
         string? externalId = null)
     {
+        Cwd = await server.ObservedWorkspaceAsync(Token);
         externalId ??= Guid.NewGuid().ToString();
         await File.WriteAllTextAsync(
             ObservedLogs.CodexRolloutPath(server.CodexSessionsPath, externalId),

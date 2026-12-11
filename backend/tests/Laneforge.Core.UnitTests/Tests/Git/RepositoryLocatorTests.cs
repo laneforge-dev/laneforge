@@ -94,9 +94,33 @@ public sealed class RepositoryLocatorTests
     }
 
     [Fact]
-    public async Task LocateAsync_Should_ThrowBaseBranchNotFoundWithoutRequest_When_NoDefaultBranchExists()
+    public async Task LocateAsync_Should_UseRemoteDefaultBranch_When_MainAndMasterAreMissing()
     {
         using var repository = GitTestRepository.Create("trunk");
+        repository.AddOrigin();
+        repository.Git(null, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk");
+        repository.Git(null, "checkout", "--quiet", "-b", "feature");
+
+        var located = await _locator.LocateAsync(repository.Path, null, Token);
+
+        located.BaseBranch.Should().Be("trunk");
+    }
+
+    [Fact]
+    public async Task LocateAsync_Should_UseCurrentBranch_When_NoDefaultOrRemoteBranchExists()
+    {
+        using var repository = GitTestRepository.Create("trunk");
+
+        var located = await _locator.LocateAsync(repository.Path, null, Token);
+
+        located.BaseBranch.Should().Be("trunk");
+    }
+
+    [Fact]
+    public async Task LocateAsync_Should_ThrowBaseBranchNotFoundWithoutRequest_When_NoBranchHasCommits()
+    {
+        using var repository = GitTestRepository.Create("trunk");
+        repository.Git(null, "checkout", "--quiet", "--orphan", "empty");
 
         var locate = () => _locator.LocateAsync(repository.Path, " ", Token);
 

@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { vendorLabel } from "../../lib/format";
 import type { AgentVendor } from "../../api/types/agents";
-import type { ChatEntry } from "./cockpitSessions";
+import type { ChatEntry } from "./cockpitLanes";
 
 interface SessionChatProps {
   entries: ChatEntry[];

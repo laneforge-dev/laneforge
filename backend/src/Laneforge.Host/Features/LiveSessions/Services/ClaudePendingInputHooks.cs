@@ -13,6 +13,7 @@ namespace Laneforge.Host.Features.LiveSessions.Services;
 internal sealed class ClaudePendingInputHooks(
     ILaneforgeDatabase database,
     ObservedSessionIngestor ingestor,
+    SessionDiscovery discovery,
     PendingInputService pendingInputs,
     IOptions<LiveSessionOptions> options)
 {
@@ -24,13 +25,13 @@ internal sealed class ClaudePendingInputHooks(
         }
 
         var session = await database.AgentSessions.FindByExternalIdAsync(AgentVendor.ClaudeCode, hook.SessionId, cancellationToken);
-        if (session is null && hook.Event is "PermissionRequest" or "Elicitation")
+        if (session is null && discovery.Enabled && hook.Event is "PermissionRequest" or "Elicitation")
         {
             await ingestor.ScanAsync(cancellationToken);
             session = await database.AgentSessions.FindByExternalIdAsync(AgentVendor.ClaudeCode, hook.SessionId, cancellationToken);
         }
 
-        if (session is not { Kind: AgentSessionKind.Observed })
+        if (session is not { Kind: AgentSessionKind.Observed, RepositoryId: not null })
         {
             return null;
         }

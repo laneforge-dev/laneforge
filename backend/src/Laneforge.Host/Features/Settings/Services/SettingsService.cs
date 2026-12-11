@@ -2,6 +2,7 @@ using Laneforge.Host.Features.Settings.Extensions;
 using Laneforge.Contracts.Features.Settings.Models;
 using Laneforge.Core.Agents.Common;
 using Laneforge.Host.Abstraction.Settings;
+using Laneforge.Host.Features.Agents.Services;
 
 namespace Laneforge.Host.Features.Settings.Services;
 
@@ -10,7 +11,8 @@ internal sealed class SettingsService(
     ILaneforgeDatabase database,
     AgentExecutableSettings executableSettings,
     AgentVendorCatalog vendorCatalog,
-    IAgentToolsCache toolsCache)
+    IAgentToolsCache toolsCache,
+    SessionDiscovery sessionDiscovery)
 {
     public async Task<SettingsContract> GetAsync(CancellationToken cancellationToken)
     {
@@ -23,7 +25,9 @@ internal sealed class SettingsService(
                 ? AgentVendorContract.Codex
                 : AgentVendorContract.ClaudeCode,
             ReadFlag(values, SettingKeys.ConciseResponses),
-            ReadFlag(values, SettingKeys.CompactCommandOutput));
+            ReadFlag(values, SettingKeys.CompactCommandOutput),
+            values.GetValueOrDefault(SettingKeys.Editor),
+            ReadFlag(values, SettingKeys.DiscoverSessions));
     }
 
     public async Task<SettingsContract> UpdateAgentDefaultsAsync(
@@ -55,6 +59,8 @@ internal sealed class SettingsService(
             cancellationToken);
         await database.SaveSettingAsync(SettingKeys.ConciseResponses, WriteFlag(settings.ConciseResponses), cancellationToken);
         await database.SaveSettingAsync(SettingKeys.CompactCommandOutput, WriteFlag(settings.CompactCommandOutput), cancellationToken);
+        await database.SaveSettingAsync(SettingKeys.Editor, Normalize(settings.Editor), cancellationToken);
+        await database.SaveSettingAsync(SettingKeys.DiscoverSessions, WriteFlag(settings.DiscoverSessions), cancellationToken);
         var stored = await GetAsync(cancellationToken);
         Apply(stored);
         return stored;
@@ -67,6 +73,7 @@ internal sealed class SettingsService(
         executableSettings.SetPath(vendorCatalog.GetRequired(AgentVendor.ClaudeCode).ExecutableName, settings.ClaudePath);
         executableSettings.SetPath(vendorCatalog.GetRequired(AgentVendor.Codex).ExecutableName, settings.CodexPath);
         toolsCache.Clear();
+        sessionDiscovery.Enabled = settings.DiscoverSessions;
     }
 
     private static bool ReadFlag(IReadOnlyDictionary<string, string> values, string key) =>

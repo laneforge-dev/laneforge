@@ -13,13 +13,16 @@ const icons = {
   moon: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"/></svg>'
 };
 
+icons.sessions = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>';
+icons.repositories = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="8" r="2"/><path d="M6 7v10M18 10c0 4-6 3-12 7"/></svg>';
+icons.lane = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="18" cy="18" r="2"/><path d="M6 8v2a4 4 0 0 0 4 4h4a4 4 0 0 1 4 4"/></svg>';
+icons.output = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>';
+icons.plus = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+icons.search = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
+
 const railNav = {
-  top: [["overview", "Cockpit", "home"]],
-  groups: [
-    { id: "agents", label: "Agents", items: [["agents", "Agents", "agents"], ["needs-you", "Needs you", "inbox", "3"], ["radar", "Radar", "radar"]] },
-    { id: "repos", label: "Repositories", items: [] },
-    { id: "usage", label: "Usage", items: [["costs", "Costs", "costs"], ["optimization", "Optimization", "optimization"]] }
-  ],
+  top: [["overview", "Cockpit", "home"], ["sessions", "Sessions", "sessions"], ["needs-you", "Needs you", "inbox", "3"], ["repositories", "Repositories", "repositories"], ["costs", "Costs", "costs"], ["optimization", "Optimization", "optimization"]],
+  groups: [],
   bottom: [["settings", "Settings", "settings"]]
 };
 const railStateKey = "laneforge-mockup-rail-collapsed";
@@ -128,12 +131,8 @@ class LaneforgeRail extends HTMLElement {
   connectedCallback() {
     const active = this.getAttribute("active") || "overview";
     this.className = "rail";
-    const link = ([id, label, icon, count]) => `<a href="${id}.html" class="rail-link${id === active ? (activeSession ? " contains-active" : " active") : ""}"${id === active && !activeSession ? ' aria-current="page"' : ""} aria-label="${label}" data-tooltip="${label}">${icons[icon]}<span class="rail-label">${label}</span>${count ? `<span class="rail-repo-count" data-needs-you aria-label="${count} waiting">${count}</span>` : ""}</a>`;
-    const activeSession = (this.hasAttribute("session") && new URLSearchParams(location.search).get("session")) || this.getAttribute("session") || "";
-    const activeRepo = laneSessions.find((session) => session.id === activeSession)?.repo;
-    const sessionGroups = sessionsByRepo();
+    const link = ([id, label, icon, count]) => `<a href="${id}.html" class="rail-link${id === active ? " active" : ""}"${id === active ? ' aria-current="page"' : ""} aria-label="${label}" data-tooltip="${label}">${icons[icon]}<span class="rail-label">${label}</span>${count ? `<span class="rail-repo-count" data-needs-you aria-label="${count} waiting">${count}</span>` : ""}</a>`;
     const openIds = railNav.groups.filter((group) => group.items.some(([page]) => page === active)).map((group) => group.id);
-    if (activeRepo) openIds.push("repos", `repo:${activeRepo}`);
     let collapsed = readCollapsedGroups().filter((id) => !openIds.includes(id));
     writeCollapsedGroups(collapsed);
     const domId = (id) => `rail-group-${id.replace(":", "-")}`;
@@ -142,9 +141,7 @@ class LaneforgeRail extends HTMLElement {
       return `<button type="button" class="${className} toggle-button" data-rail-group="${id}" data-rail-label="${label}" aria-expanded="${expanded}" aria-controls="${domId(id)}" data-tooltip="${expanded ? "Collapse" : "Expand"} ${label}">`;
     };
     const items = (id, label, html) => `<div class="rail-group-items" id="${domId(id)}" role="group" aria-label="${label}"${collapsed.includes(id) ? " hidden" : ""}>${html}</div>`;
-    const sessionLink = (session) => `<a href="agent-session.html?session=${session.id}" class="rail-session${session.id === activeSession ? " active" : ""}"${session.id === activeSession ? ' aria-current="page"' : ""} data-tooltip="${session.title}"><i class="dot ${session.stateClass === "waiting" ? "waiting" : ""}" aria-hidden="true"></i><span>${session.title}</span></a>`;
-    const repoGroups = sessionGroups.map(({ repo, sessions, needsYou }) => `<div class="rail-repo">${toggle(`repo:${repo}`, repo, "rail-repo-toggle")}<span class="rail-repo-name">${repo}</span><span class="rail-repo-count"${needsYou ? ` data-needs-you aria-label="${sessions.length} sessions, ${needsYou} need you"` : ""}>${sessions.length}</span>${icons.chevron}</button>${items(`repo:${repo}`, repo, sessions.map(sessionLink).join(""))}</div>`).join("");
-    const groups = railNav.groups.map((group) => `<section class="rail-group rail-group-${group.id}">${toggle(group.id, group.label, "rail-group-toggle")}<span class="rail-group-label">${group.label}</span>${icons.chevron}</button>${items(group.id, group.label, group.id === "repos" ? `<div class="rail-repos">${repoGroups}</div>` : group.items.map(link).join(""))}</section>`).join("");
+    const groups = railNav.groups.map((group) => `<section class="rail-group rail-group-${group.id}">${toggle(group.id, group.label, "rail-group-toggle")}<span class="rail-group-label">${group.label}</span>${icons.chevron}</button>${items(group.id, group.label, group.items.map(link).join(""))}</section>`).join("");
     this.innerHTML = `<nav class="rail-nav" aria-label="Main">${railNav.top.map(link).join("")}${groups}</nav><div class="rail-bottom">${railNav.bottom.map(link).join("")}</div>`;
     this.querySelectorAll("[data-rail-group]").forEach((button) => button.addEventListener("click", () => {
       const id = button.dataset.railGroup;
@@ -159,6 +156,229 @@ class LaneforgeRail extends HTMLElement {
   }
 }
 customElements.define("lf-rail", LaneforgeRail);
+
+laneSessions.push(
+  { id:"launch-brief", title:"Prepare launch brief", agent:"Claude", repo:"laneforge", branch:"output lane", state:"Ready to review", stateClass:"live", context:"29%", cost:"$0.73", status:"working", updated:1048, laneKind:"output", outputCount:4,
+    messages:[["user","YOU · 10:11","Create the launch brief, diagrams, and a PDF handoff. Do not change the repository."],["agent","CLAUDE · 10:48","The brief and four reviewable outputs are ready."]], tool:["4 outputs ready","Markdown · PDF · 2 images"] },
+  { id:"regex", title:"Try a regex for the log parser", agent:"Claude", repo:null, folder:"scratch", branch:"no branch", state:"Idle", stateClass:"", context:"12%", cost:"$0.08", status:"done", updated:990, kind:"observed",
+    messages:[["user","YOU · 09:12","Write a regex that pulls request ids out of these logs."],["agent","CLAUDE · 09:14","Here is a pattern with a named group for the id."]], tool:["Ran 3 sample lines","3 matches"] }
+);
+laneSessions.find((session) => session.id === "readme").deleting = true;
+
+const repoLanes = {
+  "api-gateway": { path:"~/code/api-gateway", lanes:[{ id:"oauth-refresh", agent:"Codex", files:6, state:"Waiting for approval", risk:"high", overlaps:"db-retry-policy", updated:"now" }, { id:"db-retry-policy", agent:"Codex", files:7, state:"Waiting for decision", risk:"high", overlaps:"oauth-refresh", updated:"6m" }], conflicts:[["high","oauth-refresh","db-retry-policy","3 shared files"]] },
+  "laneforge": { path:"~/code/laneforge", lanes:[{ id:"startup-profiling", agent:"Claude", files:9, state:"Benchmarking", risk:"low", overlaps:"cost-insights", updated:"now" }, { id:"cost-insights", agent:"Codex", files:5, state:"Tests passed", risk:"low", overlaps:"startup-profiling", updated:"26m" }, { id:"launch-brief", agent:"Claude", files:4, state:"Ready to review", risk:"clear", overlaps:"", updated:"7m", kind:"output" }, { id:"readme-showcase", agent:"Claude", files:4, state:"Writing", risk:"clear", overlaps:"", updated:"18m" }, { id:"settings-search", agent:"", files:0, state:"No changes yet", risk:"clear", overlaps:"", updated:"now" }], conflicts:[["low","startup-profiling","cost-insights","1 shared file"]] },
+  "website": { path:"~/code/website", lanes:[{ id:"website-showcase", agent:"Claude", files:3, state:"Preview ready", risk:"clear", overlaps:"", updated:"43m" }], conflicts:[] }
+};
+
+const queryParam = (name) => new URLSearchParams(location.search).get(name);
+
+function treeToggleBehavior(root) {
+  root.querySelectorAll("[data-tree-toggle]").forEach((button) => button.addEventListener("click", () => {
+    const expanded = button.getAttribute("aria-expanded") !== "true";
+    button.setAttribute("aria-expanded", String(expanded));
+    document.getElementById(button.getAttribute("aria-controls")).hidden = !expanded;
+  }));
+}
+
+function treeGroup(id, header, body, expanded = true) {
+  return `<div class="tree-group">${header(`<button type="button" class="tree-chevron toggle-button" data-tree-toggle aria-expanded="${expanded}" aria-controls="tree-${id}" aria-label="Expand or collapse">${icons.chevron}</button>`)}<div class="tree-items" id="tree-${id}" role="group"${expanded ? "" : " hidden"}>${body}</div></div>`;
+}
+
+function currentScope() {
+  const requested = laneSessions.find((session) => session.id === queryParam("session"));
+  return queryParam("scope") || (requested?.kind === "observed" ? "observed" : "managed");
+}
+
+function selectedSession() {
+  const requested = laneSessions.find((session) => session.id === queryParam("session"));
+  if (requested) return requested;
+  const repo = queryParam("repo");
+  const observed = currentScope() === "observed";
+  const pool = laneSessions.filter((session) => (!repo || session.repo === repo) && (session.kind === "observed") === observed);
+  return pool.find((session) => session.status === "working") || pool[0] || laneSessions[0];
+}
+
+class LaneforgeSessionTree extends HTMLElement {
+  connectedCallback() {
+    const repoFilter = queryParam("repo") || this.getAttribute("repo");
+    const active = this.hasAttribute("empty") ? null : selectedSession().id;
+    const scope = currentScope();
+    const inRepo = laneSessions.filter((session) => !repoFilter || session.repo === repoFilter);
+    const visible = inRepo.filter((session) => (session.kind === "observed") === (scope === "observed"));
+    const groups = new Map();
+    visible.forEach((session) => {
+      const key = session.repo || session.folder;
+      if (!groups.has(key)) groups.set(key, { name:key, folder:!session.repo, sessions:[] });
+      groups.get(key).sessions.push(session);
+    });
+    const managed = inRepo.filter((session) => session.kind !== "observed").length;
+    const observed = inRepo.length - managed;
+    const item = (session) => `<a href="sessions.html?session=${session.id}${repoFilter ? `&repo=${repoFilter}` : ""}${scope === "observed" ? "&scope=observed" : ""}" class="tree-item${session.id === active ? " active" : ""}"${session.id === active ? ' aria-current="page"' : ""} data-tooltip="${session.title}${session.deleting ? " · deletes when the turn finishes" : ""}" data-context="${session.deleting ? "session-deleting" : "session"}"><i class="dot ${session.stateClass === "waiting" ? "waiting" : session.status === "done" ? "idle" : ""}" aria-hidden="true"></i><span${session.deleting ? ' class="deleting"' : ""}>${session.title}</span>${session.deleting ? '<small>deleting</small>' : ""}</a>`;
+    const body = this.hasAttribute("empty") ? "" : [...groups.values()].map((group, index) => treeGroup(`s${index}`, (chevron) => `<div class="tree-group-row" data-context="${group.folder ? "folder" : "group"}"><span class="tree-group-name">${group.name}${group.folder ? ' <small>folder</small>' : ""}</span><span class="rail-repo-count"${group.sessions.some((session) => session.approval) ? " data-needs-you" : ""}>${group.sessions.length}</span>${chevron}</div>`, group.sessions.map(item).join(""))).join("");
+    this.className = "tree-pane";
+    this.setAttribute("aria-label", "Sessions");
+    this.innerHTML = `<div class="tree-head"><select class="tree-scope" aria-label="Session scope" data-scope-switch><option${scope === "managed" ? " selected" : ""}>Managed (${this.hasAttribute("empty") ? 0 : managed})</option><option${scope === "observed" ? " selected" : ""}>Observed (${this.hasAttribute("empty") ? 0 : observed})</option><option>Archived (${this.hasAttribute("empty") ? 0 : 4})</option></select><label class="tree-search">${icons.search}<input type="search" placeholder="Search sessions" aria-label="Search sessions"></label>${repoFilter ? `<a class="filter-chip" href="sessions.html" aria-label="Clear repository filter ${repoFilter}">${repoFilter} <span aria-hidden="true">✕</span></a>` : ""}</div><nav class="tree-body" aria-label="Session list">${body}</nav>`;
+    treeToggleBehavior(this);
+    this.querySelector("[data-scope-switch]").addEventListener("change", (event) => {
+      const next = event.target.value.split(" ")[0].toLowerCase();
+      if (next === scope || next === "archived") return;
+      location.href = `sessions.html?scope=${next}${repoFilter ? `&repo=${repoFilter}` : ""}`;
+    });
+  }
+}
+customElements.define("lf-session-tree", LaneforgeSessionTree);
+
+class LaneforgeRepoTree extends HTMLElement {
+  connectedCallback() {
+    const activeRepo = this.hasAttribute("overview") ? null : queryParam("repo") || this.getAttribute("repo");
+    const activeLane = queryParam("lane") || this.getAttribute("lane");
+    const body = Object.entries(repoLanes).map(([repo, data], index) => {
+      const repoActive = repo === activeRepo && !activeLane;
+      const lanes = data.lanes.map((lane) => {
+        const isActive = repo === activeRepo && lane.id === activeLane;
+        const page = lane.kind === "output" ? "output-lane.html" : "lane.html";
+        const context = lane.kind === "output" ? "output-lane" : "lane";
+        return `<a href="${page}?repo=${repo}&lane=${lane.id}" class="tree-item${isActive ? " active" : ""}"${isActive ? ' aria-current="page"' : ""} data-tooltip="${lane.id}${lane.kind === "output" ? " · output lane" : ""}" data-context="${context}">${lane.kind === "output" ? icons.output : icons.lane}<span>${lane.id}</span><small>${lane.files}</small></a>`;
+      }).join("");
+      return treeGroup(`r${index}`, (chevron) => `<div class="tree-group-row${repoActive ? " active" : ""}" data-context="repository"><a class="tree-group-name" href="repository.html?repo=${repo}"${repoActive ? ' aria-current="page"' : ""}>${repo}</a><span class="rail-repo-count">${data.lanes.length}</span>${chevron}</div>`, `${lanes}<a href="repository.html?repo=${repo}#new-lane" class="tree-item tree-add">${icons.plus}<span>New lane…</span></a>`, repo === activeRepo || this.hasAttribute("overview"));
+    }).join("");
+    this.className = "tree-pane";
+    this.setAttribute("aria-label", "Repositories");
+    this.innerHTML = `<div class="tree-head"><label class="tree-search">${icons.search}<input type="search" placeholder="Search repositories" aria-label="Search repositories"></label></div><nav class="tree-body" aria-label="Repository list">${body}</nav><a class="tree-footer" href="repositories.html">${icons.plus}<span>Add repository…</span></a>`;
+    treeToggleBehavior(this);
+  }
+}
+customElements.define("lf-repo-tree", LaneforgeRepoTree);
+
+function sessionDetailHtml(session) {
+  const where = session.repo ? `${session.repo} · ${session.branch}` : `${session.folder} folder · observed`;
+  const messages = session.messages.map(([who, time, text]) => `<article class="message${who === "user" ? " user" : ""}"><small>${time}</small><p>${text}</p></article>`).join("");
+  const approval = session.approval ? `<div class="card accent"><span class="eyebrow">${session.approval.label}</span><strong style="display:block;margin-top:6px">${session.approval.title}</strong><p class="subtle"><code>${session.approval.detail}</code></p><div class="actions" style="margin-top:10px">${session.approval.actions.map((action, index) => `<button class="${index === session.approval.actions.length - 1 ? "primary" : ""}">${action}</button>`).join("")}</div></div>` : "";
+  return `<header class="topbar"><div><h2>${session.title}</h2><p>${session.agent} · ${where} · ${session.state}</p></div><div class="actions"><span class="subtle">${session.context} context · ${session.cost}</span>${session.kind === "observed" ? "" : '<button class="quiet-danger topbar-stop">Stop</button><span class="split-button"><button type="button" data-open-dialog="create-pr">Create pull request</button><button type="button" class="split-caret" data-menu="git-split" aria-label="More merge options">▾</button></span>'}</div></header><div class="thread">${messages}<div class="tool-call"><strong>${session.tool[0]}</strong><br><small>${session.tool[1]}</small></div>${approval}</div><div class="composer"><textarea aria-label="Message agent" placeholder="Message the agent"></textarea><div class="actions" style="justify-content:space-between"><div class="composer-tools"><select class="composer-select" aria-label="Permission mode"><option>Accept edits</option><option>Ask first</option><option>Read only</option></select></div><button class="primary" type="button">Send ↑</button></div></div>`;
+}
+
+function repoRadarHtml(repo, layout) {
+  const data = repoLanes[repo];
+  const conflicts = data.conflicts.map(([risk, a, b, shared]) => `<details class="conflict ${risk}"><summary class="disclosure"><span class="risk-tag ${risk}">${risk === "high" ? "High" : "Low"}</span><span class="conflict-pair"><strong>${a}</strong><span aria-label="overlaps with">↔</span><strong>${b}</strong></span><small>${shared}</small>${icons.chevron}</summary><div class="conflict-body"><p>Whichever lane merges second has to reconcile these changes.</p><div class="actions"><a class="button" href="lane.html?repo=${repo}&lane=${a}">Open diff</a></div></div></details>`).join("");
+  const map = `<div class="card map" data-radar-view="map">${data.lanes.map((lane) => `<a class="lane risk ${lane.risk}${lane.kind === "output" ? " output" : ""}" href="${lane.kind === "output" ? "output-lane.html" : "lane.html"}?repo=${repo}&lane=${lane.id}"><strong>${lane.id}</strong><small>${lane.kind === "output" ? "Output" : lane.agent || "No agent"} · ${lane.files} files · ${lane.state.toLowerCase()}</small>${lane.overlaps ? `<span class="lane-overlap">↔ ${lane.overlaps}</span>` : ""}</a>`).join("")}</div>`;
+  const list = `<div class="card radar-list" data-radar-view="list" hidden><div class="radar-table-scroll"><table class="radar-table"><thead><tr><th>Lane</th><th>Agent</th><th>Files</th><th>State</th><th>Overlaps with</th><th>Updated</th></tr></thead><tbody>${data.lanes.map((lane) => `<tr><td><strong>${lane.id}</strong><small class="mono">${lane.kind === "output" ? "Output lane" : `lf/${lane.id}`}</small></td><td>${lane.agent || "—"}</td><td>${lane.files}</td><td>${lane.state}</td><td>${lane.kind === "output" ? "Not applicable" : lane.overlaps ? `<span class="risk-tag ${lane.risk}">${lane.risk === "high" ? "High" : "Low"}</span>${lane.overlaps}` : "—"}</td><td>${lane.updated}</td></tr>`).join("")}</tbody></table></div></div>`;
+  return `<div class="radar-repo-body">${conflicts}${map}${list}</div>`;
+}
+
+class LaneforgeSessionDetail extends HTMLElement {
+  connectedCallback() {
+    this.className = "detail-pane";
+    this.innerHTML = sessionDetailHtml(selectedSession());
+  }
+}
+customElements.define("lf-session-detail", LaneforgeSessionDetail);
+
+class LaneforgeRepoDetail extends HTMLElement {
+  connectedCallback() {
+    this.className = "detail-pane";
+    const toolbar = '<div class="segmented" aria-label="Lanes view"><span class="active">Map</span><span>List</span></div>';
+    if (this.hasAttribute("overview")) {
+      const repos = Object.keys(repoLanes);
+      const lanes = repos.reduce((sum, repo) => sum + repoLanes[repo].lanes.length, 0);
+      const sections = repos.map((repo) => `<section class="radar-repo"><div class="repo-group-toggle"><strong><a href="repository.html?repo=${repo}">${repo}</a></strong><small>${repoLanes[repo].lanes.length} lanes</small>${repoLanes[repo].conflicts.length ? `<span class="risk-tag ${repoLanes[repo].conflicts[0][0]}">${repoLanes[repo].conflicts.length} conflict</span>` : '<span class="risk-tag clear">Clear</span>'}</div>${repoRadarHtml(repo)}</section>`).join("");
+      this.innerHTML = `<header class="topbar"><div><h2>Repositories</h2><p>${repos.length} repositories · ${lanes} lanes · updated now</p></div><div class="actions">${toolbar}</div></header><div class="page radar-page"><div class="page-toolbar"><div class="risk-summary" aria-label="Overlap summary"><span class="risk-chip high"><i></i>1 high risk</span><span class="risk-chip low"><i></i>1 low risk</span><span class="risk-chip clear"><i></i>2 lanes clear</span></div></div>${sections}</div>`;
+      return;
+    }
+    const repo = queryParam("repo") || this.getAttribute("repo");
+    const data = repoLanes[repo];
+    const sessions = laneSessions.filter((session) => session.repo === repo).length;
+    this.innerHTML = `<header class="topbar"><div><h2>${repo}</h2><p>${data.path} · based on main · ${data.lanes.length} lanes · <a href="sessions.html?repo=${repo}">${sessions} sessions →</a></p></div><div class="actions">${toolbar}<a class="button primary" href="repository.html?repo=${repo}#new-lane">New lane</a></div></header><div class="page radar-page"><div class="page-toolbar"><div class="risk-summary" aria-label="Overlap summary">${data.conflicts.length ? `<span class="risk-chip ${data.conflicts[0][0]}"><i></i>${data.conflicts.length} ${data.conflicts[0][0]} risk</span>` : ""}<span class="risk-chip clear"><i></i>${data.lanes.filter((lane) => lane.risk === "clear").length} lanes clear</span></div></div>${repoRadarHtml(repo)}</div>`;
+  }
+}
+customElements.define("lf-repo-detail", LaneforgeRepoDetail);
+
+const contextMenus = {
+  session: [["Open"], ["Stop"], ["Archive"], ["-"], ["Delete…", "danger", "delete-session"]],
+  "session-deleting": [["Open"], ["-"], ["Cancel deletion"]],
+  group: [["Archive all…", "", "archive-sessions"], ["-"], ["Delete all…", "danger", "delete-sessions"]],
+  folder: [["Add as repository…"], ["Archive all…", "", "archive-sessions"], ["-"], ["Delete all…", "danger", "delete-sessions"]],
+  repository: [["New lane…", "", "new-lane"], ["Show sessions"], ["-"], ["Remove repository…", "danger"]],
+  lane: [["Open diff"], ["Start agent…"], ["Open in editor"], ["-"], ["Remove lane…", "danger"]],
+  "output-lane": [["Open outputs"], ["Continue agent…"], ["Export…"], ["-"], ["Delete output lane…", "danger"]],
+  "git-split": [["Create pull request…", "", "create-pr"], ["Merge locally into main…", "", "merge-local"]],
+  "merge-pr-split": [["Merge pull request…", "", "merge-pr"], ["Squash and merge…", "", "merge-pr"], ["Rebase and merge…", "", "merge-pr"], ["-"], ["Open on GitHub"]],
+  "lane-more": [["Open in editor"], ["Discard changes…", "danger"], ["-"], ["Remove lane…", "danger"]]
+};
+
+document.addEventListener("click", (event) => {
+  const trigger = event.target.closest?.("[data-menu]");
+  if (!trigger) return;
+  event.stopPropagation();
+  const rect = trigger.getBoundingClientRect();
+  contextMenu.innerHTML = contextMenus[trigger.dataset.menu].map(([label, tone, dialog]) => label === "-" ? '<hr>' : `<button type="button" role="menuitem" class="${tone || ""}"${dialog ? ` data-open-dialog="${dialog}"` : ""}>${label}</button>`).join("");
+  if (!contextMenu.isConnected) document.body.append(contextMenu);
+  contextMenu.hidden = false;
+  contextMenu.style.left = `${Math.max(8, rect.right - 200)}px`;
+  contextMenu.style.top = `${rect.bottom + 4}px`;
+}, true);
+
+const contextMenu = document.createElement("div");
+contextMenu.className = "context-menu";
+contextMenu.setAttribute("role", "menu");
+contextMenu.hidden = true;
+
+const laneCheckbox = (label) => `<label class="check-row"><input type="checkbox"> <span>${label}</span></label>`;
+const uncommittedFiles = ["Host/RuntimeResolver.cs", "Host/CapabilityProbe.cs", "Host/StartupMetrics.cs", "tests/RuntimeResolverTests.cs"];
+const commitStep = () => `<div class="commit-step"><span class="eyebrow">4 UNCOMMITTED FILES</span>${uncommittedFiles.map((file) => `<label class="check-row"><input type="checkbox" checked> <code>${file}</code></label>`).join("")}<label class="field">Commit message<input value="Reduce startup latency"></label></div>`;
+const dialogShell =(title, intro, body, actions) => `<form method="dialog"><div class="sheet-head"><div><h2>${title}</h2>${intro ? `<p>${intro}</p>` : ""}</div><button class="ghost" value="cancel" aria-label="Close">✕</button></div><div class="form-stack">${body}</div><div class="actions modal-actions">${actions}</div></form>`;
+const dialogTemplates = {
+  "new-lane": () => dialogShell(`New lane in ${queryParam("repo") || "laneforge"}`, "Choose a branch lane for code changes or an output lane for files that stay outside Git.", `<label class="field">Lane type<select><option>Branch lane</option><option>Output lane</option></select><small>Output lanes get a read-only snapshot of the base branch and a separate writable output folder.</small></label><label class="field">Lane name<input value="settings-search"></label><label class="field">Base branch<select><option>main</option><option>release/1.0</option></select></label>`, '<button class="ghost" value="cancel">Cancel</button><button value="agent">Create and start agent</button><button class="primary" value="create">Create lane</button>'),
+  "delete-session": () => dialogShell("Delete “Reduce startup latency”?", "This removes the session from Laneforge and from Claude Code, including its transcript and attachments. You can't undo this.", `<div class="card soft"><strong>The session is running</strong><p class="subtle">It's deleted when the current turn finishes. You can cancel until then.</p></div>${laneCheckbox("Also remove lane <code>lf/startup-profiling</code> and its worktree")}`, '<button class="ghost" value="cancel">Cancel</button><button class="danger" value="delete">Delete when finished</button>'),
+  "delete-sessions": () => dialogShell("Delete 3 sessions in laneforge?", "This removes them from Laneforge, Claude Code, and Codex, including transcripts and attachments. You can't undo this.", `<div class="card soft"><strong>2 are running</strong><p class="subtle">They're deleted when they finish. The other one is deleted now.</p></div>${laneCheckbox("Also remove their lanes (3) and worktrees")}`, '<button class="ghost" value="cancel">Cancel</button><button class="danger" value="delete">Delete 3 sessions</button>'),
+  "create-pr": () => dialogShell("Create pull request", "From <code>lf/startup-profiling</code> into <code>main</code> on GitHub.", `${commitStep("Commit and create pull request")}<label class="field">Title<input value="Reduce startup latency"></label><label class="field">Description<textarea>Caches schema discovery so it runs once per start.
+
+- Cold start 2.34s → 1.08s
+- Regression test for capability rebuild after a version change</textarea></label><label class="check-row"><input type="checkbox"> <span>Create as draft</span></label>`, '<button class="ghost" value="cancel">Cancel</button><button class="primary" value="create">Commit and create pull request</button>'),
+  "merge-local": () => dialogShell("Merge into main", "Merges <code>lf/startup-profiling</code> into your local <code>main</code>. Nothing is pushed.", `${commitStep()}<div class="card soft"><strong>Up to date with main</strong><p class="subtle">No conflicts expected. If main moves first, run Update from base in the lane.</p></div>${laneCheckbox("Remove lane <code>lf/startup-profiling</code> and its worktree after merging")}`, '<button class="ghost" value="cancel">Cancel</button><button class="primary" value="merge">Commit and merge</button>'),
+  "merge-pr": () => dialogShell("Merge pull request #81", "All checks passed · 1 approval · no conflicts with main.", `<label class="field">Merge method<select><option>Squash and merge</option><option>Create a merge commit</option><option>Rebase and merge</option></select></label>${laneCheckbox("Delete the branch on GitHub")}${laneCheckbox("Remove lane <code>lf/startup-profiling</code> and its worktree")}`, '<button class="ghost" value="cancel">Cancel</button><button class="primary" value="merge">Squash and merge</button>'),
+  "conflicts": () => dialogShell("main conflicts with this lane", "Updating <code>lf/startup-profiling</code> from <code>main</code> stopped at 2 conflicting files. Nothing was changed yet.", '<ul class="file-list"><li><code>Host/RuntimeResolver.cs</code></li><li><code>Host/StartupMetrics.cs</code></li></ul><div class="card soft"><strong>Ask the agent</strong><p class="subtle">Continues “Reduce startup latency” with a prompt to merge main and resolve these files. You review the result in Changes.</p></div><div class="card soft"><strong>Resolve in your editor</strong><p class="subtle">Leaves the merge in progress in the lane and opens it in Rider. Main stays untouched.</p></div>', '<button class="ghost" value="cancel">Cancel</button><button value="editor">Open in Rider</button><button class="primary" value="agent">Ask the agent</button>'),
+  "discard": () => dialogShell("Discard 1 change?", "Restores <code>Host/StartupMetrics.cs</code> to the last commit. You can't undo this.", "", '<button class="ghost" value="cancel">Cancel</button><button class="danger" value="discard">Discard</button>'),
+  "archive-sessions": () => dialogShell("Archive 3 sessions in laneforge?", "They move to the Archived tab and stay in Claude Code and Codex. You can unarchive them anytime.", '<p class="subtle">2 running sessions are skipped. Stop them first to archive them.</p>', '<button class="ghost" value="cancel">Cancel</button><button class="primary" value="archive">Archive 1 session</button>')
+};
+
+function openDialog(name) {
+  const template = dialogTemplates[name];
+  if (!template) return;
+  let dialog = document.querySelector(`[data-dialog="${name}"]`);
+  if (!dialog) {
+    dialog = document.createElement("dialog");
+    dialog.className = "new-agent-dialog lf-dialog";
+    dialog.dataset.dialog = name;
+    dialog.innerHTML = template();
+    dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+    document.body.append(dialog);
+  }
+  dialog.showModal();
+}
+
+document.addEventListener("contextmenu", (event) => {
+  const target = event.target.closest?.("[data-context]");
+  if (!target) return;
+  event.preventDefault();
+  const items = contextMenus[target.dataset.context];
+  contextMenu.innerHTML = items.map(([label, tone, dialog]) => label === "-" ? '<hr>' : `<button type="button" role="menuitem" class="${tone || ""}"${dialog ? ` data-open-dialog="${dialog}"` : ""}>${label}</button>`).join("");
+  if (!contextMenu.isConnected) document.body.append(contextMenu);
+  contextMenu.hidden = false;
+  contextMenu.style.left = `${event.clientX}px`;
+  contextMenu.style.top = `${event.clientY}px`;
+  contextMenu.querySelector("button")?.focus();
+});
+document.addEventListener("click", (event) => {
+  const opener = event.target.closest?.("[data-open-dialog]");
+  if (!contextMenu.contains(event.target) || opener) contextMenu.hidden = true;
+  if (opener) openDialog(opener.dataset.openDialog);
+});
+document.addEventListener("keydown", (event) => { if (event.key === "Escape") contextMenu.hidden = true; });
+addEventListener("load", () => {
+  const name = location.hash.slice(1);
+  if (name) requestAnimationFrame(() => openDialog(name));
+});
 
 document.querySelectorAll(".topbar").forEach((topbar) => {
   const theme = resolvedTheme();

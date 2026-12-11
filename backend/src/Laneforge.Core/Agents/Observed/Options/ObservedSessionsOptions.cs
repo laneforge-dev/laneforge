@@ -11,6 +11,24 @@ internal sealed class ObservedSessionsOptions
 
     public TimeSpan MaxAge { get; set; } = TimeSpan.FromDays(7);
 
+    public TimeSpan ImportMaxAge { get; set; } = TimeSpan.FromDays(30);
+
+    public int HeadReadBytes { get; set; } = 64 * 1024;
+
+    public int HeadReadMaxBytes { get; set; } = 1024 * 1024;
+
+    public int TailReadBytes { get; set; } = 64 * 1024;
+
+    public int DetailsReadMaxBytes { get; set; } = 64 * 1024 * 1024;
+
+    public string ClaudeHomePath { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        ".claude");
+
+    public string CodexHomePath { get; set; } = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+        ".codex");
+
     public string ClaudeProjectsPath { get; set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
         ".claude",

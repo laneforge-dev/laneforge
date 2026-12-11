@@ -11,6 +11,11 @@ export interface ChangedFile {
   deletions?: number;
 }
 
+export interface CreateLaneRequest {
+  name: string;
+  baseBranch?: string | null;
+}
+
 export interface Lane {
   id: string;
   name: string;
@@ -24,6 +29,7 @@ export interface Lane {
   hasUncommittedChanges: boolean;
   changedFiles: ChangedFile[];
   error: string | null;
+  archivedAt: string | null;
 }
 
 export interface OverlapLane {

@@ -41,6 +41,24 @@ describe("DiffFileList", () => {
     expect(screen.getByRole("button", { name: /src\/old\.ts/ })).not.toHaveAttribute("aria-current");
   });
 
+  it("render_should_color_new_files_green_and_deleted_files_red_and_struck_through", () => {
+    render(<DiffFileList files={files} selected={null} overlapping={new Set()} onSelect={() => {}} />);
+
+    expect(screen.getByText("new.ts")).toHaveClass("text-good");
+    expect(screen.getByText("A")).toHaveClass("text-good");
+    expect(screen.getByText("old.ts")).toHaveClass("text-warn", "line-through");
+    expect(screen.getByText("D")).toHaveClass("text-warn");
+    expect(screen.getByText("app.ts")).not.toHaveClass("text-good", "text-warn");
+    expect(screen.getByText("M")).toHaveClass("text-muted-foreground");
+  });
+
+  it("render_should_keep_the_change_color_and_add_a_warning_icon_for_overlapping_files", () => {
+    render(<DiffFileList files={files} selected={null} overlapping={new Set(["src/new.ts"])} onSelect={() => {}} />);
+
+    expect(screen.getByText("A")).toHaveClass("text-good");
+    expect(screen.getByTitle("Overlaps with another lane")).toBeInTheDocument();
+  });
+
   it("render_should_announce_overlap_only_for_overlapping_files", () => {
     render(<DiffFileList files={files} selected={null} overlapping={new Set(["src/app.ts"])} onSelect={() => {}} />);
 

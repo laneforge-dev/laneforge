@@ -11,7 +11,7 @@ export function ConflictRequestCard({ conflict }: ConflictRequestCardProps) {
   const [first, second] = conflict.lanes;
   const count = conflict.paths.length;
   return (
-    <article className="grid gap-2 rounded-[var(--r-md)] border border-line bg-surface p-4">
+    <article className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-[var(--r-md)] border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-5">
         <Badge variant={conflict.highRisk ? "destructive" : "default"} className="uppercase">
           {conflict.highRisk ? "High-risk conflict" : "Conflict"}
@@ -33,10 +33,10 @@ export function ConflictRequestCard({ conflict }: ConflictRequestCardProps) {
         ))}
       </ul>
       <div className="mt-1 flex flex-wrap justify-end gap-2 max-[780px]:flex-col max-[780px]:items-stretch">
-        <Button onClick={() => navigate({ name: "radar", repositoryId: conflict.repositoryId })}>Open Radar</Button>
+        <Button onClick={() => navigate({ name: "repositories", repositoryId: conflict.repositoryId })}>Open Radar</Button>
         <Button
           variant="default"
-          onClick={() => navigate({ name: "diff", repositoryId: conflict.repositoryId, laneId: first.id, path: conflict.paths[0] ?? null })}
+          onClick={() => navigate({ name: "lane", view: "diff", repositoryId: conflict.repositoryId, laneId: first.id, path: conflict.paths[0] ?? null })}
         >
           Open diff
         </Button>

@@ -121,10 +121,10 @@ export function RevisionDiffView({ repositoryId, laneId, kind, sha, path }: Revi
         title={entry?.title ?? fallbackTitle}
         subtitle={entry?.detail ? `${laneName} · ${entry.detail}` : laneName}
       >
-        <Button variant="ghost" onClick={() => navigate({ name: "diff", repositoryId, laneId, path: null })}>
+        <Button variant="ghost" onClick={() => navigate({ name: "lane", view: "diff", repositoryId, laneId, path: null })}>
           Whole lane
         </Button>
-        <Button onClick={() => navigate({ name: "radar", repositoryId })}>Back to Radar</Button>
+        <Button onClick={() => navigate({ name: "repositories", repositoryId })}>Back to repository</Button>
       </Topbar>
       {error ? (
         <EmptyState title="The diff isn't available" body={error} />

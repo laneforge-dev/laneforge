@@ -68,7 +68,7 @@ export function SessionApproval({ input }: SessionApprovalProps) {
           </>
         ) : (
           <>
-            <Button onClick={() => navigate({ name: "agent", id: input.sessionId })}>Inspect</Button>
+            <Button onClick={() => navigate({ name: "session", id: input.sessionId })}>Inspect</Button>
             <Button variant="default" onClick={() => navigate({ name: "needs-you" })}>
               Answer
             </Button>

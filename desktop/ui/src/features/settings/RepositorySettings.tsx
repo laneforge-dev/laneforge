@@ -8,13 +8,19 @@ import { repositoriesStore } from "../../state/stores";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { addRepositoryFromPicker } from "./addRepository";
+import { scanFolderFromPicker } from "../repositories/scanFolder";
 
 export function RepositorySettings() {
   const repositories = useStore(repositoriesStore);
   const [pending, setPending] = useState<Repository | null>(null);
 
   const addButton = (
-    <Button onClick={() => void addRepositoryFromPicker()}>Add repository</Button>
+    <div className="flex flex-wrap items-center justify-center gap-2">
+      <Button variant="outline" onClick={() => void scanFolderFromPicker()}>
+        Scan a folder…
+      </Button>
+      <Button onClick={() => void addRepositoryFromPicker()}>Add repository</Button>
+    </div>
   );
 
   return (

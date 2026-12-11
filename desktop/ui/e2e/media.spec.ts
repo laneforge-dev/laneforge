@@ -3,11 +3,27 @@ import AxeBuilder from "@axe-core/playwright";
 
 const apiBase = "http://127.0.0.1:4174";
 const sessionId = "agent-media";
+const repository = {
+  id: "repo-reports",
+  name: "reports",
+  path: "/Users/test/reports",
+  baseBranch: "main",
+  registeredAt: "2026-12-09T09:00:00Z"
+};
+const radar = {
+  repositoryId: repository.id,
+  baseBranch: "main",
+  baseCommit: "b".repeat(40),
+  analyzedAt: "2026-12-09T10:05:00Z",
+  lanes: [],
+  overlaps: [],
+  error: null
+};
 const agent = {
   id: sessionId,
   kind: "Managed",
   vendor: "Codex",
-  repositoryId: null,
+  repositoryId: repository.id,
   laneId: null,
   externalSessionId: "thread-1",
   cwd: "/Users/test/reports",
@@ -166,7 +182,11 @@ async function mockHost(page: Page, scenario: Scenario = {}) {
     if (path === "/api/events") {
       const body = pushed.splice(0).join("") + ": connected\n\n";
       await route.fulfill({ status: 200, contentType: "text/event-stream", body });
-    } else if (path === "/api/repos" || path === "/api/pending-inputs") {
+    } else if (path === "/api/repos") {
+      await fulfillJson(route, [repository]);
+    } else if (path === `/api/repos/${repository.id}/radar`) {
+      await fulfillJson(route, radar);
+    } else if (path === "/api/pending-inputs") {
       await fulfillJson(route, []);
     } else if (path === "/api/agents") {
       await fulfillJson(route, [agent]);

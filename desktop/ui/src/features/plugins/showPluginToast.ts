@@ -5,6 +5,12 @@ import { pluginProblem } from "./pluginProblem";
 
 export const pluginToastId = "plugin-status";
 
+export function dismissPluginToastIfHealthy(plugins: PluginState[]): void {
+  if (plugins.every((plugin) => pluginProblem(plugin) === null)) {
+    toast.dismiss(pluginToastId);
+  }
+}
+
 export function showPluginToast(plugins: PluginState[]): void {
   const problems = plugins.map(pluginProblem).filter((problem): problem is string => problem !== null);
   if (problems.length === 0) {

@@ -13,6 +13,7 @@ export class Sandbox {
   readonly databasePath: string;
   readonly worktreeRoot: string;
   readonly claudeProjects: string;
+  readonly codexSessions: string;
   readonly toolsBin: string;
 
   private constructor(root: string) {
@@ -24,8 +25,11 @@ export class Sandbox {
     this.databasePath = path.join(this.home, ".laneforge", "laneforge.db");
     this.worktreeRoot = path.join(this.home, ".laneforge", "worktrees");
     this.claudeProjects = path.join(this.home, ".claude", "projects");
+    this.codexSessions = path.join(this.home, ".codex", "sessions");
     this.toolsBin = path.join(root, "tools-bin");
   }
+
+  static readonly gitHubUrl = "https://github.com/laneforge-e2e/demo-app.git";
 
   static create(): Sandbox {
     const sandbox = new Sandbox(realpathSync.native(mkdtempSync(path.join(tmpdir(), "laneforge-e2e-"))));
@@ -48,6 +52,7 @@ export class Sandbox {
   private createHome(): void {
     mkdirSync(path.join(this.home, ".laneforge"), { recursive: true });
     mkdirSync(this.claudeProjects, { recursive: true });
+    mkdirSync(this.codexSessions, { recursive: true });
     writeFileSync(
       path.join(this.home, ".gitconfig"),
       "[user]\n\tname = Laneforge E2E\n\temail = e2e@laneforge.dev\n[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n"
@@ -73,7 +78,8 @@ export class Sandbox {
     this.writeRepositoryFile("src/app.ts", "export function greet(name: string): string {\n  return `Hello ${name}`;\n}\n");
     git(this.repository, "add", "--all");
     git(this.repository, "commit", "--quiet", "--message", "Initial commit");
-    git(this.repository, "remote", "add", "origin", this.remote);
+    git(this.repository, "remote", "add", "origin", Sandbox.gitHubUrl);
+    git(this.repository, "config", `url.${this.remote}.insteadOf`, Sandbox.gitHubUrl);
     git(this.repository, "push", "--quiet", "--set-upstream", "origin", "main");
   }
 }

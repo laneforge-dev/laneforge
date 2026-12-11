@@ -8,7 +8,7 @@ namespace Laneforge.Host.IntegrationTests.Tests.Attachments;
 
 public sealed class AttachmentsEndpointsTests
 {
-    private const string Cwd = "/tmp/attachment-session";
+    private string Cwd { get; set; } = "/tmp/attachment-session";
 
     private static readonly byte[] Png = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3];
 
@@ -153,6 +153,7 @@ public sealed class AttachmentsEndpointsTests
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         using var hookClient = await HookApi.CreateClientAsync(server, Token);
+        Cwd = await server.ObservedWorkspaceAsync(Token);
         var externalId = Guid.NewGuid().ToString();
         await File.WriteAllTextAsync(
             ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, Cwd, externalId),

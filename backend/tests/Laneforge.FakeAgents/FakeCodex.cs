@@ -36,6 +36,7 @@ internal static class FakeCodex
         var thread = $"fake-thread-{Environment.ProcessId}";
         var turn = 0;
         var noActiveTurn = false;
+        string? slowTurn = null;
         var totalIn = 0;
         var totalOut = 0;
 
@@ -104,9 +105,17 @@ internal static class FakeCodex
                     }
 
                     break;
+                case "thread/delete":
+                    Send(DeleteThread(id, Field(line, "threadId")));
+                    break;
                 case "thread/fork":
                     thread = $"forked-{Field(line, "threadId")}";
                     Send($$$$$"""{"id":{{{{{id}}}}},"result":{"thread":{"id":"{{{{{thread}}}}}","cwd":"{{{{{Cwd}}}}}"}}}""");
+                    break;
+                case "turn/interrupt" when slowTurn is not null:
+                    Send($$$$$"""{"id":{{{{{id}}}}},"result":{}}""");
+                    Send($$$$$"""{"method":"turn/completed","params":{"threadId":"{{{{{thread}}}}}","turn":{"id":"{{{{{slowTurn}}}}}","items":[],"status":"interrupted"}}}""");
+                    slowTurn = null;
                     break;
                 case "turn/interrupt":
                     Send(noActiveTurn
@@ -129,6 +138,13 @@ internal static class FakeCodex
                     {
                         Console.Error.WriteLine("fake codex crashed");
                         return 3;
+                    }
+
+                    if (text.StartsWith("SLOW", StringComparison.Ordinal))
+                    {
+                        slowTurn = turnId;
+                        Send($$$$$"""{"method":"item/completed","params":{"threadId":"{{{{{thread}}}}}","turnId":"{{{{{turnId}}}}}","completedAtMs":1,"item":{"type":"agentMessage","id":"working-{{{{{turn}}}}}","text":"working"}}}""");
+                        break;
                     }
 
                     if (text.StartsWith("HANG", StringComparison.Ordinal))
@@ -212,6 +228,32 @@ internal static class FakeCodex
         }
 
         return 0;
+    }
+
+    private static string DeleteThread(string id, string threadId)
+    {
+        if (threadId == "active-writer-thread")
+        {
+            return $$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32600,"message":"thread {{{{{threadId}}}}} already has an active writer"}}""";
+        }
+
+        var home = Environment.GetEnvironmentVariable("CODEX_HOME");
+        var sessions = home is null ? null : Path.Combine(home, "sessions");
+        var rollouts = sessions is not null && Directory.Exists(sessions)
+            ? Directory.GetFiles(sessions, $"rollout-*-{threadId}.jsonl", SearchOption.AllDirectories)
+            : [];
+        if (rollouts.Length == 0)
+        {
+            return $$$$$"""{"id":{{{{{id}}}}},"error":{"code":-32600,"message":"no rollout found for thread id {{{{{threadId}}}}}"}}""";
+        }
+
+        foreach (var rollout in rollouts)
+        {
+            File.Delete(rollout);
+        }
+
+        File.AppendAllText(Path.Combine(home!, "deleted-threads.log"), threadId + Environment.NewLine);
+        return $$$$$"""{"id":{{{{{id}}}}},"result":{}}""";
     }
 
     private static string LocalImageSummary(string line) =>

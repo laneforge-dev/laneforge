@@ -19,6 +19,22 @@ export interface RepositoryBranches {
   branches: RepositoryBranch[];
 }
 
+export interface DiscoveredRepository {
+  path: string;
+  name: string;
+  relativePath: string;
+  branch: string | null;
+  lastCommitAt: string | null;
+  baseBranch: string | null;
+  repositoryId: string | null;
+}
+
+export interface DiscoverRepositoriesResponse {
+  path: string;
+  maxDepth: number;
+  repositories: DiscoveredRepository[];
+}
+
 export interface RegisterRepositoryRequest {
   path: string;
   baseBranch?: string | null;
