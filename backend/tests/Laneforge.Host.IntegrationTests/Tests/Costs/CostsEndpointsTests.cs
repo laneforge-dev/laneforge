@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using Laneforge.Contracts.Features.Costs.Endpoints.UpdateBudgets;
 using Laneforge.Contracts.Features.Costs.Models;
+using Laneforge.Contracts.Features.LaneDeletions.Endpoints.DeleteLane;
 
 namespace Laneforge.Host.IntegrationTests.Tests.Costs;
 
@@ -14,6 +15,7 @@ public sealed class CostsEndpointsTests
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        await HostApi.SetDiscoveryAsync(server.Client, true, Token);
         var managed = await AgentApi.StartAsync(server.Client, registered.Id, "paid-lane", "hello", Token);
         await AgentApi.WaitForEventsAsync(server.Client, managed.Id, list => AgentApi.IdleCount(list) == 1, Token);
 
@@ -139,6 +141,7 @@ public sealed class CostsEndpointsTests
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        await HostApi.SetDiscoveryAsync(server.Client, true, Token);
         var sessionId = Guid.NewGuid().ToString();
         var output = new string('x', 8192);
         var log = string.Concat(Enumerable.Range(0, 3).Select(index =>
@@ -200,6 +203,42 @@ public sealed class CostsEndpointsTests
     }
 
     [Fact]
+    public async Task GetCosts_Should_CountOnlyRegisteredRepositoriesAndDeletedLanes_When_RepositoryWasRemoved()
+    {
+        using var kept = GitTestRepository.Create();
+        using var removed = GitTestRepository.Create();
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var keptRepository = await HostApi.RegisterAsync(server.Client, kept.Path, Token);
+        var removedRepository = await HostApi.RegisterAsync(server.Client, removed.Path, Token);
+        using var budget = await server.Client.PutAsJsonAsync(ApiRoutes.Costs.Budgets, new UpdateBudgetsRequest(5, null, null, null), Token);
+        budget.EnsureSuccessStatusCode();
+        var open = await StartIdleAsync(server, keptRepository.Id, "open-lane");
+        var deleted = await StartIdleAsync(server, keptRepository.Id, "deleted-lane");
+        var hidden = await StartIdleAsync(server, removedRepository.Id, "hidden-lane");
+        var before = await GetCostsAsync(server.Client);
+
+        await LaneDeletionApi.DeleteAsync(server.Client, keptRepository.Id, "branch:lf/deleted-lane", new DeleteLaneRequest(true, false, false), Token);
+        using var removal = await server.Client.DeleteAsync(HostApi.Route(ApiRoutes.Repositories.ById, removedRepository.Id), Token);
+        removal.EnsureSuccessStatusCode();
+        var after = await GetCostsAsync(server.Client);
+        var statuses = await server.Client.GetFromJsonAsync(
+            $"{ApiRoutes.Costs.Budgets}?tzOffset=0",
+            LaneforgeJsonContext.Default.BudgetStatusContractArray,
+            Token);
+
+        var hiddenCost = before.Sessions!.Single(row => row.AgentId == hidden.Id).CostUsd;
+        hiddenCost.Should().BeGreaterThan(0);
+        after.TotalUsd.Should().BeApproximately(before.TotalUsd - hiddenCost, 1e-9);
+        after.Sessions!.Select(row => (row.AgentId, row.Deleted)).Should().BeEquivalentTo([(open.Id, false), (deleted.Id, true)]);
+        after.Sessions!.Sum(row => row.CostUsd).Should().BeApproximately(after.TotalUsd, 1e-9);
+        after.Days.Sum(bucket => bucket.CostUsd).Should().BeApproximately(after.TotalUsd, 1e-9);
+        after.Models.Sum(bucket => bucket.CostUsd).Should().BeApproximately(after.TotalUsd, 1e-9);
+        after.Repositories.Should().ContainSingle().Which.Key.Should().Be(keptRepository.Id.ToString());
+        after.Budgets.Should().ContainSingle().Which.SpentUsd.Should().BeApproximately(after.TotalUsd, 1e-9);
+        statuses.Should().ContainSingle().Which.SpentUsd.Should().BeApproximately(after.TotalUsd, 1e-9);
+    }
+
+    [Fact]
     public async Task UpdateBudgets_Should_Return400_When_LimitIsNegative()
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
@@ -245,6 +284,13 @@ public sealed class CostsEndpointsTests
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         (await ProblemResponse.ReadAsync(response, Token)).ErrorFields.Should().Equal("from");
+    }
+
+    private static async Task<AgentSessionContract> StartIdleAsync(HostTestServer server, Guid repositoryId, string lane)
+    {
+        var started = await AgentApi.StartAsync(server.Client, repositoryId, lane, "hello", Token);
+        await AgentApi.WaitForEventsAsync(server.Client, started.Id, list => AgentApi.IdleCount(list) == 1, Token);
+        return started;
     }
 
     private static async Task<CostSummaryContract> GetCostsAsync(HttpClient client, string? query = null) =>

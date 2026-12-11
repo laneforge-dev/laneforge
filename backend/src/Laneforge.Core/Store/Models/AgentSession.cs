@@ -87,4 +87,6 @@ internal sealed record AgentSession
     public long? LastResponseSequence { get; set; }
 
     public long? ReviewedSequence { get; set; }
+
+    public Guid? LaneDeletionId { get; set; }
 }

@@ -20,7 +20,9 @@ internal sealed class UpdateSettingsEndpoint : IEndpoint
                             request.CodexPath,
                             request.PreferredVendor,
                             request.ConciseResponses,
-                            request.CompactCommandOutput),
+                            request.CompactCommandOutput,
+                            request.Editor,
+                            request.DiscoverSessions),
                         cancellationToken)))
             .WithName("UpdateSettings")
             .WithTags("Settings")

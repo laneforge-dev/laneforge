@@ -16,7 +16,9 @@ internal sealed class UpdateSettingsCommandHandler(SettingsService settingsServi
                 command.CodexPath,
                 command.PreferredVendor ?? current.PreferredVendor,
                 command.ConciseResponses ?? current.ConciseResponses,
-                command.CompactCommandOutput ?? current.CompactCommandOutput),
+                command.CompactCommandOutput ?? current.CompactCommandOutput,
+                command.Editor ?? current.Editor,
+                command.DiscoverSessions ?? current.DiscoverSessions),
             cancellationToken);
     }
 }

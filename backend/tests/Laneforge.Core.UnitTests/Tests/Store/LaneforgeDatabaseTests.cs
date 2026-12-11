@@ -12,8 +12,8 @@ public sealed class LaneforgeDatabaseTests : StoreTestingBase
         var version = database.Connection.Pragmas.UserVersion;
 
         File.Exists(TestDatabase.DatabasePath).Should().BeTrue();
-        version.Should().Be(14);
-        LaneforgeSchema.LatestVersion.Should().Be(14);
+        version.Should().Be(15);
+        LaneforgeSchema.LatestVersion.Should().Be(15);
     }
 
     [Fact]
@@ -41,8 +41,8 @@ public sealed class LaneforgeDatabaseTests : StoreTestingBase
 
     [Theory]
     [InlineData(0)]
-    [InlineData(13)]
-    [InlineData(15)]
+    [InlineData(14)]
+    [InlineData(16)]
     public async Task Initialize_Should_RecreateDatabase_When_VersionDiffers(int version)
     {
         TestDatabase.Seed(raw =>

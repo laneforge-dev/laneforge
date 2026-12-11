@@ -3,7 +3,7 @@ import { RiskTag } from "../../components/RiskTag";
 import { shortAge, vendorLabel } from "../../lib/format";
 import { navigate } from "../../router/useRoute";
 import { sessionState } from "../agents/sessionState";
-import { RemoveLaneButton } from "./RemoveLaneButton";
+import { DeleteLaneButton } from "./DeleteLaneButton";
 import type { RadarLaneModel } from "./workspaceRadar";
 
 interface RadarLaneTableProps {
@@ -37,7 +37,7 @@ export function RadarLaneTable({ repositoryId, lanes, pending, now }: RadarLaneT
             <tr
               key={lane.id}
               className="cursor-pointer hover:bg-raised"
-              onClick={() => navigate({ name: "diff", repositoryId, laneId: lane.id, path: null })}
+              onClick={() => navigate({ name: "lane", view: "chat", repositoryId, laneId: lane.id, path: null })}
             >
               <td className={`${cellClass} min-w-[190px]`}>
                 <strong>{lane.label}</strong>
@@ -47,7 +47,9 @@ export function RadarLaneTable({ repositoryId, lanes, pending, now }: RadarLaneT
               <td className={cellClass}>{lane.fileCount}</td>
               <td className={cellClass}>{lane.agent ? sessionState(lane.agent, pending.get(lane.agent.id)).label : lane.isMain ? "Local changes" : "No agent"}</td>
               <td className={`${cellClass} whitespace-normal`}>
-                {lane.overlapsWith.length > 0 ? (
+                {lane.fileCount === 0 ? (
+                  <span className="text-muted-foreground">No changes yet</span>
+                ) : lane.overlapsWith.length > 0 ? (
                   <>
                     <RiskTag level={lane.risk ?? "low"} className="mr-2">
                       {lane.risk === "high" ? "High" : "Low"}
@@ -60,7 +62,7 @@ export function RadarLaneTable({ repositoryId, lanes, pending, now }: RadarLaneT
               </td>
               <td className={cellClass}>{lane.agent ? shortAge(lane.agent.updatedAt, now) : "—"}</td>
               <td className={`${cellClass} text-right`}>
-                <RemoveLaneButton repositoryId={repositoryId} lane={lane} />
+                <DeleteLaneButton repositoryId={repositoryId} lane={lane} />
               </td>
             </tr>
           ))}

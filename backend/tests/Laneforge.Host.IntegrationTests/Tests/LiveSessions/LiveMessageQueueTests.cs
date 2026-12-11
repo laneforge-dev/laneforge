@@ -9,12 +9,12 @@ namespace Laneforge.Host.IntegrationTests.Tests.LiveSessions;
 
 public sealed class LiveMessageQueueTests : IDisposable
 {
-    private const string Cwd = "/tmp/live-queue";
     private const string Marker = "The user sent this message through Laneforge.";
 
     private static readonly TimeSpan WaitTimeout = TimeSpan.FromSeconds(15);
 
     private readonly string _shared = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
+    private readonly GitTestRepository _repository = GitTestRepository.Create();
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
@@ -27,6 +27,7 @@ public sealed class LiveMessageQueueTests : IDisposable
 
     public void Dispose()
     {
+        _repository.Dispose();
         if (Directory.Exists(_shared))
         {
             Directory.Delete(_shared, recursive: true);
@@ -41,7 +42,7 @@ public sealed class LiveMessageQueueTests : IDisposable
         await using (var first = await HostTestServer.StartAsync(Settings, Token))
         {
             using var hookClient = await HookApi.CreateClientAsync(first, Token);
-            (externalId, var session) = await ObservedSessionApi.CreateClaudeAsync(first, Cwd, null, Token);
+            (externalId, var session) = await CreateClaudeAsync(first);
             (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token)).Dispose();
             using var send = await AgentApi.PostMessageAsync(first.Client, session.Id, "Survive the restart", Token);
             queued = (await send.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, Token))!;
@@ -73,7 +74,7 @@ public sealed class LiveMessageQueueTests : IDisposable
         await using (var first = await HostTestServer.StartAsync(Settings, Token))
         {
             using var hookClient = await HookApi.CreateClientAsync(first, Token);
-            (externalId, var session) = await ObservedSessionApi.CreateClaudeAsync(first, Cwd, null, Token);
+            (externalId, var session) = await CreateClaudeAsync(first);
             (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token)).Dispose();
             (await AgentApi.PostMessageAsync(first.Client, session.Id, "Wake up after restart", Token)).Dispose();
         }
@@ -96,7 +97,7 @@ public sealed class LiveMessageQueueTests : IDisposable
         await using (var first = await HostTestServer.StartAsync(Settings, Token))
         {
             using var hookClient = await HookApi.CreateClientAsync(first, Token);
-            (externalId, var session) = await ObservedSessionApi.CreateCodexAsync(first, Cwd, null, Token);
+            (externalId, var session) = await CreateCodexAsync(first);
             sessionId = session.Id;
             (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.CodexSessionStart, externalId, Token)).Dispose();
             (await AgentApi.PostMessageAsync(first.Client, session.Id, "Codex survives too", Token)).Dispose();
@@ -122,7 +123,7 @@ public sealed class LiveMessageQueueTests : IDisposable
         await using (var first = await HostTestServer.StartAsync(Settings, Token))
         {
             using var hookClient = await HookApi.CreateClientAsync(first, Token);
-            (externalId, var session) = await ObservedSessionApi.CreateClaudeAsync(first, Cwd, null, Token);
+            (externalId, var session) = await CreateClaudeAsync(first);
             (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token)).Dispose();
             using var send = await AgentApi.PostMessageAsync(first.Client, session.Id, "Only once", Token);
             messageId = (await send.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, Token))!
@@ -143,7 +144,7 @@ public sealed class LiveMessageQueueTests : IDisposable
     {
         await using var server = await HostTestServer.StartAsync(Settings, Token);
         using var hookClient = await HookApi.CreateClientAsync(server, Token);
-        var (externalId, session) = await ObservedSessionApi.CreateClaudeAsync(server, Cwd, null, Token);
+        var (externalId, session) = await CreateClaudeAsync(server);
         (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token)).Dispose();
         (await AgentApi.PostMessageAsync(server.Client, session.Id, "Exactly once", Token)).Dispose();
 
@@ -173,7 +174,7 @@ public sealed class LiveMessageQueueTests : IDisposable
         await using (var first = await HostTestServer.StartAsync(Settings, Token))
         {
             using var hookClient = await HookApi.CreateClientAsync(first, Token);
-            (externalId, var session) = await ObservedSessionApi.CreateClaudeAsync(first, Cwd, null, Token);
+            (externalId, var session) = await CreateClaudeAsync(first);
             sessionId = session.Id;
             (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token)).Dispose();
             using var send = await AgentApi.PostMessageAsync(first.Client, session.Id, "Too late", Token);
@@ -203,7 +204,7 @@ public sealed class LiveMessageQueueTests : IDisposable
     {
         await using var server = await HostTestServer.StartAsync(Settings, Token);
         using var hookClient = await HookApi.CreateClientAsync(server, Token);
-        var (externalId, session) = await ObservedSessionApi.CreateCodexAsync(server, Cwd, null, Token);
+        var (externalId, session) = await CreateCodexAsync(server);
         (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.CodexSessionStart, externalId, Token)).Dispose();
         using var send = await AgentApi.PostMessageAsync(server.Client, session.Id, "Never seen", Token);
         var messageId = (await send.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, Token))!
@@ -221,7 +222,7 @@ public sealed class LiveMessageQueueTests : IDisposable
     {
         await using var server = await HostTestServer.StartAsync(Settings, Token);
         using var hookClient = await HookApi.CreateClientAsync(server, Token);
-        var (externalId, session) = await ObservedSessionApi.CreateClaudeAsync(server, Cwd, null, Token);
+        var (externalId, session) = await CreateClaudeAsync(server);
         (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token)).Dispose();
         using var send = await AgentApi.PostMessageAsync(server.Client, session.Id, "Tell me when", Token);
         var messageId = (await send.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, Token))!
@@ -244,7 +245,7 @@ public sealed class LiveMessageQueueTests : IDisposable
         await using (var first = await HostTestServer.StartAsync(Settings, Token))
         {
             using var hookClient = await HookApi.CreateClientAsync(first, Token);
-            (externalId, var session) = await ObservedSessionApi.CreateClaudeAsync(first, Cwd, null, Token);
+            (externalId, var session) = await CreateClaudeAsync(first);
             (await HookApi.PostAsync(hookClient, ApiRoutes.Hooks.ClaudeCodeSessionStart, externalId, Token)).Dispose();
             using var send = await AgentApi.PostMessageAsync(first.Client, session.Id, "Never mind", Token);
             messageId = (await send.Content.ReadFromJsonAsync(LaneforgeJsonContext.Default.AgentSessionContract, Token))!
@@ -264,6 +265,24 @@ public sealed class LiveMessageQueueTests : IDisposable
 
     private static Task<LiveMessage?> FindAsync(HostTestServer server, Guid messageId) =>
         server.InScopeAsync(services => services.GetRequiredService<ILaneforgeDatabase>().LiveMessages.FindAsync(messageId, Token));
+
+    private async Task<(string ExternalId, AgentSessionContract Session)> CreateClaudeAsync(HostTestServer server)
+    {
+        await RegisterWorkspaceAsync(server);
+        return await ObservedSessionApi.CreateClaudeAsync(server, _repository.Path, null, Token);
+    }
+
+    private async Task<(string ExternalId, AgentSessionContract Session)> CreateCodexAsync(HostTestServer server)
+    {
+        await RegisterWorkspaceAsync(server);
+        return await ObservedSessionApi.CreateCodexAsync(server, _repository.Path, null, Token);
+    }
+
+    private async Task RegisterWorkspaceAsync(HostTestServer server)
+    {
+        await HostApi.RegisterAsync(server.Client, _repository.Path, Token);
+        await HostApi.SetDiscoveryAsync(server.Client, true, Token);
+    }
 
     private static async Task<ServerSentEventReader> OpenEventsAsync(HostTestServer server)
     {

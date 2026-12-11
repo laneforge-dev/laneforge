@@ -6,8 +6,6 @@ import type {
   AgentSession,
   AgentVendor,
   ContinueAgentRequest,
-  CreatePullRequestRequest,
-  CreatePullRequestResponse,
   StartAgentRequest,
   UploadedAttachment
 } from "./types/agents";
@@ -16,10 +14,20 @@ import type { AnswerPendingInputRequest, PendingInput, PendingInputQuery } from 
 import type { Health } from "./types/health";
 import type { AgentMediaPage, AgentMediaQuery } from "./types/media";
 import type { GetPluginsResponse } from "./types/plugins";
-import type { LaneDiff, LaneFile, LaneHistory, LaneRevisionFile, RadarSnapshot, RevisionKind } from "./types/radar";
-import type { RegisterRepositoryRequest, Repository, RepositoryBranches } from "./types/repositories";
-import type { AgentTools, Settings, UpdateSettingsRequest } from "./types/settings";
+import type { DeleteLaneRequest, LaneDeletionPreview, LaneDeletionResult } from "./types/laneDeletions";
+import type { CreateLaneRequest, Lane, LaneDiff, LaneFile, LaneHistory, LaneRevisionFile, RadarSnapshot, RevisionKind } from "./types/radar";
+import type { DiscoverRepositoriesResponse, RegisterRepositoryRequest, Repository, RepositoryBranches } from "./types/repositories";
+import type { ImportSessionsResponse, ScanSessionsResponse, SessionImportDetails, SessionImportKey } from "./types/sessionImports";
+import type { AgentTools, EditorsResponse, Settings, UpdateSettingsRequest } from "./types/settings";
 import type { GetUsageLimitsResponse } from "./types/usageLimits";
+import type {
+  CreatePullRequestRequest,
+  CreatePullRequestResponse,
+  LaneGitResult,
+  LaneGitStatus,
+  LanePullRequestStatus,
+  MergePullRequestRequest
+} from "./types/laneGit";
 
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 
@@ -44,13 +52,38 @@ export class ApiClient {
 
   registerRepository = (request: RegisterRepositoryRequest) => this.request<Repository>("POST", "/api/repos", request);
 
+  initializeRepository = (path: string) => this.request<Repository>("POST", "/api/repos/initialize", { path });
+
+  discoverRepositories = (path: string, signal?: AbortSignal) =>
+    this.request<DiscoverRepositoriesResponse>("GET", `/api/repos/discover?path=${encodeURIComponent(path)}`, undefined, signal);
+
+  scanSessions = () => this.request<ScanSessionsResponse>("GET", "/api/session-imports");
+
+  getSessionImportDetails = (key: SessionImportKey) =>
+    this.request<SessionImportDetails>("GET", `/api/session-imports/${key.vendor}/${encodeURIComponent(key.externalSessionId)}`);
+
+  importSessions = (sessions: SessionImportKey[]) =>
+    this.request<ImportSessionsResponse>("POST", "/api/session-imports", { sessions });
+
   removeRepository = (id: string) => this.request<void>("DELETE", `/api/repos/${id}`);
 
-  removeLane = (repositoryId: string, laneId: string, deleteFromDisk: boolean) =>
-    this.request<void>(
-      "DELETE",
-      `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}?deleteFromDisk=${deleteFromDisk}`
-    );
+  createLane = (repositoryId: string, request: CreateLaneRequest) =>
+    this.request<Lane>("POST", `/api/repos/${repositoryId}/lanes`, request);
+
+  archiveLane = (repositoryId: string, laneId: string) =>
+    this.request<Lane>("POST", `${this.lanePath(repositoryId, laneId)}/archive`);
+
+  unarchiveLane = (repositoryId: string, laneId: string) =>
+    this.request<Lane>("POST", `${this.lanePath(repositoryId, laneId)}/unarchive`);
+
+  getLaneDeletion = (repositoryId: string, laneId: string) =>
+    this.request<LaneDeletionPreview>("GET", `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}/deletion`);
+
+  deleteLane = (repositoryId: string, laneId: string, request: DeleteLaneRequest) =>
+    this.request<LaneDeletionResult>("POST", `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}/deletion`, request);
+
+  cancelLaneDeletion = (repositoryId: string, laneId: string) =>
+    this.request<void>("DELETE", `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}/deletion`);
 
   getRepositoryBranches = (repositoryId: string) =>
     this.request<RepositoryBranches>("GET", `/api/repos/${repositoryId}/branches`);
@@ -60,10 +93,10 @@ export class ApiClient {
   getLaneDiff = (repositoryId: string, laneId: string) =>
     this.request<LaneDiff>("GET", `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}/diff`);
 
-  getLaneFile = (repositoryId: string, laneId: string, path: string) =>
+  getLaneFile = (repositoryId: string, laneId: string, path: string, options: { uncommittedOnly?: boolean } = {}) =>
     this.request<LaneFile>(
       "GET",
-      `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}/file?path=${encodeURIComponent(path)}`
+      `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}/file?path=${encodeURIComponent(path)}${options.uncommittedOnly ? "&uncommittedOnly=true" : ""}`
     );
   getLaneHistory = (repositoryId: string, laneId: string) =>
     this.request<LaneHistory>("GET", `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}/history`);
@@ -73,6 +106,45 @@ export class ApiClient {
       "GET",
       `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}/${kind === "commit" ? "commits" : "stashes"}/${encodeURIComponent(sha)}/file?path=${encodeURIComponent(path)}`
     );
+
+  getLaneGitStatus = (repositoryId: string, laneId: string) =>
+    this.request<LaneGitStatus>("GET", this.laneGitPath(repositoryId, laneId));
+
+  commitLaneChanges = (repositoryId: string, laneId: string, message: string, paths: string[]) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/commit`, { message, paths });
+
+  discardLaneChanges = (repositoryId: string, laneId: string, paths: string[]) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/discard`, { paths });
+
+  pushLane = (repositoryId: string, laneId: string) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/push`);
+
+  pullLane = (repositoryId: string, laneId: string, keepConflicts = false) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/pull`, { keepConflicts });
+
+  updateLaneFromBase = (repositoryId: string, laneId: string, keepConflicts = false) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/update`, { keepConflicts });
+
+  continueLaneMerge = (repositoryId: string, laneId: string) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/merge/continue`);
+
+  abortLaneMerge = (repositoryId: string, laneId: string) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/merge/abort`);
+
+  mergeLaneLocally = (repositoryId: string, laneId: string) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/merge-locally`);
+
+  getLanePullRequest = (repositoryId: string, laneId: string) =>
+    this.request<LanePullRequestStatus>("GET", `${this.lanePath(repositoryId, laneId)}/pull-request`);
+
+  createPullRequest = (repositoryId: string, laneId: string, request: CreatePullRequestRequest) =>
+    this.request<CreatePullRequestResponse>("POST", `${this.lanePath(repositoryId, laneId)}/pull-request`, request);
+
+  mergePullRequest = (repositoryId: string, laneId: string, request: MergePullRequestRequest) =>
+    this.request<LaneGitResult>("POST", `${this.lanePath(repositoryId, laneId)}/pull-request/merge`, request);
+
+  openLaneInEditor = (repositoryId: string, laneId: string, path?: string) =>
+    this.request<void>("POST", `${this.lanePath(repositoryId, laneId)}/open-in-editor`, { path: path ?? null });
 
   getAgents = () => this.request<AgentSession[]>("GET", "/api/agents");
 
@@ -168,9 +240,6 @@ export class ApiClient {
   continueAgent = (id: string, request: ContinueAgentRequest) =>
     this.request<AgentSession>("POST", `/api/agents/${id}/continue`, request);
 
-  createPullRequest = (id: string, request: CreatePullRequestRequest) =>
-    this.request<CreatePullRequestResponse>("POST", `/api/agents/${id}/pull-request`, request);
-
   getAgentEvents = (id: string, after: number, limit: number) =>
     this.request<AgentEvent[]>("GET", `/api/agents/${id}/events?after=${after}&limit=${limit}`);
 
@@ -204,6 +273,8 @@ export class ApiClient {
   updateSettings = (settings: UpdateSettingsRequest) => this.request<Settings>("PUT", "/api/settings", settings);
 
   getAgentTools = () => this.request<AgentTools>("GET", "/api/settings/tools");
+
+  getEditors = () => this.request<EditorsResponse>("GET", "/api/settings/editors");
 
   getCosts = (query: CostQuery) => {
     const params = new URLSearchParams({ from: query.from, to: query.to, tzOffset: String(query.tzOffset) });
@@ -243,7 +314,15 @@ export class ApiClient {
       provider ? `/api/usage-limits/refresh?provider=${encodeURIComponent(provider)}` : "/api/usage-limits/refresh"
     );
 
-  private async request<T>(method: Method, path: string, body?: unknown): Promise<T> {
+  private lanePath(repositoryId: string, laneId: string): string {
+    return `/api/repos/${repositoryId}/lanes/${encodeURIComponent(laneId)}`;
+  }
+
+  private laneGitPath(repositoryId: string, laneId: string): string {
+    return `${this.lanePath(repositoryId, laneId)}/git`;
+  }
+
+  private async request<T>(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     const headers: Record<string, string> = { Authorization: this.authorization };
     if (body !== undefined) {
       headers["Content-Type"] = "application/json";
@@ -252,7 +331,8 @@ export class ApiClient {
     const response = await this.fetcher(`${this.baseUrl}${path}`, {
       method,
       headers,
-      body: body === undefined ? undefined : JSON.stringify(body)
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal
     });
 
     if (!response.ok) {

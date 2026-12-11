@@ -8,4 +8,6 @@ public sealed record SettingsContract(
     string? CodexPath,
     AgentVendorContract PreferredVendor = AgentVendorContract.ClaudeCode,
     bool ConciseResponses = false,
-    bool CompactCommandOutput = false);
+    bool CompactCommandOutput = false,
+    string? Editor = null,
+    bool DiscoverSessions = false);

@@ -86,6 +86,14 @@ internal static class ProblemDetailsConfig
             },
             ErrorCodes.AgentExecutableNotFound),
         AttachmentRejectedException rejected => BadRequest("Attachment rejected", rejected, ErrorCodes.AttachmentRejected),
+        AgentTranscriptDeleteException transcriptNotDeleted => (
+            new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Agent transcript could not be deleted",
+                Detail = transcriptNotDeleted.Message
+            },
+            ErrorCodes.LaneDeletionTranscriptNotDeleted),
         AgentStartFailedException startFailed => (
             new ProblemDetails
             {

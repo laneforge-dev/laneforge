@@ -1,5 +1,6 @@
 import type { AgentEvent, AgentSession } from "../api/types/agents";
 import type { AgentMedia } from "../api/types/media";
+import type { AgentDeleted } from "../api/types/laneDeletions";
 import type { PendingInput } from "../api/types/pendingInputs";
 import type { GetPluginsResponse } from "../api/types/plugins";
 import { publishMediaUpdate } from "../features/agent/media/mediaUpdates";
@@ -12,7 +13,7 @@ import { newOverlaps } from "../features/radar/overlapChanges";
 import { notifyOverlaps } from "../features/radar/overlapNotifier";
 import { loadPlugins, storePlugins } from "../features/plugins/pluginsStore";
 import { loadUsageLimits, storeUsageLimitsSnapshot, usageLimitsStore } from "../features/usageLimits/usageLimitsStore";
-import { refreshAgents, refreshRepositories, storeAgent, storeRadar } from "./actions";
+import { forgetAgent, refreshAgents, refreshRepositories, storeAgent, storeRadar } from "./actions";
 import { refreshPendingInputs, storePendingInput } from "./pendingInputs";
 import { mergeEvents } from "./mergeEvents";
 import { loadResponseEvent } from "./responseEvent";
@@ -40,6 +41,9 @@ export function handleServerEvent(event: ServerSentEvent): void {
       break;
     case ServerEventTypes.agentUpdated:
       applyAgent(JSON.parse(event.data) as AgentSession);
+      break;
+    case ServerEventTypes.agentDeleted:
+      forgetAgent((JSON.parse(event.data) as AgentDeleted).id);
       break;
     case ServerEventTypes.agentEvent:
       applyAgentEvent(JSON.parse(event.data) as AgentEvent);

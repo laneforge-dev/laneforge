@@ -2,17 +2,23 @@ import { Command } from "cmdk";
 import { appCommands, commandShortcutLabel, type AppCommandId } from "../app/appCommands";
 import { runMenuCommand } from "../app/menuCommands";
 import { useStore } from "../state/createStore";
-import { agentsStore, repositoriesStore, uiStore } from "../state/stores";
+import { pendingInputsStore } from "../state/pendingInputs";
+import { agentsStore, radarStore, repositoriesStore, uiStore } from "../state/stores";
+import { useMemo } from "react";
 import { navigate } from "../router/useRoute";
-import { folderName, vendorLabel } from "../lib/format";
+import { laneRoute } from "../router/route";
+import { allRepositoryLanes, laneStatusLabel } from "../features/repositories/laneModel";
 
-const quickActions: AppCommandId[] = ["new-agent", "radar", "needs-you", "costs", "agents", "cockpit", "optimization", "limits", "settings"];
+const quickActions: AppCommandId[] = ["new-lane", "scan-folder", "import-sessions", "repositories", "needs-you", "costs", "cockpit", "optimization", "limits", "settings"];
+
+const searchAliases: Partial<Record<AppCommandId, string>> = {
+  repositories: "radar"
+};
 
 const actionLabels: Partial<Record<AppCommandId, string>> = {
-  radar: "Open Radar",
+  repositories: "Open repositories",
   "needs-you": "Review attention inbox",
   costs: "Open costs",
-  agents: "Show agents",
   cockpit: "Open cockpit",
   optimization: "Open optimization",
   limits: "Open usage limits",
@@ -26,8 +32,17 @@ const groupClass =
 
 export function CommandMenu() {
   const ui = useStore(uiStore);
-  const agents = Object.values(useStore(agentsStore)).sort((left, right) => right.updatedAt.localeCompare(left.updatedAt));
+  const agents = useStore(agentsStore);
   const repositories = useStore(repositoriesStore);
+  const radar = useStore(radarStore);
+  const inputs = useStore(pendingInputsStore);
+  const lanes = useMemo(
+    () =>
+      allRepositoryLanes(repositories, radar, Object.values(agents), new Set(inputs.map((input) => input.sessionId)))
+        .flatMap((group) => group.lanes)
+        .filter((lane) => !lane.archived),
+    [repositories, radar, agents, inputs]
+  );
   const close = () => uiStore.set((current) => ({ ...current, commandMenuOpen: false }));
   const run = (action: () => void) => {
     close();
@@ -52,19 +67,19 @@ export function CommandMenu() {
         <Command.Empty className="px-3 py-3 text-muted-foreground">Nothing matches.</Command.Empty>
         <Command.Group heading="Quick actions" className={groupClass}>
           {quickActions.map((id) => (
-            <Command.Item key={id} value={`action ${actionLabels[id] ?? appCommands[id].label}`} onSelect={() => run(() => runMenuCommand(id))} className={itemClass}>
+            <Command.Item key={id} value={`action ${actionLabels[id] ?? appCommands[id].label} ${searchAliases[id] ?? ""}`.trim()} onSelect={() => run(() => runMenuCommand(id))} className={itemClass}>
               {actionLabels[id] ?? appCommands[id].label}
               <small className="ml-auto font-mono tracking-[.04em] text-muted-foreground">{commandShortcutLabel(id)}</small>
             </Command.Item>
           ))}
         </Command.Group>
         {repositories.length > 0 && (
-          <Command.Group heading="Radar" className={groupClass}>
+          <Command.Group heading="Repositories" className={groupClass}>
             {repositories.map((repository) => (
               <Command.Item
                 key={repository.id}
-                value={`radar ${repository.name}`}
-                onSelect={() => run(() => navigate({ name: "radar", repositoryId: repository.id }))}
+                value={`repository radar ${repository.name}`}
+                onSelect={() => run(() => navigate({ name: "repositories", repositoryId: repository.id }))}
                 className={itemClass}
               >
                 {repository.name}
@@ -72,18 +87,18 @@ export function CommandMenu() {
             ))}
           </Command.Group>
         )}
-        {agents.length > 0 && (
-          <Command.Group heading="Sessions" className={groupClass}>
-            {agents.slice(0, 50).map((agent) => (
+        {lanes.length > 0 && (
+          <Command.Group heading="Lanes" className={groupClass}>
+            {lanes.map((lane) => (
               <Command.Item
-                key={agent.id}
-                value={`agent ${agent.title ?? ""} ${folderName(agent.cwd)} ${agent.id}`}
-                onSelect={() => run(() => navigate({ name: "agent", id: agent.id }))}
+                key={`${lane.repositoryId}/${lane.id}`}
+                value={`lane ${lane.name} ${lane.branch ?? ""} ${lane.repositoryName} ${lane.repositoryId}/${lane.id}`}
+                onSelect={() => run(() => navigate(laneRoute(lane.repositoryId, lane.id)))}
                 className={itemClass}
               >
-                <span className="min-w-0 truncate">{agent.title ?? folderName(agent.cwd)}</span>
+                <span className="min-w-0 truncate">{lane.name}</span>
                 <small className="ml-auto whitespace-nowrap text-muted-foreground">
-                  {vendorLabel(agent.vendor)} · {agent.status}
+                  {lane.repositoryName} · {laneStatusLabel(lane.status)}
                 </small>
               </Command.Item>
             ))}

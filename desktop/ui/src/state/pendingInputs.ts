@@ -49,6 +49,11 @@ export async function refreshDecidedInputs(): Promise<void> {
   });
 }
 
+export function forgetPendingInputs(sessionId: string): void {
+  pendingInputsStore.set((current) => current.filter((input) => input.sessionId !== sessionId));
+  decidedInputsStore.set((current) => current.filter((input) => input.sessionId !== sessionId));
+}
+
 export function storePendingInput(input: PendingInput): boolean {
   const current = pendingInputsStore.get();
   const isNew = input.status === "Open" && !current.some(({ id }) => id === input.id);

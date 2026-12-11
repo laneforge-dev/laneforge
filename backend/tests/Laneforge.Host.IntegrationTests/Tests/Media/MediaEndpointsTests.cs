@@ -182,10 +182,11 @@ public sealed class MediaEndpointsTests : IDisposable
         using var stream = await server.Client.GetAsync(ApiRoutes.Events.Stream, HttpCompletionOption.ResponseHeadersRead, Token);
         using var reader = new ServerSentEventReader(await stream.Content.ReadAsStreamAsync(Token));
         await reader.ReadUntilAsync(serverEvent => serverEvent.Type == ServerEventTypes.Ready, WaitTimeout, Token);
+        var workspace = await server.ObservedWorkspaceAsync(Token);
         var externalId = Guid.NewGuid().ToString();
         var written = WriteFile("output.csv");
 
-        await File.WriteAllTextAsync(Path.Combine(logs, "session.media"), $"{externalId}\n{_root}\n{written}\n", Token);
+        await File.WriteAllTextAsync(Path.Combine(logs, "session.media"), $"{externalId}\n{workspace}\n{written}\n", Token);
         var session = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == externalId, Token);
         var events = await AgentApi.WaitForEventsAsync(server.Client, session.Id, list => list.Count == 2, Token);
         var media = await GetMediaAsync(server, session.Id, "");

@@ -50,7 +50,7 @@ while IFS= read -r line; do
       thread=$(field "$line" threadId)
       emit '{"id":'"$id"',"result":{"thread":{"id":"'"$thread"'","cwd":"'"$(pwd)"'"}}}'
       ;;
-    turn/interrupt)
+    turn/interrupt|thread/delete)
       emit '{"id":'"$id"',"result":{}}'
       ;;
     turn/start)
@@ -71,6 +71,18 @@ while IFS= read -r line; do
           git add --all >/dev/null 2>&1
           git -c user.name="Laneforge E2E" -c user.email="e2e@laneforge.dev" -c commit.gpgsign=false commit --quiet --message "$content" >/dev/null 2>&1
           message "$turn_id" "Edited $file and committed: $content" b
+          ;;
+        ASK\ *)
+          command="${text#ASK }"
+          emit '{"id":900,"method":"item/commandExecution/requestApproval","params":{"threadId":"'"$thread"'","turnId":"'"$turn_id"'","itemId":"cmd-'"$turn"'","startedAtMs":1,"command":"'"$command"'","cwd":"'"$(pwd)"'","reason":"run the linter"}}'
+          IFS= read -r reply
+          decision=$(field "$reply" decision)
+          if [ "$decision" = "accept" ] || [ "$decision" = "acceptForSession" ]; then
+            emit '{"method":"item/completed","params":{"threadId":"'"$thread"'","turnId":"'"$turn_id"'","completedAtMs":1,"item":{"type":"commandExecution","id":"cmd-'"$turn"'","command":"'"$command"'","commandActions":[],"cwd":"'"$(pwd)"'","status":"completed","aggregatedOutput":"ok","exitCode":0}}}'
+            message "$turn_id" "Approved and ran: $command" b
+          else
+            message "$turn_id" "Not allowed to run: $command" b
+          fi
           ;;
         *)
           message "$turn_id" "Looked into: $text" b

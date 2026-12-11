@@ -10,6 +10,6 @@ internal sealed class GetAgentsQueryHandler(ILaneforgeDatabase database, AgentSe
 {
     public async ValueTask<IReadOnlyList<AgentSessionContract>> Handle(GetAgentsQuery query, CancellationToken cancellationToken) =>
     [
-        .. (await database.AgentSessions.NewestFirst().ToListAsync(cancellationToken)).Select(session => session.ToContract(manager.IsLive(session.Id), liveSessions))
+        .. (await database.AgentSessions.ListVisibleAsync(cancellationToken)).Select(session => session.ToContract(manager.IsLive(session.Id), liveSessions))
     ];
 }

@@ -41,6 +41,12 @@ export function navigate(route: Route): void {
   setHash(hash, false);
 }
 
+export function replaceRoute(route: Route): void {
+  const hash = formatRoute(route);
+  navigationStore.set(({ entries, index }) => ({ entries: entries.map((entry, position) => (position === index ? hash : entry)), index }));
+  setHash(hash, true);
+}
+
 export function goBack(): void {
   const { entries, index } = navigationStore.get();
   if (index > 0) {

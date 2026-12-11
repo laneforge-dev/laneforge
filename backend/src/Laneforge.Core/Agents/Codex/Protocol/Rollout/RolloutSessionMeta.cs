@@ -10,6 +10,9 @@ internal sealed record RolloutSessionMeta
     [JsonPropertyName("cwd")]
     public string? Cwd { get; init; }
 
+    [JsonPropertyName("git")]
+    public RolloutGitInfo? Git { get; init; }
+
     [JsonPropertyName("thread_source")]
     public string? ThreadSource { get; init; }
 

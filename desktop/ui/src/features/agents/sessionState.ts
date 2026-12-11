@@ -10,7 +10,7 @@ export interface SessionState {
   pending: PendingInput | null;
 }
 
-function waitingLabel(input: PendingInput): string {
+export function waitingLabel(input: PendingInput): string {
   switch (input.kind) {
     case "Approval":
       return "Waiting for approval";

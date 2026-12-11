@@ -8,4 +8,6 @@ internal sealed record UpdateSettingsCommand(
     string? CodexPath,
     AgentVendorContract? PreferredVendor,
     bool? ConciseResponses,
-    bool? CompactCommandOutput) : ICommand<SettingsContract>;
+    bool? CompactCommandOutput,
+    string? Editor,
+    bool? DiscoverSessions = null) : ICommand<SettingsContract>;

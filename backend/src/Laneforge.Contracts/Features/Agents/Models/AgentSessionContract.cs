@@ -24,4 +24,5 @@ public sealed record AgentSessionContract(
     AgentVerificationContract? LastVerification,
     long Revision,
     long? LastResponseSequence,
-    long? ReviewedSequence);
+    long? ReviewedSequence,
+    bool DeletionPending);

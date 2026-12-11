@@ -134,11 +134,8 @@ internal static class AgentApi
         return sessions.First(predicate);
     }
 
-    public static async Task<AgentSessionContract> GetSessionAsync(HttpClient client, Guid agentId, CancellationToken cancellationToken)
-    {
-        var sessions = await ListSessionsAsync(client, cancellationToken);
-        return sessions.Single(session => session.Id == agentId);
-    }
+    public static async Task<AgentSessionContract> GetSessionAsync(HttpClient client, Guid agentId, CancellationToken cancellationToken) =>
+        (await client.GetFromJsonAsync(Route(ApiRoutes.Agents.ById, agentId), LaneforgeJsonContext.Default.AgentSessionContract, cancellationToken))!;
 
     public static Task<HttpResponseMessage> PostReadAsync(HttpClient client, Guid agentId, CancellationToken cancellationToken) =>
         client.PostAsync(Route(ApiRoutes.Agents.Read, agentId), null, cancellationToken);

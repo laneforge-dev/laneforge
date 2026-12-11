@@ -12,4 +12,5 @@ public sealed record LaneContract(
     int BehindBy,
     bool HasUncommittedChanges,
     IReadOnlyList<ChangedFileContract> ChangedFiles,
-    string? Error);
+    string? Error,
+    DateTimeOffset? ArchivedAt);

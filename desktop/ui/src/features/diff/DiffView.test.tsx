@@ -170,7 +170,7 @@ describe("DiffView", () => {
     render(<DiffView repositoryId="repo-1" laneId="lane-1" path={null} />);
     fireEvent.click(await screen.findByRole("button", { name: /src\/new\.ts/ }));
 
-    expect(window.location.hash).toBe("#/diff/repo-1/lane-1?path=src%2Fnew.ts");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/lane-1?view=diff&path=src%2Fnew.ts");
   });
 
   it("back_should_navigate_to_radar", async () => {
@@ -180,9 +180,9 @@ describe("DiffView", () => {
 
     render(<DiffView repositoryId="repo-1" laneId="lane-1" path={null} />);
     await screen.findByText("No changes in this lane");
-    fireEvent.click(screen.getByRole("button", { name: "Back to Radar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back to repository" }));
 
-    expect(window.location.hash).toBe("#/radar/repo-1");
+    expect(window.location.hash).toBe("#/repositories/repo-1");
   });
 
   it("render_should_explain_binary_file_instead_of_editor", async () => {

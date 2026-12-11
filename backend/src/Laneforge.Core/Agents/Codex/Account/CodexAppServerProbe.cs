@@ -10,9 +10,16 @@ internal sealed class CodexAppServerProbe(IOptions<CodexOptions> options, IAgent
     private const long InitializeId = 1;
     private const long RequestId = 2;
 
+    public Task<JsonRpcMessage?> RequestAsync(
+        string executablePath,
+        Func<long, string> createRequest,
+        CancellationToken cancellationToken) =>
+        RequestAsync(executablePath, createRequest, new Dictionary<string, string>(StringComparer.Ordinal), cancellationToken);
+
     public async Task<JsonRpcMessage?> RequestAsync(
         string executablePath,
         Func<long, string> createRequest,
+        IReadOnlyDictionary<string, string> environment,
         CancellationToken cancellationToken)
     {
         using var requestTimeout = new CancellationTokenSource(options.Value.RequestTimeout, timeProvider);
@@ -21,7 +28,13 @@ internal sealed class CodexAppServerProbe(IOptions<CodexOptions> options, IAgent
         Process? process = null;
         try
         {
-            process = launcher.Start(launcher.CreateStartInfo(executablePath, null, ["app-server"]));
+            var startInfo = launcher.CreateStartInfo(executablePath, null, ["app-server"]);
+            foreach (var (name, value) in environment)
+            {
+                startInfo.Environment[name] = value;
+            }
+
+            process = launcher.Start(startInfo);
             if (process is null)
             {
                 return null;

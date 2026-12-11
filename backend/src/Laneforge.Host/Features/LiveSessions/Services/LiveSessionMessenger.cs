@@ -17,6 +17,8 @@ internal sealed class LiveSessionMessenger(
     ILaneforgeDatabase database,
     AgentSessionWriter writer,
     AttachmentStore attachments,
+    ObservedSessionIngestor ingestor,
+    SessionDiscovery discovery,
     IOptions<LiveSessionOptions> options,
     TimeProvider timeProvider)
 {
@@ -86,6 +88,11 @@ internal sealed class LiveSessionMessenger(
 
     public async Task ConnectAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken)
     {
+        if (!await IsImportedAsync(vendor, externalSessionId, cancellationToken))
+        {
+            return;
+        }
+
         var wasConnected = registry.IsConnected(vendor, externalSessionId);
         registry.Connect(vendor, externalSessionId);
         if (!wasConnected)
@@ -103,6 +110,11 @@ internal sealed class LiveSessionMessenger(
 
     public async Task<string?> TakeAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken)
     {
+        if (!await IsImportedAsync(vendor, externalSessionId, cancellationToken))
+        {
+            return null;
+        }
+
         var wasConnected = registry.IsConnected(vendor, externalSessionId);
         var messages = registry.TakeAll(vendor, externalSessionId);
         if (messages.Count == 0 && !wasConnected)
@@ -115,6 +127,11 @@ internal sealed class LiveSessionMessenger(
 
     public async Task<string?> WaitAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken)
     {
+        if (!await IsImportedAsync(vendor, externalSessionId, cancellationToken))
+        {
+            throw new HookSessionNotImportedException(externalSessionId);
+        }
+
         var wasConnected = registry.IsConnected(vendor, externalSessionId);
         var waiting = registry.WaitAsync(vendor, externalSessionId, options.Value.WaitTimeout, cancellationToken);
         if (!wasConnected)
@@ -129,6 +146,23 @@ internal sealed class LiveSessionMessenger(
         }
 
         return await DeliverAsync(vendor, externalSessionId, result.Messages, cancellationToken);
+    }
+
+    private async Task<bool> IsImportedAsync(AgentVendor vendor, string externalSessionId, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(externalSessionId))
+        {
+            return false;
+        }
+
+        var session = await database.AgentSessions.FindByExternalIdAsync(vendor, externalSessionId, cancellationToken);
+        if (session is null && discovery.Enabled)
+        {
+            await ingestor.ScanAsync(cancellationToken);
+            session = await database.AgentSessions.FindByExternalIdAsync(vendor, externalSessionId, cancellationToken);
+        }
+
+        return session is { RepositoryId: not null };
     }
 
     private async Task<string?> DeliverAsync(

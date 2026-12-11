@@ -74,16 +74,17 @@ public sealed class ClaudeLauncherTests : IDisposable
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HookApi.ReadDiscoveryAsync(server, Token);
+        var workDirectory = await server.ObservedWorkspaceAsync(Token);
         var externalId = Guid.NewGuid().ToString();
         await File.WriteAllTextAsync(
-            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, _workDirectory, externalId),
-            ObservedLogs.ClaudeUser(externalId, _workDirectory, "Look around"),
+            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, workDirectory, externalId),
+            ObservedLogs.ClaudeUser(externalId, workDirectory, "Look around"),
             Token);
         var session = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == externalId, Token);
         await using var cli = InteractiveCliProcess.Start(
             ["claude", "--session-id", externalId],
             environment(server.DiscoveryFilePath),
-            _workDirectory);
+            workDirectory);
         await cli.WaitForOutputAsync(text => text.Contains($"fake claude terminal {externalId}"), Token);
 
         await Eventually.WaitForAsync(

@@ -73,6 +73,20 @@ export function ModeSettings() {
           <option value="full">Full</option>
         </Select>
       </SettingsRow>
+      <SettingsRow
+        label="Discover sessions automatically"
+        description="Adds Claude Code and Codex sessions you start in a terminal inside a registered repository. When off, use Import sessions… instead."
+        htmlFor="settings-discover-sessions"
+      >
+        <input
+          id="settings-discover-sessions"
+          type="checkbox"
+          role="switch"
+          className="size-4 accent-[var(--accent)]"
+          checked={settings?.discoverSessions ?? false}
+          onChange={(event) => void persistSettings({ discoverSessions: event.target.checked })}
+        />
+      </SettingsRow>
     </SettingsSection>
   );
 }

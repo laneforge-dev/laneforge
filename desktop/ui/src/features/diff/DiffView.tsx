@@ -22,9 +22,10 @@ interface DiffViewProps {
   repositoryId: string;
   laneId: string;
   path: string | null;
+  onDiscard?: (path: string) => void;
 }
 
-export function DiffView({ repositoryId, laneId, path }: DiffViewProps) {
+export function DiffView({ repositoryId, laneId, path, onDiscard }: DiffViewProps) {
   const [loaded, setLoaded] = useState<{ key: string; diff: LaneDiff } | null>(null);
   const [loadedFile, setLoadedFile] = useState<{ identity: string; file: DiffFileContent } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -133,7 +134,7 @@ export function DiffView({ repositoryId, laneId, path }: DiffViewProps) {
             {overlapping.size} shared {overlapping.size === 1 ? "file" : "files"}
           </RiskTag>
         )}
-        <Button onClick={() => navigate({ name: "radar", repositoryId })}>Back to Radar</Button>
+        <Button onClick={() => navigate({ name: "repositories", repositoryId })}>Back to repository</Button>
       </Topbar>
       {error ? (
         <EmptyState title="The diff isn't available" body={error} />
@@ -152,7 +153,8 @@ export function DiffView({ repositoryId, laneId, path }: DiffViewProps) {
                 files={diff.changedFiles}
                 selected={selected}
                 overlapping={overlapping}
-                onSelect={(next) => navigate({ name: "diff", repositoryId, laneId, path: next })}
+                onSelect={(next) => navigate({ name: "lane", view: "diff", repositoryId, laneId, path: next })}
+                onDiscard={onDiscard}
               />
               <LaneCommitList repositoryId={repositoryId} laneId={laneId} history={laneHistory} />
             </>

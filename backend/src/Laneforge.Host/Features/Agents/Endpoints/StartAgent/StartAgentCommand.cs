@@ -9,4 +9,5 @@ internal sealed record StartAgentCommand(
     bool? ConciseResponses,
     bool? CompactCommandOutput,
     string? BaseBranch,
-    IReadOnlyList<Guid> AttachmentIds) : ICommand<AgentSessionContract>;
+    IReadOnlyList<Guid> AttachmentIds,
+    bool ExistingLane = false) : ICommand<AgentSessionContract>;

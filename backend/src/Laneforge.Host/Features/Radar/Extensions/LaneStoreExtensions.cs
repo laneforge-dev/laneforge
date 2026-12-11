@@ -19,5 +19,18 @@ internal static class LaneStoreExtensions
             });
             await database.SaveChangesAsync(cancellationToken);
         }
+
+        internal async Task MarkMergedAsync(Guid repositoryId, string branch, DateTimeOffset mergedAt, CancellationToken cancellationToken)
+        {
+            var lanes = await database.Lanes.ForRepository(repositoryId).ToListAsync(cancellationToken);
+            var stored = lanes.FirstOrDefault(lane => lane.Branch == branch);
+            if (stored is null || stored.MergedAt is not null)
+            {
+                return;
+            }
+
+            database.Lanes.Update(stored with { MergedAt = mergedAt });
+            await database.SaveChangesAsync(cancellationToken);
+        }
     }
 }

@@ -56,7 +56,7 @@ export function fileName(path: string): string {
 
 export function buildRadarLanes(snapshot: RadarSnapshot, sessions: AgentSession[], query = ""): RadarLanes {
   const needle = query.trim().toLowerCase();
-  const changed = snapshot.lanes.filter((lane) => lane.changedFiles.length > 0);
+  const changed = snapshot.lanes.filter((lane) => !lane.isMainWorktree || lane.changedFiles.length > 0);
   const labels = laneLabels(changed);
   const agents = new Map(changed.map((lane) => [lane.id, laneAgent(lane, sessions)]));
   const conflictsByPath = new Map(snapshot.overlaps.map((overlap) => [overlap.path, overlap.lanes.map((lane) => lane.laneId)]));

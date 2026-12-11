@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import type { AgentEvent, AgentSession } from "../../api/types/agents";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
 import { ChevronDown } from "lucide-react";
 import { formatCost } from "../../lib/format";
+import { useAutoGrowTextarea } from "../../lib/useAutoGrowTextarea";
 import { navigate } from "../../router/useRoute";
 import { changeAgentMode, clearAgent, interruptAgent, sendPrompt, stopAgent } from "../../state/actions";
 import { agentModes, isAgentMode, modeLabels } from "../agents/modeLabels";
@@ -27,6 +28,7 @@ import { AttachButton } from "./attachments/AttachButton";
 import { pastedFiles } from "./attachments/attachmentFiles";
 import { AttachmentTray } from "./attachments/AttachmentTray";
 import type { AttachmentsController } from "./attachments/useAttachments";
+import { BusyLabel } from "../../components/BusyLabel";
 
 export interface PromptBoxProps {
   session: AgentSession;
@@ -34,8 +36,6 @@ export interface PromptBoxProps {
   context: LaneContext | null;
   attachments: AttachmentsController;
 }
-
-const maxHeight = 240;
 
 function formatTokens(count: number): string {
   return count >= 1000 ? `${(count / 1000).toFixed(1)}k` : String(count);
@@ -48,16 +48,8 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
   const [helpOpen, setHelpOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [menuDismissed, setMenuDismissed] = useState(false);
-  const input = useRef<HTMLTextAreaElement>(null);
+  const input = useAutoGrowTextarea(text);
   const working = isWorking(session);
-
-  useLayoutEffect(() => {
-    const element = input.current;
-    if (element) {
-      element.style.height = "auto";
-      element.style.height = `${Math.min(element.scrollHeight, maxHeight)}px`;
-    }
-  }, [text]);
 
   useEffect(() => {
     if (!working) {
@@ -150,14 +142,14 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
         break;
       case "diff":
         if (context) {
-          navigate({ name: "diff", repositoryId: context.repositoryId, laneId: context.lane.id, path: null });
+          navigate({ name: "lane", view: "diff", repositoryId: context.repositoryId, laneId: context.lane.id, path: null });
         } else {
           toast("This agent has no lane with changes yet.");
         }
         break;
       case "radar":
         if (session.repositoryId) {
-          navigate({ name: "radar", repositoryId: session.repositoryId });
+          navigate({ name: "repositories", repositoryId: session.repositoryId });
         } else {
           toast("This agent isn't in a registered repository.");
         }
@@ -316,6 +308,9 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
         rows={1}
         value={text}
         placeholder={working ? "Message the agent (it will read it after this turn)" : "Message the agent"}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
         aria-autocomplete="list"
         aria-controls={menuOpen ? "slash-command-menu" : undefined}
         aria-activedescendant={menuOpen ? `slash-command-${matches[menuIndex].id}` : undefined}
@@ -334,15 +329,15 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
           }
         }}
       />
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <AttachButton onFiles={attachments.add} />
           <span className="relative inline-flex">
             <select
               aria-label="Permission mode"
               value={isAgentMode(session.mode) ? session.mode : "default"}
               onChange={(event) => void switchMode(event.target.value)}
-              className="min-h-8 cursor-pointer appearance-none rounded-[6px] border-0 bg-transparent py-1 pr-7 pl-2 text-muted-foreground hover:text-text"
+              className="min-h-[30px] cursor-pointer appearance-none rounded-[6px] border-0 bg-transparent py-1 pr-7 pl-2 text-muted-foreground hover:text-text"
             >
               {agentModes.map((mode) => (
                 <option key={mode} value={mode}>
@@ -355,6 +350,7 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
           <Button
             type="button"
             variant="ghost"
+            size="sm"
             onClick={() => {
               setText("/");
               setMenuDismissed(false);
@@ -364,16 +360,16 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
             / Commands
           </Button>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="ml-auto flex flex-none items-center gap-2">
           <UsageLimitsIndicator vendor={session.vendor} />
           {working ? (
-            <Button type="button" variant="quietDanger" onClick={() => void interrupt()} disabled={stopping}>
-              {stopping ? "Stopping…" : "Stop"}
+            <Button type="button" variant="quietDanger" size="sm" className="min-w-20" onClick={() => void interrupt()} disabled={stopping}>
+              <BusyLabel busy={stopping} label="Stop" busyLabel="Stopping…" />
               <Kbd>esc</Kbd>
             </Button>
           ) : (
-            <Button type="submit" variant="default" disabled={sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
-              {sending ? "Sending…" : "Send ↑"}
+            <Button type="submit" variant="default" size="sm" className="min-w-20" disabled={sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
+              <BusyLabel busy={sending} label="Send ↑" busyLabel="Sending…" />
             </Button>
           )}
         </div>

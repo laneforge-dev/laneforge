@@ -42,6 +42,7 @@ public sealed class AgentArchiveTests
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        await HostApi.SetDiscoveryAsync(server.Client, true, Token);
         var sessionId = Guid.NewGuid().ToString();
         var cwd = repository.Path;
 

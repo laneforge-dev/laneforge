@@ -6,13 +6,16 @@ import { Topbar } from "../../components/shell/Topbar";
 import { Badge } from "@/components/ui/badge";
 import { useCollapsedGroups } from "../../components/useCollapsedGroups";
 import { useStore } from "../../state/createStore";
-import { loadAgentEventTail } from "../../state/actions";
+import { openAgentEvents } from "../../state/actions";
 import { pendingInputsStore } from "../../state/pendingInputs";
-import { agentEventsStore, agentsStore, repositoriesStore, uiStore } from "../../state/stores";
+import { agentEventsStore } from "../../state/stores";
 import { pendingBySession } from "../agents/sessionState";
+import { currentRun, type LaneEntry } from "../repositories/laneModel";
+import { openNewLane } from "../repositories/newLane";
+import { useRepositoryLanes } from "../repositories/useRepositoryLanes";
 import { AttentionStrip } from "./AttentionStrip";
-import { cockpitGroups, cockpitSessions } from "./cockpitSessions";
-import { SessionCard } from "./SessionCard";
+import { cockpitGroups, cockpitLanes, laneKey } from "./cockpitLanes";
+import { LaneCard } from "./LaneCard";
 import { ShortcutsPopover } from "./ShortcutsPopover";
 import { useCockpitKeys } from "./useCockpitKeys";
 
@@ -28,69 +31,100 @@ function useNow(): number {
 }
 
 export function CockpitView() {
-  const agents = useStore(agentsStore);
-  const repositories = useStore(repositoriesStore);
+  const { groups: repositoryLanes, bySession, pending: pendingSessions } = useRepositoryLanes();
   const inputs = useStore(pendingInputsStore);
   const events = useStore(agentEventsStore);
   const now = useNow();
   const pending = useMemo(() => pendingBySession(inputs), [inputs]);
-  const sessions = useMemo(() => cockpitSessions(Object.values(agents), pending), [agents, pending]);
-  const groups = useMemo(() => cockpitGroups(sessions, repositories, pending), [sessions, repositories, pending]);
-  const ordered = useMemo(() => groups.flatMap((group) => group.sessions), [groups]);
+  const lanes = useMemo(() => cockpitLanes(repositoryLanes, pendingSessions), [repositoryLanes, pendingSessions]);
+  const groups = useMemo(() => cockpitGroups(lanes), [lanes]);
+  const ordered = useMemo(() => groups.flatMap((group) => group.lanes), [groups]);
+  const runs = useMemo(() => new Map(ordered.map((lane) => [laneKey(lane), currentRun(lane, pendingSessions)])), [ordered, pendingSessions]);
+  const laneInputs = useMemo(() => inputs.filter((input) => bySession.has(input.sessionId)), [inputs, bySession]);
   const { collapsed, toggle } = useCollapsedGroups("laneforge.cockpit.collapsedRepos");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const composerInputs = useRef(new Map<string, HTMLTextAreaElement>());
-  const waiting = sessions.filter((session) => pending.has(session.id)).length;
-  const sessionIds = ordered.map((session) => session.id).join(",");
+  const waiting = lanes.filter((lane) => lane.status === "waiting").length;
+  const runIds = [...runs.values()].map((run) => run?.id ?? "").join(",");
 
   useEffect(() => {
-    for (const id of sessionIds.split(",").filter(Boolean)) {
-      void loadAgentEventTail(id, 400).catch(() => undefined);
+    for (const id of runIds.split(",").filter(Boolean)) {
+      void openAgentEvents(id, 400).catch(() => undefined);
     }
-  }, [sessionIds]);
+  }, [runIds]);
 
-  const focusSession = (id: string) => {
-    const group = groups.find((candidate) => candidate.sessions.some((session) => session.id === id));
+  const focusLane = (key: string) => {
+    const group = groups.find((candidate) => candidate.lanes.some((lane) => laneKey(lane) === key));
     if (group && collapsed.has(group.key)) {
       toggle(group.key);
     }
 
     requestAnimationFrame(() => {
-      const card = document.querySelector<HTMLElement>(`[data-session-card="${id}"]`);
-      (composerInputs.current.get(id) ?? card)?.focus({ preventScroll: true });
+      const card = [...document.querySelectorAll<HTMLElement>("[data-lane-card]")].find((element) => element.dataset.laneCard === key);
+      (composerInputs.current.get(key) ?? card)?.focus({ preventScroll: true });
       card?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   };
 
-  const { setLastFocused } = useCockpitKeys(ordered, focusSession);
+  const focusSession = (sessionId: string) => {
+    const lane = bySession.get(sessionId);
+    if (lane) {
+      focusLane(laneKey(lane));
+    }
+  };
 
-  const toggleExpanded = (id: string) =>
+  const { setLastFocused } = useCockpitKeys(ordered.map(laneKey), focusLane);
+
+  const toggleExpanded = (key: string) =>
     setExpanded((current) => {
       const next = new Set(current);
-      if (!next.delete(id)) {
-        next.add(id);
+      if (!next.delete(key)) {
+        next.add(key);
       }
       return next;
     });
 
-  const openNewAgent = () => uiStore.set((current) => ({ ...current, newAgentOpen: true }));
+  const card = (lane: LaneEntry) => {
+    const key = laneKey(lane);
+    const run = runs.get(key);
+    return (
+      <LaneCard
+        key={key}
+        lane={lane}
+        run={run}
+        index={ordered.indexOf(lane)}
+        pending={run ? pending.get(run.id) : undefined}
+        events={run ? (events[run.id] ?? []) : []}
+        expanded={expanded.has(key)}
+        onToggleExpanded={() => toggleExpanded(key)}
+        onFocusCard={() => setLastFocused(ordered.indexOf(lane))}
+        inputRef={(element) => {
+          if (element) {
+            composerInputs.current.set(key, element);
+          } else {
+            composerInputs.current.delete(key);
+          }
+        }}
+      />
+    );
+  };
 
   return (
     <section className="flex h-full min-w-0 flex-col">
-      <Topbar title="Cockpit" subtitle={`${sessions.length} active · ${waiting} waiting`}>
+      <Topbar title="Cockpit" subtitle={`${lanes.length} active ${lanes.length === 1 ? "lane" : "lanes"} · ${waiting} waiting`}>
         <ShortcutsPopover />
-        <Button variant="default" onClick={openNewAgent}>
-          New agent
+        <Button variant="default" onClick={() => openNewLane(null)}>
+          New lane…
         </Button>
       </Topbar>
       <Page wide>
-        {inputs.length > 0 && <AttentionStrip inputs={inputs} now={now} onJump={focusSession} />}
+        {laneInputs.length > 0 && <AttentionStrip inputs={laneInputs} lanes={bySession} now={now} onJump={focusSession} />}
         {groups.length === 0 ? (
           <div className="grid justify-items-start gap-3 rounded-[var(--r-md)] border border-line bg-surface p-6">
-            <h3>No active sessions</h3>
-            <p className="text-muted-foreground">Start an agent to see its conversation here.</p>
-            <Button variant="default" onClick={openNewAgent}>
-              New agent
+            <h3>No active lanes</h3>
+            <p className="text-muted-foreground">Create a lane and start an agent to see its conversation here.</p>
+            <Button variant="default" onClick={() => openNewLane(null)}>
+              New lane…
             </Button>
           </div>
         ) : (
@@ -102,7 +136,7 @@ export function CockpitView() {
                 <section key={group.key} className="grid gap-3">
                   <RepoGroupToggle
                     name={group.name}
-                    meta={`${group.sessions.length} ${group.sessions.length === 1 ? "session" : "sessions"}`}
+                    meta={`${group.lanes.length} ${group.lanes.length === 1 ? "lane" : "lanes"}`}
                     expanded={open}
                     controls={gridId}
                     onToggle={() => toggle(group.key)}
@@ -111,26 +145,7 @@ export function CockpitView() {
                   </RepoGroupToggle>
                   {open && (
                     <div id={gridId} className="grid grid-cols-2 gap-4 max-[780px]:grid-cols-1">
-                      {group.sessions.map((session) => (
-                        <SessionCard
-                          key={session.id}
-                          session={session}
-                          index={ordered.indexOf(session)}
-                          repositoryName={group.name}
-                          pending={pending.get(session.id)}
-                          events={events[session.id] ?? []}
-                          expanded={expanded.has(session.id)}
-                          onToggleExpanded={() => toggleExpanded(session.id)}
-                          onFocusCard={() => setLastFocused(ordered.indexOf(session))}
-                          inputRef={(element) => {
-                            if (element) {
-                              composerInputs.current.set(session.id, element);
-                            } else {
-                              composerInputs.current.delete(session.id);
-                            }
-                          }}
-                        />
-                      ))}
+                      {group.lanes.map(card)}
                     </div>
                   )}
                 </section>

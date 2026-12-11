@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ChangedFile } from "../../api/types/radar";
-import { DiffFolder } from "./DiffFolder";
+import { Button } from "@/components/ui/button";
+import { DiffFolder, type FileChecks } from "./DiffFolder";
 import { SearchField } from "../../components/SearchField";
 import { ancestorPaths, buildFileTree } from "./fileTree";
 
@@ -11,9 +12,11 @@ interface DiffFileListProps {
   selected: string | null;
   overlapping: Set<string>;
   onSelect: (path: string) => void;
+  onDiscard?: (path: string) => void;
+  checks?: FileChecks;
 }
 
-export function DiffFileList({ files, selected, overlapping, onSelect }: DiffFileListProps) {
+export function DiffFileList({ files, selected, overlapping, onSelect, onDiscard, checks }: DiffFileListProps) {
   const [query, setQuery] = useState("");
   const needle = query.trim().toLowerCase();
   const visible = useMemo(
@@ -40,12 +43,37 @@ export function DiffFileList({ files, selected, overlapping, onSelect }: DiffFil
     });
 
   return (
-    <div className="grid content-start gap-2">
-      <SearchField value={query} onChange={setQuery} className="w-full" />
+    <div className="flex min-h-0 flex-col gap-2">
+      <SearchField value={query} onChange={setQuery} className="w-full flex-none" />
+      {checks && (
+        <div className="flex flex-none items-center gap-1">
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={checks.disabled || visible.length === 0}
+            onClick={() => checks.onCheck(visible.map((file) => file.path), true)}
+          >
+            Select all
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            disabled={checks.disabled || visible.length === 0}
+            onClick={() => checks.onCheck(visible.map((file) => file.path), false)}
+          >
+            Deselect all
+          </Button>
+          <span className="ml-auto text-xs text-muted-foreground">
+            {checks.checked.size} of {files.length} selected
+          </span>
+        </div>
+      )}
       {visible.length === 0 ? (
         <p className="px-2 py-3 text-xs text-muted-foreground">No files match “{query.trim()}”.</p>
       ) : (
-        <ul className="m-0 list-none p-0" aria-label="Changed files">
+        <ul className="-mx-1 my-0 min-h-0 flex-1 list-none overflow-y-auto px-1 py-0.5" aria-label="Changed files">
           <DiffFolder
             folder={tree}
             depth={0}
@@ -54,6 +82,8 @@ export function DiffFileList({ files, selected, overlapping, onSelect }: DiffFil
             collapsed={needle === "" ? collapsed : noneCollapsed}
             onToggle={toggle}
             onSelect={onSelect}
+            onDiscard={onDiscard}
+            checks={checks}
             query={query}
           />
         </ul>

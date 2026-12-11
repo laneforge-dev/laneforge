@@ -73,6 +73,34 @@ internal sealed class GitTestRepository : IDisposable
         return TopLevel(worktreePath);
     }
 
+    public string AddOrigin()
+    {
+        var originPath = System.IO.Path.Combine(_rootPath, "origin.git");
+        RunGit(_rootPath, "init", "--quiet", "--bare", originPath);
+        Git(null, "remote", "add", "origin", originPath);
+        Git(null, "push", "--quiet", "--set-upstream", "origin", "HEAD");
+        return originPath;
+    }
+
+    public string Clone(string folderName)
+    {
+        var clonePath = System.IO.Path.Combine(_rootPath, folderName);
+        RunGit(_rootPath, "clone", "--quiet", System.IO.Path.Combine(_rootPath, "origin.git"), clonePath);
+        return TopLevel(clonePath);
+    }
+
+    public void WriteHook(string name, string script)
+    {
+        var hooksPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(Path, Git(null, "rev-parse", "--git-common-dir").Trim(), "hooks"));
+        Directory.CreateDirectory(hooksPath);
+        var hookPath = System.IO.Path.Combine(hooksPath, name);
+        File.WriteAllText(hookPath, script.ReplaceLineEndings("\n"));
+        if (!OperatingSystem.IsWindows())
+        {
+            File.SetUnixFileMode(hookPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
     public string Git(string? worktreePath, params string[] arguments) => RunGit(worktreePath ?? Path, arguments);
 
     public void Dispose()

@@ -29,6 +29,17 @@ internal sealed partial class ConflictRadarService(
         {
             var storedLanes = await database.Lanes.ForRepository(repository.Id).ToListAsync(cancellationToken);
             var snapshot = (await analyzer.AnalyzeAsync(repository, cancellationToken)).ToContract();
+            var storedByBranch = storedLanes.ToDictionary(lane => lane.Branch, StringComparer.Ordinal);
+            snapshot = snapshot with
+            {
+                Lanes =
+                [
+                    .. snapshot.Lanes.Select(lane =>
+                        lane.Branch is { } branch && storedByBranch.TryGetValue(branch, out var stored)
+                            ? lane with { ArchivedAt = stored.ArchivedAt }
+                            : lane)
+                ]
+            };
             var heads = snapshot.Lanes.Where(lane => lane.Branch is not null)
                 .ToDictionary(lane => lane.Branch!, lane => lane.HeadCommit, StringComparer.Ordinal);
             foreach (var lane in storedLanes)

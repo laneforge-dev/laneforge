@@ -20,6 +20,21 @@ internal sealed class GitCommandRunner(IGitPlatformProfile platform) : IGitComma
         IReadOnlyCollection<int> acceptedExitCodes,
         CancellationToken cancellationToken)
     {
+        var result = await ExecuteAsync(workingDirectory, arguments, null, cancellationToken);
+        if (!acceptedExitCodes.Contains(result.ExitCode))
+        {
+            throw new GitCommandException(string.Join(' ', arguments), result.ExitCode, result.StandardError);
+        }
+
+        return result.StandardOutput;
+    }
+
+    public async Task<GitCommandResult> ExecuteAsync(
+        string workingDirectory,
+        IReadOnlyList<string> arguments,
+        IReadOnlyDictionary<string, string>? environment,
+        CancellationToken cancellationToken)
+    {
         if (!Directory.Exists(workingDirectory))
         {
             throw new DirectoryNotFoundException($"The folder '{workingDirectory}' does not exist.");
@@ -43,10 +58,15 @@ internal sealed class GitCommandRunner(IGitPlatformProfile platform) : IGitComma
         }
 
         startInfo.Environment["GIT_OPTIONAL_LOCKS"] = "0";
+        startInfo.Environment["GIT_TERMINAL_PROMPT"] = "0";
         startInfo.Environment["LC_ALL"] = "C";
         startInfo.Environment.Remove("GIT_DIR");
         startInfo.Environment.Remove("GIT_WORK_TREE");
         startInfo.Environment.Remove("GIT_INDEX_FILE");
+        foreach (var (name, value) in environment ?? new Dictionary<string, string>())
+        {
+            startInfo.Environment[name] = value;
+        }
 
         using var process = Process.Start(startInfo)
                             ?? throw new InvalidOperationException("The git process could not be started.");
@@ -66,14 +86,6 @@ internal sealed class GitCommandRunner(IGitPlatformProfile platform) : IGitComma
             throw;
         }
 
-        var standardOutput = await standardOutputTask;
-        var standardError = await standardErrorTask;
-
-        if (!acceptedExitCodes.Contains(process.ExitCode))
-        {
-            throw new GitCommandException(string.Join(' ', arguments), process.ExitCode, standardError);
-        }
-
-        return standardOutput;
+        return new GitCommandResult(process.ExitCode, await standardOutputTask, await standardErrorTask);
     }
 }

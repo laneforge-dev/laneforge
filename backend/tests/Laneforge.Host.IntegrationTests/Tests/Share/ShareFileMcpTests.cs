@@ -13,22 +13,21 @@ public sealed class ShareFileMcpTests : IAsyncLifetime
     private const string Initialized = """{"jsonrpc":"2.0","method":"notifications/initialized"}""";
 
     private readonly RecordingSessionMediaRegistry _media = new();
-    private readonly string _cwd = Path.Combine(Path.GetTempPath(), "laneforge-tests", "mcp-" + Guid.NewGuid().ToString("N"));
+    private string _cwd = null!;
     private HostTestServer _server = null!;
 
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     public async ValueTask InitializeAsync()
     {
-        Directory.CreateDirectory(_cwd);
         _server = await HostTestServer.StartAsync(cancellationToken: Token, configureServices: HostTestServer.WithMediaRegistry(_media));
+        _cwd = await _server.ObservedWorkspaceAsync(Token);
         await HookApi.ReadDiscoveryAsync(_server, Token);
     }
 
     public async ValueTask DisposeAsync()
     {
         await _server.DisposeAsync();
-        Directory.Delete(_cwd, true);
     }
 
     [Fact]

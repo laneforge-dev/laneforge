@@ -4,7 +4,7 @@ import { handleServerEvent } from "../../state/serverEventBridge";
 import { connectFakeHost } from "../../test/fakeHost";
 import { initialPluginsState, loadPlugins, pluginsStore, recheckPlugins, resetPluginAnnouncement } from "./pluginsStore";
 
-const toast = vi.hoisted(() => ({ warning: vi.fn() }));
+const toast = vi.hoisted(() => ({ warning: vi.fn(), dismiss: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 function plugins(claude: PluginStatus, codex: PluginStatus) {
@@ -21,6 +21,7 @@ describe("pluginsStore", () => {
     pluginsStore.set(initialPluginsState);
     resetPluginAnnouncement();
     toast.warning.mockReset();
+    toast.dismiss.mockReset();
   });
 
   it("load_should_toast_once_with_every_vendor_problem", async () => {
@@ -82,5 +83,17 @@ describe("pluginsStore", () => {
     expect(toast.warning).toHaveBeenCalledTimes(1);
     expect(pluginsStore.get().plugins.map((plugin) => plugin.status)).toEqual(["Installed", "HooksUntrusted"]);
     expect(pluginsStore.get().rechecking).toBe(false);
+  });
+
+  it("recheck_should_dismiss_the_warning_when_every_plugin_is_healthy", async () => {
+    connectFakeHost({
+      "GET /api/plugins": { body: plugins("NotInstalled", "Installed") },
+      "POST /api/plugins/recheck": { body: plugins("Installed", "Installed") }
+    });
+
+    await loadPlugins();
+    await recheckPlugins();
+
+    expect(toast.dismiss).toHaveBeenCalledWith("plugin-status");
   });
 });

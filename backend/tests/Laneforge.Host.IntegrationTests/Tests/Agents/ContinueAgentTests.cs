@@ -1,3 +1,5 @@
+using Laneforge.Contracts.Features.SessionImports.Models;
+
 namespace Laneforge.Host.IntegrationTests.Tests.Agents;
 
 public sealed class ContinueAgentTests
@@ -74,9 +76,10 @@ public sealed class ContinueAgentTests
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var sessionId = Guid.NewGuid().ToString();
+        var cwd = await server.ObservedWorkspaceAsync(Token);
         await File.WriteAllTextAsync(
-            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, "/tmp/busy", sessionId),
-            ObservedLogs.ClaudeUser(sessionId, "/tmp/busy", "Busy"),
+            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId),
+            ObservedLogs.ClaudeUser(sessionId, cwd, "Busy"),
             Token);
         var observed = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
 
@@ -92,9 +95,10 @@ public sealed class ContinueAgentTests
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var sessionId = Guid.NewGuid().ToString();
+        var cwd = await server.ObservedWorkspaceAsync(Token);
         await File.WriteAllTextAsync(
-            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, "/tmp/confirmed", sessionId),
-            ObservedLogs.ClaudeUser(sessionId, "/tmp/confirmed", "Confirmed"),
+            ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId),
+            ObservedLogs.ClaudeUser(sessionId, cwd, "Confirmed"),
             Token);
         var observed = await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == sessionId, Token);
 
@@ -111,15 +115,16 @@ public sealed class ContinueAgentTests
             new Dictionary<string, string?> { ["ObservedSessionsOptions:ActiveWindow"] = "00:00:01" },
             Token);
         var sessionId = Guid.NewGuid().ToString();
-        var log = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, "/tmp/handover", sessionId);
-        await File.WriteAllTextAsync(log, ObservedLogs.ClaudeUser(sessionId, "/tmp/handover", "Before"), Token);
+        var cwd = await server.ObservedWorkspaceAsync(Token);
+        var log = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId);
+        await File.WriteAllTextAsync(log, ObservedLogs.ClaudeUser(sessionId, cwd, "Before"), Token);
         var observed = await AgentApi.WaitForSessionAsync(
             server.Client,
             candidate => candidate.ExternalSessionId == sessionId && candidate.Status == AgentSessionStatusContract.Running,
             Token);
         using var response = await AgentApi.PostContinueAsync(server.Client, observed.Id, true, Token);
 
-        await File.AppendAllTextAsync(log, ObservedLogs.ClaudeAssistant(sessionId, "/tmp/handover", "After"), Token);
+        await File.AppendAllTextAsync(log, ObservedLogs.ClaudeAssistant(sessionId, cwd, "After"), Token);
         await server.ScanObservedSessionsAsync(Token);
         var after = await AgentApi.GetSessionAsync(server.Client, observed.Id, Token);
         var events = await AgentApi.GetEventsAsync(server.Client, observed.Id, Token);
@@ -161,6 +166,7 @@ public sealed class ContinueAgentTests
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+        await HostApi.SetDiscoveryAsync(server.Client, true, Token);
         var threadId = Guid.NewGuid().ToString();
         var observed = await WriteOldCodexLogAsync(server, repository.Path, threadId, "Earlier work");
 
@@ -204,6 +210,7 @@ public sealed class ContinueAgentTests
     {
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         const string threadId = "active-writer-thread";
         var observed = await WriteCodexLogAsync(server, repository.Path, threadId, "Busy");
 
@@ -224,6 +231,7 @@ public sealed class ContinueAgentTests
     {
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var threadId = Guid.NewGuid().ToString();
         var observed = await WriteCodexLogAsync(server, repository.Path, threadId, "Confirmed");
 
@@ -242,10 +250,7 @@ public sealed class ContinueAgentTests
         var log = ObservedLogs.ClaudeLogPath(server.ClaudeProjectsPath, cwd, sessionId);
         await File.WriteAllTextAsync(log, ObservedLogs.ClaudeUser(sessionId, cwd, prompt), Token);
         File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddMinutes(-30));
-        return await AgentApi.WaitForSessionAsync(
-            server.Client,
-            candidate => candidate.ExternalSessionId == sessionId && candidate.Status == AgentSessionStatusContract.Stopped,
-            Token);
+        return await ImportAsync(server, AgentVendorContract.ClaudeCode, sessionId);
     }
 
     private static async Task<AgentSessionContract> WriteCodexLogAsync(
@@ -258,7 +263,7 @@ public sealed class ContinueAgentTests
             ObservedLogs.CodexRolloutPath(server.CodexSessionsPath, threadId),
             ObservedLogs.CodexMeta(threadId, cwd) + ObservedLogs.CodexMessage("user", prompt),
             Token);
-        return await AgentApi.WaitForSessionAsync(server.Client, candidate => candidate.ExternalSessionId == threadId, Token);
+        return await ImportAsync(server, AgentVendorContract.Codex, threadId);
     }
 
     private static async Task<AgentSessionContract> WriteOldCodexLogAsync(
@@ -270,10 +275,14 @@ public sealed class ContinueAgentTests
         var log = ObservedLogs.CodexRolloutPath(server.CodexSessionsPath, threadId);
         await File.WriteAllTextAsync(log, ObservedLogs.CodexMeta(threadId, cwd) + ObservedLogs.CodexMessage("user", prompt), Token);
         File.SetLastWriteTimeUtc(log, DateTime.UtcNow.AddMinutes(-30));
-        return await AgentApi.WaitForSessionAsync(
-            server.Client,
-            candidate => candidate.ExternalSessionId == threadId && candidate.Status == AgentSessionStatusContract.Stopped,
-            Token);
+        return await ImportAsync(server, AgentVendorContract.Codex, threadId);
+    }
+
+    private static async Task<AgentSessionContract> ImportAsync(HostTestServer server, AgentVendorContract vendor, string externalId)
+    {
+        var result = await HostApi.ImportSessionsAsync(server.Client, [new SessionImportKeyContract(vendor, externalId)], Token);
+        result.Skipped.Should().BeEmpty();
+        return result.Imported.Should().ContainSingle().Subject;
     }
 
     private static async Task<AgentSessionContract> ReadSessionAsync(HttpResponseMessage response) =>

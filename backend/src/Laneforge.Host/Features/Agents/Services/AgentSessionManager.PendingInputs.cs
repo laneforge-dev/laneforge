@@ -14,6 +14,7 @@ internal sealed partial class AgentSessionManager
                 var pending = await pendingInputs.RegisterAsync(sessionId, PendingInputSource.Managed, request);
                 live.PendingInputs[request.RequestId] = pending.Id;
                 _ = scopes.Start(() => scopes.DeliverAnswerAsync(sessionId, live, pending.Id, request));
+                await SignalDeletionAsync(sessionId);
                 return true;
             case { Kind: AgentEventKind.InputCancelled, RequestId: { } requestId }:
                 if (live.PendingInputs.TryRemove(requestId, out var pendingId))
@@ -34,6 +35,7 @@ internal sealed partial class AgentSessionManager
         await pendingInputs.ResolveAllAsync(sessionId, PendingInputStatus.Cancelled);
         live.PendingInputs.Clear();
         await responses.RecordCompletedTurnAsync(sessionId, false, CancellationToken.None);
+        await SignalDeletionAsync(sessionId);
     }
 
     private async Task<bool> DenyOpenRequestsAsync(Guid sessionId, string prompt)

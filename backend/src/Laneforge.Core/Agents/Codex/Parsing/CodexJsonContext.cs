@@ -17,6 +17,7 @@ namespace Laneforge.Core.Agents.Json;
 [JsonSerializable(typeof(JsonRpcRequest<ThreadParams>))]
 [JsonSerializable(typeof(JsonRpcRequest<TurnStartParams>))]
 [JsonSerializable(typeof(JsonRpcRequest<TurnInterruptParams>))]
+[JsonSerializable(typeof(JsonRpcRequest<ThreadDeleteParams>))]
 [JsonSerializable(typeof(JsonRpcRequest<AccountReadParams>))]
 [JsonSerializable(typeof(JsonRpcRequest<HooksListParams>))]
 [JsonSerializable(typeof(JsonRpcRequest<RateLimitsReadParams>))]

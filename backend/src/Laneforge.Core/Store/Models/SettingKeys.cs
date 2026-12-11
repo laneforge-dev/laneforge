@@ -14,4 +14,7 @@ internal static class SettingKeys
     public const string PreferredVendor = "agents.preferredVendor";
     public const string ConciseResponses = "agents.conciseResponses";
     public const string CompactCommandOutput = "agents.compactCommandOutput";
+    public const string Editor = "tools.editor";
+    public const string DiscoverSessions = "agents.discoverSessions";
+    public const string SessionRepositoriesAttached = "migrations.sessionRepositoriesAttached";
 }

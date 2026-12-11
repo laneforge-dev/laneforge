@@ -2,6 +2,7 @@ import { useState, type FormEvent, type KeyboardEvent } from "react";
 import { toast } from "sonner";
 import type { AgentSession } from "../../api/types/agents";
 import { Button } from "@/components/ui/button";
+import { useAutoGrowTextarea } from "../../lib/useAutoGrowTextarea";
 import { sendPrompt } from "../../state/actions";
 import { UsageLimitsIndicator } from "../usageLimits/UsageLimitsIndicator";
 import { QueuedMessageList } from "./QueuedMessageList";
@@ -9,6 +10,7 @@ import { AttachButton } from "./attachments/AttachButton";
 import { pastedFiles } from "./attachments/attachmentFiles";
 import { AttachmentTray } from "./attachments/AttachmentTray";
 import type { AttachmentsController } from "./attachments/useAttachments";
+import { BusyLabel } from "../../components/BusyLabel";
 
 interface LiveMessageBoxProps {
   session: AgentSession;
@@ -18,6 +20,7 @@ interface LiveMessageBoxProps {
 export function LiveMessageBox({ session, attachments }: LiveMessageBoxProps) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const input = useAutoGrowTextarea(text);
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -56,9 +59,13 @@ export function LiveMessageBox({ session, attachments }: LiveMessageBoxProps) {
         </label>
         <textarea
           id="live-message-input"
+          ref={input}
           rows={1}
           value={text}
           placeholder="Message the agent in its terminal"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
           className="block max-h-60 min-h-[58px] w-full resize-none border-0 bg-transparent text-text outline-none placeholder:text-faint"
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
@@ -70,17 +77,17 @@ export function LiveMessageBox({ session, attachments }: LiveMessageBoxProps) {
             }
           }}
         />
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <AttachButton onFiles={attachments.add} />
-          <p className="mr-auto text-[11px] text-muted-foreground">
+          <p className="min-w-[min(100%,220px)] flex-1 text-[11px] text-muted-foreground">
             {session.vendor === "Codex"
               ? "Codex receives queued messages after it finishes its current turn."
               : "This session runs in a terminal. Laneforge hands your message over when the agent finishes its current turn."}
           </p>
-          <div className="flex flex-none items-center gap-2">
+          <div className="ml-auto flex flex-none items-center gap-2">
             <UsageLimitsIndicator vendor={session.vendor} />
-            <Button type="submit" variant="default" disabled={sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
-              {sending ? "Sending…" : "Send ↑"}
+            <Button type="submit" variant="default" size="sm" className="min-w-20" disabled={sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
+              <BusyLabel busy={sending} label="Send ↑" busyLabel="Sending…" />
             </Button>
           </div>
         </div>

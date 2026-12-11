@@ -14,6 +14,8 @@ internal sealed class CodexObservedState
 
     public string? Model { get; set; }
 
+    public string? Branch { get; set; }
+
     public RolloutTokenUsage? PreviousTotal { get; set; }
 
     public bool TurnCompleted { get; set; }

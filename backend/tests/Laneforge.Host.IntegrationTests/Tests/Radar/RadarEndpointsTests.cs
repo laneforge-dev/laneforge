@@ -1,3 +1,4 @@
+using Laneforge.Contracts.Features.LaneDeletions.Endpoints.DeleteLane;
 using Laneforge.Core.Abstraction.Git;
 using Laneforge.Core.Git;
 using Laneforge.Host.Features.Radar.Services;
@@ -8,6 +9,8 @@ namespace Laneforge.Host.IntegrationTests.Tests.Radar;
 
 public sealed class RadarEndpointsTests
 {
+    private static readonly DeleteLaneRequest RemoveWorktree = new(true, false, false);
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
@@ -123,18 +126,16 @@ public sealed class RadarEndpointsTests
     }
 
     [Fact]
-    public async Task RemoveLane_Should_DeleteWorktreeAndBranch_When_DeleteFromDiskIsTrue()
+    public async Task DeleteLane_Should_DeleteWorktreeAndBranch_When_RemoveWorktreeIsTrue()
     {
         using var repository = GitTestRepository.Create();
         var lanePath = repository.AddWorktree("lane", "lf/lane");
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
 
-        using var response = await server.Client.DeleteAsync(
-            $"{HostApi.Route(ApiRoutes.Repositories.LaneById, registered.Id, "branch:lf/lane")}?deleteFromDisk=true",
-            Token);
+        using var response = await LaneDeletionApi.PostDeleteAsync(server.Client, registered.Id, "branch:lf/lane", RemoveWorktree, Token);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         Directory.Exists(lanePath).Should().BeFalse();
         var lanes = await server.Client.GetFromJsonAsync(
             HostApi.Route(ApiRoutes.Repositories.Lanes, registered.Id),
@@ -144,7 +145,7 @@ public sealed class RadarEndpointsTests
     }
 
     [Fact]
-    public async Task RemoveLane_Should_StopWatchingLaneBeforeRemovingWorktree_When_LaneIsWatched()
+    public async Task DeleteLane_Should_StopWatchingLaneBeforeRemovingWorktree_When_LaneIsWatched()
     {
         using var repository = GitTestRepository.Create();
         var lanePath = repository.AddWorktree("lane", "lf/lane");
@@ -163,42 +164,41 @@ public sealed class RadarEndpointsTests
         recorder.RepositoryId = registered.Id;
         await server.Client.GetStringAsync(HostApi.Route(ApiRoutes.Repositories.Radar, registered.Id), Token);
 
-        using var response = await server.Client.DeleteAsync(
-            $"{HostApi.Route(ApiRoutes.Repositories.LaneById, registered.Id, "branch:lf/lane")}?deleteFromDisk=true",
-            Token);
+        using var response = await LaneDeletionApi.PostDeleteAsync(server.Client, registered.Id, "branch:lf/lane", RemoveWorktree, Token);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         Directory.Exists(lanePath).Should().BeFalse();
         var watchedAtRemoval = recorder.WatchedPathsAtRemoval.Should().ContainSingle().Subject;
         watchedAtRemoval.Should().Contain(repository.Path).And.NotContain(lanePath);
     }
 
     [Fact]
-    public async Task RemoveLane_Should_KeepWorktree_When_DeleteFromDiskIsFalse()
+    public async Task DeleteLane_Should_KeepWorktree_When_RemoveWorktreeIsFalse()
     {
         using var repository = GitTestRepository.Create();
         var lanePath = repository.AddWorktree("lane", "lf/lane");
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
 
-        using var response = await server.Client.DeleteAsync(
-            HostApi.Route(ApiRoutes.Repositories.LaneById, registered.Id, "branch:lf/lane"),
+        using var response = await LaneDeletionApi.PostDeleteAsync(
+            server.Client,
+            registered.Id,
+            "branch:lf/lane",
+            new DeleteLaneRequest(false, false, false),
             Token);
 
-        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
         Directory.Exists(lanePath).Should().BeTrue();
     }
 
     [Fact]
-    public async Task RemoveLane_Should_Return404WithLaneNotFound_When_LaneDoesNotExist()
+    public async Task DeleteLane_Should_Return404WithLaneNotFound_When_LaneDoesNotExist()
     {
         using var repository = GitTestRepository.Create();
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
 
-        using var response = await server.Client.DeleteAsync(
-            HostApi.Route(ApiRoutes.Repositories.LaneById, registered.Id, "branch:missing"),
-            Token);
+        using var response = await LaneDeletionApi.PostDeleteAsync(server.Client, registered.Id, "branch:missing", RemoveWorktree, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
         (await ProblemResponse.ReadAsync(response, Token)).ErrorCode.Should().Be(ErrorCodes.LaneNotFound);

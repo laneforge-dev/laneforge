@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Output lane</title>
+  <link rel="stylesheet" href="../shared/tokens.css">
+  <link rel="stylesheet" href="../shared/components.css">
+  <link rel="stylesheet" href="../shared/pages.css">
+  <script src="../shared/preferences.js"></script>
+</head>
+<body>
+<div class="app">
+  <lf-rail active="repositories"></lf-rail>
+  <main class="content workspace">
+    <lf-repo-tree repo="laneforge" lane="launch-brief"></lf-repo-tree>
+    <section class="detail-pane">
+      <header class="topbar lane-topbar">
+        <div>
+          <h2>launch-brief</h2>
+          <p>laneforge · Output lane · read-only snapshot of <code>main</code> · <a href="sessions.html?session=launch-brief">Prepare launch brief →</a></p>
+          <div class="git-strip"><span class="git-chip good">4 outputs ready</span><span class="git-chip">Repository unchanged</span></div>
+        </div>
+        <div class="actions"><button type="button">Export…</button><button type="button" class="primary">Deliver to branch lane…</button><button type="button" class="ghost icon-button" aria-label="More output lane actions">⋯</button></div>
+      </header>
+      <div class="output-layout">
+        <aside class="output-files" aria-label="Outputs">
+          <div class="output-files-head"><span class="eyebrow">OUTPUTS</span><small>4 files · 8.6 MB</small></div>
+          <button type="button" class="output-file active"><span class="output-file-icon">MD</span><span><strong>launch-brief.md</strong><small>18 KB · Markdown</small></span></button>
+          <button type="button" class="output-file"><span class="output-file-icon">PDF</span><span><strong>launch-brief.pdf</strong><small>2.4 MB · 12 pages</small></span></button>
+          <button type="button" class="output-file"><span class="output-file-icon">IMG</span><span><strong>architecture.png</strong><small>3.7 MB · 2400 × 1600</small></span></button>
+          <button type="button" class="output-file"><span class="output-file-icon">IMG</span><span><strong>workflow.png</strong><small>2.5 MB · 1920 × 1080</small></span></button>
+          <div class="output-storage-note"><strong>Stored outside Git</strong><p>Only this lane can write here. The repository snapshot is read-only.</p></div>
+        </aside>
+        <section class="output-preview" aria-label="Output preview">
+          <header class="output-preview-head"><div><strong>launch-brief.md</strong><small>Rendered preview</small></div><div class="actions"><button type="button">Source</button><button type="button">Reveal in Finder</button></div></header>
+          <article class="output-document">
+            <span class="eyebrow">LAUNCH BRIEF</span>
+            <h1>Lane-first agent workflows</h1>
+            <p class="output-lede">Laneforge keeps every code change isolated while making non-code work equally reviewable.</p>
+            <div class="output-callout"><strong>Core message</strong><p>Start the work, keep the repository safe, and review the result in one place.</p></div>
+            <h2>What ships</h2>
+            <ul><li>Branch lanes for code and repository edits.</li><li>Output lanes for research, reports, diagrams, images, and PDFs.</li><li>A shared Cockpit for live work and approvals.</li></ul>
+            <h2>Delivery</h2>
+            <p>Export outputs anywhere, or copy selected files into a branch lane for normal Git review.</p>
+          </article>
+        </section>
+      </div>
+    </section>
+  </main>
+</div>
+<script src="../shared/components.js"></script>
+</body>
+</html>

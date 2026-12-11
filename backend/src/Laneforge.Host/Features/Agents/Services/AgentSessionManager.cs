@@ -6,6 +6,7 @@ using Laneforge.Host.Features.Agents.Exceptions;
 using Laneforge.Host.Features.Agents.Extensions;
 using Laneforge.Host.Features.Agents.Models;
 using Laneforge.Host.Features.Costs.Services;
+using Laneforge.Host.Features.LaneDeletions.Services;
 using Laneforge.Host.Features.LiveSessions.Services;
 using Laneforge.Host.Features.Media.Services;
 using Laneforge.Host.Features.PendingInputs.Services;
@@ -38,6 +39,7 @@ internal sealed partial class AgentSessionManager(
     AttachmentStore attachments,
     AgentAttachmentPlanner attachmentPlanner,
     AgentEventMediaRegistrar mediaRegistrar,
+    LaneDeletionSignals deletionSignals,
     TimeProvider timeProvider,
     ILogger<AgentSessionManager> logger)
 {

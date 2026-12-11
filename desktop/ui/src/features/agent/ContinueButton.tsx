@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Button } from "../../components/ui/button";
 import { relativeTime } from "../../lib/format";
 import { continueAgent } from "../../state/actions";
+import { BusyLabel } from "../../components/BusyLabel";
 
 const SESSION_ACTIVE = "Agent.SessionActive";
 
@@ -47,7 +48,7 @@ export function ContinueButton({ session, onContinued }: ContinueButtonProps) {
   return (
     <>
       <Button variant="outline" disabled={busy} onClick={start}>
-        Continue in Laneforge
+        <BusyLabel busy={busy} label="Continue in Laneforge" busyLabel="Continuing…" />
       </Button>
       <ConfirmDialog
         open={confirming}

@@ -73,7 +73,7 @@ internal sealed class ClaudeCodeObservedSource(IOptions<ObservedSessionsOptions>
     }
 
     protected override ObservedLogChunk Build(ClaudeCodeObservedState state) =>
-        new(state.SessionId, state.Cwd, state.CustomTitle ?? state.AgentName, state.TotalCost, state.Events, state.TurnCompleted, state.TurnPhase);
+        new(state.SessionId, state.Cwd, state.CustomTitle ?? state.AgentName, state.TotalCost, state.Events, state.TurnCompleted, state.Branch, state.TurnPhase);
 
     private static bool IsInterrupt(ClaudeTranscriptUser user) =>
         user.Message?.Content is { } content

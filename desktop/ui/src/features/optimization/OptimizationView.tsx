@@ -9,11 +9,15 @@ import { Page } from "../../components/shell/Page";
 import { Topbar } from "../../components/shell/Topbar";
 import { StatusDot } from "../../components/StatusDot";
 import { formatCost, formatTokens, vendorLabel } from "../../lib/format";
+import { laneRoute } from "../../router/route";
 import { navigate } from "../../router/useRoute";
 import { useStore } from "../../state/createStore";
 import { cacheShare } from "../costs/costStats";
 import { applyInsight, costsStore, loadCosts } from "../costs/costsStore";
+import { laneTitle } from "../repositories/laneModel";
+import { useRepositoryLanes } from "../repositories/useRepositoryLanes";
 import { openSettings } from "../settings/SettingsView";
+import { BusyLabel } from "../../components/BusyLabel";
 
 const sectionHead = "mb-3 flex flex-wrap items-center gap-2";
 const countClass = "min-w-5 rounded-full bg-raised px-2 py-px text-center text-[11px] text-muted-foreground tabular-nums";
@@ -31,7 +35,7 @@ export function OptimizationView() {
     setApplying(kind);
     try {
       await applyInsight(kind);
-      toast.success("Applied to new sessions");
+      toast.success("Applied to new agent runs");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "The optimization could not be applied.");
     } finally {
@@ -45,7 +49,8 @@ export function OptimizationView() {
     }
   }, []);
 
-  const open = summary?.insights ?? [];
+  const { bySession } = useRepositoryLanes();
+  const open = (summary?.insights ?? []).filter((insight) => !insight.agentId || bySession.has(insight.agentId));
   const potential = open.reduce((sum, insight) => sum + (insight.savingsUsd ?? 0), 0);
   const comparisons = summary?.optimizations.filter((comparison) => comparison.optimizedSamples > 0 || comparison.conciseSamples > 0) ?? [];
   const unit = range === "week" ? "week" : "month";
@@ -72,7 +77,7 @@ export function OptimizationView() {
             <KpiStrip
               label="Optimization summary"
               items={[
-                { label: "Saved", value: "—", valueClassName: "text-good", detail: "shown once optimized sessions are measured" },
+                { label: "Saved", value: "—", valueClassName: "text-good", detail: "shown once optimized runs are measured" },
                 { label: "Potential", value: formatCost(potential), detail: `per ${unit} from ${open.length} open findings` },
                 {
                   label: "Cache hit rate",
@@ -103,43 +108,46 @@ export function OptimizationView() {
                 <span className="text-xs text-muted-foreground">Ordered by projected savings</span>
               </div>
               <div className="rounded-[var(--r-md)] border border-line bg-surface px-4 py-1">
-                {summary.insights.length === 0 && <p className="py-4 text-muted-foreground">No waste found in this period.</p>}
-                {[...summary.insights]
+                {open.length === 0 && <p className="py-4 text-muted-foreground">No waste found in this period.</p>}
+                {[...open]
                   .sort((left, right) => (right.savingsUsd ?? 0) - (left.savingsUsd ?? 0))
-                  .map((insight, index) => (
-                    <div
-                      key={`${insight.kind}-${insight.agentId ?? index}`}
-                      className="grid grid-cols-[12px_minmax(0,1fr)_auto_80px] items-center gap-3 border-b border-line py-3 last:border-b-0 max-[780px]:grid-cols-[12px_minmax(0,1fr)_auto]"
-                    >
-                      <StatusDot tone={insight.severity === "High" ? "failed" : "waiting"} className="justify-self-center" />
-                      <div className="grid min-w-0 gap-1">
-                        <strong>{insight.title}</strong>
-                        <small className="text-muted-foreground">
-                          {insight.agentTitle ? `${insight.agentTitle} · ` : ""}
-                          {insight.detail}
-                        </small>
+                  .map((insight, index) => {
+                    const lane = insight.agentId ? bySession.get(insight.agentId) : undefined;
+                    return (
+                      <div
+                        key={`${insight.kind}-${insight.agentId ?? index}`}
+                        className="grid grid-cols-[12px_minmax(0,1fr)_auto_96px] items-center gap-3 border-b border-line py-3 last:border-b-0 max-[780px]:grid-cols-[12px_minmax(0,1fr)_auto]"
+                      >
+                        <StatusDot tone={insight.severity === "High" ? "failed" : "waiting"} className="justify-self-center" />
+                        <div className="grid min-w-0 gap-1">
+                          <strong>{insight.title}</strong>
+                          <small className="text-muted-foreground">
+                            {lane ? `${laneTitle(lane)} · ` : ""}
+                            {insight.detail}
+                          </small>
+                        </div>
+                        <Badge className="justify-self-end">
+                          {insight.savingsUsd ? `${insight.measured ? "" : "≈"}${formatCost(insight.savingsUsd)}/${unit}` : insight.severity}
+                        </Badge>
+                        {insight.setting ? (
+                          <Button
+                            variant="default"
+                            className="w-24 max-[780px]:col-start-2 max-[780px]:justify-self-start"
+                            disabled={applying === insight.kind}
+                            onClick={() => void apply(insight.kind)}
+                          >
+                            <BusyLabel busy={applying === insight.kind} label="Apply" busyLabel="Applying…" />
+                          </Button>
+                        ) : lane ? (
+                          <Button className="w-24 max-[780px]:col-start-2 max-[780px]:justify-self-start" onClick={() => navigate(laneRoute(lane.repositoryId, lane.id))}>
+                            Inspect
+                          </Button>
+                        ) : (
+                          <span />
+                        )}
                       </div>
-                      <Badge className="justify-self-end">
-                        {insight.savingsUsd ? `${insight.measured ? "" : "≈"}${formatCost(insight.savingsUsd)}/${unit}` : insight.severity}
-                      </Badge>
-                      {insight.setting ? (
-                        <Button
-                          variant="default"
-                          className="w-20 max-[780px]:col-start-2 max-[780px]:justify-self-start"
-                          disabled={applying === insight.kind}
-                          onClick={() => void apply(insight.kind)}
-                        >
-                          Apply
-                        </Button>
-                      ) : insight.agentId ? (
-                        <Button className="w-20 max-[780px]:col-start-2 max-[780px]:justify-self-start" onClick={() => navigate({ name: "agent", id: insight.agentId! })}>
-                          Inspect
-                        </Button>
-                      ) : (
-                        <span />
-                      )}
-                    </div>
-                  ))}
+                    );
+                  })}
               </div>
             </section>
             <details className="group">
@@ -156,7 +164,7 @@ export function OptimizationView() {
                   <span>Now</span>
                   <span>Impact</span>
                 </div>
-                {comparisons.length === 0 && <p className="py-4 text-muted-foreground">No optimized sessions yet.</p>}
+                {comparisons.length === 0 && <p className="py-4 text-muted-foreground">No optimized runs yet.</p>}
                 {comparisons.map((comparison) => {
                   const after = comparison.optimizedOutputTokens ?? comparison.conciseOutputTokens;
                   return (

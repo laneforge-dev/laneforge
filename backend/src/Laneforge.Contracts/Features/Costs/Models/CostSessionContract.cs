@@ -10,4 +10,5 @@ public sealed record CostSessionContract(
     string? Model,
     long Tokens,
     double CostUsd,
-    CostSessionOutcomeContract Outcome);
+    CostSessionOutcomeContract Outcome,
+    bool Deleted = false);

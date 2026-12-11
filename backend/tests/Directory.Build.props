@@ -20,6 +20,7 @@
 
     <ItemGroup>
         <Compile Include="$(MSBuildThisFileDirectory)Shared/**/*.cs" Link="Shared/%(RecursiveDir)%(Filename)%(Extension)"/>
+        <Compile Remove="$(MSBuildThisFileDirectory)Shared/Core/**" Condition="'$(MSBuildProjectName)' == 'Laneforge.SourceGenerators.UnitTests'"/>
         <None Include="$(MSBuildThisFileDirectory)Shared/Fixtures/**" Link="Fixtures/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
         <ProjectReference Include="$(MSBuildThisFileDirectory)Laneforge.FakeAgents/Laneforge.FakeAgents.csproj" ReferenceOutputAssembly="false"/>
     </ItemGroup>

@@ -8,4 +8,6 @@ public sealed record UpdateSettingsRequest(
     string? CodexPath,
     AgentVendorContract? PreferredVendor = null,
     bool? ConciseResponses = null,
-    bool? CompactCommandOutput = null);
+    bool? CompactCommandOutput = null,
+    string? Editor = null,
+    bool? DiscoverSessions = null);

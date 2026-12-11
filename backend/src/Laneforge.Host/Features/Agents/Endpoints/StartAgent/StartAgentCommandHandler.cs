@@ -1,10 +1,12 @@
 using Laneforge.Core.Attachments;
 using Laneforge.Core.CostAnalysis.Budgets;
 using Laneforge.Contracts.Features.Costs.Models;
+using Laneforge.Host.Features.Agents.Exceptions;
 using Laneforge.Host.Features.Agents.Extensions;
 using Laneforge.Host.Features.Agents.Services;
 using Laneforge.Host.Features.Costs.Exceptions;
 using Laneforge.Host.Features.Costs.Services;
+using Laneforge.Host.Features.Radar.Exceptions;
 using Laneforge.Core.Git.Exceptions;
 using Laneforge.Host.Features.Repositories.Extensions;
 using Laneforge.Host.Features.Settings.Services;
@@ -29,6 +31,23 @@ internal sealed class StartAgentCommandHandler(
         await EnsureBudgetAllowsStartAsync(cancellationToken);
         var staged = await attachments.ResolveStagedAsync(command.AttachmentIds, cancellationToken);
 
+        var vendor = (command.Vendor ?? settings.PreferredVendor).ToVendor();
+
+        if (command.ExistingLane)
+        {
+            var lane = await FindIdleLaneAsync(repository, command.LaneName, cancellationToken);
+            return await manager.StartInLaneAsync(
+                repository,
+                vendor,
+                lane,
+                command.Prompt,
+                staged,
+                command.Mode ?? settings.DefaultMode,
+                command.ConciseResponses ?? settings.ConciseResponses,
+                command.CompactCommandOutput ?? settings.CompactCommandOutput,
+                cancellationToken);
+        }
+
         var baseBranch = command.BaseBranch?.Trim() ?? repository.BaseBranch;
         if (await gitReader.FindBranchCommitAsync(repository.Path, baseBranch, cancellationToken) is null)
         {
@@ -37,7 +56,7 @@ internal sealed class StartAgentCommandHandler(
 
         return await manager.StartAsync(
             repository,
-            (command.Vendor ?? settings.PreferredVendor).ToVendor(),
+            vendor,
             command.LaneName,
             baseBranch,
             command.Prompt,
@@ -46,6 +65,23 @@ internal sealed class StartAgentCommandHandler(
             command.ConciseResponses ?? settings.ConciseResponses,
             command.CompactCommandOutput ?? settings.CompactCommandOutput,
             cancellationToken);
+    }
+
+    private async Task<StoredLane> FindIdleLaneAsync(StoredRepository repository, string laneName, CancellationToken cancellationToken)
+    {
+        var lane = await database.Lanes
+                       .ForRepository(repository.Id)
+                       .FirstOrDefaultAsync(candidate => candidate.Name == laneName, cancellationToken)
+                   ?? throw new LaneNotFoundException(repository.Id, laneName);
+        var runs = await database.AgentSessions
+            .Where(session => session.LaneId == lane.Id)
+            .ToListAsync(cancellationToken);
+        if (runs.Any(run => manager.IsLive(run.Id)))
+        {
+            throw new LaneBusyException(lane.Name);
+        }
+
+        return lane;
     }
 
     private async Task EnsureBudgetAllowsStartAsync(CancellationToken cancellationToken)

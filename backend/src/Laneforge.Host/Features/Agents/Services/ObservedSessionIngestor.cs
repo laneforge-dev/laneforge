@@ -15,6 +15,8 @@ namespace Laneforge.Host.Features.Agents.Services;
 internal sealed partial class ObservedSessionIngestor(
     ObservedSessionFiles files,
     IEnumerable<IObservedSessionSource> sources,
+    ObservedLogCatalog catalog,
+    SessionDiscovery discovery,
     ILaneforgeDatabase database,
     AgentRepositoryResolver repositoryResolver,
     IEventCollection eventCollection,
@@ -35,6 +37,82 @@ internal sealed partial class ObservedSessionIngestor(
         try
         {
             await ScanSourcesAsync(cancellationToken);
+        }
+        finally
+        {
+            files.ScanLock.Release();
+        }
+    }
+
+    public async Task<SessionImportOutcome> ImportAsync(
+        AgentVendor vendor,
+        string externalSessionId,
+        CancellationToken cancellationToken)
+    {
+        await files.ScanLock.WaitAsync(cancellationToken);
+        try
+        {
+            if (await database.DeletedSessions.ContainsAsync(vendor, externalSessionId, cancellationToken))
+            {
+                return SessionImportOutcome.Skip(SessionImportSkipReason.Deleted);
+            }
+
+            var existing = await database.AgentSessions.FindByExternalIdAsync(vendor, externalSessionId, cancellationToken);
+            if (existing is { Kind: AgentSessionKind.Managed } or { RepositoryId: not null })
+            {
+                return SessionImportOutcome.Imported(existing.Id);
+            }
+
+            var now = timeProvider.GetUtcNow();
+            ObservedLogHead[] heads =
+            [
+                .. (await catalog.FindAsync(now - options.Value.ImportMaxAge, cancellationToken))
+                    .Where(head => head.Vendor == vendor && head.ExternalSessionId == externalSessionId)
+            ];
+            var (repositoryId, laneId) = await repositoryResolver.ResolveAsync(
+                heads.Select(head => head.Cwd).FirstOrDefault(cwd => cwd is not null) ?? existing?.Cwd,
+                cancellationToken);
+            if (repositoryId is null)
+            {
+                return heads.Length == 0 && existing is null
+                    ? SessionImportOutcome.Skip(SessionImportSkipReason.NotFound)
+                    : SessionImportOutcome.Skip(SessionImportSkipReason.NotRegistered);
+            }
+
+            var source = sources.First(candidate => candidate.Vendor == vendor);
+            foreach (var head in heads)
+            {
+                try
+                {
+                    while (await ScanFileAsync(source, head.Path, now, forced: true, cancellationToken))
+                    {
+                    }
+                }
+                catch (Exception exception) when (exception is IOException
+                                                      or InvalidDataException
+                                                      or UnauthorizedAccessException
+                                                      or StoreException)
+                {
+                    LogScanFailed(head.Path, exception);
+                }
+            }
+
+            var imported = await database.AgentSessions.FindByExternalIdAsync(vendor, externalSessionId, cancellationToken);
+            if (imported is null)
+            {
+                return SessionImportOutcome.Skip(SessionImportSkipReason.NotFound);
+            }
+
+            if (imported.RepositoryId is null)
+            {
+                imported = await writer.UpdateAsync(
+                               imported.Id,
+                               fresh => fresh with { RepositoryId = repositoryId, LaneId = laneId },
+                               cancellationToken)
+                           ?? imported;
+            }
+
+            return SessionImportOutcome.Imported(imported.Id);
         }
         finally
         {
@@ -111,13 +189,22 @@ internal sealed partial class ObservedSessionIngestor(
     private async Task ScanSourcesAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
+        if (files.Discovering != discovery.Enabled)
+        {
+            files.Discovering = discovery.Enabled;
+            foreach (var path in files.States.Where(entry => entry.Value.SessionId is null).Select(entry => entry.Key).ToArray())
+            {
+                files.States.Remove(path);
+            }
+        }
+
         foreach (var source in sources)
         {
             foreach (var path in source.FindLogFiles(now - options.Value.MaxAge))
             {
                 try
                 {
-                    await ScanFileAsync(source, path, now, cancellationToken);
+                    await ScanFileAsync(source, path, now, forced: false, cancellationToken);
                 }
                 catch (Exception exception) when (exception is IOException
                                                       or InvalidDataException
@@ -127,7 +214,6 @@ internal sealed partial class ObservedSessionIngestor(
                     LogScanFailed(path, exception);
                     if (exception is InvalidDataException && !files.States.ContainsKey(path) && new FileInfo(path) is { Exists: true } failed)
                     {
-                        // Do not re-read and re-log an unreadable file until it changes.
                         files.States[path] = new ObservedFileState(failed.Length, failed.LastWriteTimeUtc, null, null);
                     }
                 }
@@ -135,23 +221,35 @@ internal sealed partial class ObservedSessionIngestor(
         }
     }
 
-    private async Task ScanFileAsync(IObservedSessionSource source, string path, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<bool> ScanFileAsync(
+        IObservedSessionSource source,
+        string path,
+        DateTimeOffset now,
+        bool forced,
+        CancellationToken cancellationToken)
     {
         var file = new FileInfo(path);
         var lastWrite = file.LastWriteTimeUtc;
-        if (files.States.TryGetValue(path, out var known) && known.Length == file.Length && known.LastWriteUtc == lastWrite)
+        if (files.States.TryGetValue(path, out var known)
+            && known.Length == file.Length && known.LastWriteUtc == lastWrite && !(forced && known.SessionId is null))
         {
-            var current = StatusAt(known.TurnEnded, lastWrite, now);
-            if (known is { SessionId: { } knownSessionId } && known.Status != current)
+            var knownStatus = known.Settled ? AgentSessionStatus.Stopped : StatusAt(known.TurnEnded, lastWrite, now);
+            if (known is { SessionId: { } knownSessionId } && known.Status != knownStatus)
             {
-                await UpdateStatusAsync(knownSessionId, current, cancellationToken);
-                files.States[path] = known with { Status = current };
+                await UpdateStatusAsync(knownSessionId, knownStatus, cancellationToken);
+                files.States[path] = known with { Status = knownStatus };
             }
 
-            return;
+            return false;
         }
 
         var cursor = await database.ObservedLogCursors.FindAsync(path, cancellationToken);
+        if (!await IsFollowedAsync(source, path, cursor, forced, cancellationToken))
+        {
+            files.States[path] = new ObservedFileState(file.Length, lastWrite, null, null);
+            return false;
+        }
+
         var lines = await ObservedLogReader.ReadCompleteLinesAsync(
             path,
             cursor?.Offset ?? 0,
@@ -164,14 +262,14 @@ internal sealed partial class ObservedSessionIngestor(
         if (externalSessionId is null)
         {
             files.States[path] = new ObservedFileState(file.Length, lastWrite, null, null);
-            return;
+            return false;
         }
 
         session ??= await database.AgentSessions.FindByExternalIdAsync(source.Vendor, externalSessionId, cancellationToken);
 
         if (session is null && await IsManagedStartPendingAsync(chunk.Cwd, cancellationToken))
         {
-            return;
+            return false;
         }
 
         if (session is { Kind: AgentSessionKind.Managed })
@@ -181,16 +279,19 @@ internal sealed partial class ObservedSessionIngestor(
                 cursor);
             await database.SaveChangesAsync(cancellationToken);
             files.States[path] = new ObservedFileState(file.Length, lastWrite, null, null);
-            return;
+            return false;
         }
 
         var turnEnded = chunk.TurnPhase switch
         {
             ObservedTurnPhase.Ended => true,
             ObservedTurnPhase.Open => false,
-            _ => known is { SessionId: not null } ? known.TurnEnded : session?.Status == AgentSessionStatus.Idle
+            _ => chunk.TurnCompleted
+                 || (known?.TurnEnded == true && !chunk.Events.Any(agentEvent => agentEvent.Kind == AgentEventKind.Prompt))
+                 || (known is null && session?.Status == AgentSessionStatus.Idle)
         };
-        var status = StatusAt(turnEnded, lastWrite, now);
+        var settled = forced && !lines.HasMore && turnEnded;
+        var status = settled ? AgentSessionStatus.Stopped : StatusAt(turnEnded, lastWrite, now);
         var lastActivity = new DateTimeOffset(lastWrite, TimeSpan.Zero);
         if (lines.Restarted && session is not null)
         {
@@ -243,12 +344,12 @@ internal sealed partial class ObservedSessionIngestor(
                 cancellationToken);
         }
 
-        var importing = newSession is not null || known?.Importing == true;
+        var importing = forced || newSession is not null || known?.Importing == true;
         if (chunk.TurnCompleted)
         {
             await responses.RecordCompletedTurnAsync(
                 sessionId,
-                importing && status == AgentSessionStatus.Stopped,
+                importing && (status == AgentSessionStatus.Stopped || (forced && lines.HasMore)),
                 cancellationToken);
         }
 
@@ -261,7 +362,49 @@ internal sealed partial class ObservedSessionIngestor(
             status,
             lastUsageMessageId,
             importing && lines.HasMore,
-            turnEnded);
+            turnEnded,
+            settled);
+        return lines.HasMore;
+    }
+
+    private async Task<bool> IsFollowedAsync(
+        IObservedSessionSource source,
+        string path,
+        ObservedLogCursor? cursor,
+        bool forced,
+        CancellationToken cancellationToken)
+    {
+        AgentSession? session;
+        string? cwd;
+        if (cursor is null)
+        {
+            if (await catalog.ReadAsync(source, path, cancellationToken) is not { } head
+                || await database.DeletedSessions.ContainsAsync(source.Vendor, head.ExternalSessionId, cancellationToken))
+            {
+                return false;
+            }
+
+            session = await database.AgentSessions.FindByExternalIdAsync(source.Vendor, head.ExternalSessionId, cancellationToken);
+            cwd = head.Cwd ?? session?.Cwd;
+        }
+        else
+        {
+            session = await database.AgentSessions.FindAsync(cursor.SessionId, cancellationToken);
+            cwd = session?.Cwd;
+        }
+
+        if (session is { Kind: AgentSessionKind.Managed } or { RepositoryId: not null })
+        {
+            return true;
+        }
+
+        if (!forced && !discovery.Enabled)
+        {
+            return false;
+        }
+
+        var (repositoryId, _) = await repositoryResolver.ResolveAsync(cwd, cancellationToken);
+        return repositoryId is not null;
     }
 
     private AgentSessionStatus StatusAt(bool turnEnded, DateTime lastWrite, DateTimeOffset now)
@@ -387,16 +530,7 @@ internal sealed partial class ObservedSessionIngestor(
             && ManagedActiveStatuses.Contains(session.Status)
             && string.Equals(session.Cwd, cwd, StringComparison.Ordinal));
 
-    private static string? FirstPrompt(ObservedLogChunk chunk)
-    {
-        var prompt = chunk.Events.FirstOrDefault(agentEvent => agentEvent.Kind == AgentEventKind.Prompt)?.Text?.Trim();
-        if (prompt is null)
-        {
-            return null;
-        }
-
-        return AgentSessionTitle.FromPrompt(prompt);
-    }
+    private static string? FirstPrompt(ObservedLogChunk chunk) => ObservedLogCatalog.FirstPrompt(chunk);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Reading the agent log {Path} failed")]
     private partial void LogScanFailed(string path, Exception exception);

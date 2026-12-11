@@ -64,6 +64,7 @@ export interface AgentSession {
   revision: number;
   lastResponseSequence?: number | null;
   reviewedSequence?: number | null;
+  deletionPending?: boolean;
 }
 
 export interface AgentVerification {
@@ -147,14 +148,5 @@ export interface StartAgentRequest {
   compactCommandOutput?: boolean | null;
   baseBranch?: string | null;
   attachmentIds?: string[];
-}
-
-export interface CreatePullRequestRequest {
-  title: string;
-  body: string;
-  confirmed: boolean;
-}
-
-export interface CreatePullRequestResponse {
-  url: string;
+  existingLane?: boolean;
 }

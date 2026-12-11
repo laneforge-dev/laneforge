@@ -70,6 +70,7 @@ export function lane(overrides: Partial<Lane> = {}): Lane {
     hasUncommittedChanges: false,
     changedFiles: [],
     error: null,
+    archivedAt: null,
     ...overrides
   };
 }

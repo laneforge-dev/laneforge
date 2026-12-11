@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { App } from "../../app/App";
 import { handleServerEvent } from "../../state/serverEventBridge";
 import { connectFakeHost } from "../../test/fakeHost";
-import { event, session } from "../../test/fixtures";
-import { agentsStore } from "../../state/stores";
+import { event, lane, session, snapshot } from "../../test/fixtures";
+import { agentsStore, radarStore, repositoriesStore } from "../../state/stores";
 
 const approval = {
   id: "approval-1",
@@ -51,6 +51,8 @@ function publish(input: object): void {
 describe("Needs you", () => {
   beforeEach(() => {
     window.location.hash = "#/needs-you";
+    repositoriesStore.set([{ id: "repo-1", name: "repo", path: "/code/repo", baseBranch: "main", registeredAt: "" }]);
+    radarStore.set({ "repo-1": snapshot({ repositoryId: "repo-1", lanes: [lane()] }) });
     agentsStore.set({ "agent-1": session() });
   });
 
@@ -111,24 +113,44 @@ describe("Needs you", () => {
     publish(approval);
 
     expect(screen.getByRole("button", { name: /Needs you\s*2\s*waiting/ })).toBeInTheDocument();
-    const responses = screen.getByRole("list", { name: "Unread responses" });
+    const responses = screen.getByRole("list", { name: "Responses in lf/login" });
     expect(within(responses).getByText("Response ready")).toBeInTheDocument();
     expect(await within(responses).findByText("All tests pass now.")).toBeInTheDocument();
-    expect(within(responses).getByRole("link", { name: "Open response" })).toHaveAttribute("href", "#/agent/agent-1?event=7");
+    expect(within(responses).getByRole("link", { name: "Open response" })).toHaveAttribute("href", "#/sessions/agent-1?event=7");
 
-    fireEvent.click(screen.getByRole("radio", { name: "Responses" }));
-    expect(screen.queryByRole("list", { name: "Pending requests" })).not.toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Unread responses" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Replies" }));
+    expect(screen.queryByRole("list", { name: "Requests in lf/login" })).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Responses in lf/login" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "Requests" }));
-    expect(screen.queryByRole("list", { name: "Unread responses" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Responses in lf/login" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "All" }));
     fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
 
     expect(await screen.findByRole("button", { name: /Needs you\s*1\s*waiting/ })).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Unread responses" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Responses in lf/login" })).not.toBeInTheDocument();
     expect(requests).toHaveBeenCalledWith(expect.stringContaining("/api/agents/agent-1/read"), expect.objectContaining({ method: "POST" }));
+  });
+
+  it("groups items by lane and leaves out sessions outside registered repositories", () => {
+    connectFakeHost({ "GET /api/agents/agent-1/events": { body: [] } });
+    agentsStore.set({
+      "agent-1": session({ lastResponseSequence: 7, reviewedSequence: 3 }),
+      "agent-2": session({ id: "agent-2", cwd: "/elsewhere", repositoryId: null })
+    });
+
+    render(<App />);
+    publish(approval);
+    publish({ ...question, sessionId: "agent-2" });
+
+    const group = screen.getByRole("region", { name: "Lane lf/login" });
+    expect(within(group).getByRole("link", { name: "lf/login" })).toHaveAttribute("href", "#/repositories/repo-1/lanes/branch%3Alf%2Flogin");
+    expect(group).toHaveTextContent("repo · waits for approval");
+    expect(within(group).getByRole("heading", { name: "Run a command" })).toBeInTheDocument();
+    expect(within(group).getByRole("list", { name: "Responses in lf/login" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Choose the checks" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Needs you\s*2\s*waiting/ })).toBeInTheDocument();
   });
 
   it("shows a newer response again after an older one was read", () => {
@@ -136,13 +158,13 @@ describe("Needs you", () => {
     agentsStore.set({ "agent-1": session({ lastResponseSequence: 4, reviewedSequence: 4, revision: 1 }) });
 
     render(<App />);
-    expect(screen.queryByRole("list", { name: "Unread responses" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Responses in lf/login" })).not.toBeInTheDocument();
 
     act(() => handleServerEvent({
       type: "agent.updated",
       data: JSON.stringify(session({ lastResponseSequence: 9, reviewedSequence: 4, revision: 2 }))
     }));
 
-    expect(screen.getByRole("list", { name: "Unread responses" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Responses in lf/login" })).toBeInTheDocument();
   });
 });

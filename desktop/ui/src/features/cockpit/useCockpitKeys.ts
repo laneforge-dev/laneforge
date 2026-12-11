@@ -1,19 +1,18 @@
 import { useEffect, useRef } from "react";
-import type { AgentSession } from "../../api/types/agents";
 
-export function useCockpitKeys(sessions: AgentSession[], focusSession: (id: string) => void) {
+export function useCockpitKeys(keys: string[], focusCard: (key: string) => void) {
   const lastFocused = useRef(-1);
-  const latest = useRef({ sessions, focusSession });
-  latest.current = { sessions, focusSession };
+  const latest = useRef({ keys, focusCard });
+  latest.current = { keys, focusCard };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const { sessions: current, focusSession: focus } = latest.current;
+      const { keys: current, focusCard: focus } = latest.current;
       if ((event.metaKey || event.ctrlKey) && !event.shiftKey && !event.altKey && /^[1-9]$/.test(event.key)) {
-        const session = current[Number(event.key) - 1];
-        if (session) {
+        const key = current[Number(event.key) - 1];
+        if (key) {
           event.preventDefault();
-          focus(session.id);
+          focus(key);
         }
         return;
       }
@@ -37,7 +36,7 @@ export function useCockpitKeys(sessions: AgentSession[], focusSession: (id: stri
             : current.length - 1
           : (lastFocused.current + step + current.length) % current.length;
       lastFocused.current = next;
-      focus(current[next].id);
+      focus(current[next]);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

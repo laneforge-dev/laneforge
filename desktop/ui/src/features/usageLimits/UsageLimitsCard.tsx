@@ -7,6 +7,7 @@ import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from
 import { creditsLabel, planLabel, providerName, stateLabel, updatedLabel } from "./usageLimitFormat";
 import { refreshUsageLimits } from "./usageLimitsStore";
 import { UsageLimitWindowRow } from "./UsageLimitWindowRow";
+import { BusyLabel } from "../../components/BusyLabel";
 
 interface UsageLimitsCardProps {
   snapshot: UsageLimitsSnapshot;
@@ -74,7 +75,7 @@ export function UsageLimitsCard({ snapshot, refreshing, now }: UsageLimitsCardPr
         <span className="text-[11px] text-muted-foreground">{updatedLabel(snapshot, now)}</span>
         <Button size="sm" variant="outline" disabled={refreshing} aria-label={`Refresh ${name} limits`} onClick={() => void refresh()}>
           {refreshing ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : <RefreshCw aria-hidden="true" />}
-          {refreshing ? "Refreshing…" : "Refresh"}
+          <BusyLabel busy={refreshing} label="Refresh" busyLabel="Refreshing…" />
         </Button>
       </CardFooter>
     </Card>

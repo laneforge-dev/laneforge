@@ -1,0 +1,26 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lane</title><link rel="stylesheet" href="../shared/tokens.css"><link rel="stylesheet" href="../shared/components.css"><link rel="stylesheet" href="../shared/pages.css"><script src="../shared/preferences.js"></script></head><body>
+<div class="app"><lf-rail active="repositories"></lf-rail><main class="content workspace"><lf-repo-tree repo="laneforge" lane="startup-profiling"></lf-repo-tree><section class="detail-pane"><header class="topbar lane-topbar"><div><h2>startup-profiling</h2><p>laneforge · <code>lf/startup-profiling</code> from main · session <a href="sessions.html?session=startup">Reduce startup latency →</a></p><div class="git-strip" data-git-strip></div></div><div class="actions" data-git-actions></div></header><div data-git-banner></div>
+<div class="diff-layout"><aside class="file-tree"><span class="eyebrow">CHANGED FILES</span><span class="active"><bdi>Host/RuntimeResolver.cs</bdi><i data-uncommitted>M</i></span><span><bdi>Host/CapabilityProbe.cs</bdi><i data-uncommitted>M</i></span><span><bdi>Host/StartupMetrics.cs</bdi><i data-uncommitted>A</i></span><span><bdi>tests/RuntimeResolverTests.cs</bdi><i data-uncommitted>M</i></span><br><span class="eyebrow">COMMITS</span><span>4f3ad1e Cache schema discovery</span><span>18b77c2 Measure cold start</span><span>a91c0de Profile host startup</span></aside>
+<section class="editor"><h3><code>Host/RuntimeResolver.cs</code> <span class="delta pos">+42</span> <span class="delta neg">−18</span></h3><pre><code><span><i class="ln">36</i><i class="mk"> </i><b class="sk">public async</b> <b class="st">Task</b>&lt;<b class="st">Runtime</b>&gt; <b class="sf">ResolveAsync</b>(<b class="st">CancellationToken</b> token)</span><span><i class="ln">37</i><i class="mk"> </i>{</span><span class="del"><i class="ln">38</i><i class="mk">−</i>    <b class="sk">var</b> schema = <b class="sk">await</b> discovery.<b class="sf">ReadAsync</b>(token);</span><span class="add"><i class="ln">38</i><i class="mk">+</i>    <b class="sk">var</b> schema = <b class="sk">await</b> schemaCache.<b class="sf">GetOrReadAsync</b>(discovery, token);</span><span class="add"><i class="ln">39</i><i class="mk">+</i>    metrics.<b class="sf">RecordSchemaRead</b>(schema.FromCache);</span><span><i class="ln">40</i><i class="mk"> </i>    <b class="sk">return</b> <b class="sk">new</b> <b class="st">Runtime</b>(schema.Value);</span><span><i class="ln">41</i><i class="mk"> </i>}</span></code></pre></section></div></section></main></div>
+<script>
+  const state = new URLSearchParams(location.search).get("state") || "working";
+  const strip = document.querySelector("[data-git-strip]");
+  const actions = document.querySelector("[data-git-actions]");
+  const banner = document.querySelector("[data-git-banner]");
+  const chip = (text, tone = "") => `<span class="git-chip ${tone}">${text}</span>`;
+  const split = (label, dialog, menu, disabled = false) => `<span class="split-button"><button class="primary" type="button" data-open-dialog="${dialog}"${disabled ? " disabled" : ""}>${label}</button><button class="primary split-caret" type="button" data-menu="${menu}" aria-label="More merge options"${disabled ? " disabled" : ""}>▾</button></span>`;
+  const more = '<button type="button" class="ghost icon-button" data-menu="lane-more" aria-label="More lane actions">⋯</button>';
+  if (state === "pr") {
+    strip.innerHTML = chip("↑3 ↓0 vs main") + chip("in sync with origin") + chip('<a href="#">#81 open</a> · checks ✓ · 1 approval', "good");
+    actions.innerHTML = split("Squash and merge", "merge-pr", "merge-pr-split") + more;
+    document.querySelectorAll("[data-uncommitted]").forEach((mark) => mark.removeAttribute("data-uncommitted"));
+  } else if (state === "conflict") {
+    strip.innerHTML = chip("↑3 ↓2 vs main") + chip("merge in progress", "warn");
+    actions.innerHTML = '<button type="button" disabled>↓ Pull</button><button type="button" disabled>↑ Push</button>' + split("Create pull request", "create-pr", "git-split", true) + more;
+    banner.innerHTML = '<div class="git-banner"><div><strong>Merge in progress · 2 conflicts</strong><p class="subtle">Updating from main. Resolve <code>Host/RuntimeResolver.cs</code> and <code>Host/StartupMetrics.cs</code> in Rider, or ask the agent.</p></div><div class="actions"><button type="button">Abort merge</button><button type="button">Open in Rider</button><button type="button">Ask the agent</button><button type="button" class="primary" disabled data-tooltip="Resolve every conflict first">Finish merge</button></div></div>';
+  } else {
+    strip.innerHTML = chip("↑3 ↓2 vs main") + chip("4 uncommitted", "warn") + chip("↑1 ↓1 vs origin");
+    actions.innerHTML = '<button type="button" data-tooltip="Merge the latest main into this lane" data-open-dialog="conflicts">Update from base ↓2</button><button type="button" data-tooltip="Pull 1 commit from origin">↓ Pull 1</button><button type="button" data-tooltip="Push 1 commit to origin">↑ Push 1</button>' + split("Create pull request", "create-pr", "git-split") + more;
+  }
+</script>
+<script src="../shared/components.js"></script></body></html>

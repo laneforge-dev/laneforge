@@ -22,6 +22,29 @@ public sealed class LaneFileEndpointTests
     }
 
     [Fact]
+    public async Task GetLaneFile_Should_CompareWithLaneHead_When_OnlyUncommittedChangesAreRequested()
+    {
+        using var repository = GitTestRepository.Create();
+        var lanePath = repository.AddWorktree("lane", "lf/lane");
+        repository.WriteFile("src/App.cs", "class App { int Committed; }\n", lanePath);
+        repository.CommitAll("Committed change", lanePath);
+        repository.WriteFile("src/App.cs", "class App { int Committed; int Pending; }\n", lanePath);
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
+
+        var sinceBase = await GetAsync(server, registered.Id, "lf/lane", "src/App.cs");
+        var uncommitted = (await server.Client.GetFromJsonAsync(
+            $"{Url(registered.Id, "lf/lane", "src/App.cs")}&uncommittedOnly=true",
+            LaneforgeJsonContext.Default.GetLaneFileResponse,
+            Token))!;
+
+        sinceBase.Original.Should().Be("class App {}\n");
+        uncommitted.Original.Should().Be("class App { int Committed; }\n");
+        uncommitted.Modified.Should().Be("class App { int Committed; int Pending; }\n");
+        uncommitted.MergeBaseCommit.Should().NotBe(sinceBase.MergeBaseCommit);
+    }
+
+    [Fact]
     public async Task GetLaneFile_Should_ReturnNullOriginal_When_FileIsNewOnBranchLane()
     {
         using var repository = GitTestRepository.Create();

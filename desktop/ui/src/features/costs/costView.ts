@@ -2,14 +2,29 @@ import type { AgentSession, AgentVendor } from "../../api/types/agents";
 import type { BudgetPeriod, BudgetStatus, CostSessionOutcome, CostSummary } from "../../api/types/costs";
 import type { Repository } from "../../api/types/repositories";
 import { vendorLabel } from "../../lib/format";
+import type { LaneEntry } from "../repositories/laneModel";
 import type { CostPeriod } from "./costPeriods";
 
-export interface SessionCostRow {
+export interface RunCost {
   id: string;
-  title: string;
+  lane: LaneEntry;
   vendor: AgentVendor | null;
   model: string | null;
-  repository: string;
+  tokens: number;
+  costUsd: number;
+  estimated: boolean;
+  outcome: CostSessionOutcome;
+}
+
+export interface LaneCostRow {
+  key: string;
+  deleted: boolean;
+  repositoryId: string;
+  laneId: string;
+  name: string;
+  vendors: AgentVendor[];
+  model: string | null;
+  runs: number;
   tokens: number;
   costUsd: number;
   estimated: boolean;
@@ -23,9 +38,10 @@ export interface ShareRow {
 }
 
 export interface RepositoryCostGroup {
+  id: string;
   name: string;
   costUsd: number;
-  rows: SessionCostRow[];
+  lanes: LaneCostRow[];
 }
 
 const budgetPeriods: Record<CostPeriod, BudgetPeriod> = { today: "Day", week: "Week", "30d": "Month", month: "Month" };
@@ -47,59 +63,113 @@ export function shares(buckets: { name: string; costUsd: number }[]): ShareRow[]
     .sort((left, right) => right.costUsd - left.costUsd);
 }
 
-export function sessionRows(summary: CostSummary, sessions: Record<string, AgentSession>, repositories: Repository[]): SessionCostRow[] {
-  const names = new Map(repositories.map((repository) => [repository.id, repository.name]));
+export const deletedLanesId = "deleted";
+
+function deletedLanes(repositoryId: string): LaneEntry {
+  return {
+    repositoryId,
+    repositoryName: "",
+    id: deletedLanesId,
+    name: "Deleted lanes",
+    branch: null,
+    isMain: false,
+    radarLane: null,
+    runs: [],
+    status: "idle",
+    archived: false
+  };
+}
+
+export function runCosts(summary: CostSummary, sessions: Record<string, AgentSession>, lanes: Map<string, LaneEntry>): RunCost[] {
   const estimated = new Map(summary.agents.map((bucket) => [bucket.key, bucket.estimatedUsd > 0]));
-  if (summary.sessions) {
-    return summary.sessions
-      .filter((row) => row.costUsd > 0 || row.tokens > 0)
-      .map((row) => ({
+  const deleted = new Map(
+    (summary.sessions ?? []).flatMap((row) => (row.deleted && row.repositoryId ? [[row.agentId, deletedLanes(row.repositoryId)] as const] : []))
+  );
+  const runs: Omit<RunCost, "lane">[] = summary.sessions
+    ? summary.sessions.map((row) => ({
         id: row.agentId,
-        title: row.title,
         vendor: row.vendor,
         model: row.model,
-        repository: (row.repositoryId ? names.get(row.repositoryId) : null) ?? "Other",
         tokens: row.tokens,
         costUsd: row.costUsd,
         estimated: estimated.get(row.agentId) ?? false,
         outcome: row.outcome
-      }));
-  }
-
-  return summary.agents
-    .filter((bucket) => bucket.costUsd > 0 || bucket.tokens > 0)
-    .map((bucket) => {
-      const session = sessions[bucket.key];
-      return {
+      }))
+    : summary.agents.map((bucket) => ({
         id: bucket.key,
-        title: bucket.label,
-        vendor: session?.vendor ?? null,
+        vendor: sessions[bucket.key]?.vendor ?? null,
         model: null,
-        repository: (session?.repositoryId ? names.get(session.repositoryId) : null) ?? "Other",
         tokens: bucket.tokens,
         costUsd: bucket.costUsd,
         estimated: bucket.estimatedUsd > 0,
         outcome: "Open" as const
-      };
-    });
+      }));
+
+  return runs.flatMap((run) => {
+    const lane = lanes.get(run.id) ?? deleted.get(run.id);
+    return lane && (run.costUsd > 0 || run.tokens > 0) ? [{ ...run, lane }] : [];
+  });
 }
 
-export function groupByRepository(rows: SessionCostRow[]): RepositoryCostGroup[] {
-  const groups = new Map<string, SessionCostRow[]>();
+function laneOutcome(runs: RunCost[]): CostSessionOutcome {
+  if (runs.some((run) => run.outcome === "Merged")) {
+    return "Merged";
+  }
+
+  return runs.every((run) => run.outcome === "Abandoned") ? "Abandoned" : "Open";
+}
+
+function laneCost(key: string, runs: RunCost[]): LaneCostRow {
+  const byCost = [...runs].sort((left, right) => right.costUsd - left.costUsd);
+  const lane = runs[0].lane;
+  return {
+    key,
+    deleted: lane.id === deletedLanesId,
+    repositoryId: lane.repositoryId,
+    laneId: lane.id,
+    name: lane.name,
+    vendors: [...new Set(runs.flatMap((run) => (run.vendor ? [run.vendor] : [])))],
+    model: byCost.find((run) => run.model)?.model ?? null,
+    runs: runs.length,
+    tokens: runs.reduce((sum, run) => sum + run.tokens, 0),
+    costUsd: runs.reduce((sum, run) => sum + run.costUsd, 0),
+    estimated: runs.some((run) => run.estimated),
+    outcome: laneOutcome(runs)
+  };
+}
+
+export function laneCostRows(runs: RunCost[]): LaneCostRow[] {
+  const byLane = new Map<string, RunCost[]>();
+  for (const run of runs) {
+    const key = `${run.lane.repositoryId}:${run.lane.id}`;
+    byLane.set(key, [...(byLane.get(key) ?? []), run]);
+  }
+
+  return [...byLane].map(([key, items]) => laneCost(key, items));
+}
+
+export function groupByRepository(rows: LaneCostRow[], repositories: Repository[]): RepositoryCostGroup[] {
+  const names = new Map(repositories.map((repository) => [repository.id, repository.name]));
+  const groups = new Map<string, LaneCostRow[]>();
   for (const row of rows) {
-    groups.set(row.repository, [...(groups.get(row.repository) ?? []), row]);
+    groups.set(row.repositoryId, [...(groups.get(row.repositoryId) ?? []), row]);
   }
 
   return [...groups]
-    .map(([name, items]) => ({
-      name,
-      costUsd: items.reduce((sum, row) => sum + row.costUsd, 0),
-      rows: [...items].sort((left, right) => right.costUsd - left.costUsd)
+    .map(([id, lanes]) => ({
+      id,
+      name: names.get(id) ?? id,
+      costUsd: lanes.reduce((sum, row) => sum + row.costUsd, 0),
+      lanes: [...lanes].sort((left, right) => right.costUsd - left.costUsd || left.name.localeCompare(right.name))
     }))
-    .sort((left, right) => right.costUsd - left.costUsd);
+    .sort((left, right) => right.costUsd - left.costUsd || left.name.localeCompare(right.name));
 }
 
-export function vendorShares(rows: SessionCostRow[]): ShareRow[] {
+export function repositoryShares(groups: RepositoryCostGroup[]): ShareRow[] {
+  return shares(groups.map((group) => ({ name: group.name, costUsd: group.costUsd })));
+}
+
+export function vendorShares(rows: RunCost[]): ShareRow[] {
   return shares(rows.map((row) => ({ name: row.vendor ? vendorLabel(row.vendor).replace(" Code", "") : "Other", costUsd: row.costUsd })));
 }
 

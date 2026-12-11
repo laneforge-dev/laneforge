@@ -17,7 +17,7 @@ export function FilePathLink({ path, context }: FilePathLinkProps) {
     <button
       type="button"
       title={`Open ${relative} in the lane diff`}
-      onClick={() => navigate({ name: "diff", repositoryId: context.repositoryId, laneId: context.lane.id, path: relative })}
+      onClick={() => navigate({ name: "lane", view: "diff", repositoryId: context.repositoryId, laneId: context.lane.id, path: relative })}
       className="min-w-0 cursor-pointer truncate rounded-[4px] font-mono text-xs text-brand-ink underline-offset-2 hover:underline"
     >
       {label}

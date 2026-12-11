@@ -95,6 +95,11 @@ internal sealed class LaneYieldService(IGitRepositoryReader git, ILaneforgeDatab
         }
 
         var (_, unmergedCommits) = await git.CountDivergenceAsync(repositoryPath, baseCommit, head, cancellationToken);
+        if (unmergedCommits > 0 && storedLane?.MergedAt is not null)
+        {
+            return CostYieldKind.Productive;
+        }
+
         if (unmergedCommits > 0)
         {
             return branchRemoved

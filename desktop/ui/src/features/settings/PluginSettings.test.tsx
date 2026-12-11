@@ -6,7 +6,7 @@ import { connectFakeHost } from "../../test/fakeHost";
 import { initialPluginsState, pluginsStore, resetPluginAnnouncement } from "../plugins/pluginsStore";
 import { PluginSettings } from "./PluginSettings";
 
-const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn(), dismiss: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
 function plugins(claude: PluginStatus, codex: PluginStatus) {

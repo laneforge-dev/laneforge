@@ -10,6 +10,12 @@ internal interface IGitRepositoryReader
 
     Task<string?> FindBranchCommitAsync(string repositoryPath, string branch, CancellationToken cancellationToken);
 
+    Task<string?> GetCurrentBranchAsync(string repositoryPath, CancellationToken cancellationToken);
+
+    Task<string?> FindRemoteDefaultBranchAsync(string repositoryPath, CancellationToken cancellationToken);
+
+    Task<DateTimeOffset?> GetLastCommitDateAsync(string repositoryPath, CancellationToken cancellationToken);
+
     Task<IReadOnlyList<GitFileChange>> GetCommittedChangesAsync(
         string repositoryPath,
         string baseCommit,

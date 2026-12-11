@@ -7,4 +7,5 @@ internal sealed record ObservedFileState(
     AgentSessionStatus? Status,
     string? LastUsageMessageId = null,
     bool Importing = false,
-    bool TurnEnded = false);
+    bool TurnEnded = false,
+    bool Settled = false);

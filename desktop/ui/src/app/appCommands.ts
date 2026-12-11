@@ -2,15 +2,16 @@ import { currentPlatform, keyLabel, type Platform } from "../lib/keys";
 
 export type AppCommandId =
   | "cockpit"
-  | "agents"
   | "needs-you"
-  | "radar"
+  | "repositories"
   | "costs"
   | "optimization"
   | "limits"
   | "settings"
-  | "new-agent"
+  | "new-lane"
   | "add-repository"
+  | "scan-folder"
+  | "import-sessions"
   | "command-menu"
   | "toggle-sidebar"
   | "stop-agent"
@@ -31,15 +32,16 @@ export interface AppCommand {
 
 export const appCommands: Record<AppCommandId, AppCommand> = {
   cockpit: { id: "cockpit", label: "Cockpit", shortcut: { key: "0" } },
-  agents: { id: "agents", label: "Agents", shortcut: { key: "a", shift: true } },
   "needs-you": { id: "needs-you", label: "Needs you", shortcut: { key: "i" } },
-  radar: { id: "radar", label: "Radar", shortcut: { key: "r" } },
+  repositories: { id: "repositories", label: "Repositories", shortcut: { key: "r" } },
   costs: { id: "costs", label: "Costs", shortcut: { key: "c", shift: true } },
   optimization: { id: "optimization", label: "Optimization" },
   limits: { id: "limits", label: "Limits" },
   settings: { id: "settings", label: "Settings", shortcut: { key: "," } },
-  "new-agent": { id: "new-agent", label: "New agent", shortcut: { key: "n" } },
+  "new-lane": { id: "new-lane", label: "New lane…", shortcut: { key: "n" } },
   "add-repository": { id: "add-repository", label: "Add repository", shortcut: { key: "o", shift: true } },
+  "scan-folder": { id: "scan-folder", label: "Scan a folder for repositories…" },
+  "import-sessions": { id: "import-sessions", label: "Import sessions…" },
   "command-menu": { id: "command-menu", label: "Command menu", shortcut: { key: "k" } },
   "toggle-sidebar": { id: "toggle-sidebar", label: "Toggle sidebar", shortcut: { key: "s", alt: true } },
   "stop-agent": { id: "stop-agent", label: "Stop agent", shortcut: { key: "." } },

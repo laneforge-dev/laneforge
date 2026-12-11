@@ -5,7 +5,7 @@ describe("navigationService", () => {
   let stop: () => void = () => {};
 
   beforeEach(() => {
-    window.location.hash = "#/agents";
+    window.location.hash = "#/repositories";
     resetNavigation();
     stop = startNavigation();
   });
@@ -14,12 +14,12 @@ describe("navigationService", () => {
 
   it("back_and_forward_should_move_through_visited_routes", () => {
     navigate({ name: "settings" });
-    navigate({ name: "agent", id: "a1" });
+    navigate({ name: "session", id: "a1" });
 
     goBack();
     expect(window.location.hash).toBe("#/settings");
     goBack();
-    expect(window.location.hash).toBe("#/agents");
+    expect(window.location.hash).toBe("#/repositories");
     expect(canGoBack()).toBe(false);
 
     goForward();
@@ -30,15 +30,15 @@ describe("navigationService", () => {
   it("navigate_should_drop_forward_entries_after_going_back", () => {
     navigate({ name: "settings" });
     goBack();
-    navigate({ name: "agent", id: "a2" });
+    navigate({ name: "session", id: "a2" });
 
-    expect(navigationStore.get().entries).toEqual(["#/agents", "#/agent/a2"]);
+    expect(navigationStore.get().entries).toEqual(["#/repositories", "#/sessions/a2"]);
     expect(canGoForward()).toBe(false);
   });
 
   it("navigate_should_ignore_the_route_that_is_already_open", () => {
-    navigate({ name: "agents" });
+    navigate({ name: "repositories", repositoryId: null });
 
-    expect(navigationStore.get().entries).toEqual(["#/agents"]);
+    expect(navigationStore.get().entries).toEqual(["#/repositories"]);
   });
 });
