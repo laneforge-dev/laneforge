@@ -1,6 +1,11 @@
 using Laneforge.Contracts.Features.Agents.Endpoints.StartAgent;
 using Laneforge.Contracts.Features.Settings.Endpoints.UpdateSettings;
 using Laneforge.Contracts.Features.Settings.Models;
+using Laneforge.Core.Abstraction.Store;
+using Laneforge.Core.Store.Models;
+using Laneforge.Host.Features.Settings.Extensions;
+using Laneforge.Host.Features.Settings.Services;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Host.IntegrationTests.Tests.Settings;
 
@@ -19,15 +24,35 @@ public sealed class SettingsEndpointsTests
     }
 
     [Fact]
+    public async Task GetSettings_Should_RejectUnknownStoredVendor()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+
+        await server.InScopeAsync(async services =>
+        {
+            var database = services.GetRequiredService<ILaneforgeDatabase>();
+            await database.SaveSettingAsync(SettingKeys.PreferredVendor, "Gemini", Token);
+            var settings = services.GetRequiredService<SettingsService>();
+
+            Func<Task> act = async () => await settings.GetAsync(Token);
+
+            await act.Should().ThrowAsync<InvalidOperationException>()
+                .WithMessage($"*{SettingKeys.PreferredVendor}*Gemini*");
+        });
+    }
+
+    [Fact]
     public async Task UpdateSettings_Should_StoreValues_When_RequestIsValid()
     {
         await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
 
-        using var response = await PutAsync(server, new UpdateSettingsRequest("plan", FakeAgents.Claude, " "));
+        using var response = await PutAsync(
+            server,
+            new UpdateSettingsRequest("plan", FakeAgents.Claude, " ", AgentVendorContract.Codex));
         var stored = await server.Client.GetFromJsonAsync(ApiRoutes.Settings.Root, LaneforgeJsonContext.Default.SettingsContract, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        stored.Should().Be(new SettingsContract("plan", FakeAgents.Claude, null));
+        stored.Should().Be(new SettingsContract("plan", FakeAgents.Claude, null, AgentVendorContract.Codex));
     }
 
     [Fact]

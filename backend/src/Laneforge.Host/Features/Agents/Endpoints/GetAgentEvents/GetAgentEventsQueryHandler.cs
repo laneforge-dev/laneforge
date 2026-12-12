@@ -8,11 +8,13 @@ internal sealed class GetAgentEventsQueryHandler(ILaneforgeDatabase database)
     public async ValueTask<IReadOnlyList<AgentEventContract>> Handle(GetAgentEventsQuery query, CancellationToken cancellationToken)
     {
         await database.AgentSessions.GetRequiredAsync(query.AgentId, cancellationToken);
+        var timeline = database.AgentEvents.Where(
+            record => record.Kind != AgentEventKindText.ToText(AgentEventKind.UsageLimits));
 
         IReadOnlyList<AgentEventRecord> records = query.Before is { } before
-            ? [.. (await database.AgentEvents.LatestForSession(query.AgentId, before, query.Limit).ToListAsync(cancellationToken))
+            ? [.. (await timeline.LatestForSession(query.AgentId, before, query.Limit).ToListAsync(cancellationToken))
                 .OrderBy(record => record.Sequence)]
-            : await database.AgentEvents.ForSession(query.AgentId, query.After ?? 0, query.Limit).ToListAsync(cancellationToken);
+            : await timeline.ForSession(query.AgentId, query.After ?? 0, query.Limit).ToListAsync(cancellationToken);
 
         return [.. records.Select(record => record.ToContract())];
     }

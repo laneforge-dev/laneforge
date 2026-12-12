@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Laneforge.Host.Features.Settings.Extensions;
 using Laneforge.Contracts.Features.Settings.Models;
 using Laneforge.Core.Agents.Common;
@@ -21,9 +22,7 @@ internal sealed class SettingsService(
             values.GetValueOrDefault(SettingKeys.DefaultAgentMode) ?? AgentModes.AcceptEdits,
             values.GetValueOrDefault(SettingKeys.ClaudeExecutablePath),
             values.GetValueOrDefault(SettingKeys.CodexExecutablePath),
-            values.GetValueOrDefault(SettingKeys.PreferredVendor) == nameof(AgentVendor.Codex)
-                ? AgentVendorContract.Codex
-                : AgentVendorContract.ClaudeCode,
+            ReadPreferredVendor(values),
             ReadFlag(values, SettingKeys.ConciseResponses),
             ReadFlag(values, SettingKeys.CompactCommandOutput),
             values.GetValueOrDefault(SettingKeys.Editor),
@@ -55,7 +54,7 @@ internal sealed class SettingsService(
         await database.SaveSettingAsync(SettingKeys.CodexExecutablePath, Normalize(settings.CodexPath), cancellationToken);
         await database.SaveSettingAsync(
             SettingKeys.PreferredVendor,
-            settings.PreferredVendor == AgentVendorContract.Codex ? nameof(AgentVendor.Codex) : nameof(AgentVendor.ClaudeCode),
+            WritePreferredVendor(settings.PreferredVendor),
             cancellationToken);
         await database.SaveSettingAsync(SettingKeys.ConciseResponses, WriteFlag(settings.ConciseResponses), cancellationToken);
         await database.SaveSettingAsync(SettingKeys.CompactCommandOutput, WriteFlag(settings.CompactCommandOutput), cancellationToken);
@@ -78,6 +77,29 @@ internal sealed class SettingsService(
 
     private static bool ReadFlag(IReadOnlyDictionary<string, string> values, string key) =>
         values.TryGetValue(key, out var text) && bool.TryParse(text, out var value) && value;
+
+    private static AgentVendorContract ReadPreferredVendor(IReadOnlyDictionary<string, string> values)
+    {
+        if (!values.TryGetValue(SettingKeys.PreferredVendor, out var value))
+        {
+            return AgentVendorContract.ClaudeCode;
+        }
+
+        return value switch
+        {
+            nameof(AgentVendor.ClaudeCode) => AgentVendorContract.ClaudeCode,
+            nameof(AgentVendor.Codex) => AgentVendorContract.Codex,
+            _ => throw new InvalidOperationException(
+                $"Setting '{SettingKeys.PreferredVendor}' has unknown value '{value}'.")
+        };
+    }
+
+    private static string WritePreferredVendor(AgentVendorContract vendor) => vendor switch
+    {
+        AgentVendorContract.ClaudeCode => nameof(AgentVendor.ClaudeCode),
+        AgentVendorContract.Codex => nameof(AgentVendor.Codex),
+        _ => throw new UnreachableException()
+    };
 
     private static string WriteFlag(bool value) => value ? "true" : "false";
 

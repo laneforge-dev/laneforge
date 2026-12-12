@@ -1,8 +1,12 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Laneforge.Contracts.Features.Events.Models;
 using Laneforge.Contracts.Features.UsageLimits.Endpoints.GetUsageLimits;
 using Laneforge.Contracts.Features.UsageLimits.Models;
 using Laneforge.Host.Features.Events.Services;
+using Laneforge.Host.Features.UsageLimits.Services;
+using Laneforge.Core.Store.Models;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Host.IntegrationTests.Tests.UsageLimits;
 
@@ -101,6 +105,19 @@ public sealed class UsageLimitsEndpointsTests
         using var response = await server.Client.PostAsync($"{ApiRoutes.UsageLimits.Refresh}?provider=gemini", null, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task RefreshUsageLimits_Should_RejectUnknownModelVendor()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        await server.InScopeAsync(async services =>
+        {
+            var service = services.GetRequiredService<UsageLimitsService>();
+            Func<Task> act = async () => await service.RefreshAsync((AgentVendor)int.MaxValue, true, Token);
+
+            await act.Should().ThrowAsync<UnreachableException>();
+        });
     }
 
     [Fact]

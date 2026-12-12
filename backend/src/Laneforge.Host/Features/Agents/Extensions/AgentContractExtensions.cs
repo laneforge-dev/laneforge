@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Laneforge.Core.Agents.Json;
 using Laneforge.Core.Attachments;
@@ -117,7 +118,8 @@ internal static class AgentContractExtensions
         internal AgentVendorContract ToContract() => vendor switch
         {
             AgentVendor.ClaudeCode => AgentVendorContract.ClaudeCode,
-            _ => AgentVendorContract.Codex
+            AgentVendor.Codex => AgentVendorContract.Codex,
+            _ => throw new UnreachableException()
         };
     }
 
@@ -126,7 +128,8 @@ internal static class AgentContractExtensions
         internal AgentVendor ToVendor() => vendor switch
         {
             AgentVendorContract.ClaudeCode => AgentVendor.ClaudeCode,
-            _ => AgentVendor.Codex
+            AgentVendorContract.Codex => AgentVendor.Codex,
+            _ => throw new UnreachableException()
         };
     }
 
@@ -138,8 +141,9 @@ internal static class AgentContractExtensions
             AgentSessionStatus.Running => AgentSessionStatusContract.Running,
             AgentSessionStatus.Idle => AgentSessionStatusContract.Idle,
             AgentSessionStatus.Stopped => AgentSessionStatusContract.Stopped,
+            AgentSessionStatus.Failed => AgentSessionStatusContract.Failed,
             AgentSessionStatus.Resumable => AgentSessionStatusContract.Resumable,
-            _ => AgentSessionStatusContract.Failed
+            _ => throw new UnreachableException()
         };
     }
 
@@ -155,13 +159,14 @@ internal static class AgentContractExtensions
             AgentEventKind.FileChange => AgentEventKindContract.FileChange,
             AgentEventKind.Status => AgentEventKindContract.Status,
             AgentEventKind.Usage => AgentEventKindContract.Usage,
+            AgentEventKind.Error => AgentEventKindContract.Error,
             AgentEventKind.Cleared => AgentEventKindContract.Cleared,
             AgentEventKind.ModeChanged => AgentEventKindContract.ModeChanged,
             AgentEventKind.Retry => AgentEventKindContract.Retry,
             AgentEventKind.InputRequested => AgentEventKindContract.InputRequested,
             AgentEventKind.InputCancelled => AgentEventKindContract.InputCancelled,
             AgentEventKind.InputResolved => AgentEventKindContract.InputResolved,
-            _ => AgentEventKindContract.Error
+            _ => throw new UnreachableException()
         };
     }
 }

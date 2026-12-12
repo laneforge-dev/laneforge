@@ -1,6 +1,11 @@
 using System.Text.Json;
 using Laneforge.Contracts.Features.Agents.Endpoints.StartAgent;
 using Laneforge.Contracts.Features.Events.Models;
+using Laneforge.Core.Abstraction.Store;
+using Laneforge.Core.Agents.Models;
+using Laneforge.Core.Store.Models;
+using Laneforge.Host.Features.Agents.Extensions;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Host.IntegrationTests.Tests.Agents;
 
@@ -62,6 +67,40 @@ public sealed class AgentsEndpointsTests
         tail.Select(agentEvent => agentEvent.Sequence).Should().Equal(all[^2].Sequence, all[^1].Sequence);
         older!.Select(agentEvent => agentEvent.Sequence).Should().Equal(all[^4].Sequence, all[^3].Sequence);
         both.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task GetAgentEvents_Should_OmitUsageLimitEvents()
+    {
+        await using var server = await HostTestServer.StartAsync(cancellationToken: Token);
+        var session = new AgentSession(
+            Guid.NewGuid(),
+            AgentSessionKind.Observed,
+            AgentVendor.ClaudeCode,
+            null,
+            null,
+            "external-id",
+            "/repo",
+            null,
+            AgentSessionStatus.Idle,
+            null,
+            null,
+            DateTimeOffset.UtcNow,
+            DateTimeOffset.UtcNow);
+        await server.InScopeAsync(async services =>
+        {
+            var database = services.GetRequiredService<ILaneforgeDatabase>();
+            database.AgentSessions.Add(session);
+            database.AgentEvents.Add(
+                session.Id,
+                new AgentEvent(AgentEventKind.UsageLimits),
+                DateTimeOffset.UtcNow);
+            await database.SaveChangesAsync(Token);
+        });
+
+        var events = await AgentApi.GetEventsAsync(server.Client, session.Id, Token);
+
+        events.Should().BeEmpty();
     }
 
     [Fact]

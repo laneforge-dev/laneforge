@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Laneforge.Contracts.Features.UsageLimits.Models;
 using Laneforge.Core.Agents.ClaudeCode;
@@ -171,8 +172,13 @@ internal sealed class UsageLimitsService(
 
     private async Task<UsageLimitReading> ReadAsync(AgentVendor provider, CancellationToken cancellationToken)
     {
+        var configuredPath = provider switch
+        {
+            AgentVendor.ClaudeCode => claudeOptions.Value.ExecutablePath,
+            AgentVendor.Codex => codexOptions.Value.ExecutablePath,
+            _ => throw new UnreachableException()
+        };
         var vendor = vendorCatalog.GetRequired(provider);
-        var configuredPath = provider == AgentVendor.ClaudeCode ? claudeOptions.Value.ExecutablePath : codexOptions.Value.ExecutablePath;
         if (executableLocator.TryResolve(vendor.ExecutableName, configuredPath) is not { } executablePath)
         {
             return UsageLimitReading.Failed(
@@ -180,9 +186,12 @@ internal sealed class UsageLimitsService(
                 $"{vendor.DisplayName} was not found. Set its path in Settings.");
         }
 
-        return provider == AgentVendor.ClaudeCode
-            ? await claudeReader.ReadAsync(executablePath, cancellationToken)
-            : await codexReader.ReadAsync(executablePath, cancellationToken);
+        return provider switch
+        {
+            AgentVendor.ClaudeCode => await claudeReader.ReadAsync(executablePath, cancellationToken),
+            AgentVendor.Codex => await codexReader.ReadAsync(executablePath, cancellationToken),
+            _ => throw new UnreachableException()
+        };
     }
 
     private TimeSpan Backoff(int failures)
