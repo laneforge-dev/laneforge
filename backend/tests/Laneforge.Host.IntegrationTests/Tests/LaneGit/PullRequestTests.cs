@@ -2,8 +2,12 @@ using Laneforge.Contracts.Features.Costs.Models;
 using Laneforge.Contracts.Features.LaneGit.Endpoints.CreatePullRequest;
 using Laneforge.Contracts.Features.LaneGit.Endpoints.MergePullRequest;
 using Laneforge.Contracts.Features.LaneGit.Models;
+using Laneforge.Core.Abstraction.Git;
+using Laneforge.Core.Git;
+using Laneforge.Core.Git.Models;
 using Laneforge.Host.Abstraction.PullRequests;
 using Laneforge.Host.Features.LaneGit.Models;
+using Laneforge.Tests.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -32,6 +36,7 @@ public sealed class PullRequestTests
         await using var server = await StartAsync(runner, gitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "pr-test", Token);
+        runner.Git.Invocations.Clear();
 
         using var denied = await PostAsync(server.Client, registered.Id, lane.Id, false);
 
@@ -44,18 +49,20 @@ public sealed class PullRequestTests
 
         created.StatusCode.Should().Be(HttpStatusCode.OK);
         response!.Url.Should().Be("https://github.com/laneforge-dev/laneforge/pull/42");
-        runner.Invocations.Select(invocation => $"{invocation.Executable} {string.Join(' ', invocation.Arguments)}")
+        runner.Git.Invocations.Select(invocation => $"git {string.Join(' ', invocation.Arguments)}")
             .Should().ContainInOrder(
                 "git status --porcelain",
                 "git branch --show-current",
                 "git rev-list --count main..HEAD",
                 "git config --get remote.origin.url",
+                "git rev-parse --verify refs/remotes/origin/main",
+                "git push --set-upstream origin lf/pr-test");
+        runner.Invocations.Select(invocation => $"{invocation.Executable} {string.Join(' ', invocation.Arguments)}")
+            .Should().ContainInOrder(
                 $"{gitHubCli} --version",
                 $"{gitHubCli} auth status",
-                "git rev-parse --verify refs/remotes/origin/main",
-                "git push --set-upstream origin lf/pr-test",
                 $"{gitHubCli} pr create --base main --head lf/pr-test --title Build PR feature --body Tested by Laneforge --draft");
-        runner.Invocations.Should().NotContain(invocation => invocation.Executable == "gh");
+        runner.Invocations.Should().OnlyContain(invocation => invocation.Executable == gitHubCli);
     }
 
     [Fact]
@@ -66,12 +73,15 @@ public sealed class PullRequestTests
         await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "dirty-pr", Token);
+        runner.Git.Invocations.Clear();
 
         using var response = await PostAsync(server.Client, registered.Id, lane.Id, true);
 
         response.StatusCode.Should().Be(HttpStatusCode.Conflict);
         (await ProblemResponse.ReadAsync(response, Token)).ErrorCode.Should().Be(ErrorCodes.PullRequestWorkingTreeDirty);
-        runner.Invocations.Should().ContainSingle();
+        runner.Git.Invocations.Should().ContainSingle(invocation =>
+            invocation.Arguments.SequenceEqual(new[] { "status", "--porcelain" }));
+        runner.Invocations.Should().BeEmpty();
     }
 
     [Fact]
@@ -82,13 +92,14 @@ public sealed class PullRequestTests
         await using var server = await StartAsync(runner, "/nonexistent/gh");
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "no-gh", Token);
+        runner.Git.Invocations.Clear();
 
         using var response = await PostAsync(server.Client, registered.Id, lane.Id, true);
 
         response.StatusCode.Should().Be(HttpStatusCode.FailedDependency);
         (await ProblemResponse.ReadAsync(response, Token)).ErrorCode.Should().Be(ErrorCodes.PullRequestGitHubCliUnavailable);
-        runner.Invocations.Should().OnlyContain(invocation => invocation.Executable == "git");
-        runner.Invocations.Should().NotContain(invocation => invocation.Arguments.Contains("push"));
+        runner.Invocations.Should().BeEmpty();
+        runner.Git.Invocations.Should().NotContain(invocation => invocation.Arguments.Contains("push"));
     }
 
     [Fact]
@@ -167,11 +178,14 @@ public sealed class PullRequestTests
         await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "gitlab", Token);
+        runner.Git.Invocations.Clear();
 
         var status = await GetStatusAsync(server.Client, registered.Id, lane.Id);
 
         status.GitHub.Should().Be(GitHubAvailabilityContract.NoGitHubRemote);
-        runner.Invocations.Should().OnlyContain(invocation => invocation.Executable == "git");
+        runner.Invocations.Should().BeEmpty();
+        runner.Git.Invocations.Should().ContainSingle(invocation =>
+            invocation.Arguments.SequenceEqual(new[] { "config", "--get", "remote.origin.url" }));
     }
 
     [Fact]
@@ -182,6 +196,7 @@ public sealed class PullRequestTests
         await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "merge-pr", Token);
+        runner.Git.Invocations.Clear();
 
         using var response = await server.Client.PostAsJsonAsync(
             HostApi.Route(ApiRoutes.Repositories.LanePullRequestMerge, registered.Id, lane.Id),
@@ -190,10 +205,10 @@ public sealed class PullRequestTests
             Token);
 
         (await LaneGitApi.ResultAsync(response, Token)).Outcome.Should().Be(LaneGitOutcomeContract.Succeeded);
-        var commands = runner.Invocations.Select(invocation => string.Join(' ', invocation.Arguments)).ToList();
-        commands.Should().ContainInOrder(
-            "api --method PUT repos/{owner}/{repo}/pulls/42/merge -f merge_method=squash",
-            "push origin --delete lf/merge-pr");
+        runner.Invocations.Select(invocation => string.Join(' ', invocation.Arguments)).Should()
+            .Contain("api --method PUT repos/{owner}/{repo}/pulls/42/merge -f merge_method=squash");
+        runner.Git.Invocations.Select(invocation => string.Join(' ', invocation.Arguments)).Should()
+            .Contain("push origin --delete lf/merge-pr");
     }
 
     [Fact]
@@ -223,6 +238,10 @@ public sealed class PullRequestTests
             {
                 services.RemoveAll<IPullRequestProcessRunner>();
                 services.AddSingleton<IPullRequestProcessRunner>(runner);
+                services.RemoveAll<IGitCommandRunner>();
+                services.AddSingleton<IGitCommandRunner>(provider =>
+                    runner.Git.Attach(new IsolatedGitCommandRunner(
+                        new GitCommandRunner(provider.GetRequiredService<IGitPlatformProfile>()))));
             },
             cancellationToken: Token);
 
@@ -254,6 +273,8 @@ public sealed class PullRequestTests
     {
         private readonly Lock _gate = new();
 
+        public RecordingGitCommandRunner Git { get; } = new(dirty, remote);
+
         public List<Invocation> Invocations { get; } = [];
 
         public Task<PullRequestProcessResult> RunAsync(
@@ -267,32 +288,86 @@ public sealed class PullRequestTests
                 Invocations.Add(new Invocation(executable, [.. arguments]));
             }
 
-            if (executable is not "git" && executable != gitHubCli)
+            if (executable != gitHubCli)
             {
                 return Task.FromResult(new PullRequestProcessResult(false, -1, string.Empty, string.Empty));
             }
 
-            var tool = executable == gitHubCli ? "gh" : executable;
-            if (tool == "gh" && arguments is ["auth", "status"] && !signedIn)
+            if (arguments is ["auth", "status"] && !signedIn)
             {
                 return Task.FromResult(new PullRequestProcessResult(true, 1, string.Empty, "You are not logged into any GitHub hosts."));
             }
 
-            var output = (tool, arguments) switch
+            var output = arguments switch
             {
-                ("git", ["status", "--porcelain"]) => dirty ? " M file.txt\n" : string.Empty,
-                ("git", ["branch", "--show-current"]) => $"lf/{System.IO.Path.GetFileName(workingDirectory)}\n",
-                ("git", ["rev-list", "--count", _]) => "1\n",
-                ("git", ["config", "--get", "remote.origin.url"]) => remote + "\n",
-                ("git", ["rev-parse", "--verify", _]) => "0123456789abcdef\n",
-                ("gh", ["--version"]) => "gh version 2.0\n",
-                ("gh", ["pr", "create", ..]) => "https://github.com/laneforge-dev/laneforge/pull/42\n",
-                ("gh", ["api", "graphql", ..]) => pullRequestJson
-                                                 ?? """{"data":{"repository":{"pullRequests":{"nodes":[]}}}}""",
-                ("gh", ["api", "--method", "PUT", ..]) => """{"merged":true}""",
+                ["--version"] => "gh version 2.0\n",
+                ["pr", "create", ..] => "https://github.com/laneforge-dev/laneforge/pull/42\n",
+                ["api", "graphql", ..] => pullRequestJson
+                                             ?? """{"data":{"repository":{"pullRequests":{"nodes":[]}}}}""",
+                ["api", "--method", "PUT", ..] => """{"merged":true}""",
                 _ => string.Empty
             };
             return Task.FromResult(new PullRequestProcessResult(true, 0, output, string.Empty));
+        }
+    }
+
+    private sealed class RecordingGitCommandRunner(bool dirty, string remote) : IGitCommandRunner
+    {
+        private IGitCommandRunner? _inner;
+
+        public List<Invocation> Invocations { get; } = [];
+
+        public IGitCommandRunner Attach(IGitCommandRunner inner)
+        {
+            _inner = inner;
+            return this;
+        }
+
+        public Task<string> RunAsync(
+            string workingDirectory,
+            IReadOnlyList<string> arguments,
+            CancellationToken cancellationToken) =>
+            RunAsync(workingDirectory, arguments, [0], cancellationToken);
+
+        public async Task<string> RunAsync(
+            string workingDirectory,
+            IReadOnlyList<string> arguments,
+            IReadOnlyCollection<int> acceptedExitCodes,
+            CancellationToken cancellationToken)
+        {
+            var result = await ExecuteAsync(workingDirectory, arguments, null, cancellationToken);
+            if (!acceptedExitCodes.Contains(result.ExitCode))
+            {
+                throw new GitCommandException(string.Join(' ', arguments), result.ExitCode, result.StandardError);
+            }
+
+            return result.StandardOutput;
+        }
+
+        public Task<GitCommandResult> ExecuteAsync(
+            string workingDirectory,
+            IReadOnlyList<string> arguments,
+            IReadOnlyDictionary<string, string>? environment,
+            CancellationToken cancellationToken)
+        {
+            Invocations.Add(new Invocation("git", [.. arguments]));
+            return arguments switch
+            {
+                ["status", "--porcelain"] => Task.FromResult(new GitCommandResult(
+                    0,
+                    dirty ? " M file.txt\n" : string.Empty,
+                    string.Empty)),
+                ["branch", "--show-current"] => Task.FromResult(new GitCommandResult(
+                    0,
+                    $"lf/{System.IO.Path.GetFileName(workingDirectory)}\n",
+                    string.Empty)),
+                ["rev-list", "--count", _] => Task.FromResult(new GitCommandResult(0, "1\n", string.Empty)),
+                ["config", "--get", "remote.origin.url"] => Task.FromResult(new GitCommandResult(0, remote + "\n", string.Empty)),
+                ["rev-parse", "--verify", _] => Task.FromResult(new GitCommandResult(0, "0123456789abcdef\n", string.Empty)),
+                ["push", ..] => Task.FromResult(new GitCommandResult(0, string.Empty, string.Empty)),
+                _ => (_inner ?? throw new InvalidOperationException("The Git runner is not attached."))
+                    .ExecuteAsync(workingDirectory, arguments, environment, cancellationToken)
+            };
         }
     }
 

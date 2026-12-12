@@ -1,6 +1,5 @@
 using System.Net;
 using Laneforge.Contracts.Features.LaneGit.Models;
-using Laneforge.Host.Abstraction.PullRequests;
 using Laneforge.Host.Features.LaneGit.Exceptions;
 using Laneforge.Host.Features.LaneGit.Services;
 using Laneforge.Host.Features.Radar.Extensions;
@@ -12,7 +11,7 @@ namespace Laneforge.Host.Features.LaneGit.Endpoints.MergePullRequest;
 internal sealed class MergePullRequestCommandHandler(
     LaneGitService lanes,
     GitHubCli gitHub,
-    IPullRequestProcessRunner processes,
+    IGitCommandRunner git,
     LaneGitLocks locks,
     ConflictRadarService radarService,
     ILaneforgeDatabase database,
@@ -71,10 +70,10 @@ internal sealed class MergePullRequestCommandHandler(
             output = $"Merged pull request #{pullRequest.Number}.";
             if (command.DeleteBranch)
             {
-                var deleted = await processes.RunAsync(
-                    "git",
+                var deleted = await git.ExecuteAsync(
                     target.WorktreePath,
                     ["push", "origin", "--delete", target.Branch],
+                    null,
                     cancellationToken);
                 output += deleted.ExitCode == 0
                     ? $" Deleted the remote branch '{target.Branch}'."

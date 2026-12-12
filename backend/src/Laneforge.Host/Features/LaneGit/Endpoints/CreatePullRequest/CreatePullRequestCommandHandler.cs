@@ -1,6 +1,7 @@
 using System.Net;
 using Laneforge.Contracts.Features.LaneGit.Endpoints.CreatePullRequest;
 using Laneforge.Contracts.Features.LaneGit.Models;
+using Laneforge.Core.Git.Models;
 using Laneforge.Host.Abstraction.PullRequests;
 using Laneforge.Host.Features.LaneGit.Exceptions;
 using Laneforge.Host.Features.LaneGit.Models;
@@ -13,6 +14,7 @@ namespace Laneforge.Host.Features.LaneGit.Endpoints.CreatePullRequest;
 internal sealed class CreatePullRequestCommandHandler(
     LaneGitService lanes,
     GitHubCli gitHub,
+    IGitCommandRunner git,
     IPullRequestProcessRunner processes,
     LaneGitLocks locks,
     ConflictRadarService radarService)
@@ -147,11 +149,11 @@ internal sealed class CreatePullRequestCommandHandler(
         return new CreatePullRequestResponse(url.AbsoluteUri);
     }
 
-    private Task<PullRequestProcessResult> RunGit(
+    private Task<GitCommandResult> RunGit(
         string workingDirectory,
         IReadOnlyList<string> arguments,
         CancellationToken cancellationToken) =>
-        processes.RunAsync("git", workingDirectory, arguments, cancellationToken);
+        git.ExecuteAsync(workingDirectory, arguments, null, cancellationToken);
 
     private static PullRequestException Failure(
         string title,

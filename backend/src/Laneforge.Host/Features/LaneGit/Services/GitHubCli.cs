@@ -8,6 +8,7 @@ namespace Laneforge.Host.Features.LaneGit.Services;
 
 [SingletonService]
 internal sealed class GitHubCli(
+    IGitCommandRunner git,
     IPullRequestProcessRunner processes,
     IAgentExecutableLocator executableLocator,
     IOptions<GitHubCliOptions> options)
@@ -24,7 +25,11 @@ internal sealed class GitHubCli(
 
     public async Task<GitHubAccess> GetAccessAsync(string worktreePath, CancellationToken cancellationToken)
     {
-        var remote = await processes.RunAsync("git", worktreePath, ["config", "--get", "remote.origin.url"], cancellationToken);
+        var remote = await git.ExecuteAsync(
+            worktreePath,
+            ["config", "--get", "remote.origin.url"],
+            null,
+            cancellationToken);
         if (remote.ExitCode != 0 || !remote.StandardOutput.Contains("github.com", StringComparison.OrdinalIgnoreCase))
         {
             return new GitHubAccess(GitHubAvailabilityContract.NoGitHubRemote, null, NoGitHubRemoteMessage);
