@@ -1,4 +1,5 @@
 using Laneforge.Core.Abstraction.FileSystem;
+using Laneforge.Core.Lanes;
 using Laneforge.Host.Features.LaneDeletions.Models;
 using Laneforge.Host.Features.Radar.Exceptions;
 using Laneforge.Host.Features.Radar.Services;
@@ -10,7 +11,6 @@ namespace Laneforge.Host.Features.LaneDeletions.Services;
 internal sealed class LaneRunResolver(ILaneforgeDatabase database, ConflictRadarService radarService, IPathRules pathRules)
 {
     public const string MainLaneId = "main";
-    private const string BranchPrefix = "branch:";
     private const string WorktreePrefix = "worktree:";
 
     public async Task<LaneDeletionTarget> ResolveAsync(Guid repositoryId, string laneId, CancellationToken cancellationToken)
@@ -70,7 +70,7 @@ internal sealed class LaneRunResolver(ILaneforgeDatabase database, ConflictRadar
         var stored = await database.Lanes.ForRepository(repository.Id).ToListAsync(cancellationToken);
         lanes.AddRange(stored
             .Where(lane => lanes.All(known => known.Branch != lane.Branch))
-            .Select(lane => new KnownLane(BranchPrefix + lane.Branch, lane.WorktreePath, lane.Branch, false)));
+            .Select(lane => new KnownLane(LaneIds.ForBranch(lane.Branch), lane.WorktreePath, lane.Branch, false)));
         return lanes;
     }
 

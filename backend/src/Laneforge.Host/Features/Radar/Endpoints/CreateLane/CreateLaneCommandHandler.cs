@@ -11,8 +11,6 @@ internal sealed class CreateLaneCommandHandler(
     LaneManager laneManager,
     ConflictRadarService radarService) : ICommandHandler<CreateLaneCommand, LaneContract>
 {
-    private const string BranchLanePrefix = "branch:";
-
     public async ValueTask<LaneContract> Handle(CreateLaneCommand command, CancellationToken cancellationToken)
     {
         var repository = await database.Repositories.GetRequiredAsync(command.RepositoryId, cancellationToken);
@@ -23,7 +21,7 @@ internal sealed class CreateLaneCommandHandler(
         }
 
         var lane = await laneManager.CreateAsync(repository, command.Name, baseBranch, cancellationToken);
-        var laneId = BranchLanePrefix + lane.Branch;
+        var laneId = LaneIds.ForBranch(lane.Branch);
         var snapshot = await radarService.RefreshAsync(repository.ToRadarRepository(), cancellationToken);
         return snapshot.Lanes.FirstOrDefault(candidate => candidate.Id == laneId)
                ?? new LaneContract(

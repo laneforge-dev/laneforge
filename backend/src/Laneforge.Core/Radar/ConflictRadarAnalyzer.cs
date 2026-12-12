@@ -1,11 +1,11 @@
 using Laneforge.Core.Git;
+using Laneforge.Core.Lanes;
 
 namespace Laneforge.Core.Radar;
 
 [SingletonService]
 internal sealed class ConflictRadarAnalyzer(IGitRepositoryReader gitReader, TimeProvider timeProvider, IPathRules pathRules)
 {
-    private const string BranchLanePrefix = "branch:";
     private const string WorktreeLanePrefix = "worktree:";
 
     public async Task<RadarSnapshot> AnalyzeAsync(RadarRepository repository, CancellationToken cancellationToken)
@@ -64,7 +64,7 @@ internal sealed class ConflictRadarAnalyzer(IGitRepositoryReader gitReader, Time
             var lane = await AnalyzeLaneAsync(
                 repository.Path,
                 baseCommit,
-                BranchLanePrefix + branch.Name,
+                LaneIds.ForBranch(branch.Name),
                 branch.Name,
                 branch.Name,
                 branch.HeadCommit,
