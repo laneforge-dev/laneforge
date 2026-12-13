@@ -1,6 +1,6 @@
-namespace Laneforge.Tests.Shared;
+namespace Laneforge.Testing.Time;
 
-internal static class FakeTimeProviderExtensions
+public static class FakeTimeProviderExtensions
 {
     private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(20);
 

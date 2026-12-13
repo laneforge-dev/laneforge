@@ -150,7 +150,7 @@ public sealed class ClaudeLauncherTests : IDisposable
     private Dictionary<string, string> Environment(string discoveryFile) => new()
     {
         ["LANEFORGE_HOOK_FILE"] = discoveryFile,
-        ["LANEFORGE_CLAUDE_PATH"] = FakeAgents.Claude,
+        ["LANEFORGE_CLAUDE_PATH"] = FakeAgentExecutables.Claude,
         ["LANEFORGE_CLAUDE_PLUGIN_DIR"] = _pluginDirectory
     };
 

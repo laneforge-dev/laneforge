@@ -11,9 +11,9 @@ public sealed class AgentExecutableLocatorTests
     public void Resolve_Should_PreferStoredSetting_When_SettingAndOptionAreSet()
     {
         var settings = new AgentExecutableSettings();
-        settings.SetPath("claude", FakeAgents.Claude);
+        settings.SetPath("claude", FakeAgentExecutables.Claude);
 
-        TestPlatform.Locator(settings).Resolve("claude", "/nonexistent/claude").Should().Be(FakeAgents.Claude);
+        TestPlatform.Locator(settings).Resolve("claude", "/nonexistent/claude").Should().Be(FakeAgentExecutables.Claude);
     }
 
     [Fact]
@@ -22,7 +22,7 @@ public sealed class AgentExecutableLocatorTests
         var settings = new AgentExecutableSettings();
         settings.SetPath("codex", "/nonexistent/codex");
 
-        var act = () => TestPlatform.Locator(settings).Resolve("codex", FakeAgents.Codex);
+        var act = () => TestPlatform.Locator(settings).Resolve("codex", FakeAgentExecutables.Codex);
 
         act.Should().Throw<AgentExecutableNotFoundException>();
     }
@@ -39,9 +39,9 @@ public sealed class AgentExecutableLocatorTests
     public void TryResolve_Should_ReturnStoredPath_When_FileExists()
     {
         var settings = new AgentExecutableSettings();
-        settings.SetPath("codex", FakeAgents.Codex);
+        settings.SetPath("codex", FakeAgentExecutables.Codex);
 
-        TestPlatform.Locator(settings).TryResolve("codex", null).Should().Be(FakeAgents.Codex);
+        TestPlatform.Locator(settings).TryResolve("codex", null).Should().Be(FakeAgentExecutables.Codex);
     }
 
     [Fact]
@@ -51,7 +51,7 @@ public sealed class AgentExecutableLocatorTests
         settings.SetPath("claude", "/nonexistent/claude");
         settings.SetPath("claude", null);
 
-        TestPlatform.Locator(settings).Resolve("claude", FakeAgents.Claude).Should().Be(FakeAgents.Claude);
+        TestPlatform.Locator(settings).Resolve("claude", FakeAgentExecutables.Claude).Should().Be(FakeAgentExecutables.Claude);
     }
 
     [Fact]

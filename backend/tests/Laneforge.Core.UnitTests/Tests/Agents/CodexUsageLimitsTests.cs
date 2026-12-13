@@ -138,7 +138,7 @@ public sealed class CodexUsageLimitsTests
     [Fact]
     public async Task ReadAsync_Should_ReadFixture_When_CodexIsSignedInWithChatGpt()
     {
-        var reading = await CreateReader().ReadAsync(FakeAgents.CodexLoggedIn, Token);
+        var reading = await CreateReader().ReadAsync(FakeAgentExecutables.CodexLoggedIn, Token);
 
         reading.State.Should().Be(UsageLimitState.Available);
         reading.Windows.Should().HaveCount(2);
@@ -147,7 +147,7 @@ public sealed class CodexUsageLimitsTests
     [Fact]
     public async Task ReadAsync_Should_ReturnSignedOut_When_CodexRequiresAuth()
     {
-        var reading = await CreateReader().ReadAsync(FakeAgents.Codex, Token);
+        var reading = await CreateReader().ReadAsync(FakeAgentExecutables.Codex, Token);
 
         reading.State.Should().Be(UsageLimitState.SignedOut);
     }

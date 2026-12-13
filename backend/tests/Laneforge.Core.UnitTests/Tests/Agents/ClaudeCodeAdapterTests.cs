@@ -65,7 +65,7 @@ public sealed class ClaudeCodeAdapterTests
     public async Task StartAsync_Should_StreamTurnEvents_When_PromptIsSent()
     {
         var workingDirectory = CreateWorkingDirectory();
-        await using var run = await CreateAdapter(FakeAgents.Claude).StartAsync(
+        await using var run = await CreateAdapter(FakeAgentExecutables.Claude).StartAsync(
             new AgentStartRequest(workingDirectory, AgentModes.AcceptEdits, null),
             Token);
 
@@ -89,7 +89,7 @@ public sealed class ClaudeCodeAdapterTests
     [Fact]
     public async Task StopAsync_Should_EmitStoppedAndCompleteEvents_When_RunIsIdle()
     {
-        await using var run = await CreateAdapter(FakeAgents.Claude).StartAsync(
+        await using var run = await CreateAdapter(FakeAgentExecutables.Claude).StartAsync(
             new AgentStartRequest(CreateWorkingDirectory(), AgentModes.AcceptEdits, null),
             Token);
 
@@ -109,7 +109,7 @@ public sealed class ClaudeCodeAdapterTests
     [Fact]
     public async Task StartAsync_Should_EmitErrorAndFailed_When_ProcessCrashes()
     {
-        await using var run = await CreateAdapter(FakeAgents.Claude).StartAsync(
+        await using var run = await CreateAdapter(FakeAgentExecutables.Claude).StartAsync(
             new AgentStartRequest(CreateWorkingDirectory(), AgentModes.AcceptEdits, "resume-me"),
             Token);
 

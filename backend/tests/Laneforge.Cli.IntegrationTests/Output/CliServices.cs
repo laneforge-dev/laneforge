@@ -11,6 +11,6 @@ internal static class CliServices
             .AddSingleton(new CliGlobalOptions(json))
             .AddSingleton(new TerminalStreams(output, error))
             .AddLaneforgeCoreServices()
-            .AddLaneforgeCliServices()
+            .AddCli()
             .BuildServiceProvider();
 }

@@ -37,7 +37,7 @@ public sealed class CodexAccountTests
     [Fact]
     public async Task CheckAsync_Should_ReturnNotLoggedIn_When_CodexRequiresAuth()
     {
-        var status = await CreateChecker().CheckAsync(FakeAgents.Codex, Token);
+        var status = await CreateChecker().CheckAsync(FakeAgentExecutables.Codex, Token);
 
         status.Should().Be(CodexLoginStatus.NotLoggedIn);
     }
@@ -48,7 +48,7 @@ public sealed class CodexAccountTests
         var timeProvider = new FakeTimeProvider();
 
         var status = await timeProvider.AdvanceUntilCompletedAsync(
-            CreateChecker(timeProvider).CheckAsync(FakeAgents.Claude, Token), RequestTimeout, Token);
+            CreateChecker(timeProvider).CheckAsync(FakeAgentExecutables.Claude, Token), RequestTimeout, Token);
 
         status.Should().Be(CodexLoginStatus.Unknown);
     }

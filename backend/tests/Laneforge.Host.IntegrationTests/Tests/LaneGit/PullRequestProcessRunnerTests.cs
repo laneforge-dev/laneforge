@@ -20,7 +20,7 @@ public sealed class PullRequestProcessRunnerTests : IDisposable
     [Fact]
     public async Task RunAsync_Should_PassArgumentsUnchanged_When_TargetIsExecutable()
     {
-        var result = await _runner.RunAsync(FakeAgents.Arguments, _directory, Arguments, Token);
+        var result = await _runner.RunAsync(FakeAgentExecutables.Arguments, _directory, Arguments, Token);
 
         result.Started.Should().BeTrue();
         result.ExitCode.Should().Be(0);
@@ -32,7 +32,7 @@ public sealed class PullRequestProcessRunnerTests : IDisposable
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Command shims exist on Windows only.");
         var shim = Path.Combine(_directory, "gh.cmd");
-        await File.WriteAllTextAsync(shim, $"@\"{FakeAgents.Arguments}\" %*\r\n", Token);
+        await File.WriteAllTextAsync(shim, $"@\"{FakeAgentExecutables.Arguments}\" %*\r\n", Token);
 
         var result = await _runner.RunAsync(shim, _directory, Arguments, Token);
 

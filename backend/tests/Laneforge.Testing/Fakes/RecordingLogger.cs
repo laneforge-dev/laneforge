@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Logging;
 
-namespace Laneforge.Core.UnitTests.Fakes;
+namespace Laneforge.Testing.Fakes;
 
-internal sealed class RecordingLogger<T> : ILogger<T>
+public sealed class RecordingLogger<T> : ILogger<T>
 {
     private readonly List<Exception?> _exceptions = [];
 

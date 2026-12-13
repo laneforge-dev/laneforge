@@ -77,7 +77,7 @@ public sealed class CodexAgentsEndpointsTests
         await using var server = await HostTestServer.StartAsync(
             new Dictionary<string, string?>
             {
-                ["CodexOptions:ExecutablePath"] = FakeAgents.Claude,
+                ["CodexOptions:ExecutablePath"] = FakeAgentExecutables.Claude,
                 ["CodexOptions:RequestTimeout"] = "00:00:30"
             },
             Token,

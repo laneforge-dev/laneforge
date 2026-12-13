@@ -31,7 +31,7 @@ public sealed class PullRequestTests
     public async Task CreatePullRequest_Should_RequireConfirmation_ThenPushAndCreateDraftWithConfiguredGitHubCli()
     {
         using var repository = GitTestRepository.Create();
-        var gitHubCli = FakeAgents.GitHubCli;
+        var gitHubCli = FakeAgentExecutables.GitHubCli;
         var runner = new FakePullRequestProcessRunner(gitHubCli);
         await using var server = await StartAsync(runner, gitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
@@ -69,8 +69,8 @@ public sealed class PullRequestTests
     public async Task CreatePullRequest_Should_NotPush_WhenWorkingTreeIsDirty()
     {
         using var repository = GitTestRepository.Create();
-        var runner = new FakePullRequestProcessRunner(FakeAgents.GitHubCli, dirty: true);
-        await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
+        var runner = new FakePullRequestProcessRunner(FakeAgentExecutables.GitHubCli, dirty: true);
+        await using var server = await StartAsync(runner, FakeAgentExecutables.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "dirty-pr", Token);
         runner.Git.Invocations.Clear();
@@ -88,7 +88,7 @@ public sealed class PullRequestTests
     public async Task CreatePullRequest_Should_FailWithoutPushing_WhenGitHubCliCannotBeResolved()
     {
         using var repository = GitTestRepository.Create();
-        var runner = new FakePullRequestProcessRunner(FakeAgents.GitHubCli);
+        var runner = new FakePullRequestProcessRunner(FakeAgentExecutables.GitHubCli);
         await using var server = await StartAsync(runner, "/nonexistent/gh");
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "no-gh", Token);
@@ -106,8 +106,8 @@ public sealed class PullRequestTests
     public async Task GetPullRequest_Should_ReportStateChecksAndReview()
     {
         using var repository = GitTestRepository.Create();
-        var runner = new FakePullRequestProcessRunner(FakeAgents.GitHubCli, pullRequestJson: OpenPullRequest);
-        await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
+        var runner = new FakePullRequestProcessRunner(FakeAgentExecutables.GitHubCli, pullRequestJson: OpenPullRequest);
+        await using var server = await StartAsync(runner, FakeAgentExecutables.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "status-pr", Token);
 
@@ -132,8 +132,8 @@ public sealed class PullRequestTests
     public async Task GetPullRequest_Should_CountASquashMergedLaneAsMerged_InCosts()
     {
         using var repository = GitTestRepository.Create();
-        var runner = new FakePullRequestProcessRunner(FakeAgents.GitHubCli, pullRequestJson: MergedPullRequest);
-        await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
+        var runner = new FakePullRequestProcessRunner(FakeAgentExecutables.GitHubCli, pullRequestJson: MergedPullRequest);
+        await using var server = await StartAsync(runner, FakeAgentExecutables.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var agent = await AgentApi.StartAsync(server.Client, registered.Id, "squashed", "hello", Token);
         await AgentApi.WaitForEventsAsync(server.Client, agent.Id, list => AgentApi.IdleCount(list) == 1, Token);
@@ -158,8 +158,8 @@ public sealed class PullRequestTests
     public async Task GetPullRequest_Should_ReportTheFix_When_GitHubCliIsSignedOut()
     {
         using var repository = GitTestRepository.Create();
-        var runner = new FakePullRequestProcessRunner(FakeAgents.GitHubCli, signedIn: false);
-        await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
+        var runner = new FakePullRequestProcessRunner(FakeAgentExecutables.GitHubCli, signedIn: false);
+        await using var server = await StartAsync(runner, FakeAgentExecutables.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "signed-out", Token);
 
@@ -174,8 +174,8 @@ public sealed class PullRequestTests
     public async Task GetPullRequest_Should_ReportMissingGitHubRemote()
     {
         using var repository = GitTestRepository.Create();
-        var runner = new FakePullRequestProcessRunner(FakeAgents.GitHubCli, remote: "git@gitlab.com:team/app.git");
-        await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
+        var runner = new FakePullRequestProcessRunner(FakeAgentExecutables.GitHubCli, remote: "git@gitlab.com:team/app.git");
+        await using var server = await StartAsync(runner, FakeAgentExecutables.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "gitlab", Token);
         runner.Git.Invocations.Clear();
@@ -192,8 +192,8 @@ public sealed class PullRequestTests
     public async Task MergePullRequest_Should_MergeWithMethodAndDeleteRemoteBranch()
     {
         using var repository = GitTestRepository.Create();
-        var runner = new FakePullRequestProcessRunner(FakeAgents.GitHubCli, pullRequestJson: OpenPullRequest);
-        await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
+        var runner = new FakePullRequestProcessRunner(FakeAgentExecutables.GitHubCli, pullRequestJson: OpenPullRequest);
+        await using var server = await StartAsync(runner, FakeAgentExecutables.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "merge-pr", Token);
         runner.Git.Invocations.Clear();
@@ -215,8 +215,8 @@ public sealed class PullRequestTests
     public async Task MergePullRequest_Should_Return404_When_NoPullRequestIsOpen()
     {
         using var repository = GitTestRepository.Create();
-        var runner = new FakePullRequestProcessRunner(FakeAgents.GitHubCli);
-        await using var server = await StartAsync(runner, FakeAgents.GitHubCli);
+        var runner = new FakePullRequestProcessRunner(FakeAgentExecutables.GitHubCli);
+        await using var server = await StartAsync(runner, FakeAgentExecutables.GitHubCli);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
         var lane = await LaneGitApi.CreateLaneAsync(server.Client, registered.Id, "no-pr", Token);
 

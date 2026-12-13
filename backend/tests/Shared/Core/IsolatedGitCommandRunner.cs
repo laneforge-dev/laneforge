@@ -1,19 +1,12 @@
 using Laneforge.Core.Abstraction.Git;
 using Laneforge.Core.Git.Models;
+using Laneforge.Testing.Git;
 
 namespace Laneforge.Tests.Shared;
 
 internal sealed class IsolatedGitCommandRunner(IGitCommandRunner inner) : IGitCommandRunner
 {
-    public static readonly IReadOnlyDictionary<string, string> Environment = new Dictionary<string, string>
-    {
-        ["GIT_CONFIG_GLOBAL"] = "/dev/null",
-        ["GIT_CONFIG_NOSYSTEM"] = "1",
-        ["GIT_AUTHOR_NAME"] = "Laneforge Test",
-        ["GIT_AUTHOR_EMAIL"] = "test@laneforge.dev",
-        ["GIT_COMMITTER_NAME"] = "Laneforge Test",
-        ["GIT_COMMITTER_EMAIL"] = "test@laneforge.dev"
-    };
+    public static IReadOnlyDictionary<string, string> Environment => GitTestEnvironment.Variables;
 
     public Task<string> RunAsync(string workingDirectory, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
         RunAsync(workingDirectory, arguments, [0], cancellationToken);

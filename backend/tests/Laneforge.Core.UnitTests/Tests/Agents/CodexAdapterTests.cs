@@ -38,7 +38,7 @@ public sealed class CodexAdapterTests
     public async Task StartAsync_Should_StartThreadAndStreamTurn_When_PromptIsSent()
     {
         var workingDirectory = CreateWorkingDirectory();
-        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgents.Codex),
+        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgentExecutables.Codex),
             new AgentStartRequest(workingDirectory, AgentModes.AcceptEdits, null));
 
         await run.SendAsync("WRITE:hello.txt", Token);
@@ -61,7 +61,7 @@ public sealed class CodexAdapterTests
     [Fact]
     public async Task StartAsync_Should_ResumeGivenThread_When_ResumeSessionIdIsSet()
     {
-        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgents.Codex),
+        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgentExecutables.Codex),
             new AgentStartRequest(CreateWorkingDirectory(), AgentModes.AcceptEdits, "thread-to-resume"));
 
         run.ExternalSessionId.Should().Be("thread-to-resume");
@@ -70,7 +70,7 @@ public sealed class CodexAdapterTests
     [Fact]
     public async Task StartAsync_Should_ForkGivenThread_When_ResumeHasAnActiveWriter()
     {
-        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgents.Codex),
+        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgentExecutables.Codex),
             new AgentStartRequest(CreateWorkingDirectory(), AgentModes.AcceptEdits, "active-writer-thread"));
 
         run.ExternalSessionId.Should().Be("forked-active-writer-thread");
@@ -85,7 +85,7 @@ public sealed class CodexAdapterTests
     [Fact]
     public async Task RespondAsync_Should_SendApprovalDecision_When_CodexAsksForCommandApproval()
     {
-        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgents.Codex),
+        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgentExecutables.Codex),
             new AgentStartRequest(CreateWorkingDirectory(), AgentModes.Default, null));
 
         await run.SendAsync("APPROVE please", Token);
@@ -109,7 +109,7 @@ public sealed class CodexAdapterTests
     [Fact]
     public async Task StopAsync_Should_InterruptTurnAndEmitStopped_When_TurnIsRunning()
     {
-        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgents.Codex),
+        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgentExecutables.Codex),
             new AgentStartRequest(CreateWorkingDirectory(), AgentModes.AcceptEdits, null));
         await run.SendAsync("HANG forever", Token);
         await AgentRunReader.ReadUntilAsync(run, agentEvent => agentEvent.Status == AgentSessionStatus.Running, Timeout, Token);
@@ -124,7 +124,7 @@ public sealed class CodexAdapterTests
     [Fact]
     public async Task SendAsync_Should_EmitErrorAndFailed_When_ProcessCrashes()
     {
-        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgents.Codex),
+        await using var run = await StartInitializedAsync(CreateAdapter(FakeAgentExecutables.Codex),
             new AgentStartRequest(CreateWorkingDirectory(), AgentModes.AcceptEdits, null));
 
         await run.SendAsync("CRASH now", Token);
@@ -138,7 +138,7 @@ public sealed class CodexAdapterTests
     public async Task StartAsync_Should_ThrowStartFailed_When_ProcessIsNotAnAppServer()
     {
         var timeProvider = new FakeTimeProvider();
-        var adapter = CreateAdapter(FakeAgents.Claude, timeProvider);
+        var adapter = CreateAdapter(FakeAgentExecutables.Claude, timeProvider);
 
         var act = () => timeProvider.AdvanceUntilCompletedAsync(
             StartInitializedAsync(adapter, new AgentStartRequest(CreateWorkingDirectory(), AgentModes.AcceptEdits, null)),

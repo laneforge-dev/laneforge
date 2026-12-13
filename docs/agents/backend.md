@@ -1,15 +1,30 @@
 # Backend Architecture and C# Conventions
 
-## Architecture
+## Module rules
 
-- `src/Laneforge.Core`: Git, Radar, Agents, pricing, lanes and SQLite stores.
-- `src/Laneforge.Contracts`: API routes and response records mirrored by UI TypeScript types.
-- `src/Laneforge.SourceGenerators`: AOT-safe service registration, enum text, Git command and store mapping generation.
-- `src/Laneforge.Host`: .NET 10 Native AOT sidecar exposing a token-protected local HTTP and SSE API.
-- `src/Laneforge.Cli`: Native AOT `laneforge-cli` command-line tool built on ConsoleAppFramework, using Core and Contracts directly.
-- `tests/`: unit, source-generator and host integration tests using real temporary Git repositories.
-- Central package versions live in `Directory.Packages.props`.
-- Managed worktrees live under `~/.laneforge/worktrees`; local state lives in `~/.laneforge/laneforge.db`. `scripts/dev.sh` and `scripts/dev.ps1` use a throwaway database in its temp folder instead, so development data is wiped on every run.
+The durable decision is recorded in [ADR 0006](../adr/0006-backend-module-architecture.md).
+
+| Rule | How enforced | Why |
+|---|---|---|
+| Server → App, Contracts, Common; App → Contracts, Agents, Git, Common; CLI → App, Agents, Git, Common, Contracts; Agents and Git → Common only | Project references | Dependencies point down; Agents and Git remain reusable and independent |
+| Public surface is interfaces in root `Abstraction/`, data types in `Models/` and exceptions in `Exceptions/`; everything else is `internal` | Visibility and IVT only to a module's own tests | Internals can change without touching callers |
+| Each module exposes one public `Add<Module>()`; generated `AddLaneforge<Module>Services()` stays internal; modules never register other modules | Generated class visibility and review | Composition roots decide what runs |
+| Services use registration attributes; options use `BindConfiguration` and `[OptionsValidator]`; user-changeable values use `ISettings<T>` | Generator diagnostics and review | Native AOT safety and one place per value kind |
+| Agents has one folder per agent (`Claude/`, `Codex/`) and shared code in `Agents/Common/`; agent folders never use each other; outside code never names an agent | Review and data-driven `AgentId` | Adding an agent stays localized |
+| App handlers compose; App services and state modules do not depend on each other | Review | Avoid hidden call chains |
+| Server contains endpoints only: route → `mediator.Send` → result; no mapping, persistence, Git or Agents access | Server lacks Git and Agents references | HTTP remains a thin edge |
+| Module exceptions derive from `LaneforgeException` with `LaneforgeErrorKind`; `HttpStatusCode` exists only in Server | Common base type | Server maps error kinds once |
+| Error codes use `Area.Name`; Git and Agents own their constants; Contracts mirrors their strings | Review and contract comparison tests | Modules and UI share one spelling |
+| Agents owns its enums; Contracts mirrors them; App maps by name with Mapperly | Agents cannot reference Contracts | Agents remains reusable |
+| SSE events use dotted names; stored enum text uses lowercase kebab-case; data directory override is `LANEFORGE_DATA_DIR` | LFET005 and review | Stable wire and storage formats |
+| App feature folders mirror Contracts; infrastructure lives in `Persistence/`, `Events/`, `Mediator/`, `Jobs/`, `Startup/` and `Live/` | Review | A use case is discoverable from its route |
+| Only Laneforge.Git starts `git` or `gh`; every call names a `GitCommand` | Git runner is internal | Undo, finalize and metrics stay centralized |
+| One type per file, no nested types, no tuples, no comments, file-scoped namespaces, namespaces match folders | Review | Code stays navigable and searchable |
+| Across awaits use `Memory<T>`; use `Span<T>` only synchronously; pooled buffers use `IBufferPool` with `using`; hot paths avoid LINQ, use `SearchValues`, and limit stackalloc to 1 KB | Counting-pool tests and benchmarks | Enforce the allocation budget |
+| Each module owns one internal static `<Module>Metrics` meter and measures only at central points | Review | Metrics remain coherent |
+| Each module owns its test projects; shared helpers live only in `Laneforge.Testing`; prefer real Git, SQLite and FakeAgents; fake only at `IGit` and `IAgent` seams | Project layout | Tests exercise stable interfaces |
+
+Central package versions live in `Directory.Packages.props`. Managed worktrees live under `~/.laneforge/worktrees`; local state lives in `~/.laneforge/laneforge.db`. Development scripts use a throwaway database.
 
 ## Existing implementations
 
@@ -18,7 +33,7 @@
 
 ## C# conventions
 
-- One top-level type per file; nested types are allowed.
+- One top-level type per file; nested types are not allowed.
 - Each project has one root `Abstraction/` directory. Group interfaces by feature and match namespaces to folders.
 - Host use cases use Mediator with Query/Command, Handler, Validator and Endpoint under `Features/<Feature>/Endpoints/<UseCase>/`.
 - Use pipeline behaviours, `IEndpoint` and exceptions with `errorCode`.

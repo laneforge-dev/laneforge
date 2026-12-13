@@ -14,21 +14,21 @@ public sealed class AgentToolsEndpointTests
         await using var server = await HostTestServer.StartAsync(
             new Dictionary<string, string?>
             {
-                ["ClaudeCodeOptions:ExecutablePath"] = FakeAgents.Claude,
-                ["CodexOptions:ExecutablePath"] = FakeAgents.Codex,
-                ["GitHubCliOptions:ExecutablePath"] = FakeAgents.GitHubCli
+                ["ClaudeCodeOptions:ExecutablePath"] = FakeAgentExecutables.Claude,
+                ["CodexOptions:ExecutablePath"] = FakeAgentExecutables.Codex,
+                ["GitHubCliOptions:ExecutablePath"] = FakeAgentExecutables.GitHubCli
             },
             Token);
 
         var tools = await GetAsync(server);
 
         tools.Should().Be(new GetAgentToolsResponse(
-            FakeAgents.Claude,
-            FakeAgents.Codex,
+            FakeAgentExecutables.Claude,
+            FakeAgentExecutables.Codex,
             CodexLoginStatusContract.NotLoggedIn,
             "2.0.45",
             "0.74.0",
-            FakeAgents.GitHubCli,
+            FakeAgentExecutables.GitHubCli,
             "2.63.0",
             true));
     }
@@ -37,12 +37,12 @@ public sealed class AgentToolsEndpointTests
     public async Task GetAgentTools_Should_ReturnLoggedIn_When_CodexHasAccount()
     {
         await using var server = await HostTestServer.StartAsync(
-            new Dictionary<string, string?> { ["CodexOptions:ExecutablePath"] = FakeAgents.CodexLoggedIn },
+            new Dictionary<string, string?> { ["CodexOptions:ExecutablePath"] = FakeAgentExecutables.CodexLoggedIn },
             Token);
 
         var tools = await GetAsync(server);
 
-        tools!.CodexPath.Should().Be(FakeAgents.CodexLoggedIn);
+        tools!.CodexPath.Should().Be(FakeAgentExecutables.CodexLoggedIn);
         tools.CodexLogin.Should().Be(CodexLoginStatusContract.LoggedIn);
     }
 
@@ -71,7 +71,7 @@ public sealed class AgentToolsEndpointTests
             Token);
         using (await server.Client.PutAsJsonAsync(
                    ApiRoutes.Settings.Root,
-                   new UpdateSettingsRequest("acceptEdits", null, FakeAgents.Codex),
+                   new UpdateSettingsRequest("acceptEdits", null, FakeAgentExecutables.Codex),
                    LaneforgeJsonContext.Default.UpdateSettingsRequest,
                    Token))
         {
@@ -79,7 +79,7 @@ public sealed class AgentToolsEndpointTests
 
         var tools = await GetAsync(server);
 
-        tools!.CodexPath.Should().Be(FakeAgents.Codex);
+        tools!.CodexPath.Should().Be(FakeAgentExecutables.Codex);
         tools.CodexLogin.Should().Be(CodexLoginStatusContract.NotLoggedIn);
     }
 
@@ -94,13 +94,13 @@ public sealed class AgentToolsEndpointTests
 
         using (await server.Client.PutAsJsonAsync(
                    ApiRoutes.Settings.Root,
-                   new UpdateSettingsRequest("acceptEdits", null, FakeAgents.Codex),
+                   new UpdateSettingsRequest("acceptEdits", null, FakeAgentExecutables.Codex),
                    LaneforgeJsonContext.Default.UpdateSettingsRequest,
                    Token))
         {
         }
 
-        (await GetAsync(server))!.CodexPath.Should().Be(FakeAgents.Codex);
+        (await GetAsync(server))!.CodexPath.Should().Be(FakeAgentExecutables.Codex);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class AgentToolsEndpointTests
         try
         {
             var shim = Path.Combine(directory, "gh.cmd");
-            await File.WriteAllTextAsync(shim, $"@\"{FakeAgents.GitHubCli}\" %*\r\n", Token);
+            await File.WriteAllTextAsync(shim, $"@\"{FakeAgentExecutables.GitHubCli}\" %*\r\n", Token);
             await using var server = await HostTestServer.StartAsync(
                 new Dictionary<string, string?> { ["GitHubCliOptions:ExecutablePath"] = shim },
                 Token);

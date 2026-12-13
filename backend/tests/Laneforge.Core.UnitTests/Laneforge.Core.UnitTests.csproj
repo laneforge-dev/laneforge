@@ -6,7 +6,6 @@
 
     <ItemGroup>
         <ProjectReference Include="../../src/Laneforge.Core/Laneforge.Core.csproj"/>
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection"/>
         <PackageReference Include="Microsoft.Extensions.Configuration"/>
     </ItemGroup>
 
@@ -30,6 +29,12 @@
         <Using Include="Laneforge.Core.UnitTests.Factories"/>
         <Using Include="Laneforge.Core.UnitTests.Fakes"/>
         <Using Include="Laneforge.Core.UnitTests.Infrastructure"/>
+        <Using Include="Laneforge.Testing.Agents"/>
+        <Using Include="Laneforge.Testing.Fakes"/>
+        <Using Include="Laneforge.Testing.Files"/>
+        <Using Include="Laneforge.Testing.Git"/>
+        <Using Include="Laneforge.Testing.Time"/>
+        <Using Include="Laneforge.Tests.Shared"/>
     </ItemGroup>
 
 </Project>

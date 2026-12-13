@@ -1,18 +1,22 @@
 using System.Diagnostics;
+using Laneforge.Testing.Files;
 
-namespace Laneforge.Tests.Shared;
+namespace Laneforge.Testing.Git;
 
-internal sealed class GitTestRepository : IDisposable
+public sealed class GitTestRepository : IDisposable
 {
     private readonly string _rootPath;
 
-    private GitTestRepository(string rootPath, string path)
+    private GitTestRepository(string rootPath, string path, string baseBranch)
     {
         _rootPath = rootPath;
         Path = path;
+        BaseBranch = baseBranch;
     }
 
     public string Path { get; }
+
+    public string BaseBranch { get; }
 
     public string RootPath => _rootPath;
 
@@ -25,27 +29,29 @@ internal sealed class GitTestRepository : IDisposable
         RunGit(repositoryPath, "init", "--quiet", "--initial-branch", baseBranch);
         var canonicalPath = TopLevel(repositoryPath);
 
-        var repository = new GitTestRepository(rootPath, canonicalPath);
+        var repository = new GitTestRepository(rootPath, canonicalPath, baseBranch);
         repository.WriteFile("README.md", "# Test\n");
         repository.WriteFile("src/App.cs", "class App {}\n");
         repository.CommitAll("Initial commit");
         return repository;
     }
 
-    public void WriteFile(string relativePath, string content, string? worktreePath = null)
+    public GitTestRepository WriteFile(string relativePath, string content, string? worktreePath = null)
     {
         var fullPath = System.IO.Path.Combine(worktreePath ?? Path, relativePath);
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(fullPath)!);
         File.WriteAllText(fullPath, content);
+        return this;
     }
 
     public void DeleteFile(string relativePath, string? worktreePath = null) =>
         File.Delete(System.IO.Path.Combine(worktreePath ?? Path, relativePath));
 
-    public void CommitAll(string message, string? worktreePath = null)
+    public GitTestRepository CommitAll(string message, string? worktreePath = null)
     {
         Git(worktreePath, "add", "--all");
         Git(worktreePath, "commit", "--quiet", "--message", message);
+        return this;
     }
 
     public void CreateBranch(string name) => Git(null, "branch", name);
@@ -103,6 +109,8 @@ internal sealed class GitTestRepository : IDisposable
 
     public string Git(string? worktreePath, params string[] arguments) => RunGit(worktreePath ?? Path, arguments);
 
+    public string Git(params string[] arguments) => RunGit(Path, arguments);
+
     public void Dispose()
     {
         try
@@ -132,8 +140,10 @@ internal sealed class GitTestRepository : IDisposable
             startInfo.ArgumentList.Add(argument);
         }
 
-        startInfo.Environment["GIT_CONFIG_GLOBAL"] = "/dev/null";
-        startInfo.Environment["GIT_CONFIG_NOSYSTEM"] = "1";
+        foreach (var (name, value) in GitTestEnvironment.Variables)
+        {
+            startInfo.Environment[name] = value;
+        }
 
         using var process = Process.Start(startInfo)!;
         var standardError = process.StandardError.ReadToEndAsync();

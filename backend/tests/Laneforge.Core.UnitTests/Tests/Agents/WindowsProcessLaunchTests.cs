@@ -28,7 +28,7 @@ public sealed class WindowsProcessLaunchTests : IDisposable
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows launcher only.");
 
-        var received = await RunAsync(FakeAgents.Arguments);
+        var received = await RunAsync(FakeAgentExecutables.Arguments);
 
         received.Should().Equal(Arguments);
     }
@@ -38,7 +38,7 @@ public sealed class WindowsProcessLaunchTests : IDisposable
     {
         Assert.SkipUnless(OperatingSystem.IsWindows(), "Windows launcher only.");
         var shim = Path.Combine(_directory, "fake args.cmd");
-        await File.WriteAllTextAsync(shim, $"@\"{FakeAgents.Arguments}\" %*\r\n", Token);
+        await File.WriteAllTextAsync(shim, $"@\"{FakeAgentExecutables.Arguments}\" %*\r\n", Token);
 
         var received = await RunAsync(shim);
 

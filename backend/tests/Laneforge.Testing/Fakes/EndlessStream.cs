@@ -1,6 +1,6 @@
-namespace Laneforge.Core.UnitTests.Fakes;
+namespace Laneforge.Testing.Fakes;
 
-internal sealed class EndlessStream(long totalLength) : Stream
+public sealed class EndlessStream(long totalLength) : Stream
 {
     private readonly long _length = totalLength;
     private long _remaining = totalLength;

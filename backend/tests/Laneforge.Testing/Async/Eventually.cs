@@ -1,7 +1,30 @@
-namespace Laneforge.Host.IntegrationTests.Infrastructure;
+namespace Laneforge.Testing.Async;
 
-internal static class Eventually
+public static class Eventually
 {
+    public static Task UntilAsync(
+        Func<bool> condition,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default) =>
+        UntilAsync(_ => Task.FromResult(condition()), timeout, cancellationToken);
+
+    public static async Task UntilAsync(
+        Func<CancellationToken, Task<bool>> condition,
+        TimeSpan? timeout = null,
+        CancellationToken cancellationToken = default)
+    {
+        var deadline = DateTimeOffset.UtcNow + (timeout ?? TestTimeouts.Default);
+        while (!await condition(cancellationToken))
+        {
+            if (DateTimeOffset.UtcNow > deadline)
+            {
+                throw new TimeoutException("The condition was not met before the timeout.");
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(20), cancellationToken);
+        }
+    }
+
     public static async Task<T> WaitForAsync<T>(
         Func<Task<T>> load,
         Func<T, bool> predicate,

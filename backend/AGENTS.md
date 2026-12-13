@@ -9,5 +9,20 @@ Run from `backend/` so `global.json` selects the pinned SDK:
 - Add migration: `rtk dotnet run --project tools/Laneforge.Migrations -- add <Name>`
 - Check migrations: `rtk dotnet run --project tools/Laneforge.Migrations -- check`
 - Native AOT sidecar: `rtk sh ../scripts/build-sidecar.sh` (Windows: `rtk pwsh -File ../scripts/build-sidecar.ps1`)
+- Benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --filter <pattern>`
 
-Read [backend architecture and C# conventions](../docs/agents/backend.md) before backend work.
+Source projects:
+
+- `Laneforge.Common`: shared building blocks with no feature dependencies.
+- `Laneforge.Git`: Git and GitHub operations; references Common only.
+- `Laneforge.Agents`: agent integrations; references Common only.
+- `Laneforge.App`: application handlers and persistence; composes Contracts, Agents, Git and Common.
+- `Laneforge.Server`: HTTP/SSE edge; references App, Contracts and Common.
+- `Laneforge.Cli`: Native AOT CLI composition root.
+- `Laneforge.Contracts`: transport contracts shared with clients.
+- `Laneforge.SourceGenerators`: compile-time registration, mapping and command generation.
+- `Laneforge.Core` and `Laneforge.Host`: legacy projects retained until the staged refactor completes.
+
+Tests mirror modules in `Laneforge.Common.UnitTests`, `Laneforge.Git.IntegrationTests`, `Laneforge.Agents.UnitTests`, `Laneforge.Agents.IntegrationTests`, `Laneforge.App.UnitTests`, `Laneforge.App.IntegrationTests`, `Laneforge.Server.IntegrationTests` and `Laneforge.Cli.IntegrationTests`. Shared helpers belong in `Laneforge.Testing`; performance tests belong in `Laneforge.Benchmarks`.
+
+Read [backend architecture and C# conventions](../docs/agents/backend.md) before adding a type to a module.

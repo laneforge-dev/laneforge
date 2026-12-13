@@ -2,7 +2,6 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp"/>
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection"/>
         <PackageReference Include="SQLite.Framework.Bundled"/>
         <PackageReference Include="Verify.SourceGenerators"/>
         <PackageReference Include="Verify.XunitV3"/>

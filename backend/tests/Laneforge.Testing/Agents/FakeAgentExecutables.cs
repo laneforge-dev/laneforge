@@ -1,6 +1,6 @@
-namespace Laneforge.Tests.Shared;
+namespace Laneforge.Testing.Agents;
 
-internal static class FakeAgents
+public static class FakeAgentExecutables
 {
     private static readonly Lazy<string> Directory = new(FindDirectory);
 

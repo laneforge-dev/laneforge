@@ -17,7 +17,7 @@ internal static class CliApp
                 .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
                 .AddLaneforgeCoreServices()
                 .AddCoreOptions()
-                .AddLaneforgeCliServices()
+                .AddCli()
                 .BuildServiceProvider();
             return await services.GetRequiredService<ClaudeLauncher>().RunAsync(claudeArguments);
         }
@@ -41,7 +41,7 @@ internal static class CliApp
             .AddSingleton(TerminalStreams.Console)
             .AddLaneforgeCoreServices()
             .AddCoreOptions()
-            .AddLaneforgeCliServices());
+            .AddCli());
         app.UseFilter<CliErrorFilter>();
         await app.RunAsync(args);
         if (Environment.ExitCode != UsageErrorExitCode)

@@ -48,11 +48,11 @@ public sealed class SettingsEndpointsTests
 
         using var response = await PutAsync(
             server,
-            new UpdateSettingsRequest("plan", FakeAgents.Claude, " ", AgentVendorContract.Codex));
+            new UpdateSettingsRequest("plan", FakeAgentExecutables.Claude, " ", AgentVendorContract.Codex));
         var stored = await server.Client.GetFromJsonAsync(ApiRoutes.Settings.Root, LaneforgeJsonContext.Default.SettingsContract, Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        stored.Should().Be(new SettingsContract("plan", FakeAgents.Claude, null, AgentVendorContract.Codex));
+        stored.Should().Be(new SettingsContract("plan", FakeAgentExecutables.Claude, null, AgentVendorContract.Codex));
     }
 
     [Fact]
@@ -76,7 +76,7 @@ public sealed class SettingsEndpointsTests
             new Dictionary<string, string?> { ["ClaudeCodeOptions:ExecutablePath"] = "/nonexistent/claude" },
             Token);
         var registered = await HostApi.RegisterAsync(server.Client, repository.Path, Token);
-        using (await PutAsync(server, new UpdateSettingsRequest("plan", FakeAgents.Claude, null)))
+        using (await PutAsync(server, new UpdateSettingsRequest("plan", FakeAgentExecutables.Claude, null)))
         {
         }
 

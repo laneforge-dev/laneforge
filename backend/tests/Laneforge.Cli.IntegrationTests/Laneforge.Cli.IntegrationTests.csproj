@@ -7,6 +7,9 @@
 
     <ItemGroup>
         <Using Include="Laneforge.Cli" />
+        <Using Include="Laneforge.Testing.Agents" />
+        <Using Include="Laneforge.Testing.Files" />
+        <Using Include="Laneforge.Testing.Git" />
     </ItemGroup>
 
 </Project>

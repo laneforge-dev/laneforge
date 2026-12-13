@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.App/Laneforge.App.csproj" />
+    </ItemGroup>
+</Project>

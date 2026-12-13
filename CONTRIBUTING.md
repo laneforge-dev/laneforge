@@ -58,6 +58,12 @@ Keep documentation, code, file names, and user-facing text in English. Preserve 
 
 Repository-specific architecture and coding guidance lives in the scoped `AGENTS.md` files and `docs/agents/`. These files primarily guide coding agents but are also useful technical references for contributors.
 
+## Backend structure
+
+The backend is split into Common, Git, Agents, App, Server, CLI and Contracts modules. Dependencies flow from Server and CLI through App to the independent Agents and Git modules, then to Common. See [ADR 0006](docs/adr/0006-backend-module-architecture.md) and the [backend module rules](docs/agents/backend.md#module-rules).
+
+Tests mirror the modules: Common unit tests; Git integration tests; Agents unit and integration tests; App unit and integration tests; Server integration tests; and CLI integration tests. Shared test code belongs in `Laneforge.Testing`; benchmarks belong in `Laneforge.Benchmarks`.
+
 ## Verification
 
 Run the checks relevant to your change:

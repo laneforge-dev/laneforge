@@ -161,7 +161,7 @@ public sealed class UsageLimitsEndpointsTests
     }
 
     private static Dictionary<string, string?> LoggedInCodex() =>
-        new() { ["CodexOptions:ExecutablePath"] = FakeAgents.CodexLoggedIn };
+        new() { ["CodexOptions:ExecutablePath"] = FakeAgentExecutables.CodexLoggedIn };
 
     private static UsageLimitsSnapshotContract Claude(GetUsageLimitsResponse response) =>
         response.Providers.Single(provider => provider.Provider == AgentVendorContract.ClaudeCode);

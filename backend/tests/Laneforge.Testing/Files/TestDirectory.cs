@@ -1,6 +1,6 @@
-namespace Laneforge.Tests.Shared;
+namespace Laneforge.Testing.Files;
 
-internal static class TestDirectory
+public static class TestDirectory
 {
     private static readonly EnumerationOptions AllFiles = new()
     {

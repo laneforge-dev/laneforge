@@ -55,7 +55,7 @@ public sealed class CodexHookTrustCommandTests : IDisposable
         Directory.CreateDirectory(_directory);
 
         var result = await CliTest.RunAsync(
-            ["codex", "trust-hooks", FakeAgents.Codex, _directory],
+            ["codex", "trust-hooks", FakeAgentExecutables.Codex, _directory],
             new Dictionary<string, string?> { ["FAKE_CODEX_HOOKS_FAIL"] = "1" });
 
         result.ExitCode.Should().Be(1);
@@ -68,7 +68,7 @@ public sealed class CodexHookTrustCommandTests : IDisposable
     {
         Directory.CreateDirectory(_directory);
         return await CliTest.RunAsync(
-            ["codex", command, FakeAgents.Codex, _directory],
+            ["codex", command, FakeAgentExecutables.Codex, _directory],
             new Dictionary<string, string?> { ["FAKE_CODEX_REQUEST_FILE"] = requestFile });
     }
 }

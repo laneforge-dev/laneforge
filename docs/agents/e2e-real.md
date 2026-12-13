@@ -18,7 +18,7 @@ Each Playwright worker gets its own sandbox (`support/laneforgeEnvironment.ts`):
 - `Laneforge.Host` is started with `dotnet <dll>`, a random token and a minimal `PATH`. The port comes from the stdout handshake.
 - Vite is started with `VITE_HOST_PORT` and `VITE_HOST_TOKEN`. Its origin is added through `SidecarOptions__AllowedOrigins__0`.
 
-Agents are deterministic fakes in `e2e-real/fixtures/bin/`. They speak the same protocols as the backend fakes in `backend/tests/Shared/Fixtures`:
+Agents are deterministic fakes in `e2e-real/fixtures/bin/`. They speak the same protocols as the backend fakes in `backend/tests/Laneforge.Testing/Fixtures`:
 
 - `claude` speaks stream-json over stdio and reacts to the first word of the prompt:
   - `EDIT <file> <text>` appends to the file and commits.

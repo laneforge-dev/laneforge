@@ -19,7 +19,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [Fact]
     public async Task RecheckPlugins_Should_ReportInstalled_When_UserScopePluginAndTrustedHooksExist()
     {
-        await using var server = await HostTestServer.StartAsync(Settings(FakeAgents.Claude, FakeAgents.CodexWithTrustedHooks), Token);
+        await using var server = await HostTestServer.StartAsync(Settings(FakeAgentExecutables.Claude, FakeAgentExecutables.CodexWithTrustedHooks), Token);
 
         var response = await RecheckAsync(server);
 
@@ -31,7 +31,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [Fact]
     public async Task RecheckPlugins_Should_ReportNotInstalled_When_PluginsAreMissing()
     {
-        await using var server = await HostTestServer.StartAsync(Settings(FakeAgents.ClaudeWithoutPlugin, FakeAgents.CodexWithoutPlugin), Token);
+        await using var server = await HostTestServer.StartAsync(Settings(FakeAgentExecutables.ClaudeWithoutPlugin, FakeAgentExecutables.CodexWithoutPlugin), Token);
 
         var response = await RecheckAsync(server);
 
@@ -43,7 +43,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [Fact]
     public async Task RecheckPlugins_Should_ReportHooksUntrusted_When_CodexHooksAreNotTrusted()
     {
-        await using var server = await HostTestServer.StartAsync(Settings(FakeAgents.Claude, FakeAgents.Codex), Token);
+        await using var server = await HostTestServer.StartAsync(Settings(FakeAgentExecutables.Claude, FakeAgentExecutables.Codex), Token);
 
         var response = await RecheckAsync(server);
 
@@ -66,7 +66,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [Fact]
     public async Task RecheckPlugins_Should_ReportCheckFailed_When_CliOutputIsNotAPluginList()
     {
-        await using var server = await HostTestServer.StartAsync(Settings(FakeAgents.Arguments, FakeAgents.Arguments), Token);
+        await using var server = await HostTestServer.StartAsync(Settings(FakeAgentExecutables.Arguments, FakeAgentExecutables.Arguments), Token);
 
         var response = await RecheckAsync(server);
 
@@ -78,7 +78,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [Fact]
     public async Task GetPlugins_Should_ReturnStartupCheckResult_When_HostStarts()
     {
-        var settings = Settings(FakeAgents.ClaudeWithoutPlugin, FakeAgents.CodexWithTrustedHooks);
+        var settings = Settings(FakeAgentExecutables.ClaudeWithoutPlugin, FakeAgentExecutables.CodexWithTrustedHooks);
         settings["PluginStatusOptions:CheckOnStart"] = "true";
         await using var server = await HostTestServer.StartAsync(settings, Token);
 
@@ -92,7 +92,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [Fact]
     public async Task RecheckPlugins_Should_PublishCheckingThenResult_When_Requested()
     {
-        await using var server = await HostTestServer.StartAsync(Settings(FakeAgents.Claude, FakeAgents.CodexWithTrustedHooks), Token);
+        await using var server = await HostTestServer.StartAsync(Settings(FakeAgentExecutables.Claude, FakeAgentExecutables.CodexWithTrustedHooks), Token);
         using var subscription = server.GetRequiredService<ServerEventBroadcaster>().Subscribe();
 
         await RecheckAsync(server);
@@ -114,7 +114,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [Fact]
     public async Task InstallPlugin_Should_InstallAndRecheck_When_ClaudePluginFilesExist()
     {
-        var settings = Settings(FakeAgents.Claude, FakeAgents.CodexWithTrustedHooks);
+        var settings = Settings(FakeAgentExecutables.Claude, FakeAgentExecutables.CodexWithTrustedHooks);
         settings["PluginStatusOptions:PluginDirectory"] = _plugins;
         await using var server = await HostTestServer.StartAsync(settings, Token);
 
@@ -128,7 +128,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [Fact]
     public async Task InstallPlugin_Should_InstallAndTrustHooks_When_CodexPluginFilesExist()
     {
-        var settings = Settings(FakeAgents.Claude, FakeAgents.Codex);
+        var settings = Settings(FakeAgentExecutables.Claude, FakeAgentExecutables.Codex);
         settings["PluginStatusOptions:PluginDirectory"] = _plugins;
         await using var server = await HostTestServer.StartAsync(settings, Token);
 
@@ -140,7 +140,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [Fact]
     public async Task InstallPlugin_Should_Fail_When_PluginFilesAreMissing()
     {
-        var settings = Settings(FakeAgents.Claude, FakeAgents.Codex);
+        var settings = Settings(FakeAgentExecutables.Claude, FakeAgentExecutables.Codex);
         settings["PluginStatusOptions:PluginDirectory"] = Path.Combine(Path.GetTempPath(), $"laneforge-missing-{Guid.NewGuid():N}");
         await using var server = await HostTestServer.StartAsync(settings, Token);
 
@@ -177,7 +177,7 @@ public sealed class PluginsEndpointsTests : IDisposable
     [InlineData(AgentVendorContract.Codex)]
     public async Task RemovePlugin_Should_RemoveAndRecheck_When_CliExists(AgentVendorContract vendor)
     {
-        await using var server = await HostTestServer.StartAsync(Settings(FakeAgents.Claude, FakeAgents.CodexWithTrustedHooks), Token);
+        await using var server = await HostTestServer.StartAsync(Settings(FakeAgentExecutables.Claude, FakeAgentExecutables.CodexWithTrustedHooks), Token);
 
         using var response = await server.Client.PostAsJsonAsync(
             ApiRoutes.Plugins.Remove,

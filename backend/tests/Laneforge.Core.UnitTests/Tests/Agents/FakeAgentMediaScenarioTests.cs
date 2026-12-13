@@ -19,7 +19,7 @@ public sealed class FakeAgentMediaScenarioTests
         var adapter = new ClaudeCodeAdapter(
             TestPlatform.Locator(),
             TestPlatform.Launcher,
-            Options.Create(new ClaudeCodeOptions { ExecutablePath = FakeAgents.Claude, StopTimeout = TimeSpan.FromSeconds(5) }));
+            Options.Create(new ClaudeCodeOptions { ExecutablePath = FakeAgentExecutables.Claude, StopTimeout = TimeSpan.FromSeconds(5) }));
         await using var run = await adapter.StartAsync(request, Token);
 
         await run.SendAsync(prompt, Token);
@@ -64,7 +64,7 @@ public sealed class FakeAgentMediaScenarioTests
             TestPlatform.Launcher,
             Options.Create(new CodexOptions
             {
-                ExecutablePath = FakeAgents.Codex,
+                ExecutablePath = FakeAgentExecutables.Codex,
                 StopTimeout = TimeSpan.FromSeconds(5),
                 RequestTimeout = TimeSpan.FromSeconds(30)
             }),

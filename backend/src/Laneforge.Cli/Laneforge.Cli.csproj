@@ -25,6 +25,10 @@
     </ItemGroup>
 
     <ItemGroup>
+        <ProjectReference Include="../Laneforge.Common/Laneforge.Common.csproj" />
+        <ProjectReference Include="../Laneforge.Git/Laneforge.Git.csproj" />
+        <ProjectReference Include="../Laneforge.Agents/Laneforge.Agents.csproj" />
+        <ProjectReference Include="../Laneforge.App/Laneforge.App.csproj" />
         <ProjectReference Include="../Laneforge.Contracts/Laneforge.Contracts.csproj" />
         <ProjectReference Include="../Laneforge.Core/Laneforge.Core.csproj" />
         <ProjectReference Include="../Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj"
@@ -45,6 +49,7 @@
         <Using Include="Laneforge.Core.Radar" />
         <Using Include="Laneforge.Core.Radar.Models" />
         <Using Include="Laneforge.DependencyInjection" />
+        <Using Include="Laneforge.Generators" />
         <Using Include="Microsoft.Extensions.DependencyInjection" />
         <Using Include="ConsoleAppFramework" />
         <Using Include="System.Text.Json" />

@@ -109,13 +109,13 @@ public sealed class ClaudeUsageLimitsTests
             ["FAKE_CLAUDE_USAGE_CWD_FILE"] = cwdFile
         });
 
-        var reading = await CreateReader(launcher).ReadAsync(FakeAgents.Claude, Token);
+        var reading = await CreateReader(launcher).ReadAsync(FakeAgentExecutables.Claude, Token);
         var cwd = await File.ReadAllTextAsync(cwdFile, Token);
         File.Delete(cwdFile);
 
         reading.State.Should().Be(UsageLimitState.Available);
         var startInfo = launcher.Started.Should().ContainSingle().Subject;
-        startInfo.FileName.Should().Be(FakeAgents.Claude);
+        startInfo.FileName.Should().Be(FakeAgentExecutables.Claude);
         startInfo.UseShellExecute.Should().BeFalse();
         startInfo.ArgumentList.Should().Equal(ClaudeUsageLimitsReader.Arguments);
         startInfo.Environment.Keys.Where(ClaudeCodeAdapter.IsInheritedClaudeVariable).Should().BeEmpty();
@@ -129,8 +129,8 @@ public sealed class ClaudeUsageLimitsTests
         var launcher = new RecordingProcessLauncher(TestPlatform.Launcher, new Dictionary<string, string> { ["FAKE_CLAUDE_USAGE"] = "tokens" });
         var reader = CreateReader(launcher);
 
-        var first = await reader.ReadAsync(FakeAgents.Claude, Token);
-        var second = await reader.ReadAsync(FakeAgents.Claude, Token);
+        var first = await reader.ReadAsync(FakeAgentExecutables.Claude, Token);
+        var second = await reader.ReadAsync(FakeAgentExecutables.Claude, Token);
 
         first.State.Should().Be(UsageLimitState.Unavailable);
         second.Should().Be(first);
@@ -143,7 +143,7 @@ public sealed class ClaudeUsageLimitsTests
     {
         var launcher = new RecordingProcessLauncher(TestPlatform.Launcher, new Dictionary<string, string> { ["FAKE_CLAUDE_USAGE"] = "signed-out" });
 
-        (await CreateReader(launcher).ReadAsync(FakeAgents.Claude, Token)).State.Should().Be(UsageLimitState.SignedOut);
+        (await CreateReader(launcher).ReadAsync(FakeAgentExecutables.Claude, Token)).State.Should().Be(UsageLimitState.SignedOut);
     }
 
     [Fact]

@@ -230,7 +230,7 @@ public sealed class LaneGitEndpointsTests
         var marker = Path.Combine(repository.RootPath, "opened.txt");
         using (var settings = await server.Client.PutAsJsonAsync(
                    ApiRoutes.Settings.Root,
-                   new UpdateSettingsRequest("acceptEdits", null, null, Editor: $"\"{FakeAgents.Editor}\" \"{marker}\" {{path}}"),
+                   new UpdateSettingsRequest("acceptEdits", null, null, Editor: $"\"{FakeAgentExecutables.Editor}\" \"{marker}\" {{path}}"),
                    LaneforgeJsonContext.Default.UpdateSettingsRequest,
                    Token))
         {

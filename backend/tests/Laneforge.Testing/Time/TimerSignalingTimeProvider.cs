@@ -1,6 +1,6 @@
-namespace Laneforge.Core.UnitTests.Infrastructure;
+namespace Laneforge.Testing.Time;
 
-internal sealed class TimerSignalingTimeProvider : FakeTimeProvider
+public sealed class TimerSignalingTimeProvider : FakeTimeProvider
 {
     private readonly TaskCompletionSource _timerCreated = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
