@@ -1,6 +1,6 @@
 using Laneforge.Contracts.Features.Settings.Endpoints.GetAgentTools;
 using Laneforge.Contracts.Features.Settings.Models;
-using Laneforge.Core.Agents.ClaudeCode;
+using Laneforge.Core.Agents.Claude;
 using Laneforge.Core.Agents.Codex;
 using Laneforge.Core.Agents.Common;
 using Laneforge.Host.Abstraction.Settings;

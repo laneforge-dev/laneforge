@@ -1,5 +1,9 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("deleted_sessions")]
+[StoreIndex(nameof(Vendor), nameof(ExternalSessionId), IsUnique = true)]
 internal sealed record DeletedSession
 {
     public DeletedSession()
@@ -14,6 +18,7 @@ internal sealed record DeletedSession
         DeletedAt = deletedAt;
     }
 
+    [StoreKey]
     public Guid Id { get; set; }
 
     public AgentVendor Vendor { get; set; }

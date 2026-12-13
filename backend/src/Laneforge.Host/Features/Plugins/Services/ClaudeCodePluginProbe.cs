@@ -1,6 +1,6 @@
 using System.Text.Json;
 using Laneforge.Contracts.Features.Plugins.Models;
-using Laneforge.Core.Agents.ClaudeCode;
+using Laneforge.Core.Agents.Claude;
 using Laneforge.Core.Agents.Common;
 using Laneforge.Host.Features.Plugins.Options;
 

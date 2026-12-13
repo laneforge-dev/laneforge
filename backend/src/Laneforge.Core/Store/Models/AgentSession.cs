@@ -1,5 +1,14 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("agent_sessions")]
+[StoreForeignKey(nameof(RepositoryId), typeof(StoredRepository), OnDelete = StoreDelete.SetNull)]
+[StoreForeignKey(nameof(LaneId), typeof(StoredLane), OnDelete = StoreDelete.SetNull)]
+[StoreForeignKey(nameof(LaneDeletionId), typeof(LaneDeletion), OnDelete = StoreDelete.SetNull)]
+[StoreIndex(nameof(Vendor), nameof(ExternalSessionId), IsUnique = true)]
+[StoreIndex(nameof(RepositoryId))]
+[StoreIndex(nameof(LaneId))]
 internal sealed record AgentSession
 {
     public AgentSession()
@@ -42,6 +51,7 @@ internal sealed record AgentSession
         CompactCommandOutput = compactCommandOutput;
     }
 
+    [StoreKey]
     public Guid Id { get; set; }
 
     public AgentSessionKind Kind { get; set; }
@@ -68,13 +78,14 @@ internal sealed record AgentSession
 
     public DateTimeOffset UpdatedAt { get; set => field = value.ToUniversalTime(); }
 
+    [StoreDefault("0")]
     public bool CostEstimated { get; set; }
 
+    [StoreDefault("0")]
     public bool ConciseResponses { get; set; }
 
+    [StoreDefault("0")]
     public bool CompactCommandOutput { get; set; }
-
-    public long Revision { get; set; }
 
     public DateTimeOffset? ArchivedAt { get; set => field = value?.ToUniversalTime(); }
 
@@ -83,6 +94,9 @@ internal sealed record AgentSession
     public bool? LastVerificationPassed { get; set; }
 
     public DateTimeOffset? LastVerificationAt { get; set => field = value?.ToUniversalTime(); }
+
+    [StoreDefault("0")]
+    public long Revision { get; set; }
 
     public long? LastResponseSequence { get; set; }
 

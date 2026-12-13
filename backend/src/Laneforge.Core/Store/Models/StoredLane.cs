@@ -1,5 +1,10 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("lanes")]
+[StoreForeignKey(nameof(RepositoryId), typeof(StoredRepository), OnDelete = StoreDelete.Cascade)]
+[StoreIndex(nameof(RepositoryId), nameof(Name), IsUnique = true)]
 internal sealed record StoredLane
 {
     public StoredLane()
@@ -26,6 +31,7 @@ internal sealed record StoredLane
         LastHeadCommit = lastHeadCommit;
     }
 
+    [StoreKey]
     public Guid Id { get; set; }
 
     public Guid RepositoryId { get; set; }

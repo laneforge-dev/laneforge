@@ -11,6 +11,8 @@ internal readonly struct EquatableArray<T>(ImmutableArray<T> items) : IEquatable
 
     internal bool IsEmpty => Items.IsEmpty;
 
+    internal ImmutableArray<T> AddRange(ImmutableArray<T> items) => Items.AddRange(items);
+
     public bool Equals(EquatableArray<T> other) => Items.SequenceEqual(other.Items);
 
     public override bool Equals(object? obj) => obj is EquatableArray<T> other && Equals(other);

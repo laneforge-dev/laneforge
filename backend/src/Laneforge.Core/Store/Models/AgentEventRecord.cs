@@ -1,5 +1,11 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("agent_events")]
+[StoreForeignKey(nameof(SessionId), typeof(AgentSession), OnDelete = StoreDelete.Cascade)]
+[StoreIndex(nameof(SessionId), nameof(Sequence), IsUnique = true)]
+[StoreIndex(nameof(Kind), nameof(CreatedAt))]
 internal sealed record AgentEventRecord
 {
     public AgentEventRecord()
@@ -16,6 +22,7 @@ internal sealed record AgentEventRecord
         CreatedAt = createdAt;
     }
 
+    [StoreKey(AutoIncrement = true)]
     public long Id { get; set; }
 
     public Guid SessionId { get; set; }

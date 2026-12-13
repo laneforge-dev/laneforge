@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text.Json;
-using Laneforge.Core.Agents.ClaudeCode;
+using Laneforge.Core.Agents.Claude;
 using Laneforge.Core.Agents.Common;
 
 namespace Laneforge.Host.Features.LiveSessions.Services;

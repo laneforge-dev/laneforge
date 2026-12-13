@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using Laneforge.Core.Agents.ClaudeCode;
+using Laneforge.Core.Agents.Claude;
 
 namespace Laneforge.Core.Agents.Common;
 

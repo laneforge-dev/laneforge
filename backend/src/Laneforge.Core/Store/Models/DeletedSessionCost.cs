@@ -1,5 +1,9 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("deleted_session_costs")]
+[StoreForeignKey(nameof(RepositoryId), typeof(StoredRepository), OnDelete = StoreDelete.SetNull)]
 internal sealed record DeletedSessionCost
 {
     public DeletedSessionCost()
@@ -17,6 +21,7 @@ internal sealed record DeletedSessionCost
         DeletedAt = deletedAt;
     }
 
+    [StoreKey]
     public Guid Id { get; set; }
 
     public Guid? RepositoryId { get; set; }

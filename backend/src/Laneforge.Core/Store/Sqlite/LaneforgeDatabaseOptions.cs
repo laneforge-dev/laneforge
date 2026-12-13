@@ -1,5 +1,5 @@
 using Laneforge.Core.Store.Options;
-using Laneforge.Core.Store.Sqlite.Converters;
+using Laneforge.Persistence;
 using SQLite.Framework;
 using SQLite.Framework.Enums;
 using SQLite.Framework.Generated;
@@ -24,10 +24,7 @@ internal sealed class LaneforgeDatabaseOptions(IOptions<StoreOptions> options)
             .UseWalMode()
             .UseForeignKeys()
             .UseDateTimeOffsetStorage(DateTimeOffsetStorageMode.TextFormatted, SqliteValues.TimestampFormat)
-            .AddTypeConverter<AgentSessionKind>(new AgentSessionKindConverter())
-            .AddTypeConverter<AgentVendor>(new AgentVendorConverter())
-            .AddTypeConverter<AgentSessionStatus>(new AgentSessionStatusConverter())
-            .AddTypeConverter<LiveMessageState>(new LiveMessageStateConverter())
+            .AddConverters()
             .UseGeneratedMaterializers()
             .DisableReflectionFallback()
             .Build();

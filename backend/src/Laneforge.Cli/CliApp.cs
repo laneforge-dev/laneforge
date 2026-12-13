@@ -1,5 +1,7 @@
 using System.Reflection;
 using Laneforge.Cli.Features.Claude;
+using Laneforge.Core.Common.Composition;
+using Microsoft.Extensions.Configuration;
 
 namespace Laneforge.Cli;
 
@@ -12,8 +14,10 @@ internal static class CliApp
         if (args is ["claude", .. var claudeArguments])
         {
             await using var services = new ServiceCollection()
+                .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
                 .AddLaneforgeCoreServices()
-                .AddlaneforgecliServices()
+                .AddCoreOptions()
+                .AddLaneforgeCliServices()
                 .BuildServiceProvider();
             return await services.GetRequiredService<ClaudeLauncher>().RunAsync(claudeArguments);
         }
@@ -33,9 +37,11 @@ internal static class CliApp
             new CliGlobalOptions(builder.AddGlobalOption<bool>("--json", "Print JSON")));
         app.ConfigureServices((context, _, services) => services
             .AddSingleton((CliGlobalOptions)context.GlobalOptions!)
+            .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
             .AddSingleton(TerminalStreams.Console)
             .AddLaneforgeCoreServices()
-            .AddlaneforgecliServices());
+            .AddCoreOptions()
+            .AddLaneforgeCliServices());
         app.UseFilter<CliErrorFilter>();
         await app.RunAsync(args);
         if (Environment.ExitCode != UsageErrorExitCode)

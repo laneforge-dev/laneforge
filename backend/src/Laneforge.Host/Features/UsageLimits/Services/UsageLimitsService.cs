@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Laneforge.Contracts.Features.UsageLimits.Models;
-using Laneforge.Core.Agents.ClaudeCode;
+using Laneforge.Core.Agents.Claude;
 using Laneforge.Core.Agents.Codex;
 using Laneforge.Core.Agents.Common;
 using Laneforge.Core.Agents.Json;

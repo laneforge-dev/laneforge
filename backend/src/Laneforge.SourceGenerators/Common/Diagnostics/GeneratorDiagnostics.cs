@@ -3,7 +3,6 @@ namespace Laneforge.SourceGenerators.Common.Diagnostics;
 internal static class GeneratorDiagnostics
 {
     private const string DependencyInjectionCategory = "Laneforge.DependencyInjection";
-    private const string OptionsCategory = "Laneforge.Options";
 
     private static readonly DiagnosticDescriptor AbstractImplementation = new(
         "LFDI001",
@@ -61,37 +60,128 @@ internal static class GeneratorDiagnostics
         DiagnosticSeverity.Error,
         true);
 
-    private static readonly DiagnosticDescriptor UnsupportedOptionProperty = new(
-        "LFOPT001",
-        "Option property type is not supported",
-        "Property '{0}.{1}' has type '{2}', which option binding does not support",
-        OptionsCategory,
+    private static readonly DiagnosticDescriptor EnumMemberWithoutText = new(
+        "LFET001",
+        "Enum member needs text",
+        "Member '{0}.{1}' of an [EnumText] enum needs [Text(\"...\")]",
+        DiagnosticCategory.EnumText,
         DiagnosticSeverity.Error,
         true);
 
-    private static readonly DiagnosticDescriptor CyclicOptionType = new(
-        "LFOPT002",
-        "Option type contains itself",
-        "Property '{0}.{1}' makes option type '{2}' contain itself",
-        OptionsCategory,
+    private static readonly DiagnosticDescriptor EnumTextEmpty = new(
+        "LFET002",
+        "Enum text is empty",
+        "[Text] on '{0}.{1}' must not be empty",
+        DiagnosticCategory.EnumText,
         DiagnosticSeverity.Error,
         true);
 
-    private static readonly DiagnosticDescriptor InvalidOptionType = new(
-        "LFOPT003",
-        "Option type is invalid",
-        "Option type '{0}' must be a non-abstract, non-generic class with a public parameterless constructor",
-        OptionsCategory,
+    private static readonly DiagnosticDescriptor EnumTextDuplicate = new(
+        "LFET003",
+        "Enum text is duplicated",
+        "Text '{0}' is used by '{1}' and '{2}'",
+        DiagnosticCategory.EnumText,
         DiagnosticSeverity.Error,
         true);
 
-    private static readonly DiagnosticDescriptor InitOnlyOptionProperty = new(
-        "LFOPT004",
-        "Option property is init-only",
-        "Property '{0}.{1}' is init-only, which option binding can't set; use a regular setter",
-        OptionsCategory,
+    private static readonly DiagnosticDescriptor TextOnNonEnumTextMember = new(
+        "LFET004",
+        "Text attribute has no effect",
+        "[Text] on '{0}.{1}' has no effect without [EnumText] on the enum",
+        DiagnosticCategory.EnumText,
+        DiagnosticSeverity.Warning,
+        true);
+
+    private static readonly DiagnosticDescriptor EnumTextNotKebabCase = new(
+        "LFET005",
+        "Enum text is not lowercase kebab-case",
+        "Text '{0}' of '{1}.{2}' must be lowercase kebab-case ([a-z0-9]+(-[a-z0-9]+)*)",
+        DiagnosticCategory.EnumText,
         DiagnosticSeverity.Error,
         true);
+
+    private static readonly DiagnosticDescriptor CommandMemberWithoutAttribute = new(
+        "LFGC001",
+        "Command member needs metadata",
+        "Member '{0}.{1}' needs [GitCommand] / [GhCommand]",
+        DiagnosticCategory.GitCommand,
+        DiagnosticSeverity.Error,
+        true);
+
+    private static readonly DiagnosticDescriptor CommandWordsEmpty = new(
+        "LFGC002",
+        "Command words are empty",
+        "Command words of '{0}.{1}' must not be empty",
+        DiagnosticCategory.GitCommand,
+        DiagnosticSeverity.Error,
+        true);
+
+    private static readonly DiagnosticDescriptor GhCommandUndoSupported = new(
+        "LFGC003",
+        "GitHub CLI command cannot be undone",
+        "gh command '{0}.{1}' cannot be Supported; gh commands are never undone",
+        DiagnosticCategory.GitCommand,
+        DiagnosticSeverity.Error,
+        true);
+
+    private static readonly DiagnosticDescriptor FinalizeWithoutUndo = new(
+        "LFGC004",
+        "Finalize requires undo support",
+        "'{0}.{1}' requires finalize but is not Supported; only reversible steps can be prepared and finalized",
+        DiagnosticCategory.GitCommand,
+        DiagnosticSeverity.Error,
+        true);
+
+    private static readonly DiagnosticDescriptor CommandEntryWithoutCommandProperty = new(
+        "LFGC005",
+        "Command entry is invalid",
+        "Entry type '{0}' needs a property 'Command' of type '{1}'",
+        DiagnosticCategory.GitCommand,
+        DiagnosticSeverity.Error,
+        true);
+
+    private static readonly DiagnosticDescriptor CommandTextNotKebabCase = new(
+        "LFGC006",
+        "Generated command text is not lowercase kebab-case",
+        "Member '{0}.{1}' generates text '{2}', which must be lowercase kebab-case ([a-z0-9]+(-[a-z0-9]+)*)",
+        DiagnosticCategory.GitCommand,
+        DiagnosticSeverity.Error,
+        true);
+
+    private static readonly DiagnosticDescriptor StorePropertyTypeUnsupported = new(
+        "LFSM001", "Store property type is unsupported",
+        "Property '{0}.{1}' has type '{2}', which the store cannot map",
+        DiagnosticCategory.StoreMapping, DiagnosticSeverity.Error, true);
+
+    private static readonly DiagnosticDescriptor StoreEnumWithoutText = new(
+        "LFSM002", "Stored enum has no text mapping",
+        "Enum '{0}' used by '{1}.{2}' needs [EnumText]",
+        DiagnosticCategory.StoreMapping, DiagnosticSeverity.Error, true);
+
+    private static readonly DiagnosticDescriptor StoreTableWithoutKey = new(
+        "LFSM003", "Store table has no key",
+        "Table '{0}' needs at least one [StoreKey] property",
+        DiagnosticCategory.StoreMapping, DiagnosticSeverity.Error, true);
+
+    private static readonly DiagnosticDescriptor StoreIndexUnknownProperty = new(
+        "LFSM004", "Store index names an unknown property",
+        "Index '{0}' on '{1}' names unknown property '{2}'",
+        DiagnosticCategory.StoreMapping, DiagnosticSeverity.Error, true);
+
+    private static readonly DiagnosticDescriptor StoreForeignKeyTargetNotTable = new(
+        "LFSM005", "Store foreign key target is not a table",
+        "Foreign key '{0}.{1}' points to '{2}', which has no [StoreTable]",
+        DiagnosticCategory.StoreMapping, DiagnosticSeverity.Error, true);
+
+    private static readonly DiagnosticDescriptor StoreTableNameDuplicate = new(
+        "LFSM006", "Store table name is duplicated",
+        "Table name '{0}' is used by '{1}' and '{2}'",
+        DiagnosticCategory.StoreMapping, DiagnosticSeverity.Error, true);
+
+    private static readonly DiagnosticDescriptor StoreTableNotPartialSafe = new(
+        "LFSM007", "Store entity shape is invalid",
+        "Entity '{0}' must be a non-generic class with a public parameterless constructor",
+        DiagnosticCategory.StoreMapping, DiagnosticSeverity.Error, true);
 
     internal static DiagnosticDescriptor GetDescriptor(GeneratorDiagnosticKind kind) => kind switch
     {
@@ -102,10 +192,24 @@ internal static class GeneratorDiagnostics
         GeneratorDiagnosticKind.RedundantAsSelf => RedundantAsSelf,
         GeneratorDiagnosticKind.GenericArityMismatch => GenericArityMismatch,
         GeneratorDiagnosticKind.GenericImplementation => GenericImplementation,
-        GeneratorDiagnosticKind.UnsupportedOptionProperty => UnsupportedOptionProperty,
-        GeneratorDiagnosticKind.CyclicOptionType => CyclicOptionType,
-        GeneratorDiagnosticKind.InvalidOptionType => InvalidOptionType,
-        GeneratorDiagnosticKind.InitOnlyOptionProperty => InitOnlyOptionProperty,
+        GeneratorDiagnosticKind.EnumMemberWithoutText => EnumMemberWithoutText,
+        GeneratorDiagnosticKind.EnumTextEmpty => EnumTextEmpty,
+        GeneratorDiagnosticKind.EnumTextDuplicate => EnumTextDuplicate,
+        GeneratorDiagnosticKind.TextOnNonEnumTextMember => TextOnNonEnumTextMember,
+        GeneratorDiagnosticKind.EnumTextNotKebabCase => EnumTextNotKebabCase,
+        GeneratorDiagnosticKind.CommandMemberWithoutAttribute => CommandMemberWithoutAttribute,
+        GeneratorDiagnosticKind.CommandWordsEmpty => CommandWordsEmpty,
+        GeneratorDiagnosticKind.GhCommandUndoSupported => GhCommandUndoSupported,
+        GeneratorDiagnosticKind.FinalizeWithoutUndo => FinalizeWithoutUndo,
+        GeneratorDiagnosticKind.CommandEntryWithoutCommandProperty => CommandEntryWithoutCommandProperty,
+        GeneratorDiagnosticKind.CommandTextNotKebabCase => CommandTextNotKebabCase,
+        GeneratorDiagnosticKind.StorePropertyTypeUnsupported => StorePropertyTypeUnsupported,
+        GeneratorDiagnosticKind.StoreEnumWithoutText => StoreEnumWithoutText,
+        GeneratorDiagnosticKind.StoreTableWithoutKey => StoreTableWithoutKey,
+        GeneratorDiagnosticKind.StoreIndexUnknownProperty => StoreIndexUnknownProperty,
+        GeneratorDiagnosticKind.StoreForeignKeyTargetNotTable => StoreForeignKeyTargetNotTable,
+        GeneratorDiagnosticKind.StoreTableNameDuplicate => StoreTableNameDuplicate,
+        GeneratorDiagnosticKind.StoreTableNotPartialSafe => StoreTableNotPartialSafe,
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 }

@@ -13,4 +13,7 @@
         <Project Path="tests/Laneforge.Host.IntegrationTests/Laneforge.Host.IntegrationTests.csproj" />
         <Project Path="tests/Laneforge.SourceGenerators.UnitTests/Laneforge.SourceGenerators.UnitTests.csproj" />
     </Folder>
+    <Folder Name="/tools/">
+        <Project Path="tools/Laneforge.Migrations/Laneforge.Migrations.csproj" />
+    </Folder>
 </Solution>

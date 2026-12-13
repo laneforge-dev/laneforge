@@ -1,5 +1,10 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("resolved_pending_inputs")]
+[StoreForeignKey(nameof(SessionId), typeof(AgentSession), OnDelete = StoreDelete.Cascade)]
+[StoreIndex(nameof(ResolvedAt))]
 internal sealed record ResolvedPendingInput
 {
     public ResolvedPendingInput()
@@ -36,6 +41,7 @@ internal sealed record ResolvedPendingInput
         ResolvedAt = resolvedAt;
     }
 
+    [StoreKey]
     public Guid Id { get; set; }
 
     public Guid SessionId { get; set; }
@@ -56,6 +62,7 @@ internal sealed record ResolvedPendingInput
 
     public string? ToolName { get; set; }
 
+    [StoreDefault("0")]
     public bool IsSubagent { get; set; }
 
     public DateTimeOffset CreatedAt { get; set => field = value.ToUniversalTime(); }

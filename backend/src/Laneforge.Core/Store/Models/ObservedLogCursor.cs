@@ -1,5 +1,10 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("observed_log_cursors")]
+[StoreForeignKey(nameof(SessionId), typeof(AgentSession), OnDelete = StoreDelete.Cascade)]
+[StoreIndex(nameof(SessionId))]
 internal sealed record ObservedLogCursor
 {
     public ObservedLogCursor()
@@ -22,6 +27,7 @@ internal sealed record ObservedLogCursor
         BoundaryHash = boundaryHash;
     }
 
+    [StoreKey]
     public string Path { get; set; } = "";
 
     public Guid SessionId { get; set; }

@@ -1,5 +1,10 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("deleted_usage_events")]
+[StoreForeignKey(nameof(SessionId), typeof(DeletedSessionCost), OnDelete = StoreDelete.Cascade)]
+[StoreIndex(nameof(CreatedAt))]
 internal sealed record DeletedUsageEvent
 {
     public DeletedUsageEvent()
@@ -14,6 +19,7 @@ internal sealed record DeletedUsageEvent
         CreatedAt = createdAt;
     }
 
+    [StoreKey]
     public Guid Id { get; set; }
 
     public Guid SessionId { get; set; }

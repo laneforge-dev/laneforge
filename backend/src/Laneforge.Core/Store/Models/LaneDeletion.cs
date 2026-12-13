@@ -1,5 +1,10 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("lane_deletions")]
+[StoreForeignKey(nameof(RepositoryId), typeof(StoredRepository), OnDelete = StoreDelete.Cascade)]
+[StoreIndex(nameof(RepositoryId), nameof(LaneId), IsUnique = true)]
 internal sealed record LaneDeletion
 {
     public LaneDeletion()
@@ -26,6 +31,7 @@ internal sealed record LaneDeletion
         RequestedAt = requestedAt;
     }
 
+    [StoreKey]
     public Guid Id { get; set; }
 
     public Guid RepositoryId { get; set; }
@@ -36,8 +42,10 @@ internal sealed record LaneDeletion
 
     public string? Branch { get; set; }
 
+    [StoreDefault("0")]
     public bool RemoveWorktree { get; set; }
 
+    [StoreDefault("0")]
     public bool RemoveAgentFiles { get; set; }
 
     public DateTimeOffset RequestedAt { get; set => field = value.ToUniversalTime(); }

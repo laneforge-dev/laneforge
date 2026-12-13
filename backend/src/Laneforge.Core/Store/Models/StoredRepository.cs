@@ -1,5 +1,9 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("repositories")]
+[StoreIndex(nameof(Path), IsUnique = true)]
 internal sealed record StoredRepository
 {
     public StoredRepository()
@@ -15,6 +19,7 @@ internal sealed record StoredRepository
         RegisteredAt = registeredAt;
     }
 
+    [StoreKey]
     public Guid Id { get; set; }
 
     public string Path { get; set; } = "";

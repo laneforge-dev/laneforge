@@ -102,6 +102,8 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
       - run: dotnet build backend/Laneforge.slnx
+      - run: dotnet tool restore
+      - run: dotnet run --project backend/tools/Laneforge.Migrations --no-build -- check
       - run: dotnet test --solution backend/Laneforge.slnx --no-build
 
   ui:

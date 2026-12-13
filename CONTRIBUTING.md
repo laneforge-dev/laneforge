@@ -64,7 +64,9 @@ Run the checks relevant to your change:
 
 ```bash
 # Backend
+dotnet tool restore
 dotnet build backend/Laneforge.slnx
+dotnet run --project backend/tools/Laneforge.Migrations --no-build -- check
 dotnet test --solution backend/Laneforge.slnx
 
 # React UI

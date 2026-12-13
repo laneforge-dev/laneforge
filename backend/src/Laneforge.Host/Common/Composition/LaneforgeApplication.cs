@@ -1,4 +1,5 @@
 using System.Net;
+using Laneforge.Core.Common.Composition;
 using Laneforge.Core.Store.Sqlite;
 using Laneforge.Host.Common.Composition.Configs;
 using Laneforge.Host.Common.Composition.Extensions;
@@ -40,7 +41,9 @@ internal static class LaneforgeApplication
         });
         builder.Services
             .AddLaneforgeCoreServices()
+            .AddCoreOptions()
             .AddLaneforgeHostServices()
+            .AddHostOptions()
             .AddLaneforgeMediator();
         configureServices?.Invoke(builder.Services);
 

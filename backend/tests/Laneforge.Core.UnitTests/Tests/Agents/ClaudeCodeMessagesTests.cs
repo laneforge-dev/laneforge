@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Laneforge.Core.Agents.ClaudeCode.Protocol.Requests;
+using Laneforge.Core.Agents.Claude.Protocol.Requests;
 using Laneforge.Core.Attachments.Models;
 
 namespace Laneforge.Core.UnitTests.Tests.Agents;

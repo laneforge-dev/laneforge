@@ -1,5 +1,8 @@
+using Laneforge.Generators;
+
 namespace Laneforge.Core.Store.Models;
 
+[StoreTable("settings")]
 internal sealed record Setting
 {
     public Setting()
@@ -12,6 +15,7 @@ internal sealed record Setting
         Value = value;
     }
 
+    [StoreKey]
     public string Key { get; set; } = "";
 
     public string Value { get; set; } = "";
