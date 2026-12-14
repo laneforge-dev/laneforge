@@ -72,6 +72,20 @@ public sealed class ProcessRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_with_raw_output_keeps_bytes_unchanged()
+    {
+        using var provider = CreateProvider();
+        var runner = provider.GetRequiredService<IProcessRunner>();
+        var encoded = Convert.ToBase64String("first\r\nsecond\0third"u8);
+
+        using var result = await runner.RunAsync(
+            new ProcessRequest(FakeAgentExecutables.Arguments, ["--raw-base64", encoded]) { RawOutput = true, MaxLineBytes = 4 },
+            TestContext.Current.CancellationToken);
+
+        result.Output.WrittenSpan.ToArray().Should().Equal("first\r\nsecond\0third"u8.ToArray());
+    }
+
+    [Fact]
     public async Task RunAsync_accepts_exact_line_limit_and_rejects_larger_line()
     {
         using var provider = CreateProvider();

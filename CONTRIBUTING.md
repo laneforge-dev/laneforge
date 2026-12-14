@@ -12,7 +12,7 @@ Thanks for helping improve Laneforge. Laneforge supports macOS 13 and later and 
 
 ## Development setup
 
-Install Git, the .NET 10 SDK, Rust, Node.js, and pnpm. Then run:
+Install Git 2.38 or newer, the .NET 10 SDK, Rust, Node.js, and pnpm. The GitHub CLI (`gh`) is optional and only needed for pull request features. Then run:
 
 ```bash
 ./install.sh

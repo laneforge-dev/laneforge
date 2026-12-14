@@ -25,6 +25,11 @@ public sealed class AppHarnessBuilder
     public AppHarnessBuilder WithRealGit()
     {
         UsesRealGit = true;
+        foreach (var (name, value) in GitTestEnvironment.Variables)
+        {
+            _configuration[$"Laneforge:Git:Commands:AdditionalEnvironment:{name}"] = value;
+        }
+
         return this;
     }
 

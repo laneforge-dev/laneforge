@@ -18,7 +18,7 @@ internal sealed class ProcessRunner(
             throw new ArgumentException("RunAsync only supports attached processes.", nameof(request));
         }
 
-        await using var process = Start(request);
+        await using var process = starter.Start(request, options.Value, pool);
         using var timeout = request.Timeout is { } limit ? new CancellationTokenSource(limit, time) : null;
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout?.Token ?? CancellationToken.None);
         var output = pool.Rent<byte>(4096);
@@ -29,12 +29,19 @@ internal sealed class ProcessRunner(
                 process.CloseInput();
             }
 
-            await foreach (var line in process.ReadLinesAsync(linked.Token))
+            if (request.RawOutput)
             {
-                using (line)
+                await process.ReadAllAsync(output, linked.Token);
+            }
+            else
+            {
+                await foreach (var line in process.ReadLinesAsync(linked.Token))
                 {
-                    output.Append(line.WrittenSpan);
-                    output.Append("\n"u8);
+                    using (line)
+                    {
+                        output.Append(line.WrittenSpan);
+                        output.Append("\n"u8);
+                    }
                 }
             }
 

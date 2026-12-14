@@ -3,4 +3,24 @@
         <ProjectReference Include="../../src/Laneforge.Git/Laneforge.Git.csproj" />
         <ProjectReference Include="../../src/Laneforge.Common/Laneforge.Common.csproj" />
     </ItemGroup>
+    <ItemGroup>
+        <Using Include="Laneforge.Git.Abstraction" />
+        <Using Include="Laneforge.Git.Abstraction.GitHub" />
+        <Using Include="Laneforge.Git.Abstraction.Overlaps" />
+        <Using Include="Laneforge.Git.Abstraction.Repositories" />
+        <Using Include="Laneforge.Git.Abstraction.Transactions" />
+        <Using Include="Laneforge.Git.Exceptions" />
+        <Using Include="Laneforge.Git.Models.Changes" />
+        <Using Include="Laneforge.Git.Models.Commands" />
+        <Using Include="Laneforge.Git.Models.GitHub" />
+        <Using Include="Laneforge.Git.Models.History" />
+        <Using Include="Laneforge.Git.Models.Installation" />
+        <Using Include="Laneforge.Git.Models.Overlaps" />
+        <Using Include="Laneforge.Git.Models.Repositories" />
+        <Using Include="Laneforge.Git.Models.Status" />
+        <Using Include="Laneforge.Git.Models.Transactions" />
+        <Using Include="Laneforge.Testing.Git" />
+        <Using Include="Laneforge.Testing.Agents" />
+        <Using Include="Microsoft.Extensions.DependencyInjection" />
+    </ItemGroup>
 </Project>

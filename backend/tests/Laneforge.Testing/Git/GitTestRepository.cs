@@ -82,7 +82,7 @@ public sealed class GitTestRepository : IDisposable
     public string AddOrigin()
     {
         var originPath = System.IO.Path.Combine(_rootPath, "origin.git");
-        RunGit(_rootPath, "init", "--quiet", "--bare", originPath);
+        RunGit(_rootPath, "init", "--quiet", "--bare", "--initial-branch", BaseBranch, originPath);
         Git(null, "remote", "add", "origin", originPath);
         Git(null, "push", "--quiet", "--set-upstream", "origin", "HEAD");
         return originPath;
@@ -106,6 +106,62 @@ public sealed class GitTestRepository : IDisposable
             File.SetUnixFileMode(hookPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
     }
+
+    public string? TryGit(string? worktreePath, params string[] arguments)
+    {
+        try
+        {
+            return RunGit(worktreePath ?? Path, arguments);
+        }
+        catch (InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    public GitTestRepository WithConflictOn(string branch, string relativePath)
+    {
+        Git(null, "branch", branch);
+        var current = Git(null, "branch", "--show-current").Trim();
+        Checkout(branch);
+        WriteFile(relativePath, "theirs\n");
+        CommitAll($"Change {relativePath} on {branch}");
+        Checkout(current);
+        WriteFile(relativePath, "ours\n");
+        CommitAll($"Change {relativePath} on {current}");
+        return this;
+    }
+
+    public GitTestRepository WithUntracked(string relativePath, string content = "untracked\n", string? worktreePath = null) =>
+        WriteFile(relativePath, content, worktreePath);
+
+    public GitTestRepository WithMergeInProgress(string relativePath = "conflict.txt")
+    {
+        WithConflictOn("conflicting", relativePath);
+        TryGit(null, "merge", "--no-edit", "conflicting");
+        return this;
+    }
+
+    public GitTestRepository WithRebaseConfig(string value = "true")
+    {
+        Git(null, "config", "pull.rebase", value);
+        return this;
+    }
+
+    public GitTestRepository WithRemote()
+    {
+        AddOrigin();
+        return this;
+    }
+
+    public GitTestRepository WithStash(string message, string relativePath = "stashed.txt")
+    {
+        WriteFile(relativePath, "stashed\n");
+        Git(null, "stash", "push", "--include-untracked", "--message", message);
+        return this;
+    }
+
+    public string Head(string? worktreePath = null) => Git(worktreePath, "rev-parse", "HEAD").Trim();
 
     public string Git(string? worktreePath, params string[] arguments) => RunGit(worktreePath ?? Path, arguments);
 

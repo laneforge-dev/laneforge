@@ -98,6 +98,34 @@ internal sealed class RunningProcess : IRunningProcess
         }
     }
 
+    public async Task ReadAllAsync(IPooledBuffer<byte> output, CancellationToken cancellationToken)
+    {
+        if (_output is null)
+        {
+            return;
+        }
+
+        if (Interlocked.Exchange(ref _reading, 1) != 0)
+        {
+            throw new InvalidOperationException("Process output can only be read once.");
+        }
+
+        while (true)
+        {
+            var read = await _output.ReadAsync(cancellationToken);
+            foreach (var segment in read.Buffer)
+            {
+                output.Append(segment.Span);
+            }
+
+            _output.AdvanceTo(read.Buffer.End);
+            if (read.IsCompleted)
+            {
+                return;
+            }
+        }
+    }
+
     public async ValueTask WriteLineAsync(ReadOnlyMemory<byte> line, CancellationToken cancellationToken)
     {
         if (!await TryWriteLineAsync(line, cancellationToken))
