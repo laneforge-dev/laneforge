@@ -25,8 +25,9 @@ internal static class AddMigrationCommand
         var scripts = Path.Combine(
             DotnetEf.RepositoryRoot,
             "backend",
-            "tools",
-            "Laneforge.Migrations",
+            "src",
+            "Laneforge.App",
+            "Persistence",
             "Scripts");
         Directory.CreateDirectory(scripts);
         var scriptPath = Path.Combine(scripts, $"{timestamp}_{name.Value}.sql");

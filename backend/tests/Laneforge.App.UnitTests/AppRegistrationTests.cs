@@ -1,7 +1,7 @@
-using Laneforge.Agents;
-using Laneforge.App;
-using Laneforge.Common;
-using Laneforge.Git;
+using Laneforge.App.Abstraction;
+using Laneforge.App.Abstraction.Events;
+using Laneforge.App.Events;
+using Laneforge.Testing.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.App.UnitTests;
@@ -9,17 +9,14 @@ namespace Laneforge.App.UnitTests;
 public sealed class AppRegistrationTests
 {
     [Fact]
-    public void AddApp_builds_a_validated_provider()
+    public async Task AddApp_builds_a_validated_provider_with_one_client_event_stream()
     {
-        var services = new ServiceCollection()
-            .AddLogging()
-            .AddCommon()
-            .AddGit()
-            .AddAgents()
-            .AddApp();
+        await using var harness = AppHarness.Create().Build();
+        await harness.InitializeAsync();
 
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
-
-        provider.Should().NotBeNull();
+        harness.Services.GetRequiredService<IAppStartup>().Should().NotBeNull();
+        harness.Services.GetRequiredService<IClientEventPublisher>()
+            .Should().BeSameAs(harness.Services.GetRequiredService<IClientEventStream>())
+            .And.BeSameAs(harness.Services.GetRequiredService<ClientEventStream>());
     }
 }

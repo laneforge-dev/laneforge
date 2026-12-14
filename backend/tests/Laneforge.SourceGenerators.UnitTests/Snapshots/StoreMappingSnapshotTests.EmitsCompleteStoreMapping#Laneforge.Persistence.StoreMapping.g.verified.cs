@@ -17,6 +17,7 @@ internal static class StoreMapping
         builder.Entity<global::App.Widget>()
             .ToTable("widgets")
             .HasKey(entity => entity.Id)
+            .AutoIncrement(entity => entity.Id)
             .HasColumnName(entity => entity.Id, "id")
             .HasColumnName(entity => entity.ParentId, "parent_id")
             .HasColumnName(entity => entity.Name, "name")

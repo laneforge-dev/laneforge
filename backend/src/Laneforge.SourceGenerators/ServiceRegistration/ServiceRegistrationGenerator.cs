@@ -47,8 +47,18 @@ public sealed class ServiceRegistrationGenerator : IIncrementalGenerator
             .Select(static (pair, _) => new ServiceRegistrationInput(pair.Left, pair.Right))
             .WithTrackingName(TrackingNames.ServiceInput);
 
-        context.RegisterSourceOutput(input, static (output, source) =>
-            ServiceRegistrationRenderer.Emit(output, source));
+        var dependencyInjection = context.CompilationProvider
+            .Select(static (compilation, _) =>
+                compilation.GetTypeByMetadataName("Microsoft.Extensions.DependencyInjection.IServiceCollection") is not null)
+            .WithTrackingName(TrackingNames.DependencyInjectionAvailable);
+
+        context.RegisterSourceOutput(input.Combine(dependencyInjection), static (output, source) =>
+        {
+            if (source.Right)
+            {
+                ServiceRegistrationRenderer.Emit(output, source.Left);
+            }
+        });
     }
 
     private static IncrementalValuesProvider<ServiceCandidate> Find(

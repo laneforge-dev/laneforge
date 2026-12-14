@@ -81,7 +81,8 @@ internal static class StoreTableModelFactory
                 table,
                 new EquatableArray<StoreColumnModel>(columns.ToImmutable()),
                 new EquatableArray<StoreIndexModel>(indexes),
-                new EquatableArray<StoreForeignKeyModel>(foreignKeys));
+                new EquatableArray<StoreForeignKeyModel>(foreignKeys),
+                new EquatableArray<StoreCheckModel>(CreateChecks(type)));
         return new StoreTableResult(
             model,
             new EquatableArray<GeneratorDiagnostic>(diagnostics.ToImmutable()));
@@ -185,6 +186,14 @@ internal static class StoreTableModelFactory
 
         return keys.ToImmutable();
     }
+
+    private static ImmutableArray<StoreCheckModel> CreateChecks(INamedTypeSymbol type) =>
+        type.GetAttributes()
+            .Where(static attribute => attribute.AttributeClass?.ToDisplayString() == AttributeNames.StoreCheck)
+            .Select(static attribute => new StoreCheckModel(
+                attribute.ConstructorArguments[0].Value as string ?? string.Empty,
+                attribute.ConstructorArguments[1].Value as string ?? string.Empty))
+            .ToImmutableArray();
 
     private static int GetNamedInt(AttributeData? attribute, string name) =>
         attribute?.NamedArguments.FirstOrDefault(argument => argument.Key == name).Value.Value as int? ?? 0;

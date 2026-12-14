@@ -1,7 +1,8 @@
 namespace Laneforge.Contracts.Features.Agents.Models;
 
+[EnumText]
 public enum AgentSessionKindContract
 {
-    Managed,
-    Observed
+    [Text("managed")] Managed,
+    [Text("observed")] Observed
 }

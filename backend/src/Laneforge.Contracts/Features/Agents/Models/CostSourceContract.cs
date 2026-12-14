@@ -1,7 +1,8 @@
 namespace Laneforge.Contracts.Features.Agents.Models;
 
+[EnumText]
 public enum CostSourceContract
 {
-    Reported,
-    Estimated
+    [Text("reported")] Reported,
+    [Text("estimated")] Estimated
 }

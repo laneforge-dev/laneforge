@@ -1,6 +1,5 @@
-using Laneforge.App;
-using Laneforge.Common;
-using Laneforge.Server;
+using Laneforge.App.Abstraction.Events;
+using Laneforge.Testing.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Server.IntegrationTests;
@@ -8,16 +7,12 @@ namespace Laneforge.Server.IntegrationTests;
 public sealed class ServerRegistrationTests
 {
     [Fact]
-    public void AddServer_builds_a_validated_provider()
+    public async Task Server_builds_a_validated_provider_and_starts()
     {
-        var services = new ServiceCollection()
-            .AddLogging()
-            .AddCommon()
-            .AddApp()
-            .AddServer();
+        await using var server = new ServerHarness();
 
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        await server.InitializeAsync();
 
-        provider.Should().NotBeNull();
+        server.App.Services.GetRequiredService<IClientEventStream>().Should().NotBeNull();
     }
 }

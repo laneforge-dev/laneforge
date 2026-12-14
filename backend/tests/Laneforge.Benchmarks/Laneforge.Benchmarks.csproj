@@ -4,6 +4,9 @@
         <RootNamespace>Laneforge.Benchmarks</RootNamespace>
     </PropertyGroup>
     <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="BenchmarkDotNet" />
     </ItemGroup>
     <ItemGroup>
@@ -11,6 +14,7 @@
         <ProjectReference Include="../../src/Laneforge.Git/Laneforge.Git.csproj" />
         <ProjectReference Include="../../src/Laneforge.Agents/Laneforge.Agents.csproj" />
         <ProjectReference Include="../../src/Laneforge.App/Laneforge.App.csproj" />
+        <ProjectReference Include="../../src/Laneforge.Server/Laneforge.Server.csproj" />
         <ProjectReference Include="../Laneforge.Testing/Laneforge.Testing.csproj" />
     </ItemGroup>
 </Project>

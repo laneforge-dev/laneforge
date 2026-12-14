@@ -13,7 +13,7 @@
     </ItemGroup>
 
     <ItemGroup>
-        <ProjectReference Include="../../src/Laneforge.Core/Laneforge.Core.csproj" />
+        <ProjectReference Include="../../src/Laneforge.App/Laneforge.App.csproj" />
     </ItemGroup>
 
 </Project>

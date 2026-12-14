@@ -4,3 +4,7 @@
 results/*
 !results/process-line-reader.md
 !results/buffer-pool.md
+!results/client-event-stream.md
+!results/validation-behaviour.md
+!results/client-tokens.md
+!results/store-commit.md

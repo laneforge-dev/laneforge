@@ -1,0 +1,31 @@
+using Laneforge.Server.Events;
+using Laneforge.Server.Health;
+using Laneforge.Server.Security;
+
+namespace Laneforge.Server.Endpoints;
+
+internal static class EndpointMapping
+{
+    public static WebApplication MapLaneforgeEndpoints(this WebApplication app, Action<IEndpointRouteBuilder>? additional = null)
+    {
+        app.MapHealthEndpoints();
+        app.MapEventEndpoints();
+        additional?.Invoke(app);
+        ThrowIfUnprotected(app);
+        return app;
+    }
+
+    private static void ThrowIfUnprotected(WebApplication app)
+    {
+        foreach (var source in ((IEndpointRouteBuilder)app).DataSources)
+        {
+            foreach (var endpoint in source.Endpoints)
+            {
+                if (endpoint is RouteEndpoint route && route.Metadata.GetMetadata<RequireClientMetadata>() is null)
+                {
+                    throw new InvalidOperationException($"Endpoint '{route.RoutePattern.RawText}' has no RequireClient.");
+                }
+            }
+        }
+    }
+}

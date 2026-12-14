@@ -3,10 +3,12 @@
         <RootNamespace>Laneforge.Testing</RootNamespace>
     </PropertyGroup>
     <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+    <ItemGroup>
         <PackageReference Include="AwesomeAssertions" />
         <PackageReference Include="xunit.v3.extensibility.core" />
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
-        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
     </ItemGroup>
     <ItemGroup>
         <ProjectReference Include="../../src/Laneforge.Common/Laneforge.Common.csproj" />

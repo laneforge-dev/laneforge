@@ -34,3 +34,10 @@ App owns use-case composition and the persistence unit of work. Server is a thin
 - Composition is explicit and Native AOT-safe.
 - The migration temporarily carries both the new skeleton and legacy Core/Host projects.
 - Public interfaces require deliberate placement and module-owned tests.
+
+## Persistence and events
+
+- App owns one SQLite store. Reads use a scoped read-only store; writes use a unit of work that applies queued changes in one immediate transaction. There is no repository layer.
+- Git steps of a unit of work are journaled in `operations` / `operation_steps` before they run. Commit marks the operation committed with its finalize steps in the same transaction; failures roll Git back, and a recovery job finishes or undoes what a crash left behind.
+- The schema is generated from entity attributes into embedded, append-only SQL scripts and applied at startup with a `schema_history` table; databases from before this table are discarded.
+- In-process events are dispatched after commit only. Client events are published after commit, serialized once, and streamed over SSE with epoch-scoped ids, a bounded replay ring and an explicit `resync` instead of disconnects.

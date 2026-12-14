@@ -94,15 +94,44 @@ Options are fixed technical configuration bound at startup under `Laneforge:<Mod
 - Every options section name is `nameof(T)`.
 - API contract changes must update matching UI TypeScript types.
 
-## Schema changes
+## App persistence
 
-Change the entity mapping attributes, then run:
+- Read through the scoped `ILaneforgeStore` (read-only; `Add`/`Update`/`Remove` throw). Write through `IUnitOfWorkFactory.Begin()`: changes queue in order and apply in one `BEGIN IMMEDIATE` transaction on `CommitAsync`. Disposing without commit discards everything. Commit once per handler or batch.
+- Start every user-facing query with `Active()` (hides lanes that are not `ready`, and repositories and sessions with `deleted_at`). Put queries in `<Area>/Persistence/<Area>Queries.cs`; entities are `<Name>Record` in `<Area>/Models/`.
+- Store failures surface as `StoreException`: UNIQUE → `Conflict` (`Store.Conflict`), FK → `Invalid` (`Store.InvalidReference`), BUSY → `Unavailable` (`Store.Busy`).
+- Server never touches the store.
+
+## Operations journal
+
+- Git steps inside a unit of work go through `work.Git` (an `IGitTransaction`). The first undo entry inserts an `operations` row (`preparing`) and every undo entry is written durably before the git step runs; finalize entries are buffered.
+- `CommitAsync` writes the store changes and marks the operation `committed` with its finalize steps in the same transaction, then runs the finalize steps and deletes the operation. A failed store commit undoes the git steps in reverse order.
+- Undo and finalize steps that fail stay in `operation_steps` with `attempts` and `last_error`. `OperationRecovery` runs at startup and as a job: `preparing` → undo, `committed` → finalize; operations of a running unit of work are skipped.
+
+## Migrations
+
+Change the entity mapping attributes, then run from `backend/`:
 
 ```bash
 rtk dotnet run --project tools/Laneforge.Migrations -- add <Name>
 ```
 
-Review the generated SQL. Edit renames and data updates by hand, then commit both the migration and script. CI fails when the entity model has pending changes.
+The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.sql` (embedded into App). Review the generated SQL, edit renames and data updates by hand, never edit a script that has shipped, and commit the script with the EF migration files. `MigrationRunner` applies scripts in file order at startup, each in one transaction with foreign keys off and a `pragma_foreign_key_check` before commit, and records them in `schema_history`. A database with tables but no `schema_history` is a pre-migration database and is discarded. The CLI never migrates; it calls `EnsureCurrent` and fails with `Store.SchemaPending` or `Store.SchemaUnknown`. CI fails when the entity model has pending changes (`-- check`).
+
+## Events
+
+- `IEvent` + `IEventHandler<T>` only for real in-process consequences; `work.Events.Add(...)` queues them, and they are dispatched after a successful commit. Handler failures are logged and counted, never rolled back.
+- `IClientEvent` records go to the UI over SSE via `work.Events.Publish(...)` (after commit) or `IClientEventPublisher`. `ICoalescingClientEvent` keeps one entry per `Type` and `CoalescingKey` per unit of work at its first position. Every client event type must be registered in `ContractsJsonContext` and named in `ClientEventTypes`.
+- `ClientEventStream` serializes once to UTF-8, skips serialization without subscribers, replays from `Last-Event-ID` within its ring, and sends `resync` when a client falls behind or the gap is gone.
+
+## Jobs and validation
+
+- Background work is a `PeriodicJob<TService>` registered with `AddJob<TJob, TService>()`; it waits for the startup gate, runs on start, every `Interval`, and early on `JobTrigger<TService>.Request()` (coalesced). Each run gets its own scope.
+- Validators implement `IValidator<TMessage>` (synchronous, `ref ValidationErrors`); `ValidationBehaviour` collects every failure and throws one `ValidationException` (`Validation.Failed`, field errors in `errors`).
+
+## Server rules
+
+- Every endpoint calls `RequireClient(ClientKind)`: `Cli` for hooks, launcher and live commands; `Ui | Cli` for reads both use; `Ui` otherwise. Startup throws when an endpoint has none.
+- Map errors by `LaneforgeErrorKind`, never by status in modules; `LaneforgeExceptionHandler` writes problem details with `errorCode`. No logic in endpoints: route → App → result. Add an area with one `app.Map<Area>Endpoints()` line in `EndpointMapping`.
 
 ## AOT constraints
 

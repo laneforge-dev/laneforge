@@ -17,9 +17,9 @@ namespace Laneforge.Migrations.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
-            modelBuilder.Entity("Laneforge.Core.Attachments.Models.AttachmentRow", b =>
+            modelBuilder.Entity("Laneforge.App.Attachments.Models.AttachmentRecord", b =>
                 {
-                    b.Property<string>("Id")
+                    b.Property<Guid>("Id")
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
@@ -63,333 +63,118 @@ namespace Laneforge.Migrations.Migrations
                     b.ToTable("attachments", (string)null);
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.AgentEventRecord", b =>
-                {
-                    b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("kind");
-
-                    b.Property<string>("Payload")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("payload");
-
-                    b.Property<long>("Sequence")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("sequence");
-
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("session_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex(new[] { "Kind", "CreatedAt" }, "ix_agent_events_kind_created_at");
-
-                    b.HasIndex(new[] { "SessionId", "Sequence" }, "ux_agent_events_session_id_sequence")
-                        .IsUnique();
-
-                    b.ToTable("agent_events", (string)null);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.AgentSession", b =>
+            modelBuilder.Entity("Laneforge.App.Costs.Models.CostRecord", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
-                    b.Property<DateTimeOffset?>("ArchivedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("archived_at");
-
-                    b.Property<bool>("CompactCommandOutput")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("compact_command_output")
-                        .HasDefaultValueSql("0");
-
-                    b.Property<bool>("ConciseResponses")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("concise_responses")
-                        .HasDefaultValueSql("0");
-
-                    b.Property<bool>("CostEstimated")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("cost_estimated")
-                        .HasDefaultValueSql("0");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Cwd")
+                    b.Property<string>("AgentId")
                         .IsRequired()
                         .HasColumnType("TEXT")
-                        .HasColumnName("cwd");
+                        .HasColumnName("agent_id");
 
-                    b.Property<string>("ExternalSessionId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("external_session_id");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("kind");
-
-                    b.Property<Guid?>("LaneDeletionId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("lane_deletion_id");
-
-                    b.Property<Guid?>("LaneId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("lane_id");
-
-                    b.Property<long?>("LastResponseSequence")
+                    b.Property<long>("CacheWriteLongTokens")
                         .HasColumnType("INTEGER")
-                        .HasColumnName("last_response_sequence");
+                        .HasColumnName("cache_write_long_tokens");
 
-                    b.Property<DateTimeOffset?>("LastVerificationAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("last_verification_at");
-
-                    b.Property<string>("LastVerificationCommand")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("last_verification_command");
-
-                    b.Property<bool?>("LastVerificationPassed")
+                    b.Property<long>("CacheWriteTokens")
                         .HasColumnType("INTEGER")
-                        .HasColumnName("last_verification_passed");
+                        .HasColumnName("cache_write_tokens");
 
-                    b.Property<string>("Mode")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("mode");
-
-                    b.Property<Guid?>("RepositoryId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("repository_id");
-
-                    b.Property<long?>("ReviewedSequence")
+                    b.Property<long>("CachedInputTokens")
                         .HasColumnType("INTEGER")
-                        .HasColumnName("reviewed_sequence");
+                        .HasColumnName("cached_input_tokens");
 
-                    b.Property<long>("Revision")
-                        .ValueGeneratedOnAdd()
+                    b.Property<long?>("ContextTokens")
                         .HasColumnType("INTEGER")
-                        .HasColumnName("revision")
-                        .HasDefaultValueSql("0");
+                        .HasColumnName("context_tokens");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("status");
+                    b.Property<long?>("ContextWindow")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("context_window");
 
-                    b.Property<string>("Title")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("title");
-
-                    b.Property<double?>("TotalCostUsd")
+                    b.Property<double?>("CostUsd")
                         .HasColumnType("REAL")
-                        .HasColumnName("total_cost_usd");
+                        .HasColumnName("cost_usd");
 
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("updated_at");
-
-                    b.Property<string>("Vendor")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("vendor");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex(new[] { "LaneId" }, "ix_agent_sessions_lane_id");
-
-                    b.HasIndex(new[] { "RepositoryId" }, "ix_agent_sessions_repository_id");
-
-                    b.HasIndex(new[] { "Vendor", "ExternalSessionId" }, "ux_agent_sessions_vendor_external_session_id")
-                        .IsUnique();
-
-                    b.ToTable("agent_sessions", (string)null);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.DeletedSession", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("DeletedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("deleted_at");
-
-                    b.Property<string>("ExternalSessionId")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("external_session_id");
-
-                    b.Property<string>("Vendor")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("vendor");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex(new[] { "Vendor", "ExternalSessionId" }, "ux_deleted_sessions_vendor_external_session_id")
-                        .IsUnique();
-
-                    b.ToTable("deleted_sessions", (string)null);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.DeletedSessionCost", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Cwd")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("cwd");
-
-                    b.Property<DateTimeOffset>("DeletedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("deleted_at");
-
-                    b.Property<Guid?>("RepositoryId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("repository_id");
-
-                    b.Property<string>("Title")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("title");
-
-                    b.Property<string>("Vendor")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("vendor");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("deleted_session_costs", (string)null);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.DeletedUsageEvent", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<DateTimeOffset>("CreatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Payload")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("payload");
-
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("session_id");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex(new[] { "CreatedAt" }, "ix_deleted_usage_events_created_at");
-
-                    b.ToTable("deleted_usage_events", (string)null);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.Installation", b =>
-                {
-                    b.Property<int>("Singleton")
-                        .ValueGeneratedOnAdd()
+                    b.Property<long>("EventSequence")
                         .HasColumnType("INTEGER")
-                        .HasColumnName("singleton");
+                        .HasColumnName("event_sequence");
 
-                    b.Property<Guid>("InstanceId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("instance_id");
+                    b.Property<long>("InputTokens")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("input_tokens");
 
-                    b.HasKey("Singleton");
-
-                    b.HasIndex(new[] { "InstanceId" }, "ux_installation_instance_id")
-                        .IsUnique();
-
-                    b.ToTable("installation", (string)null);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.LaneDeletion", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<string>("Branch")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("branch");
-
-                    b.Property<string>("LaneId")
-                        .IsRequired()
+                    b.Property<Guid>("LaneId")
                         .HasColumnType("TEXT")
                         .HasColumnName("lane_id");
 
-                    b.Property<bool>("RemoveAgentFiles")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("remove_agent_files")
-                        .HasDefaultValueSql("0");
+                    b.Property<string>("Model")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("model");
 
-                    b.Property<bool>("RemoveWorktree")
-                        .ValueGeneratedOnAdd()
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<long>("OutputTokens")
                         .HasColumnType("INTEGER")
-                        .HasColumnName("remove_worktree")
-                        .HasDefaultValueSql("0");
+                        .HasColumnName("output_tokens");
+
+                    b.Property<long>("ReasoningTokens")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("reasoning_tokens");
 
                     b.Property<Guid>("RepositoryId")
                         .HasColumnType("TEXT")
                         .HasColumnName("repository_id");
 
-                    b.Property<DateTimeOffset>("RequestedAt")
+                    b.Property<Guid>("SessionId")
                         .HasColumnType("TEXT")
-                        .HasColumnName("requested_at");
+                        .HasColumnName("session_id");
 
-                    b.Property<string>("WorktreePath")
+                    b.Property<string>("Source")
                         .HasColumnType("TEXT")
-                        .HasColumnName("worktree_path");
+                        .HasColumnName("cost_source");
 
                     b.HasKey("Id");
 
-                    b.HasIndex(new[] { "RepositoryId", "LaneId" }, "ux_lane_deletions_repository_id_lane_id")
+                    b.HasIndex(new[] { "LaneId", "OccurredAt" }, "ix_cost_records_lane_id_occurred_at");
+
+                    b.HasIndex(new[] { "OccurredAt" }, "ix_cost_records_occurred_at");
+
+                    b.HasIndex(new[] { "SessionId" }, "ix_cost_records_session_id");
+
+                    b.HasIndex(new[] { "SessionId", "EventSequence" }, "ux_cost_records_session_id_event_sequence")
                         .IsUnique();
 
-                    b.ToTable("lane_deletions", (string)null);
+                    b.ToTable("cost_records", (string)null);
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.LiveMessage", b =>
+            modelBuilder.Entity("Laneforge.App.Costs.UsageLimits.Models.UsageLimitSnapshotRecord", b =>
+                {
+                    b.Property<string>("AgentId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("fetched_at");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payload");
+
+                    b.HasKey("AgentId");
+
+                    b.ToTable("usage_limit_snapshots", (string)null);
+                });
+
+            modelBuilder.Entity("Laneforge.App.Live.Models.LiveMessageRecord", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
@@ -429,117 +214,15 @@ namespace Laneforge.Migrations.Migrations
                     b.ToTable("live_messages", (string)null);
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.ObservedLogCursor", b =>
-                {
-                    b.Property<string>("Path")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("path");
-
-                    b.Property<string>("BoundaryHash")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("boundary_hash");
-
-                    b.Property<long>("Length")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("length");
-
-                    b.Property<long>("Offset")
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("offset");
-
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("session_id");
-
-                    b.Property<DateTimeOffset>("UpdatedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("updated_at");
-
-                    b.HasKey("Path");
-
-                    b.HasIndex(new[] { "SessionId" }, "ix_observed_log_cursors_session_id");
-
-                    b.ToTable("observed_log_cursors", (string)null);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.ResolvedPendingInput", b =>
+            modelBuilder.Entity("Laneforge.App.Media.Models.SessionMediaRecord", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
-                    b.Property<DateTimeOffset>("CreatedAt")
+                    b.Property<string>("BlobId")
                         .HasColumnType("TEXT")
-                        .HasColumnName("created_at");
-
-                    b.Property<string>("Decision")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("decision");
-
-                    b.Property<string>("Detail")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("detail");
-
-                    b.Property<bool>("IsSubagent")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER")
-                        .HasColumnName("is_subagent")
-                        .HasDefaultValueSql("0");
-
-                    b.Property<string>("Kind")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("kind");
-
-                    b.Property<string>("Reason")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("reason");
-
-                    b.Property<DateTimeOffset>("ResolvedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("resolved_at");
-
-                    b.Property<Guid>("SessionId")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("session_id");
-
-                    b.Property<string>("Source")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("source");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("status");
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("title");
-
-                    b.Property<string>("ToolName")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("tool_name");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex(new[] { "ResolvedAt" }, "ix_resolved_pending_inputs_resolved_at");
-
-                    b.ToTable("resolved_pending_inputs", (string)null);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.SessionMediaRecord", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("id");
-
-                    b.Property<string>("BlobKey")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("blob_key");
+                        .HasColumnName("blob_id");
 
                     b.Property<string>("Caption")
                         .HasColumnType("TEXT")
@@ -590,11 +273,11 @@ namespace Laneforge.Migrations.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex(new[] { "BlobKey" }, "ix_session_media_blob_key");
+                    b.HasIndex(new[] { "BlobId" }, "ix_session_media_blob_id");
 
-                    b.HasIndex(new[] { "SessionId", "EventSequence" }, "ix_session_media_session_sequence");
+                    b.HasIndex(new[] { "SessionId", "EventSequence" }, "ix_session_media_session_id_event_sequence");
 
-                    b.HasIndex(new[] { "SessionId", "BlobKey" }, "ux_session_media_session_id_blob_key")
+                    b.HasIndex(new[] { "SessionId", "BlobId" }, "ux_session_media_session_id_blob_id")
                         .IsUnique();
 
                     b.HasIndex(new[] { "SessionId", "Path" }, "ux_session_media_session_id_path")
@@ -603,26 +286,435 @@ namespace Laneforge.Migrations.Migrations
                     b.ToTable("session_media", (string)null);
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.Setting", b =>
+            modelBuilder.Entity("Laneforge.App.Persistence.Models.InstallationRecord", b =>
                 {
-                    b.Property<string>("Key")
+                    b.Property<int>("Singleton")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("singleton");
+
+                    b.Property<Guid>("InstanceId")
                         .HasColumnType("TEXT")
-                        .HasColumnName("key");
+                        .HasColumnName("instance_id");
 
-                    b.Property<string>("Value")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("value");
+                    b.HasKey("Singleton");
 
-                    b.HasKey("Key");
+                    b.HasIndex(new[] { "InstanceId" }, "ux_installation_instance_id")
+                        .IsUnique();
 
-                    b.ToTable("settings", (string)null);
+                    b.ToTable("installation", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_installation_singleton", "singleton = 1");
+                        });
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.StoredLane", b =>
+            modelBuilder.Entity("Laneforge.App.Persistence.Operations.OperationRecord", b =>
                 {
                     b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("state");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "State" }, "ix_operations_state");
+
+                    b.ToTable("operations", (string)null);
+                });
+
+            modelBuilder.Entity("Laneforge.App.Persistence.Operations.OperationStepRecord", b =>
+                {
+                    b.Property<long>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Command")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("command");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("operation_id");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("ordinal");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payload");
+
+                    b.Property<string>("Phase")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("phase");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "OperationId", "Phase", "Ordinal" }, "ux_operation_steps_operation_id_phase_ordinal")
+                        .IsUnique();
+
+                    b.ToTable("operation_steps", (string)null);
+                });
+
+            modelBuilder.Entity("Laneforge.App.Sessions.Models.AgentEventRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("payload");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("sequence");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("session_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "Kind", "CreatedAt" }, "ix_agent_events_kind_created_at");
+
+                    b.HasIndex(new[] { "SessionId", "Sequence" }, "ux_agent_events_session_id_sequence")
+                        .IsUnique();
+
+                    b.ToTable("agent_events", (string)null);
+                });
+
+            modelBuilder.Entity("Laneforge.App.Sessions.Models.AgentSessionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AgentId")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("agent_id");
+
+                    b.Property<DateTimeOffset?>("ArchivedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("archived_at");
+
+                    b.Property<bool>("CompactCommandOutput")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("compact_command_output");
+
+                    b.Property<bool>("ConciseResponses")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("concise_responses");
+
+                    b.Property<bool>("CostEstimated")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("cost_estimated");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Cwd")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cwd");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("ExternalSessionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("external_session_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid?>("LaneDeletionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lane_deletion_id");
+
+                    b.Property<Guid>("LaneId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lane_id");
+
+                    b.Property<long?>("LastResponseSequence")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("last_response_sequence");
+
+                    b.Property<long?>("LastTextSequence")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("last_text_sequence");
+
+                    b.Property<DateTimeOffset?>("LastVerificationAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_verification_at");
+
+                    b.Property<string>("LastVerificationCommand")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_verification_command");
+
+                    b.Property<bool?>("LastVerificationPassed")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("last_verification_passed");
+
+                    b.Property<string>("Mode")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("mode");
+
+                    b.Property<string>("PendingVerificationCommand")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("pending_verification_command");
+
+                    b.Property<string>("PendingVerificationToolUseId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("pending_verification_tool_use_id");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("repository_id");
+
+                    b.Property<long?>("ReviewedSequence")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("reviewed_sequence");
+
+                    b.Property<long>("Revision")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("revision");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("title");
+
+                    b.Property<double?>("TotalCostUsd")
+                        .HasColumnType("REAL")
+                        .HasColumnName("total_cost_usd");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "LaneId" }, "ix_agent_sessions_lane_id");
+
+                    b.HasIndex(new[] { "RepositoryId" }, "ix_agent_sessions_repository_id");
+
+                    b.HasIndex(new[] { "AgentId", "ExternalSessionId" }, "ux_agent_sessions_agent_id_external_session_id")
+                        .IsUnique()
+                        .HasFilter("external_session_id IS NOT NULL");
+
+                    b.ToTable("agent_sessions", (string)null);
+                });
+
+            modelBuilder.Entity("Laneforge.App.Sessions.Models.ObservedCursorRecord", b =>
+                {
+                    b.Property<string>("Path")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("path");
+
+                    b.Property<string>("Cursor")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("cursor");
+
+                    b.Property<DateTimeOffset>("LastWriteTime")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_write_time");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("session_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Path");
+
+                    b.HasIndex(new[] { "SessionId" }, "ix_observed_cursors_session_id");
+
+                    b.ToTable("observed_cursors", (string)null);
+                });
+
+            modelBuilder.Entity("Laneforge.App.Sessions.PendingInputs.Models.ResolvedPendingInputRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Decision")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("decision");
+
+                    b.Property<string>("Detail")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("detail");
+
+                    b.Property<bool>("IsSubagent")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_subagent");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("LaneId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lane_id");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset>("ResolvedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("resolved_at");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("session_id");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("source");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("title");
+
+                    b.Property<string>("ToolName")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("tool_name");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "ResolvedAt" }, "ix_resolved_pending_inputs_resolved_at");
+
+                    b.HasIndex(new[] { "SessionId" }, "ix_resolved_pending_inputs_session_id");
+
+                    b.ToTable("resolved_pending_inputs", (string)null);
+                });
+
+            modelBuilder.Entity("Laneforge.App.Workspaces.Lanes.Models.LaneDeletionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("attempts");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid>("LaneId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("lane_id");
+
+                    b.Property<string>("LastError")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("last_error");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("mode");
+
+                    b.Property<bool>("RemoveAgentFiles")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("remove_agent_files");
+
+                    b.Property<bool>("RemoveWorktree")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("remove_worktree");
+
+                    b.Property<Guid>("RepositoryId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("repository_id");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("requested_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex(new[] { "Status" }, "ix_lane_deletions_status");
+
+                    b.HasIndex(new[] { "LaneId" }, "ux_lane_deletions_lane_id")
+                        .IsUnique();
+
+                    b.ToTable("lane_deletions", (string)null);
+                });
+
+            modelBuilder.Entity("Laneforge.App.Workspaces.Lanes.Models.LaneRecord", b =>
+                {
+                    b.Property<Guid>("Id")
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
@@ -631,7 +723,6 @@ namespace Laneforge.Migrations.Migrations
                         .HasColumnName("archived_at");
 
                     b.Property<string>("Branch")
-                        .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("branch");
 
@@ -639,9 +730,18 @@ namespace Laneforge.Migrations.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
 
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deleted_at");
+
                     b.Property<string>("ForkCommit")
                         .HasColumnType("TEXT")
                         .HasColumnName("fork_commit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("kind");
 
                     b.Property<string>("LastHeadCommit")
                         .HasColumnType("TEXT")
@@ -660,23 +760,33 @@ namespace Laneforge.Migrations.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("repository_id");
 
-                    b.Property<string>("WorktreePath")
+                    b.Property<string>("Status")
                         .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
+
+                    b.Property<string>("WorktreePath")
                         .HasColumnType("TEXT")
                         .HasColumnName("worktree_path");
 
                     b.HasKey("Id");
 
+                    b.HasIndex(new[] { "RepositoryId", "Status" }, "ix_lanes_repository_id_status");
+
+                    b.HasIndex(new[] { "RepositoryId" }, "ux_lanes_main")
+                        .IsUnique()
+                        .HasFilter("kind = 'main'");
+
                     b.HasIndex(new[] { "RepositoryId", "Name" }, "ux_lanes_repository_id_name")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("status <> 'deleted'");
 
                     b.ToTable("lanes", (string)null);
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.StoredRepository", b =>
+            modelBuilder.Entity("Laneforge.App.Workspaces.Repositories.Models.RepositoryRecord", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
@@ -684,6 +794,10 @@ namespace Laneforge.Migrations.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT")
                         .HasColumnName("base_branch");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("deleted_at");
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -702,134 +816,142 @@ namespace Laneforge.Migrations.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex(new[] { "Path" }, "ux_repositories_path")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("deleted_at IS NULL");
 
                     b.ToTable("repositories", (string)null);
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.UsageLimitSnapshot", b =>
+            modelBuilder.Entity("Laneforge.App.Attachments.Models.AttachmentRecord", b =>
                 {
-                    b.Property<string>("Provider")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("provider");
-
-                    b.Property<DateTimeOffset>("FetchedAt")
-                        .HasColumnType("TEXT")
-                        .HasColumnName("fetched_at");
-
-                    b.Property<string>("Payload")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("payload");
-
-                    b.HasKey("Provider");
-
-                    b.ToTable("usage_limit_snapshots", (string)null);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Attachments.Models.AttachmentRow", b =>
-                {
-                    b.HasOne("Laneforge.Core.Store.Models.AgentSession", null)
+                    b.HasOne("Laneforge.App.Sessions.Models.AgentSessionRecord", null)
                         .WithMany()
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade);
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.AgentEventRecord", b =>
+            modelBuilder.Entity("Laneforge.App.Costs.Models.CostRecord", b =>
                 {
-                    b.HasOne("Laneforge.Core.Store.Models.AgentSession", null)
+                    b.HasOne("Laneforge.App.Workspaces.Lanes.Models.LaneRecord", null)
+                        .WithMany()
+                        .HasForeignKey("LaneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Laneforge.App.Workspaces.Repositories.Models.RepositoryRecord", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Laneforge.App.Sessions.Models.AgentSessionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Laneforge.App.Live.Models.LiveMessageRecord", b =>
+                {
+                    b.HasOne("Laneforge.App.Sessions.Models.AgentSessionRecord", null)
                         .WithMany()
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.AgentSession", b =>
+            modelBuilder.Entity("Laneforge.App.Media.Models.SessionMediaRecord", b =>
                 {
-                    b.HasOne("Laneforge.Core.Store.Models.LaneDeletion", null)
+                    b.HasOne("Laneforge.App.Sessions.Models.AgentSessionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Laneforge.App.Persistence.Operations.OperationStepRecord", b =>
+                {
+                    b.HasOne("Laneforge.App.Persistence.Operations.OperationRecord", null)
+                        .WithMany()
+                        .HasForeignKey("OperationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Laneforge.App.Sessions.Models.AgentEventRecord", b =>
+                {
+                    b.HasOne("Laneforge.App.Sessions.Models.AgentSessionRecord", null)
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Laneforge.App.Sessions.Models.AgentSessionRecord", b =>
+                {
+                    b.HasOne("Laneforge.App.Workspaces.Lanes.Models.LaneDeletionRecord", null)
                         .WithMany()
                         .HasForeignKey("LaneDeletionId")
                         .OnDelete(DeleteBehavior.SetNull);
 
-                    b.HasOne("Laneforge.Core.Store.Models.StoredLane", null)
+                    b.HasOne("Laneforge.App.Workspaces.Lanes.Models.LaneRecord", null)
                         .WithMany()
                         .HasForeignKey("LaneId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
-                    b.HasOne("Laneforge.Core.Store.Models.StoredRepository", null)
+                    b.HasOne("Laneforge.App.Workspaces.Repositories.Models.RepositoryRecord", null)
                         .WithMany()
                         .HasForeignKey("RepositoryId")
-                        .OnDelete(DeleteBehavior.SetNull);
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.DeletedSessionCost", b =>
+            modelBuilder.Entity("Laneforge.App.Sessions.Models.ObservedCursorRecord", b =>
                 {
-                    b.HasOne("Laneforge.Core.Store.Models.StoredRepository", null)
-                        .WithMany()
-                        .HasForeignKey("RepositoryId")
-                        .OnDelete(DeleteBehavior.SetNull);
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.DeletedUsageEvent", b =>
-                {
-                    b.HasOne("Laneforge.Core.Store.Models.DeletedSessionCost", null)
+                    b.HasOne("Laneforge.App.Sessions.Models.AgentSessionRecord", null)
                         .WithMany()
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.LaneDeletion", b =>
+            modelBuilder.Entity("Laneforge.App.Sessions.PendingInputs.Models.ResolvedPendingInputRecord", b =>
                 {
-                    b.HasOne("Laneforge.Core.Store.Models.StoredRepository", null)
+                    b.HasOne("Laneforge.App.Workspaces.Lanes.Models.LaneRecord", null)
                         .WithMany()
-                        .HasForeignKey("RepositoryId")
+                        .HasForeignKey("LaneId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.LiveMessage", b =>
-                {
-                    b.HasOne("Laneforge.Core.Store.Models.AgentSession", null)
+                    b.HasOne("Laneforge.App.Sessions.Models.AgentSessionRecord", null)
                         .WithMany()
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.ObservedLogCursor", b =>
+            modelBuilder.Entity("Laneforge.App.Workspaces.Lanes.Models.LaneDeletionRecord", b =>
                 {
-                    b.HasOne("Laneforge.Core.Store.Models.AgentSession", null)
+                    b.HasOne("Laneforge.App.Workspaces.Lanes.Models.LaneRecord", null)
                         .WithMany()
-                        .HasForeignKey("SessionId")
+                        .HasForeignKey("LaneId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
-                });
 
-            modelBuilder.Entity("Laneforge.Core.Store.Models.ResolvedPendingInput", b =>
-                {
-                    b.HasOne("Laneforge.Core.Store.Models.AgentSession", null)
-                        .WithMany()
-                        .HasForeignKey("SessionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.SessionMediaRecord", b =>
-                {
-                    b.HasOne("Laneforge.Core.Store.Models.AgentSession", null)
-                        .WithMany()
-                        .HasForeignKey("SessionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Laneforge.Core.Store.Models.StoredLane", b =>
-                {
-                    b.HasOne("Laneforge.Core.Store.Models.StoredRepository", null)
+                    b.HasOne("Laneforge.App.Workspaces.Repositories.Models.RepositoryRecord", null)
                         .WithMany()
                         .HasForeignKey("RepositoryId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Laneforge.App.Workspaces.Lanes.Models.LaneRecord", b =>
+                {
+                    b.HasOne("Laneforge.App.Workspaces.Repositories.Models.RepositoryRecord", null)
+                        .WithMany()
+                        .HasForeignKey("RepositoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 #pragma warning restore 612, 618

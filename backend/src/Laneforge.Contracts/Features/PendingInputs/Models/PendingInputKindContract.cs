@@ -1,9 +1,10 @@
 namespace Laneforge.Contracts.Features.PendingInputs.Models;
 
+[EnumText]
 public enum PendingInputKindContract
 {
-    Approval,
-    Question,
-    Plan,
-    Elicitation
+    [Text("approval")] Approval,
+    [Text("question")] Question,
+    [Text("plan")] Plan,
+    [Text("elicitation")] Elicitation
 }

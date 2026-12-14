@@ -11,4 +11,4 @@ if (local)
     config = config.AddJob(Job.ShortRun);
 }
 
-BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(arguments, config);
+BenchmarkSwitcher.FromAssembly(typeof(Laneforge.Benchmarks.BenchmarkBase).Assembly).Run(arguments, config);

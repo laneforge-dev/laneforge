@@ -1,7 +1,5 @@
-using Laneforge.Agents;
-using Laneforge.App;
-using Laneforge.Common;
-using Laneforge.Git;
+using Laneforge.App.Abstraction;
+using Laneforge.Testing.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.App.IntegrationTests;
@@ -9,17 +7,12 @@ namespace Laneforge.App.IntegrationTests;
 public sealed class AppReferenceTests
 {
     [Fact]
-    public void App_composition_builds_a_validated_provider()
+    public async Task App_composition_starts_with_the_store_and_fake_modules()
     {
-        var services = new ServiceCollection()
-            .AddLogging()
-            .AddCommon()
-            .AddGit()
-            .AddAgents()
-            .AddApp();
+        await using var harness = AppHarness.Create().Build();
 
-        using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        await harness.InitializeAsync();
 
-        provider.Should().NotBeNull();
+        harness.Services.GetRequiredService<IAppStartup>().Should().NotBeNull();
     }
 }

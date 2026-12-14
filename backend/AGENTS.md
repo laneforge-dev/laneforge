@@ -24,6 +24,8 @@ Source projects:
 - `Laneforge.SourceGenerators`: compile-time registration, mapping and command generation.
 - `Laneforge.Core` and `Laneforge.Host`: legacy projects retained until the staged refactor completes.
 
+App folders: `Abstraction/` (public and internal interfaces), `Persistence/` (connections, store, unit of work, operations journal, migrations, `Scripts/`), `Events/`, `Mediator/`, `Jobs/`, `Startup/`, `Live/`, `Metrics/`, and feature areas (`Workspaces/`, `Sessions/`, `Costs/`, `Attachments/`, `Media/`) with `Models/` and `Persistence/`. Server folders: `Security/`, `Sidecar/`, `Discovery/`, `Errors/`, `Events/`, `Health/`, `Endpoints/`.
+
 Tests mirror modules in `Laneforge.Common.UnitTests`, `Laneforge.Git.IntegrationTests`, `Laneforge.Agents.UnitTests`, `Laneforge.Agents.IntegrationTests`, `Laneforge.App.UnitTests`, `Laneforge.App.IntegrationTests`, `Laneforge.Server.IntegrationTests` and `Laneforge.Cli.IntegrationTests`. Shared helpers belong in `Laneforge.Testing`; performance tests belong in `Laneforge.Benchmarks`.
 
 Read [backend architecture and C# conventions](../docs/agents/backend.md) before adding a type to a module.

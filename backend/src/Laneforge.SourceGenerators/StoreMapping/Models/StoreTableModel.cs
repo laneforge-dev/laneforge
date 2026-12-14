@@ -5,4 +5,5 @@ internal readonly record struct StoreTableModel(
     string Table,
     EquatableArray<StoreColumnModel> Columns,
     EquatableArray<StoreIndexModel> Indexes,
-    EquatableArray<StoreForeignKeyModel> ForeignKeys);
+    EquatableArray<StoreForeignKeyModel> ForeignKeys,
+    EquatableArray<StoreCheckModel> Checks);

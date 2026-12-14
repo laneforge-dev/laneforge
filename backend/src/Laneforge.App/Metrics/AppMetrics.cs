@@ -1,4 +1,5 @@
 using System.Diagnostics.Metrics;
+using Laneforge.App.Persistence.Operations;
 
 namespace Laneforge.App.Metrics;
 
@@ -6,4 +7,25 @@ internal static class AppMetrics
 {
     public const string MeterName = "Laneforge.App";
     public static readonly Meter Meter = new(MeterName);
+
+    public static readonly Histogram<double> HandlerDuration = Meter.CreateHistogram<double>("app.handler.duration", "ms");
+    public static readonly Counter<long> StoreCommits = Meter.CreateCounter<long>("app.store.commits");
+    public static readonly Counter<long> OperationRecoveries = Meter.CreateCounter<long>("app.operations.recoveries");
+    public static readonly Counter<long> EventHandlerFailures = Meter.CreateCounter<long>("app.events.handler_failures");
+    public static readonly Counter<long> ClientEventsPublished = Meter.CreateCounter<long>("app.events.published");
+    public static readonly Counter<long> ClientEventsSkipped = Meter.CreateCounter<long>("app.events.skipped");
+    public static readonly Counter<long> ClientEventResyncs = Meter.CreateCounter<long>("app.events.resyncs");
+    public static readonly UpDownCounter<int> ClientEventSubscribers = Meter.CreateUpDownCounter<int>("app.events.clients");
+
+    private static readonly KeyValuePair<string, object?> WithGit = new("git", true);
+    private static readonly KeyValuePair<string, object?> WithoutGit = new("git", false);
+    private static readonly KeyValuePair<string, object?> Preparing = new("state", "preparing");
+    private static readonly KeyValuePair<string, object?> Committed = new("state", "committed");
+    private static readonly KeyValuePair<string, object?> Succeeded = new("outcome", "ok");
+    private static readonly KeyValuePair<string, object?> Failed = new("outcome", "failed");
+
+    public static void RecordCommit(bool withGit) => StoreCommits.Add(1, withGit ? WithGit : WithoutGit);
+
+    public static void RecordRecovery(OperationState state, bool succeeded) =>
+        OperationRecoveries.Add(1, state == OperationState.Committed ? Committed : Preparing, succeeded ? Succeeded : Failed);
 }

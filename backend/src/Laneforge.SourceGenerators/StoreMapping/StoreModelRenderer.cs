@@ -46,6 +46,13 @@ internal static class StoreModelRenderer
                 writer.Line($"            new StoreForeignKeyInfo(\"{Escape(key.Property)}\", typeof({key.Principal}), StoreDelete.{key.OnDelete}),");
             }
 
+            writer.Line("        ],")
+                .Line("        [");
+            foreach (var check in table.Checks)
+            {
+                writer.Line($"            new StoreCheckInfo(\"{Escape(check.Name)}\", \"{Escape(check.Sql)}\"),");
+            }
+
             writer.Line("        ]),");
         }
 
@@ -56,9 +63,10 @@ internal static class StoreModelRenderer
 
     internal static void EmitInfoRecords(SourceProductionContext output)
     {
-        Add(output, "StoreTableInfo", "internal sealed record StoreTableInfo(Type Entity, string Name, IReadOnlyList<string> Key, IReadOnlyList<StoreColumnInfo> Columns, IReadOnlyList<StoreIndexInfo> Indexes, IReadOnlyList<StoreForeignKeyInfo> ForeignKeys);");
+        Add(output, "StoreTableInfo", "internal sealed record StoreTableInfo(Type Entity, string Name, IReadOnlyList<string> Key, IReadOnlyList<StoreColumnInfo> Columns, IReadOnlyList<StoreIndexInfo> Indexes, IReadOnlyList<StoreForeignKeyInfo> ForeignKeys, IReadOnlyList<StoreCheckInfo> Checks);");
         Add(output, "StoreColumnInfo", "internal sealed record StoreColumnInfo(string Property, string Column, bool IsNullable, bool IsAutoIncrement, string? DefaultSql);");
         Add(output, "StoreIndexInfo", "internal sealed record StoreIndexInfo(string Name, IReadOnlyList<string> Properties, bool IsUnique, string? Filter);");
+        Add(output, "StoreCheckInfo", "internal sealed record StoreCheckInfo(string Name, string Sql);");
         Add(output, "StoreForeignKeyInfo", "internal sealed record StoreForeignKeyInfo(string Property, Type Principal, StoreDelete OnDelete);");
     }
 

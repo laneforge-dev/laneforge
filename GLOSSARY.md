@@ -68,6 +68,22 @@ _Avoid_: sidecar, server, backend (when meaning the running process)
 The file a running **Host** publishes so local clients (hook scripts, CLI, launcher) can find and authenticate to it; it exists only while that **Host** runs.
 _Avoid_: hook file, hook.json (as a concept name)
 
+**Unit of work**:
+One atomic write in the backend: store changes, Git steps and events that either all take effect on commit or none do.
+_Avoid_: transaction (when meaning the whole unit), save
+
+**Operation**:
+The journal entry of a **Unit of work** that ran Git steps: it records how to undo each step before it runs and how to finalize after commit, so a crash can be repaired at the next start.
+_Avoid_: job, git transaction (as a concept name)
+
+**Client event**:
+A message the **Host** pushes to the desktop app over its event stream after a change is committed.
+_Avoid_: server event, notification, SSE message (as a concept name)
+
+**Resync**:
+The **Client event** that tells the desktop app it missed events and must reload its state instead of replaying them.
+_Avoid_: reconnect, refresh event
+
 **Media**:
 An image or file that belongs to an agent session, registered once per session with every source it came from (tool, generated, written, mentioned, sent).
 _Avoid_: artifact, asset

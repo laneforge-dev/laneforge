@@ -5,6 +5,7 @@ using Laneforge.Common;
 using Laneforge.Core.Common.Composition;
 using Laneforge.DependencyInjection;
 using Laneforge.Git;
+using Laneforge.Git.Abstraction;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -13,7 +14,7 @@ namespace Laneforge.Cli.IntegrationTests;
 public sealed class CliRegistrationTests
 {
     [Fact]
-    public void AddCli_builds_a_validated_provider()
+    public void AddCli_builds_a_validated_provider_with_fake_git()
     {
         var services = new ServiceCollection()
             .AddLogging()
@@ -26,6 +27,7 @@ public sealed class CliRegistrationTests
             .AddGit()
             .AddAgents()
             .AddApp()
+            .AddSingleton<IGit>(new FakeGit())
             .AddCli();
 
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });

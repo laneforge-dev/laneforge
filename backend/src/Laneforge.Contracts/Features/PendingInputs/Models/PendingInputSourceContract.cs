@@ -1,7 +1,8 @@
 namespace Laneforge.Contracts.Features.PendingInputs.Models;
 
+[EnumText]
 public enum PendingInputSourceContract
 {
-    Managed,
-    Hook
+    [Text("managed")] Managed,
+    [Text("hook")] Hook
 }

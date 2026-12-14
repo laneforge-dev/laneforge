@@ -1,6 +1,7 @@
 using Laneforge.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace Laneforge.Migrations;
 
@@ -11,7 +12,13 @@ internal static class StoreModelBuilder
         foreach (var table in tables)
         {
             var entity = modelBuilder.Entity(table.Entity);
-            entity.ToTable(table.Name);
+            entity.ToTable(table.Name, tableBuilder =>
+            {
+                foreach (var check in table.Checks)
+                {
+                    tableBuilder.HasCheckConstraint(check.Name, check.Sql);
+                }
+            });
             entity.HasKey([.. table.Key]);
             var mapped = table.Columns.Select(static column => column.Property).ToHashSet(StringComparer.Ordinal);
             foreach (var property in table.Entity.GetProperties().Where(static property => property.GetMethod?.IsPublic == true))
@@ -31,15 +38,25 @@ internal static class StoreModelBuilder
                 {
                     property.ValueGeneratedOnAdd();
                 }
+                else if (table.Key.Contains(column.Property))
+                {
+                    property.ValueGeneratedNever();
+                }
 
                 if (column.DefaultSql is { } sql)
                 {
                     property.HasDefaultValueSql(sql);
                 }
 
-                if (property.Metadata.ClrType.IsEnum || IsTextValue(property.Metadata.ClrType))
+                var clrType = Nullable.GetUnderlyingType(property.Metadata.ClrType) ?? property.Metadata.ClrType;
+                if (clrType.IsEnum)
                 {
                     property.HasConversion(typeof(string));
+                }
+                else if (IsTextValue(clrType))
+                {
+                    property.HasConversion((ValueConverter)Activator.CreateInstance(
+                        typeof(TextValueConverter<>).MakeGenericType(clrType))!);
                 }
             }
 

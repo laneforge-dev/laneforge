@@ -20,4 +20,5 @@ internal static class AttributeNames
     internal const string StoreDefault = "Laneforge.Generators.StoreDefaultAttribute";
     internal const string StoreForeignKey = "Laneforge.Generators.StoreForeignKeyAttribute";
     internal const string StoreIndex = "Laneforge.Generators.StoreIndexAttribute";
+    internal const string StoreCheck = "Laneforge.Generators.StoreCheckAttribute";
 }

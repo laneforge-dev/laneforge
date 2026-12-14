@@ -71,4 +71,11 @@ public static class ErrorCodes
     public const string ShareNotRegularFile = "Share.NotRegularFile";
     public const string PluginInstallFailed = "Plugin.InstallFailed";
     public const string PluginRemoveFailed = "Plugin.RemoveFailed";
+    public const string StoreConflict = "Store.Conflict";
+    public const string StoreInvalidReference = "Store.InvalidReference";
+    public const string StoreBusy = "Store.Busy";
+    public const string StoreFailed = "Store.Failed";
+    public const string StoreSchemaUnknown = "Store.SchemaUnknown";
+    public const string StoreSchemaPending = "Store.SchemaPending";
+    public const string OperationPending = "Operation.Pending";
 }

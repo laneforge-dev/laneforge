@@ -1,7 +1,8 @@
 namespace Laneforge.Contracts.Features.Media.Models;
 
+[EnumText]
 public enum AgentMediaKindContract
 {
-    Image,
-    File
+    [Text("image")] Image,
+    [Text("file")] File
 }

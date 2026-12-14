@@ -23,6 +23,8 @@ internal static class StoreModel
             [
             ],
             [
+            ],
+            [
             ]),
         new StoreTableInfo(
             typeof(global::App.Widget),
@@ -40,6 +42,8 @@ internal static class StoreModel
             ],
             [
                 new StoreForeignKeyInfo("ParentId", typeof(global::App.Parent), StoreDelete.Cascade),
+            ],
+            [
             ]),
     ];
 }

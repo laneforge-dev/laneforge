@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <PropertyGroup>
+        <DisableTransitiveFrameworkReferences>true</DisableTransitiveFrameworkReferences>
+    </PropertyGroup>
+
     <ItemGroup>
         <ProjectReference Include="../../src/Laneforge.Cli/Laneforge.Cli.csproj" />
         <ProjectReference Include="../Laneforge.FakeAgents/Laneforge.FakeAgents.csproj" ReferenceOutputAssembly="false" />

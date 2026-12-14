@@ -61,5 +61,12 @@ internal static class StoreAttributesSource
                                      public bool IsUnique { get; set; }
                                      public string? Filter { get; set; }
                                  }
+
+                                 [global::Microsoft.CodeAnalysis.Embedded]
+                                 [global::System.AttributeUsage(global::System.AttributeTargets.Class, Inherited = false, AllowMultiple = true)]
+                                 internal sealed class StoreCheckAttribute : global::System.Attribute
+                                 {
+                                     internal StoreCheckAttribute(string name, string sql) { }
+                                 }
                                  """;
 }

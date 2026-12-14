@@ -29,6 +29,10 @@ internal static class StoreMappingRenderer
             if (keys.Length == 1)
             {
                 writer.Line($"    .HasKey(entity => entity.{keys[0].Property})");
+                if (keys[0].IsAutoIncrement)
+                {
+                    writer.Line($"    .AutoIncrement(entity => entity.{keys[0].Property})");
+                }
             }
             else
             {

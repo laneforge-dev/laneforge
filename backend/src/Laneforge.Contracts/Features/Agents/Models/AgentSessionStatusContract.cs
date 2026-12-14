@@ -1,11 +1,12 @@
 namespace Laneforge.Contracts.Features.Agents.Models;
 
+[EnumText]
 public enum AgentSessionStatusContract
 {
-    Starting,
-    Running,
-    Idle,
-    Stopped,
-    Failed,
-    Resumable
+    [Text("starting")] Starting,
+    [Text("running")] Running,
+    [Text("idle")] Idle,
+    [Text("stopped")] Stopped,
+    [Text("failed")] Failed,
+    [Text("resumable")] Resumable
 }
