@@ -60,6 +60,34 @@ _Avoid_: import (for repositories), discover (in copy)
 The setting "Discover sessions automatically", off by default. When on, every new observed **Session** inside a registered **Repository** is imported as soon as its log appears. It never imports sessions outside a registered **Repository**.
 _Avoid_: auto-import, watching
 
+**Live session**:
+A **Session** whose agent process is running and connected to Laneforge: a managed run started by Laneforge, or a terminal session whose hooks report to the **Host**. A **Lane** has at most one managed live session at a time.
+_Avoid_: active agent, process
+
+**Exclusive agent**:
+An agent whose session belongs to one process at a time (Claude Code). Laneforge reaches a terminal session of it only through its hooks, and must take it over before sending to it directly.
+_Avoid_: single-process agent
+
+**Shared agent**:
+An agent whose session several clients can attach to at once (Codex app-server daemon). Laneforge delivers messages to a terminal session of it directly.
+_Avoid_: multi-client agent
+
+**Live channel**:
+The hook connection of a terminal session of an **Exclusive agent**: open from its session start until its session end. Messages for it can only be queued while it is open.
+_Avoid_: socket, pipe
+
+**Queued message**:
+A message typed in Laneforge for a terminal session of an **Exclusive agent**. It is stored until the agent's next `wait` or `stop` hook takes it as the next prompt, survives a restart, and can be cancelled until then.
+_Avoid_: pending message, draft
+
+**Pending input**:
+A question an agent waits on: an approval, a plan, a choice or an elicitation. It comes from a managed run or from a hook of a terminal session, shows in Needs you, and closes when answered in Laneforge or elsewhere, or when it expires.
+_Avoid_: prompt (for questions), permission
+
+**Terminal handoff**:
+Moving a terminal session of an **Exclusive agent** into Laneforge ("Continue here") and back ("Return to terminal"): the terminal's launcher stops its process, Laneforge resumes the session as managed, and returning gives it back to the launcher.
+_Avoid_: take-over (in copy), migrate
+
 **Host**:
 The running Laneforge backend process that the desktop app starts and local clients talk to.
 _Avoid_: sidecar, server, backend (when meaning the running process)

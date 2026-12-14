@@ -1,6 +1,6 @@
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Workspaces.Lanes.Models;
-using Laneforge.Contracts.Features.PendingInputs.Models;
+using Laneforge.Contracts.Sessions.Models;
 
 namespace Laneforge.App.Sessions.PendingInputs.Models;
 

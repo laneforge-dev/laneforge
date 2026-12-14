@@ -63,6 +63,11 @@ public sealed class FakeAgentHooks(AgentId agent) : IAgentHooks
         {
             _formatted.Add(result);
         }
+
+        if (result is not DefaultHookResult)
+        {
+            output.Write("{}"u8);
+        }
     }
 
     public Task<AgentHookInstallState> InspectAsync(AgentSettings settings, CancellationToken cancellationToken) => Task.FromResult(InstallState);

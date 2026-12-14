@@ -8,5 +8,5 @@ internal static class AgentRoutes
 {
     public static string Hook(AgentId agentId, AgentHookKind hookKind) => $"{ApiRoutes.Hooks.Root}/{agentId.Value}/{hookKind.ToText()}";
 
-    public static string Launcher(AgentId agentId) => $"{ApiRoutes.Hooks.Root}/{agentId.Value}/launcher";
+    public static string Launcher(AgentId agentId) => ApiRoutes.Live.Launcher(agentId.Value);
 }

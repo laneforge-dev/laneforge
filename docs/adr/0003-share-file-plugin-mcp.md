@@ -13,9 +13,9 @@ Neither the Claude Code CLI nor Codex has a tool to hand a file to the user. Lan
 - The server exposes one tool, `share_file({path, caption?})`, annotated read-only, non-destructive and closed-world. The kind (image or file) is detected from the file.
 - Session identity:
   - Codex: `_meta.threadId` of the tool call.
-  - Claude: a `PreToolUse` hook records `tool_use_id → session_id` on the host and returns `allow`; the MCP call carries `_meta["claudecode/toolUseId"]`. Fallbacks: `CLAUDE_CODE_SESSION_ID`, then the parent process id.
+  - Claude: `CLAUDE_CODE_SESSION_ID`, then the parent process id. The former `PreToolUse` mapping of `tool_use_id → session_id` and the separate `/api/hooks/share` route are removed (#86).
   - The CLI forwards every identifier it has; the host decides.
-- Approval comes from the MCP annotations and agent policy. `share-file` has no Claude `PreToolUse` binding; its payload is handled through the agent-neutral hook kind.
+- Approval comes from the MCP annotations and agent policy. `share-file` has no Claude `PreToolUse` binding; `laneforge-cli mcp` posts its payload to the generic hook route `/api/hooks/{agentId}/share-file` for both agents, and the host answers with the MCP result. Until Z1 switches `laneforge-cli mcp`, it still posts to the legacy share route of `Laneforge.Host`.
 - The host response to the `session-start` hook adds `additionalContext` telling the agent to use `share_file` for deliverables.
 - On or off follows the plugin being installed.
 

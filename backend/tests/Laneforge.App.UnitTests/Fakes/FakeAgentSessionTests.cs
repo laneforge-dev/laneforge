@@ -25,7 +25,7 @@ public sealed class FakeAgentSessionTests
             events.Add(agentEvent);
         }
 
-        events.Select(AgentEventKinds.Of).Should().Equal("prompt", "text", "status", "status");
+        events.Select(AgentEventKinds.Of).Should().Equal("text", "status", "status");
         events.OfType<StatusChanged>().Select(status => status.Status).Should().Equal(AgentStatus.Idle, AgentStatus.Stopped);
     }
 }

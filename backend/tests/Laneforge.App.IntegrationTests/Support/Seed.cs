@@ -3,7 +3,7 @@ using Laneforge.App.Costs.Models;
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Repositories.Models;
-using Laneforge.Contracts.Features.Agents.Models;
+using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Workspaces.Models;
 
 namespace Laneforge.App.IntegrationTests.Support;

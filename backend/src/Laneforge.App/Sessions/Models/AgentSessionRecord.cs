@@ -1,7 +1,7 @@
 using Laneforge.Agents.Models.Identity;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Repositories.Models;
-using Laneforge.Contracts.Features.Agents.Models;
+using Laneforge.Contracts.Sessions.Models;
 
 namespace Laneforge.App.Sessions.Models;
 

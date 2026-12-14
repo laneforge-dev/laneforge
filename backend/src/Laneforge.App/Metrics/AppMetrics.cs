@@ -16,6 +16,8 @@ internal static class AppMetrics
     public static readonly Counter<long> ClientEventsSkipped = Meter.CreateCounter<long>("app.events.skipped");
     public static readonly Counter<long> ClientEventResyncs = Meter.CreateCounter<long>("app.events.resyncs");
     public static readonly UpDownCounter<int> ClientEventSubscribers = Meter.CreateUpDownCounter<int>("app.events.clients");
+    public static readonly Histogram<int> RunLoopBatchSize = Meter.CreateHistogram<int>("app.run_loop.batch_size");
+    public static readonly Counter<long> ObservedChunks = Meter.CreateCounter<long>("app.observed.chunks");
 
     private static readonly KeyValuePair<string, object?> WithGit = new("git", true);
     private static readonly KeyValuePair<string, object?> WithoutGit = new("git", false);

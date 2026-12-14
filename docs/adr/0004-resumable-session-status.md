@@ -14,7 +14,7 @@ Reusing `Idle` for "no process" would make `Idle` mean two things for every cons
 
 - Add the session status `Resumable` (SQLite text `resumable`, contract and UI value `Resumable`): managed, no process, the next message resumes the vendor session through its external session id.
 - A **Take-over** sets `Managed + Resumable`.
-- On host startup, a managed `Idle` session with an external session id and no live process becomes `Resumable`. Interrupted `Starting` or `Running` sessions, and `Idle` sessions without an external session id, become `Stopped`, because a turn was cut off or there is nothing to resume.
+- On host startup (the `SessionRecovery` step of `IAppStartup`, stage `Sessions`, before the startup gate opens), a managed `Idle` session with an external session id and no live process becomes `Resumable`. Interrupted `Starting` or `Running` sessions, and `Idle` sessions without an external session id, become `Stopped`, because a turn was cut off or there is nothing to resume.
 - On graceful host shutdown the `Stopped` event of each stopped process is not stored, so the last status survives and the startup rule above applies. Stopping the process also ends a running turn, which stores `Idle` first, so a session that was `Running` at a graceful shutdown comes back `Resumable` too. Only a crash leaves `Starting` or `Running` behind, and those become `Stopped`.
 - An explicit Stop or End session still sets `Stopped`, also from `Resumable`.
 - The UI shows `Resumable` as "Ready to continue" ("Response ready" when unread) and keeps it in the cockpit.

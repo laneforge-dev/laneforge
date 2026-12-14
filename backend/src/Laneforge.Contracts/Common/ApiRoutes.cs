@@ -71,6 +71,7 @@ public static class ApiRoutes
     {
         public const string Collection = $"{Base}/session-imports";
         public const string Details = $"{Collection}/{{vendor}}/{{externalSessionId}}";
+        public const string DetailsByAgent = $"{Collection}/{{agentId}}/{{externalSessionId}}";
     }
 
     public static class Attachments
@@ -137,6 +138,16 @@ public static class ApiRoutes
         public const string CodexStop = $"{Codex}/stop";
         public const string CodexSessionEnd = $"{Codex}/session-end";
         public const string ShareFile = $"{Root}/share";
+        public const string ByAgent = $"{Root}/{{agentId}}/{{hookKind}}";
+
+        public static string For(string agentId, string hookKind) => $"{Root}/{agentId}/{hookKind}";
+    }
+
+    public static class Live
+    {
+        public const string LauncherByAgent = $"{Base}/live/{{agentId}}/launcher";
+
+        public static string Launcher(string agentId) => $"{Base}/live/{agentId}/launcher";
     }
 
     public static class Events

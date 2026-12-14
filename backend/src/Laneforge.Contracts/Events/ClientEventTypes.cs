@@ -6,6 +6,7 @@ public static class ClientEventTypes
     public const string Resync = "resync";
     public const string RadarUpdated = "radar.updated";
     public const string AgentEvent = "agent.event";
+    public const string AgentEventsAppended = "agent.events-appended";
     public const string AgentUpdated = "agent.updated";
     public const string AgentMediaUpdated = "agent.media-updated";
     public const string AgentDeleted = "agent.deleted";

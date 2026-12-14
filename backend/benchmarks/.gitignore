@@ -11,3 +11,6 @@ results/*
 !results/agents-event-parsers.md
 !results/agents-observed-read.md
 !results/agents-hooks.md
+!results/agent-event-applier.md
+!results/observed-ingestion.md
+!results/app-hooks.md

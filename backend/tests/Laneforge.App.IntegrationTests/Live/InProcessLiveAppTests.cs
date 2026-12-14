@@ -5,6 +5,7 @@ using Laneforge.App.Abstraction.Validation;
 using Laneforge.App.Live;
 using Laneforge.App.Live.Hooks;
 using Laneforge.App.Mediator;
+using Laneforge.Testing.Agents;
 using Laneforge.Testing.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,7 +17,10 @@ public sealed class InProcessLiveAppTests : IAsyncLifetime
 
     public async ValueTask InitializeAsync()
     {
+        var agent = FakeAgent.Exclusive("claude-code");
+        agent.Hooks.OnParse(AgentHookKind.SessionStart, new SessionStartedHookRequest(null, null, ReadOnlyMemory<byte>.Empty));
         _harness = AppHarness.Create()
+            .WithFakeAgent(agent)
             .WithServices(services => services.AddSingleton<IValidator<HandleHookCommand>, RejectingHookValidator>())
             .Build();
         await _harness.InitializeAsync();

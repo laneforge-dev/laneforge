@@ -19,6 +19,7 @@ public static class ErrorCodes
     public const string LaneAlreadyExists = "Lane.AlreadyExists";
     public const string LaneInvalidName = "Lane.InvalidName";
     public const string LaneBusy = "Lane.Busy";
+    public const string LaneReadOnly = "Lane.ReadOnly";
     public const string AgentNotFound = "Agent.NotFound";
     public const string AgentNotManaged = "Agent.NotManaged";
     public const string AgentNotResumable = "Agent.NotResumable";

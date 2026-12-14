@@ -142,6 +142,18 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 - Background work is a `PeriodicJob<TService>` registered with `AddJob<TJob, TService>()`; it waits for the startup gate, runs on start, every `Interval`, and early on `JobTrigger<TService>.Request()` (coalesced). Each run gets its own scope.
 - Validators implement `IValidator<TMessage>` (synchronous, `ref ValidationErrors`); `ValidationBehaviour` collects every failure and throws one `ValidationException` (`Validation.Failed`, field errors in `errors`).
 
+## Sessions and live sessions
+
+- `Sessions/` holds the session use cases (one folder per slice), the run loop (`Runtime/`), event application (`Events/`), pending inputs, observed ingestion and import (`Observed/`), share, cleanup and recovery. `Live/` holds the terminal side: hooks, live channels, the queued message store and the terminal handoff.
+- One live run per lane: `LiveSessions` holds the lane lock lease for the life of the run; a second start on the lane fails with `Lane.Busy`.
+- A session's lane is bound once, at start or import, and never changes.
+- One event writer per session: every write to a session's events or row takes `SessionLocks.Write`; lifecycle changes (start, send, stop, take-over) take `SessionLocks.Lifecycle` first.
+- Agent events are applied only through `AgentEventApplier` inside a unit of work; client events are published through the unit of work, never before commit.
+- Hooks reach App only through `ILiveApp` and the generic route `/api/hooks/{agentId}/{hookKind}`; the launcher reports to `/api/live/{agentId}/launcher`. App code never checks an agent name.
+- Exclusive agents (one process owns the session) take queued messages through `wait`/`stop` hooks; Shared agents get them through `IAgentLiveSessions.DeliverAsync`.
+- Queued terminal messages change only through `LiveMessageQueue` with an `IUnitOfWork`, so they survive a restart.
+- Hook pending inputs register their waiter before the input becomes visible, so an answer is never lost.
+
 ## Server rules
 
 - Every endpoint calls `RequireClient(ClientKind)`: `Cli` for hooks, launcher and live commands; `Ui | Cli` for reads both use; `Ui` otherwise. Startup throws when an endpoint has none.

@@ -12,6 +12,7 @@ Run from `backend/` so `global.json` selects the pinned SDK:
 - Benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --filter <pattern>`
 - Git parser benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "*GitParserBenchmarks*" "*OverlapDetectorBenchmarks*"`; Git process counts: add `--git-process-counts` instead of the filter
 - Agents benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "Laneforge.Benchmarks.Agents.*"`; results in `benchmarks/results/agents-*.md`
+- Session benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "*AgentEventApplierBenchmarks*" "*ObservedIngestionBenchmarks*" "*App.HookBenchmarks*"`; results in `benchmarks/results/agent-event-applier.md`, `observed-ingestion.md`, `app-hooks.md`
 - Agents tests only: `rtk bypass dotnet test --project tests/Laneforge.Agents.UnitTests` and `tests/Laneforge.Agents.IntegrationTests` (the integration tests drive `Laneforge.FakeAgents` through `FakeAgentExecutables`; Codex daemon tests use `FakeCodexDaemon` for the Unix-socket/WebSocket protocol)
 - Git tests only: `rtk bypass dotnet test --project tests/Laneforge.Git.IntegrationTests` (needs Git 2.38 or newer on `PATH`)
 - Metrics: `rtk dotnet-counters monitor -n Laneforge.Server --counters Laneforge.*` (use the legacy Host process name until the Server composition root replaces it)
@@ -31,6 +32,8 @@ Source projects:
 App folders: `Abstraction/` (public and internal interfaces), `Persistence/` (connections, store, unit of work, operations journal, migrations, `Scripts/`), `Events/`, `Mediator/`, `Jobs/`, `Startup/`, `Live/`, `Metrics/`, and feature areas (`Workspaces/`, `Sessions/`, `Costs/`, `Attachments/`, `Media/`) with `Models/` and `Persistence/`. Server folders: `Security/`, `Sidecar/`, `Discovery/`, `Errors/`, `Events/`, `Health/`, `Endpoints/`.
 
 Tests mirror modules in `Laneforge.Common.UnitTests`, `Laneforge.Git.IntegrationTests`, `Laneforge.Agents.UnitTests`, `Laneforge.Agents.IntegrationTests`, `Laneforge.App.UnitTests`, `Laneforge.App.IntegrationTests`, `Laneforge.Server.IntegrationTests` and `Laneforge.Cli.IntegrationTests`. Shared helpers belong in `Laneforge.Testing`; performance tests belong in `Laneforge.Benchmarks`.
+
+Session tests in `Laneforge.App.IntegrationTests/Sessions/` build an `AppHarness` with a `FakeAgent` (`FakeAgent.Exclusive()` or `FakeAgent.Shared()`) through `SessionWorld`, script agent output with `FakeAgentScript`, drive hooks with `FakeAgentHooks.OnParse` and `ILiveApp.HookAsync`, and advance timeouts with `AdvanceUntilDoneAsync` on the harness `FakeTimeProvider`. After the hook route change, reinstall the agent plugins so their hooks call `laneforge-cli hook <agent-id> <hook-kind>`.
 
 Agent protocol fixtures belong under `tests/Laneforge.Testing/Fixtures`; upstream schemas belong in a new versioned `.agent-schemas/<vendor>/<version>/` folder and existing versions are never overwritten.
 

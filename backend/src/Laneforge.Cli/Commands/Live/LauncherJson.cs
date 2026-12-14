@@ -10,10 +10,10 @@ internal static class LauncherJson
     {
         using var writer = new Utf8JsonWriter(output);
         writer.WriteStartObject();
-        writer.WriteString("agent"u8, report.Agent.Value);
+        writer.WriteString("agentId"u8, report.Agent.Value);
         writer.WriteString("externalSessionId"u8, report.ExternalSessionId);
         writer.WriteString("launchId"u8, report.LaunchId);
-        writer.WriteNumber("processId"u8, report.ProcessId);
+        writer.WriteNumber("pid"u8, report.ProcessId);
         writer.WriteString("phase"u8, report.Phase.ToUtf8());
         writer.WriteEndObject();
     }
@@ -24,7 +24,17 @@ internal static class LauncherJson
         try
         {
             var reader = new Utf8JsonReader(json);
-            if (!reader.Read() || reader.TokenType != JsonTokenType.StartObject)
+            if (!reader.Read())
+            {
+                return false;
+            }
+
+            if (reader.TokenType == JsonTokenType.String)
+            {
+                return TryParse(reader.GetString(), out decision);
+            }
+
+            if (reader.TokenType != JsonTokenType.StartObject)
             {
                 return false;
             }
@@ -35,7 +45,7 @@ internal static class LauncherJson
                 reader.Read();
                 if (isDecision && reader.TokenType == JsonTokenType.String)
                 {
-                    return AgentLaunchDecisionText.TryParse(reader.HasValueSequence ? reader.ValueSequence.ToArray() : reader.ValueSpan, out decision);
+                    return TryParse(reader.GetString(), out decision);
                 }
 
                 reader.Skip();
@@ -47,5 +57,12 @@ internal static class LauncherJson
         {
             return false;
         }
+    }
+
+    private static bool TryParse(string? text, out AgentLaunchDecision decision)
+    {
+        decision = AgentLaunchDecision.Run;
+        return text is not null
+               && (AgentLaunchDecisionText.TryParse(text, out decision) || Enum.TryParse(text, ignoreCase: true, out decision));
     }
 }

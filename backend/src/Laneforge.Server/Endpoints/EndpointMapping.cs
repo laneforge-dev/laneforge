@@ -1,3 +1,5 @@
+using Laneforge.Server.Endpoints.Live;
+using Laneforge.Server.Endpoints.Sessions;
 using Laneforge.Server.Events;
 using Laneforge.Server.Health;
 using Laneforge.Server.Security;
@@ -10,6 +12,8 @@ internal static class EndpointMapping
     {
         app.MapHealthEndpoints();
         app.MapEventEndpoints();
+        app.MapSessionEndpoints();
+        app.MapLiveEndpoints();
         additional?.Invoke(app);
         ThrowIfUnprotected(app);
         return app;

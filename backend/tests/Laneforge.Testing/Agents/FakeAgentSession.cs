@@ -57,7 +57,6 @@ public sealed class FakeAgentSession : IAgentSession
 
         List<DeliveredAttachment> delivered = [.. prompt.Attachments.Select(attachment =>
             new DeliveredAttachment(attachment.Id, attachment.Name, attachment.MediaType, attachment.Size, AttachmentDelivery.Path))];
-        await _events.Writer.WriteAsync(new PromptSent(prompt.Text, delivered), cancellationToken);
         foreach (var agentEvent in _script.NextTurn())
         {
             await _events.Writer.WriteAsync(agentEvent, cancellationToken);

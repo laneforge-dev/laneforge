@@ -40,7 +40,7 @@ internal sealed class HostClient
         {
             using var response = await client.PostAsync(route, content, cancellationToken);
             return response.IsSuccessStatusCode
-                ? new HookResponse(HookResponseStatus.Delivered, await response.Content.ReadAsByteArrayAsync(cancellationToken))
+                ? new HookResponse(HookResponseStatus.Delivered, await response.Content.ReadAsByteArrayAsync(cancellationToken), (int)response.StatusCode)
                 : HookResponse.Rejected;
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException
