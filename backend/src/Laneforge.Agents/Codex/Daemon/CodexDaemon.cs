@@ -3,6 +3,7 @@ using System.Text;
 using Laneforge.Agents.Codex.AppServer;
 using Laneforge.Agents.Codex.Installation;
 using Laneforge.Agents.Codex.Parsing;
+using Laneforge.Agents.Codex.Protocol.Daemon;
 using Laneforge.Agents.Codex.Protocol.Requests;
 using Laneforge.Agents.Common.Diagnostics;
 using Laneforge.Agents.Common.Executables;
@@ -77,7 +78,9 @@ internal sealed class CodexDaemon(
             return status;
         }
 
-        return status with { SignedIn = await IsSignedInAsync(status.SocketPath, cancellationToken) };
+        var signedIn = await IsSignedInAsync(status.SocketPath, cancellationToken);
+        var hooksExecutable = signedIn && await HooksExecutableAsync(status.SocketPath, CodexPaths.Home(settings), cancellationToken);
+        return status with { SignedIn = signedIn, HooksExecutable = hooksExecutable };
     }
 
     private async Task<bool> IsSignedInAsync(string socketPath, CancellationToken cancellationToken)
@@ -98,11 +101,63 @@ internal sealed class CodexDaemon(
         }
     }
 
+    private async Task<bool> HooksExecutableAsync(string socketPath, string cwd, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var codex = options.Value;
+            var transport = await CodexDaemonTransport.ConnectAsync(socketPath, pool, codex.DaemonConnectTimeout, cancellationToken);
+            await using var client = await CodexAppServerClient.OpenAsync(transport, pool, time, codex, cancellationToken);
+            using var response = await client.RequestAsync(
+                CodexMethods.HooksList, new HooksListParams([cwd]), CodexJsonContext.Default.HooksListParams, cancellationToken);
+            var result = response.Read(CodexJsonContext.Default.HooksListResult);
+            await client.CloseAsync(cancellationToken);
+            if (result?.Data is not { } inventories)
+            {
+                return false;
+            }
+
+            foreach (var inventory in inventories)
+            {
+                if (HasAccessDenied(inventory.Warnings) || HasAccessDenied(inventory.Errors))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+        catch (Exception exception) when (exception is CodexDaemonUnavailableException or CodexRpcException or IOException)
+        {
+            return false;
+        }
+    }
+
+    private static bool HasAccessDenied(IReadOnlyList<string>? messages)
+    {
+        if (messages is null)
+        {
+            return false;
+        }
+
+        foreach (var message in messages)
+        {
+            if (message.Contains("Access is denied", StringComparison.OrdinalIgnoreCase)
+                || message.Contains("os error 5", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static string Reason(CodexDaemonStatus status) => status switch
     {
         { Running: false } => "not running",
         { Outdated: true } => "outdated",
         { SignedIn: false } => "not signed in",
+        { HooksExecutable: false } => "hooks not executable",
         _ => "not reachable"
     };
 }

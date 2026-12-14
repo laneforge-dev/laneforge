@@ -64,6 +64,8 @@ The backend is split into Common, Git, Agents, App, Server, CLI and Contracts mo
 
 Tests mirror the modules: Common unit tests; Git integration tests; Agents unit and integration tests; App unit and integration tests; Server integration tests; and CLI integration tests. Shared test code belongs in `Laneforge.Testing`; benchmarks belong in `Laneforge.Benchmarks`.
 
+Agent protocol fixtures belong in `backend/tests/Laneforge.Testing/Fixtures`. Keep captured upstream schemas in a new `.agent-schemas/<vendor>/<version>/` folder instead of changing an existing version. Run agent benchmarks with `dotnet run -c Release --project backend/tests/Laneforge.Benchmarks -- --local --filter "Laneforge.Benchmarks.Agents.*"` and record results under `backend/benchmarks/results/agents-*.md`.
+
 ## Database migrations
 
 The SQLite schema comes from the App entity attributes. After changing them, run `dotnet run --project backend/tools/Laneforge.Migrations -- add <Name>`, review the generated script in `backend/src/Laneforge.App/Persistence/Scripts/`, and commit it. The app applies new scripts at startup and records them in `schema_history`; the CLI never migrates and asks you to start the app when the schema is behind. Never edit a script that has been released.

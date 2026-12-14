@@ -10,6 +10,10 @@ public static class FakeAgentExecutables
 
     public static string Codex => Path("fake-codex");
 
+    public static string CodexOld => Path("fake-codex-old");
+
+    public static string CodexReady => Path("fake-codex-ready");
+
     public static string CodexWithoutPlugin => Path("fake-codex-no-plugin");
 
     public static string CodexWithTrustedHooks => Path("fake-codex-trusted");

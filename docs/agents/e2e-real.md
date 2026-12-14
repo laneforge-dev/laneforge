@@ -28,6 +28,8 @@ Agents are deterministic fakes in `e2e-real/fixtures/bin/`. They speak the same 
 - `codex` speaks the app-server JSON-RPC and supports `EDIT` too.
 - `gh` answers `--version`, `auth status`, `pr create` and the pull request `api graphql` query (no pull request until `pr create` ran), and logs each call to the file in `LANEFORGE_E2E_GH_LOG`.
 
+Backend agent integration tests additionally use `Laneforge.Testing.Agents.FakeCodexDaemon`. It hosts the daemon's Unix socket and WebSocket JSON-RPC boundary, shares threads across clients, and covers daemon selection, stdio fallback, attach, delivery, unsubscribe and queue behavior without a real Codex installation.
+
 ## Scenario
 
 `dev-flow.spec.ts` is one serial dev flow:

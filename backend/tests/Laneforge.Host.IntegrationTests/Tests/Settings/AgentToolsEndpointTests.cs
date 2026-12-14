@@ -27,7 +27,7 @@ public sealed class AgentToolsEndpointTests
             FakeAgentExecutables.Codex,
             CodexLoginStatusContract.NotLoggedIn,
             "2.0.45",
-            "0.74.0",
+            "0.177.1",
             FakeAgentExecutables.GitHubCli,
             "2.63.0",
             true));

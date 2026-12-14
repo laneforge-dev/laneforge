@@ -8,5 +8,7 @@ internal sealed record CodexDaemonStatus(bool Running, AgentVersion? CliVersion,
 
     public bool Outdated => AppServerVersion is { } server && CliVersion is { } cli && server < cli;
 
-    public bool Usable => Running && !Outdated && SignedIn && SocketPath is not null;
+    public bool HooksExecutable { get; init; } = true;
+
+    public bool Usable => Running && !Outdated && SignedIn && HooksExecutable && SocketPath is not null;
 }

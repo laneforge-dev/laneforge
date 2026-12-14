@@ -5,11 +5,11 @@ namespace Laneforge.FakeAgents;
 
 internal static class FakeCodex
 {
-    public static int Run(string[] args, string? account, string plugin = "untrusted")
+    public static int Run(string[] args, string? account, string plugin = "untrusted", string version = "0.177.1")
     {
         if (args is ["--version", ..])
         {
-            Send("codex-cli 0.74.0");
+            Send($"codex-cli {version}");
             return 0;
         }
 
@@ -23,6 +23,38 @@ internal static class FakeCodex
 
         if (args is ["plugin", "marketplace" or "add" or "remove", ..])
         {
+            return 0;
+        }
+
+        if (args is ["app-server", "daemon", "version"])
+        {
+            var home = Home();
+            LogDaemonCommand(home, args);
+            var status = Path.Combine(home, "fake-daemon.json");
+            Send(File.Exists(status) ? File.ReadAllText(status) : "{\"status\":\"stopped\"}");
+            return 0;
+        }
+
+        if (args is ["app-server", "daemon", ..])
+        {
+            var home = Home();
+            LogDaemonCommand(home, args);
+            if (args is ["app-server", "daemon", "start"])
+            {
+                File.WriteAllText(Path.Combine(home, "fake-daemon.json"), "{\"status\":\"starting\"}");
+            }
+            else if (args is ["app-server", "daemon", "stop"])
+            {
+                File.WriteAllText(Path.Combine(home, "fake-daemon.json"), "{\"status\":\"stopped\"}");
+            }
+
+            return 0;
+        }
+
+        if (args is ["queue", "--thread", var threadId, "--message", var message])
+        {
+            var home = Home();
+            File.AppendAllText(Path.Combine(home, "fake-queue.log"), threadId + "\t" + message + Environment.NewLine);
             return 0;
         }
 
@@ -229,6 +261,11 @@ internal static class FakeCodex
 
         return 0;
     }
+
+    private static string Home() => Environment.GetEnvironmentVariable("CODEX_HOME") ?? Path.GetTempPath();
+
+    private static void LogDaemonCommand(string home, string[] args) =>
+        File.AppendAllText(Path.Combine(home, "fake-daemon-commands.log"), string.Join(' ', args) + Environment.NewLine);
 
     private static string DeleteThread(string id, string threadId)
     {

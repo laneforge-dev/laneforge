@@ -116,7 +116,8 @@ Laneforge early access runs on macOS 13 or later on Apple Silicon and Intel Macs
 | Rust and Cargo | Tauri desktop shell |
 | Node.js | UI toolchain |
 | pnpm | UI dependencies and builds |
-| Claude Code or Codex | Agent execution |
+| Claude Code | Claude agent execution |
+| Codex | Codex agent execution and shared terminal sessions |
 
 `./install.sh` on macOS and `.\install.ps1` on Windows check these tools and print the missing installation steps.
 
@@ -165,7 +166,9 @@ A release build ships as the per-user installer `Laneforge_<version>_x64-setup.e
 
 ### Command-line tool
 
-Start Claude Code with `laneforge-cli claude [args]` to hand an idle terminal session to Laneforge and bring it back with Enter.
+Start Claude Code with `laneforge-cli launch claude-code [args]` to hand an idle terminal session to Laneforge and bring it back with Enter.
+
+Codex shared terminal sessions use the official app-server daemon and fall back to a per-session app-server for managed work. If Laneforge reports a daemon warning, run `codex app-server daemon restart`, then check again.
 
 ## How it works
 

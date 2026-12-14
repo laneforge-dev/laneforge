@@ -11,12 +11,12 @@ internal sealed class CodexHarness : IDisposable
 {
     private readonly ServiceProvider _provider;
 
-    public CodexHarness()
+    public CodexHarness(bool useDaemon = false)
     {
         Directory.CreateDirectory(Home);
         Directory.CreateDirectory(WorkingDirectory);
         var configuration = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?> { ["Laneforge:Agents:Codex:UseDaemon"] = "false" })
+            .AddInMemoryCollection(new Dictionary<string, string?> { ["Laneforge:Agents:Codex:UseDaemon"] = useDaemon.ToString() })
             .Build();
         _provider = new ServiceCollection()
             .AddSingleton<IConfiguration>(configuration)
@@ -27,7 +27,8 @@ internal sealed class CodexHarness : IDisposable
         Agent = _provider.GetRequiredService<IAgentFactory>().Get(new AgentId("codex"));
     }
 
-    public string Root { get; } = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
+    public string Root { get; } = Path.Combine(
+        OperatingSystem.IsWindows() ? Path.GetTempPath() : "/tmp", "lf-" + Guid.NewGuid().ToString("N"));
 
     public string Home => Path.Combine(Root, "codex-home");
 
@@ -36,6 +37,8 @@ internal sealed class CodexHarness : IDisposable
     public IAgent Agent { get; }
 
     public AgentSettings Settings => new(FakeAgentExecutables.Codex) { HomePath = Home };
+
+    public AgentSettings SettingsWith(string executable) => new(executable) { HomePath = Home };
 
     public AgentSessionOptions Options(string mode = AgentModes.Default) => new(WorkingDirectory, mode, Settings);
 

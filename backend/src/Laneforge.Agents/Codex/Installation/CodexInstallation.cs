@@ -66,6 +66,10 @@ internal sealed class CodexInstallation(
             {
                 builder.Warn(AgentReadinessWarningKind.DaemonSignedOut, CodexReadinessMessages.DaemonProblem);
             }
+            else if (!status.HooksExecutable)
+            {
+                builder.Warn(AgentReadinessWarningKind.HooksNotExecutable, CodexReadinessMessages.DaemonProblem);
+            }
         }
 
         var plugin = await hooks.InspectAsync(settings, cancellationToken);

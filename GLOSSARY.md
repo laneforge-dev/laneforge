@@ -108,6 +108,18 @@ _Avoid_: owned session, Laneforge session
 An agent session started in a terminal that Laneforge reads from the vendor's logs; the user can watch it but not write to it.
 _Avoid_: external session, terminal session (as a concept name)
 
+**Agent readiness**:
+The latest check that an agent executable exists, is supported and signed in, and has current trusted hooks. `Not ready` blocks that agent; warnings and failed checks keep it usable. Codex daemon problems are warnings because managed sessions can fall back to a per-session app-server.
+_Avoid_: health, availability (when naming the check)
+
+**Live mode**:
+How Laneforge writes to a session started outside it. Shared mode can deliver through the agent while its original client stays connected; exclusive mode requires a **Take-over** first.
+_Avoid_: session mode, attach mode
+
+**Hook kind**:
+An agent-neutral Laneforge hook event such as session start, stop, permission request, or share file. Each agent maps its vendor hook names and payloads to these kinds.
+_Avoid_: hook name (when meaning the cross-agent event)
+
 **Take-over**:
 Turning an **Observed session** into a **Managed session**, so Laneforge becomes its only writer; the user confirms first while the terminal still writes.
 _Avoid_: continue (as a concept name), adopt, import
