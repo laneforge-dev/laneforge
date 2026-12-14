@@ -66,6 +66,9 @@ Module exceptions derive from `LaneforgeException`. Choose the closest `Laneforg
 - Agent output is the `AgentEvent` record hierarchy. Add an event with one file and one `[JsonDerivedType]` line on `AgentEvent`; `AgentEventKinds` and `AgentEventJsonContext` pick it up.
 - Hooks are stateless: `IAgentHooks` describes, parses and formats only; waiting and decisions happen in App. Unused kinds throw `AgentHookUnsupportedException`, invalid payloads `AgentHookPayloadException`.
 - Agents holds no settings state. App passes user values as `AgentSettings` on every call.
+- Each agent folder follows one layout: `<Agent>Agent`, `<Agent>Options` (+ validator), `<Agent>Paths`, and feature folders (`Sessions/`, `Parsing/`, `Observed/`, `Hooks/`, `Installation/`, `LiveSessions/`, `Launcher/`, `UsageLimits/`, `Attachments/`, `Transcripts/`, `Protocol/`). A session is `<Agent>Session` plus a mutable `<Agent>SessionState`; event parsers are static and take `ReadOnlySpan<byte>`, the state and a reusable `List<AgentEvent>`.
+- Hot paths stay pooled: process and socket lines arrive as `IPooledBuffer<byte>`, Codex messages are peeked with `CodexEnvelope.Read` and unknown methods are dropped before any allocation, observed logs are read in pooled 64 KiB chunks by `ObservedLogFiles` with the parser state carried in the cursor. Tests guard rentals with `CountingBufferPool`.
+- Codex connects through the app-server daemon (Unix socket, WebSocket upgrade) when `Laneforge:Agents:Codex:UseDaemon` is on and `codex app-server daemon version` reports a usable daemon, and falls back to a stdio `codex app-server` otherwise; `CodexConnector` owns that choice.
 
 ## Adding an agent
 

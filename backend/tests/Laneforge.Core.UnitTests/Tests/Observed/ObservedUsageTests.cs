@@ -61,6 +61,48 @@ public sealed class ObservedUsageTests
         usages[1].ContextTokens.Should().Be(1500);
     }
 
+    [Fact(Skip = "Fixed by #69 track A, D4c-4: https://github.com/laneforge-dev/laneforge/issues/85")]
+    public async Task Claude_usage_of_one_message_split_across_two_reads_is_counted_once()
+    {
+        var path = NewLogPath();
+        await File.WriteAllTextAsync(path, Assistant("msg_1", "2026-11-24T10:00:00Z", 10, 5, false) + "\n", TestContext.Current.CancellationToken);
+        var source = new ClaudeCodeObservedSource(Options);
+
+        var first = await ObservedLogReader.ReadCompleteLinesAsync(path, 0, TestContext.Current.CancellationToken);
+        await File.AppendAllTextAsync(path, Assistant("msg_1", "2026-11-24T10:00:02Z", 10, 40, false) + "\n", TestContext.Current.CancellationToken);
+        var second = await ObservedLogReader.ReadCompleteLinesAsync(path, first.NextOffset, first.BoundaryHash, TestContext.Current.CancellationToken);
+
+        var output = OutputTokens(source.Parse(first.Lines)) + OutputTokens(source.Parse(second.Lines));
+        output.Should().Be(40);
+    }
+
+    [Fact(Skip = "Fixed by #69 track A, D4c-4: https://github.com/laneforge-dev/laneforge/issues/85")]
+    public async Task Codex_token_count_repeated_after_a_read_boundary_is_counted_once()
+    {
+        var path = NewLogPath();
+        var meta = """{"timestamp":"2026-11-24T09:00:00Z","type":"session_meta","payload":{"id":"thread-1","cwd":"/repo"}}""";
+        var count = TokenCount(1000, 600, 100, 20, 1100, 1000, 600, 100, 20);
+        await File.WriteAllTextAsync(path, meta + "\n" + count + "\n", TestContext.Current.CancellationToken);
+        var source = new CodexObservedSource(Options);
+
+        var first = await ObservedLogReader.ReadCompleteLinesAsync(path, 0, TestContext.Current.CancellationToken);
+        await File.AppendAllTextAsync(path, count + "\n", TestContext.Current.CancellationToken);
+        var second = await ObservedLogReader.ReadCompleteLinesAsync(path, first.NextOffset, first.BoundaryHash, TestContext.Current.CancellationToken);
+
+        var output = OutputTokens(source.Parse(first.Lines)) + OutputTokens(source.Parse(second.Lines));
+        output.Should().Be(100);
+    }
+
+    private static long OutputTokens(Laneforge.Core.Agents.Observed.Models.ObservedLogChunk chunk) =>
+        chunk.Events.Where(agentEvent => agentEvent.Kind == AgentEventKind.Usage).Sum(agentEvent => agentEvent.Usage!.OutputTokens);
+
+    private static string NewLogPath()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        return Path.Combine(directory, "session.jsonl");
+    }
+
     private static string Assistant(string id, string timestamp, long input, long output, bool sidechain) =>
         "{\"type\":\"assistant\",\"sessionId\":\"s\",\"cwd\":\"/repo\",\"isSidechain\":" + (sidechain ? "true" : "false")
         + ",\"timestamp\":\"" + timestamp + "\",\"message\":{\"id\":\"" + id + "\",\"model\":\"claude-sonnet-5-5\",\"content\":[{\"type\":\"text\",\"text\":\"hi\"}],"

@@ -1,4 +1,5 @@
 using System.Reflection;
+using Laneforge.Cli.Commands.Launch;
 using Laneforge.Cli.Features.Claude;
 using Laneforge.Core.Common.Composition;
 using Microsoft.Extensions.Configuration;
@@ -20,6 +21,17 @@ internal static class CliApp
                 .AddCli()
                 .BuildServiceProvider();
             return await services.GetRequiredService<ClaudeLauncher>().RunAsync(claudeArguments);
+        }
+
+        if (args is [LaunchCommand.Name, var agentId, .. var launchArguments])
+        {
+            await using var services = new ServiceCollection()
+                .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
+                .AddLaneforgeCoreServices()
+                .AddCoreOptions()
+                .AddCli()
+                .BuildServiceProvider();
+            return await services.GetRequiredService<LaunchCommand>().RunAsync(agentId, launchArguments, CancellationToken.None);
         }
 
         if (OperatingSystem.IsWindows() && args is [WindowsConsole.InterruptCommand, var pid])

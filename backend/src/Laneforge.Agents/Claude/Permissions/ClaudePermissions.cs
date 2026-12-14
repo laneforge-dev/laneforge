@@ -1,0 +1,257 @@
+using System.Text;
+using System.Text.Json;
+using Laneforge.Agents.Claude.Parsing;
+using Laneforge.Agents.Claude.Protocol.Permissions;
+using Laneforge.Agents.Common.Json;
+
+namespace Laneforge.Agents.Claude.Permissions;
+
+internal static class ClaudePermissions
+{
+    public const string AskUserQuestionTool = "AskUserQuestion";
+    public const string ExitPlanModeTool = "ExitPlanMode";
+    public const string DeniedMessage = "The user denied this in Laneforge.";
+    public const string KeepPlanningMessage = "The user wants you to keep planning.";
+    public const string DeclinedQuestionMessage = "The user declined to answer.";
+    public const string HookDeclinedMessage = "The user declined in Laneforge.";
+
+    public static PendingInputKind KindOf(string toolName) => toolName switch
+    {
+        AskUserQuestionTool => PendingInputKind.Question,
+        ExitPlanModeTool => PendingInputKind.Plan,
+        _ => PendingInputKind.Approval
+    };
+
+    public static PendingInputRequest ToRequest(
+        string requestId,
+        string toolName,
+        string? toolUseId,
+        ReadOnlySpan<byte> input,
+        ReadOnlySpan<byte> suggestions,
+        string? decisionReason,
+        bool isSubagent)
+    {
+        if (!JsonLine.TryRead(input, ClaudeJsonContext.Default.ClaudePermissionToolInput, out var toolInput))
+        {
+            toolInput = new ClaudePermissionToolInput();
+        }
+
+        var kind = KindOf(toolName);
+        var questions = kind == PendingInputKind.Question ? Questions(toolInput) : [];
+        var description = Describe(toolName, toolInput, questions);
+        return new PendingInputRequest(
+            requestId,
+            kind,
+            description.Title,
+            description.Detail,
+            decisionReason ?? (description.Detail == toolInput.Description ? null : toolInput.Description),
+            toolName,
+            toolUseId,
+            JsonLine.LooksLikeObject(JsonLine.Trim(input)) ? Encoding.UTF8.GetString(input) : null,
+            kind == PendingInputKind.Approval && HasEntries(suggestions),
+            isSubagent,
+            questions);
+    }
+
+    public static bool WriteResult(
+        Utf8JsonWriter writer,
+        ClaudePermissionChannel channel,
+        PendingInputKind kind,
+        ReadOnlySpan<byte> input,
+        ReadOnlySpan<byte> suggestions,
+        PendingInputAnswer answer)
+    {
+        var allowed = answer.Decision != PendingInputDecision.Deny;
+        if (channel == ClaudePermissionChannel.Hook)
+        {
+            if (allowed && kind == PendingInputKind.Plan)
+            {
+                return false;
+            }
+
+            writer.WriteStartObject();
+            writer.WriteStartObject("hookSpecificOutput"u8);
+            writer.WriteString("hookEventName"u8, "PermissionRequest"u8);
+            writer.WritePropertyName("decision"u8);
+        }
+
+        writer.WriteStartObject();
+        writer.WriteString("behavior"u8, allowed ? "allow"u8 : "deny"u8);
+        if (!allowed)
+        {
+            writer.WriteString("message"u8, channel == ClaudePermissionChannel.Hook
+                ? answer.Message ?? HookDeclinedMessage
+                : DenyMessage(kind, answer.Message));
+        }
+        else if (kind == PendingInputKind.Question)
+        {
+            writer.WriteStartObject("updatedInput"u8);
+            JsonCopy.WritePropertiesExcept(writer, input, "answers"u8);
+            writer.WriteStartObject("answers"u8);
+            foreach (var (question, value) in answer.Answers)
+            {
+                writer.WriteString(question, value);
+            }
+
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+        else if (channel == ClaudePermissionChannel.Stdio)
+        {
+            writer.WritePropertyName("updatedInput"u8);
+            WriteInput(writer, input);
+            if (kind == PendingInputKind.Plan)
+            {
+                writer.WriteStartArray("updatedPermissions"u8);
+                writer.WriteStartObject();
+                writer.WriteString("type"u8, "setMode"u8);
+                writer.WriteString("mode"u8, answer.PlanMode ?? AgentModes.AcceptEdits);
+                writer.WriteString("destination"u8, "session"u8);
+                writer.WriteEndObject();
+                writer.WriteEndArray();
+            }
+            else if (answer.Decision == PendingInputDecision.AllowForSession && IsArray(suggestions))
+            {
+                WriteSessionSuggestions(writer, suggestions, onlyAddRules: false);
+            }
+        }
+        else if (answer.Decision == PendingInputDecision.AllowForSession && IsArray(suggestions))
+        {
+            WriteSessionSuggestions(writer, suggestions, onlyAddRules: true);
+        }
+
+        writer.WriteEndObject();
+        if (channel == ClaudePermissionChannel.Hook)
+        {
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        return true;
+    }
+
+    private static string DenyMessage(PendingInputKind kind, string? message)
+    {
+        if (message is { Length: > 0 } text)
+        {
+            return text;
+        }
+
+        return kind switch
+        {
+            PendingInputKind.Plan => KeepPlanningMessage,
+            PendingInputKind.Question => DeclinedQuestionMessage,
+            _ => DeniedMessage
+        };
+    }
+
+    private static void WriteInput(Utf8JsonWriter writer, ReadOnlySpan<byte> input)
+    {
+        if (JsonLine.LooksLikeObject(JsonLine.Trim(input)))
+        {
+            writer.WriteRawValue(input, skipInputValidation: true);
+            return;
+        }
+
+        writer.WriteStartObject();
+        writer.WriteEndObject();
+    }
+
+    private static void WriteSessionSuggestions(Utf8JsonWriter writer, ReadOnlySpan<byte> suggestions, bool onlyAddRules)
+    {
+        using var document = JsonDocument.Parse(suggestions.ToArray());
+        writer.WriteStartArray("updatedPermissions"u8);
+        foreach (var suggestion in document.RootElement.EnumerateArray())
+        {
+            if (suggestion.ValueKind != JsonValueKind.Object)
+            {
+                continue;
+            }
+
+            if (onlyAddRules && (JsonElementReader.String(suggestion, "type") != "addRules" || JsonElementReader.String(suggestion, "behavior") != "allow"))
+            {
+                continue;
+            }
+
+            writer.WriteStartObject();
+            foreach (var property in suggestion.EnumerateObject())
+            {
+                if (!property.NameEquals("destination"u8))
+                {
+                    property.WriteTo(writer);
+                }
+            }
+
+            writer.WriteString("destination"u8, "session"u8);
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static bool IsArray(ReadOnlySpan<byte> json)
+    {
+        var trimmed = JsonLine.Trim(json);
+        return trimmed.Length > 0 && trimmed[0] == (byte)'[';
+    }
+
+    private static bool HasEntries(ReadOnlySpan<byte> json)
+    {
+        if (!IsArray(json))
+        {
+            return false;
+        }
+
+        var reader = new Utf8JsonReader(json);
+        return reader.Read() && reader.Read() && reader.TokenType != JsonTokenType.EndArray;
+    }
+
+    private static ClaudePermissionDescription Describe(string toolName, ClaudePermissionToolInput input, IReadOnlyList<PendingInputQuestion> questions) =>
+        toolName switch
+        {
+            AskUserQuestionTool => new(questions.Count == 1 ? questions[0].Question : $"{questions.Count} questions", null),
+            ExitPlanModeTool => new("Review the plan", input.Plan),
+            "Bash" => new("Run a command", input.Command),
+            "Edit" or "MultiEdit" => new($"Edit {FileName(input.FilePath)}", input.FilePath),
+            "Write" => new($"Write {FileName(input.FilePath)}", input.FilePath),
+            "NotebookEdit" => new($"Edit {FileName(input.NotebookPath)}", input.NotebookPath),
+            "WebFetch" => new("Fetch a web page", input.Url),
+            "WebSearch" => new("Search the web", input.Query),
+            _ => new($"Use {toolName}", input.Description)
+        };
+
+    private static string FileName(string? path) => path is { Length: > 0 } ? Path.GetFileName(path) : "a file";
+
+    private static List<PendingInputQuestion> Questions(ClaudePermissionToolInput input)
+    {
+        var questions = new List<PendingInputQuestion>();
+        if (input.Questions is not { } source)
+        {
+            return questions;
+        }
+
+        foreach (var question in source)
+        {
+            if (question.Question is not { Length: > 0 } text)
+            {
+                continue;
+            }
+
+            var options = new List<PendingInputOption>();
+            if (question.Options is { } choices)
+            {
+                foreach (var option in choices)
+                {
+                    if (option.Label is { Length: > 0 } label)
+                    {
+                        options.Add(new PendingInputOption(label, option.Description));
+                    }
+                }
+            }
+
+            questions.Add(new PendingInputQuestion(text, question.Header, question.MultiSelect == true, options));
+        }
+
+        return questions;
+    }
+}

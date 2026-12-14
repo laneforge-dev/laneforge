@@ -3,4 +3,16 @@
         <ProjectReference Include="../../src/Laneforge.Agents/Laneforge.Agents.csproj" />
         <ProjectReference Include="../../src/Laneforge.Common/Laneforge.Common.csproj" />
     </ItemGroup>
+    <ItemGroup>
+        <Using Include="Laneforge.Agents.Models.Events" />
+        <Using Include="Laneforge.Agents.Models.Hooks" />
+        <Using Include="Laneforge.Agents.Models.Identity" />
+        <Using Include="Laneforge.Agents.Models.PendingInputs" />
+        <Using Include="Laneforge.Agents.Models.UsageLimits" />
+        <Using Include="Laneforge.Agents.Models.Observed" />
+        <Using Include="Laneforge.Agents.Exceptions" />
+        <Using Include="Laneforge.Testing.Fakes" />
+        <Using Include="Laneforge.Testing.Assertions" />
+        <Using Include="Microsoft.Extensions.Options" />
+    </ItemGroup>
 </Project>

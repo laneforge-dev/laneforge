@@ -8,3 +8,6 @@ results/*
 !results/validation-behaviour.md
 !results/client-tokens.md
 !results/store-commit.md
+!results/agents-event-parsers.md
+!results/agents-observed-read.md
+!results/agents-hooks.md

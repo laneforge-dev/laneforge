@@ -1,0 +1,42 @@
+using System.Text.Json;
+using Laneforge.Agents.Codex.Parsing;
+using Laneforge.Agents.Codex.UsageLimits;
+
+namespace Laneforge.Agents.UnitTests.Codex;
+
+public sealed class CodexRateLimitsMapperTests
+{
+    [Fact]
+    public void Read_result_maps_main_and_other_limits()
+    {
+        var result = JsonSerializer.Deserialize(
+            """
+            {"rateLimits":{"limitId":"codex","planType":"pro","primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":1796673662},"secondary":{"usedPercent":20,"windowDurationMins":10080}},
+             "rateLimitsByLimitId":{"codex":{"limitId":"codex"},"gpt-5-high":{"limitName":"GPT-5 high","primary":{"usedPercent":30,"windowDurationMins":10080}}}}
+            """,
+            CodexJsonContext.Default.RateLimitsReadResult);
+
+        var reading = CodexRateLimitsMapper.FromResult(result);
+
+        reading.State.Should().Be(UsageLimitState.Available);
+        reading.Plan.Should().Be("pro");
+        reading.Windows.Select(window => window.Id).Should().Equal("codex:primary", "codex:secondary", "gpt-5-high:primary");
+        reading.Windows[0].Kind.Should().Be(UsageLimitWindowKind.Session);
+        reading.Windows[1].Kind.Should().Be(UsageLimitWindowKind.Weekly);
+        reading.Windows[1].Label.Should().Be("Weekly");
+        reading.Windows[2].Kind.Should().Be(UsageLimitWindowKind.WeeklyModel);
+        reading.Windows[2].Label.Should().StartWith("GPT-5 high · ");
+    }
+
+    [Theory]
+    [InlineData("chatgpt authentication required", UsageLimitState.ApiKey)]
+    [InlineData("authentication required", UsageLimitState.SignedOut)]
+    [InlineData("429 Too Many Requests", UsageLimitState.RateLimited)]
+    [InlineData("boom", UsageLimitState.Unavailable)]
+    public void Errors_map_to_states(string message, UsageLimitState expected) =>
+        CodexRateLimitsMapper.FromError(message).State.Should().Be(expected);
+
+    [Fact]
+    public void Empty_result_is_unsupported() =>
+        CodexRateLimitsMapper.FromResult(new Laneforge.Agents.Codex.Protocol.Responses.RateLimitsReadResult()).State.Should().Be(UsageLimitState.Unsupported);
+}

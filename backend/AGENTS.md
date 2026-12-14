@@ -11,6 +11,8 @@ Run from `backend/` so `global.json` selects the pinned SDK:
 - Native AOT sidecar: `rtk sh ../scripts/build-sidecar.sh` (Windows: `rtk pwsh -File ../scripts/build-sidecar.ps1`)
 - Benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --filter <pattern>`
 - Git parser benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "*GitParserBenchmarks*" "*OverlapDetectorBenchmarks*"`; Git process counts: add `--git-process-counts` instead of the filter
+- Agents benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "Laneforge.Benchmarks.Agents.*"`; results in `benchmarks/results/agents-*.md`
+- Agents tests only: `rtk bypass dotnet test --project tests/Laneforge.Agents.UnitTests` and `tests/Laneforge.Agents.IntegrationTests` (the integration tests drive `Laneforge.FakeAgents` as `claude` and `codex` through `FakeAgentExecutables`)
 - Git tests only: `rtk bypass dotnet test --project tests/Laneforge.Git.IntegrationTests` (needs Git 2.38 or newer on `PATH`)
 - Metrics: `rtk dotnet-counters monitor -n Laneforge.Server --counters Laneforge.*` (use the legacy Host process name until the Server composition root replaces it)
 
