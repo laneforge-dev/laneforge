@@ -1,0 +1,60 @@
+using Laneforge.Agents.Abstraction.Parts;
+using Laneforge.Agents.Exceptions;
+using Laneforge.Agents.Models.Identity;
+using Laneforge.Agents.Models.Transcripts;
+
+namespace Laneforge.Testing.Agents;
+
+public sealed class FakeAgentTranscripts(AgentId agent) : IAgentTranscripts
+{
+    private readonly Dictionary<string, AgentTranscriptFiles> _files = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _failures = new(StringComparer.Ordinal);
+    private readonly List<AgentTranscriptFiles> _deleted = [];
+
+    public IReadOnlyList<AgentTranscriptFiles> Deleted => _deleted;
+
+    public FakeAgentTranscripts WithFiles(string externalSessionId, AgentTranscriptFiles files)
+    {
+        lock (_files)
+        {
+            _files[externalSessionId] = files;
+        }
+
+        return this;
+    }
+
+    public FakeAgentTranscripts FailDelete(string externalSessionId, string reason)
+    {
+        lock (_files)
+        {
+            _failures[externalSessionId] = reason;
+        }
+
+        return this;
+    }
+
+    public Task<AgentTranscriptFiles> FindAsync(string? externalSessionId, IReadOnlyList<string> knownTranscripts, AgentSettings settings, CancellationToken cancellationToken)
+    {
+        lock (_files)
+        {
+            return Task.FromResult(externalSessionId is not null && _files.TryGetValue(externalSessionId, out var files)
+                ? files
+                : new AgentTranscriptFiles(knownTranscripts, []));
+        }
+    }
+
+    public Task DeleteAsync(string? externalSessionId, AgentTranscriptFiles files, bool includeLeftovers, AgentSettings settings, CancellationToken cancellationToken)
+    {
+        lock (_files)
+        {
+            if (externalSessionId is not null && _failures.TryGetValue(externalSessionId, out var reason))
+            {
+                throw new AgentTranscriptDeleteException(agent, externalSessionId, reason);
+            }
+
+            _deleted.Add(files);
+        }
+
+        return Task.CompletedTask;
+    }
+}

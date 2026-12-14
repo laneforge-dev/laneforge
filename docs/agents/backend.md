@@ -43,6 +43,33 @@ These central implementations provide single-flight creation, waiter cleanup, pr
 
 Module exceptions derive from `LaneforgeException`. Choose the closest `LaneforgeErrorKind`: `Invalid`, `NotFound`, `Conflict`, `Unavailable` or `Failed`. Keep stable strings in the module's public `<Module>ErrorCodes` class and mirror client-visible values in Contracts `ErrorCodes`.
 
+## Git module
+
+- Entry point is `IGit`: `InspectAsync` (git found, version, minimum 2.38 for `merge-tree --write-tree`), `LocateAsync` (main worktree and base branch, fallback `origin/HEAD` → `main` → `master` → current branch), `In(path)` (a lightweight `IGitRepository` handle with the groups `Worktree`, `Branch`, `Stash` and `Remote`), `BeginTransaction(IGitJournal)`, `UndoAsync` and `FinalizeAsync`. GitHub goes through `IGitHub` (`Auth`, `Pr`); lane overlaps through `IConflictRadar`.
+- Only Laneforge.Git starts `git` or `gh`. Every call names a `GitCommand` or `GhCommand` member; its `[GitCommand(words, GitUndo, GitFinalize)]` / `[GhCommand(words, GitUndo)]` attribute drives the generated `GitCommandInfo`, `GitCommandText` (stored text) and the undo/finalize handler bases.
+- Transaction rule: inside a transaction a `Supported` command records an undo entry through `IGitJournal.RecordAsync` before it runs; `GitFinalize.Required` records a finalize entry after it; `NotPossible` throws `GitCommandNotTransactionalException`; `NotNeeded` just runs. `IGitTransaction` has no commit or rollback: App's unit of work calls `IGit.UndoAsync` / `IGit.FinalizeAsync` with the journaled entries. Both are idempotent; blocked steps throw `GitUndoBlockedException` / `GitFinalizeBlockedException` and stay for recovery.
+- Locking: App holds its per-repository lock from prepare until its unit of work commits; Git locks only per command and per undo or finalize step.
+- Git failures surface as typed exceptions with `GitErrorCodes` (for example `GitBranchExistsException`, `GitPushRejectedException`, `GitMergeBlockedException`). Callers never parse stderr.
+
+## Agents module
+
+- `IAgentFactory` lists the registered agents and resolves one by `AgentId` (unknown ids throw `AgentNotFoundException`). Code outside an agent's own folder takes ids only from data.
+- `IAgent` is pure composition of ten required parts: `Installation` (readiness: executable, version, sign-in, hooks; only `NotReady` blocks), `Sessions` (start, resume, fork `IAgentSession`), `ObservedSessions`, `LiveSessions`, `UsageLimits`, `Launcher`, `Hooks`, `Attachments` and `Transcripts`. Differences between agents live in the implementation and in `AgentDescriptor` flags (`LiveMode`, `CanForkActiveSession`, `HasUsageLimits`), never in checks for an agent name.
+- Agent output is the `AgentEvent` record hierarchy. Add an event with one file and one `[JsonDerivedType]` line on `AgentEvent`; `AgentEventKinds` and `AgentEventJsonContext` pick it up.
+- Hooks are stateless: `IAgentHooks` describes, parses and formats only; waiting and decisions happen in App. Unused kinds throw `AgentHookUnsupportedException`, invalid payloads `AgentHookPayloadException`.
+- Agents holds no settings state. App passes user values as `AgentSettings` on every call.
+
+## Adding an agent
+
+1. Create one folder under `Laneforge.Agents` (beside `Claude/` and `Codex/`) and never reference another agent's folder.
+2. Add `<Agent>Agent : IAgent` with `[SingletonService(typeof(IAgent))]` and a `public static AgentId Id`.
+3. Implement all ten parts; express capability differences through the descriptor flags.
+4. Keep upstream schemas and fixtures under `.agent-schemas/<vendor>/<version>/`.
+
+## Test fakes
+
+App tests use `FakeGit` (with `FakeGitJournal` and `FakeGitHub`) and `FakeAgent` / `FakeAgentFactory` / `FakeAgentSession` from `Laneforge.Testing` instead of mocks. `FakeGit` applies the same transaction rule as the real module; `AgentEvents` builds common events.
+
 ## Options vs settings
 
 Options are fixed technical configuration bound at startup under `Laneforge:<Module>:<Area>` and validated on start. Settings are user-changeable values stored in named `ISettings<T>` JSON groups. Do not use options for values changed by the UI or settings for deployment/runtime tuning.

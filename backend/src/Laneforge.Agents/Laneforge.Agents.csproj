@@ -20,5 +20,20 @@
         <Using Include="Laneforge.DependencyInjection" />
         <Using Include="Laneforge.Generators" />
         <Using Include="Microsoft.Extensions.DependencyInjection" />
+        <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.Agents.Abstraction" />
+        <Using Include="Laneforge.Agents.Abstraction.Parts" />
+        <Using Include="Laneforge.Agents.Exceptions" />
+        <Using Include="Laneforge.Agents.Models.Attachments" />
+        <Using Include="Laneforge.Agents.Models.Events" />
+        <Using Include="Laneforge.Agents.Models.Hooks" />
+        <Using Include="Laneforge.Agents.Models.Identity" />
+        <Using Include="Laneforge.Agents.Models.Installation" />
+        <Using Include="Laneforge.Agents.Models.Launcher" />
+        <Using Include="Laneforge.Agents.Models.Observed" />
+        <Using Include="Laneforge.Agents.Models.PendingInputs" />
+        <Using Include="Laneforge.Agents.Models.Sessions" />
+        <Using Include="Laneforge.Agents.Models.Transcripts" />
+        <Using Include="Laneforge.Agents.Models.UsageLimits" />
     </ItemGroup>
 </Project>

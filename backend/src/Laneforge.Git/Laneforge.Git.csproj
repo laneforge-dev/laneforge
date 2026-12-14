@@ -18,5 +18,22 @@
         <Using Include="Laneforge.DependencyInjection" />
         <Using Include="Laneforge.Generators" />
         <Using Include="Microsoft.Extensions.DependencyInjection" />
+        <Using Include="Laneforge.Common.Abstraction.Memory" />
+        <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.Git.Abstraction" />
+        <Using Include="Laneforge.Git.Abstraction.GitHub" />
+        <Using Include="Laneforge.Git.Abstraction.Overlaps" />
+        <Using Include="Laneforge.Git.Abstraction.Repositories" />
+        <Using Include="Laneforge.Git.Abstraction.Transactions" />
+        <Using Include="Laneforge.Git.Exceptions" />
+        <Using Include="Laneforge.Git.Models.Changes" />
+        <Using Include="Laneforge.Git.Models.Commands" />
+        <Using Include="Laneforge.Git.Models.GitHub" />
+        <Using Include="Laneforge.Git.Models.History" />
+        <Using Include="Laneforge.Git.Models.Installation" />
+        <Using Include="Laneforge.Git.Models.Overlaps" />
+        <Using Include="Laneforge.Git.Models.Repositories" />
+        <Using Include="Laneforge.Git.Models.Status" />
+        <Using Include="Laneforge.Git.Models.Transactions" />
     </ItemGroup>
 </Project>

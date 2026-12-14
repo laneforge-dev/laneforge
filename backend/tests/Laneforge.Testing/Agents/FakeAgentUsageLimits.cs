@@ -1,0 +1,52 @@
+using System.Runtime.CompilerServices;
+using Laneforge.Agents.Abstraction.Parts;
+using Laneforge.Agents.Models.Identity;
+using Laneforge.Agents.Models.UsageLimits;
+
+namespace Laneforge.Testing.Agents;
+
+public sealed class FakeAgentUsageLimits(bool hasUsageLimits) : IAgentUsageLimits
+{
+    private readonly List<UsageLimitReading> _updates = [];
+    private UsageLimitReading _reading = new(UsageLimitState.Available, null, [], null, false, null);
+
+    public FakeAgentUsageLimits Returns(UsageLimitReading reading)
+    {
+        _reading = reading;
+        return this;
+    }
+
+    public FakeAgentUsageLimits AddUpdate(UsageLimitReading reading)
+    {
+        lock (_updates)
+        {
+            _updates.Add(reading);
+        }
+
+        return this;
+    }
+
+    public Task<UsageLimitReading> ReadAsync(AgentSettings settings, CancellationToken cancellationToken) =>
+        Task.FromResult(hasUsageLimits ? _reading : UsageLimitReading.Failed(UsageLimitState.Unsupported, "Usage limits are not supported."));
+
+    public async IAsyncEnumerable<UsageLimitReading> Updates(AgentSettings settings, [EnumeratorCancellation] CancellationToken cancellationToken)
+    {
+        if (!hasUsageLimits)
+        {
+            yield break;
+        }
+
+        UsageLimitReading[] updates;
+        lock (_updates)
+        {
+            updates = [.. _updates];
+        }
+
+        foreach (var update in updates)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            await Task.Yield();
+            yield return update;
+        }
+    }
+}
