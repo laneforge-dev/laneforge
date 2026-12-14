@@ -26,6 +26,27 @@ The durable decision is recorded in [ADR 0006](../adr/0006-backend-module-archit
 
 Central package versions live in `Directory.Packages.props`. Managed worktrees live under `~/.laneforge/worktrees`; local state lives in `~/.laneforge/laneforge.db`. Development scripts use a throwaway database.
 
+## Common building blocks
+
+Use `Laneforge.Common` for shared technical infrastructure:
+
+- `IProcessRunner`, `IRunningProcess`, `IProcessControl` and `IProcessInfo` instead of `Process.Start` or module-owned process helpers.
+- `IRuntimeFactory` for keyed locks, single-flight caches and pending waiters. Do not maintain `SemaphoreSlim` dictionaries, cache locks or `TaskCompletionSource` registries in feature modules.
+- `ILaneforgeDirectories` and `IPathRules` instead of constructing `~/.laneforge` paths or comparing paths directly.
+- `IExecutableLocator` for configured paths, `PATH`, known locations and cached fresh-path discovery.
+- `ISettings<T>` for user-changeable JSON groups and `AtomicFile` for standalone durable files.
+- `IBufferPool` instead of using `ArrayPool<T>` directly. Dispose every rented buffer and every line yielded by `IRunningProcess.ReadLinesAsync`. Keep `Written` across an `await`; use `WrittenSpan` only in synchronous code.
+
+These central implementations provide single-flight creation, waiter cleanup, process-tree ownership, executable miss caching and consistent platform paths.
+
+## Errors
+
+Module exceptions derive from `LaneforgeException`. Choose the closest `LaneforgeErrorKind`: `Invalid`, `NotFound`, `Conflict`, `Unavailable` or `Failed`. Keep stable strings in the module's public `<Module>ErrorCodes` class and mirror client-visible values in Contracts `ErrorCodes`.
+
+## Options vs settings
+
+Options are fixed technical configuration bound at startup under `Laneforge:<Module>:<Area>` and validated on start. Settings are user-changeable values stored in named `ISettings<T>` JSON groups. Do not use options for values changed by the UI or settings for deployment/runtime tuning.
+
 ## Existing implementations
 
 - Before planning a ported feature, inspect the paused prototype in `../../server/backend` and state intentional deviations.
