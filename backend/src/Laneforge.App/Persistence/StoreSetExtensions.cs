@@ -46,6 +46,14 @@ internal static class StoreSetExtensions
         where TEntity : class =>
         AsyncQueryableExtensions.ExecuteDeleteAsync(Unwrap(source), cancellationToken).Guarded();
 
+    public static Task<int> ExecuteUpdateAsync<[DynamicallyAccessedMembers(StoreSetMembers.Entity)] TEntity, TValue>(
+        this IQueryable<TEntity> source,
+        Expression<Func<TEntity, TValue>> property,
+        TValue value,
+        CancellationToken cancellationToken)
+        where TEntity : class =>
+        AsyncQueryableExtensions.ExecuteUpdateAsync(Unwrap(source), set => set.Set(property, value), cancellationToken).Guarded();
+
     private static IQueryable<TEntity> Unwrap<[DynamicallyAccessedMembers(StoreSetMembers.Entity)] TEntity>(IQueryable<TEntity> source)
         where TEntity : class =>
         source is StoreSet<TEntity> set ? set.Query : source;

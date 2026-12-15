@@ -10,6 +10,7 @@ public sealed class FakeGitHub : IGitHub, IGitHubRepository, IGitHubAuth, IGitHu
     private readonly List<GitHubPullRequestCreate> _created = [];
     private readonly List<int> _merged = [];
     private int _nextNumber = 1;
+    private Exception? _createFailure;
 
     public GitHubInstallation Installation { get; set; } = new(true, "2.60.0", true, "octocat");
     public GitHubAccess Access { get; set; } = new(GitHubAvailability.Available, "gh", "2.60.0", null);
@@ -29,6 +30,16 @@ public sealed class FakeGitHub : IGitHub, IGitHubRepository, IGitHubAuth, IGitHu
         return this;
     }
 
+    public FakeGitHub FailNextCreate(Exception exception)
+    {
+        lock (_pullRequests)
+        {
+            _createFailure = exception;
+        }
+
+        return this;
+    }
+
     public Task<GitHubInstallation> InspectAsync(CancellationToken cancellationToken) => Task.FromResult(Installation);
 
     public IGitHubRepository In(string path, string? executablePath = null) => this;
@@ -40,6 +51,12 @@ public sealed class FakeGitHub : IGitHub, IGitHubRepository, IGitHubAuth, IGitHu
         EnsureAvailable();
         lock (_pullRequests)
         {
+            if (_createFailure is { } failure)
+            {
+                _createFailure = null;
+                return Task.FromException<GitHubPullRequestCreated>(failure);
+            }
+
             _created.Add(request);
             if (_pullRequests.TryGetValue(request.HeadBranch, out var existing))
             {

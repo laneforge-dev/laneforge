@@ -33,6 +33,16 @@ public sealed class FakeAgentTranscripts(AgentId agent) : IAgentTranscripts
         return this;
     }
 
+    public FakeAgentTranscripts AllowDelete(string externalSessionId)
+    {
+        lock (_files)
+        {
+            _failures.Remove(externalSessionId);
+        }
+
+        return this;
+    }
+
     public Task<AgentTranscriptFiles> FindAsync(string? externalSessionId, IReadOnlyList<string> knownTranscripts, AgentSettings settings, CancellationToken cancellationToken)
     {
         lock (_files)

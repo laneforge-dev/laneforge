@@ -1,0 +1,50 @@
+using Laneforge.App.IntegrationTests.Sessions.Support;
+using Laneforge.App.IntegrationTests.Support;
+using Laneforge.App.IntegrationTests.Workspaces.Support;
+using Laneforge.App.Workspaces.Radar;
+using Laneforge.App.Workspaces.Radar.Get;
+using Laneforge.App.Workspaces.Repositories.Register;
+using Laneforge.Contracts.Workspaces.Models;
+using Laneforge.Testing.Git;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Laneforge.App.IntegrationTests.Workspaces;
+
+public sealed class RadarLoadingTests
+{
+    [Fact]
+    public async Task The_loader_refreshes_every_repository_before_the_gate_opens()
+    {
+        await using var world = await WorkspaceWorld.CreateAsync();
+        var first = await world.RegisterAsync();
+        var otherPath = Path.Combine(world.Root, "other");
+        Directory.CreateDirectory(otherPath);
+        world.Git.WithRepository(otherPath);
+        var second = (await world.Harness.SendAsync(new RegisterRepositoryCommand(otherPath, null))).Repository;
+
+        await world.RestartAsync();
+
+        var state = world.Harness.Services.GetRequiredService<RadarState>();
+        state.Find(first.Id).Should().NotBeNull();
+        state.Find(second.Id).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task Output_lanes_are_left_out_of_the_radar()
+    {
+        await using var world = await WorkspaceWorld.CreateAsync();
+        var repository = await world.RegisterAsync();
+        var lane = await world.CreateLaneAsync(repository.Id, "feature");
+        var output = Seed.Lane(repository.Id, "output", kind: LaneKind.Output);
+        output.Branch = "lf/output";
+        world.Git.State.Branches[world.RepositoryPath]["lf/output"] = FakeGitState.NewSha();
+        await world.Harness.CommitAsync(work => work.Store.Lanes.Add(output));
+        world.Harness.Services.GetRequiredService<RadarSignals>().Bump(lane.Id);
+
+        await world.Harness.RefreshRadarAsync(repository.Id);
+        var snapshot = await world.Harness.QueryAsync(new GetRadarQuery(repository.Id));
+
+        snapshot.Lanes.Select(item => item.Id).Should().Contain(lane.Id).And.NotContain(output.Id);
+        world.Radar.Reads.Should().NotContain(query => query.Key == output.Id.ToString("N"));
+    }
+}

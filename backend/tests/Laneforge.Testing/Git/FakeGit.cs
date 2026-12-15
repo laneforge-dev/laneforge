@@ -17,6 +17,8 @@ public sealed class FakeGit : IGit
 {
     private readonly List<GitJournalEntry> _undone = [];
     private readonly List<GitJournalEntry> _finalized = [];
+    private readonly Dictionary<GitCommand, Task> _holds = [];
+    private Exception? _finalizeFailure;
 
     public FakeGitState State { get; } = new();
     public IReadOnlyList<GitJournalEntry> Undone => _undone;
@@ -42,6 +44,26 @@ public sealed class FakeGit : IGit
         lock (State)
         {
             State.Failures[command] = exception;
+        }
+
+        return this;
+    }
+
+    public FakeGit FailFinalize(Exception? exception)
+    {
+        lock (State)
+        {
+            _finalizeFailure = exception;
+        }
+
+        return this;
+    }
+
+    public FakeGit HoldNext(GitCommand command, Task release)
+    {
+        lock (State)
+        {
+            _holds[command] = release;
         }
 
         return this;
@@ -87,7 +109,19 @@ public sealed class FakeGit : IGit
     {
         lock (State)
         {
+            if (_finalizeFailure is { } failure)
+            {
+                return Task.FromException(failure);
+            }
+
             _finalized.Add(entry);
+            if (entry.Command == GitCommand.WorktreeAdd && State.Worktrees.TryGetValue(entry.Payload, out var worktrees))
+            {
+                for (var index = 0; index < worktrees.Count; index++)
+                {
+                    worktrees[index] = worktrees[index] with { IsLocked = false, LockReason = null };
+                }
+            }
         }
 
         return Task.CompletedTask;
@@ -95,6 +129,7 @@ public sealed class FakeGit : IGit
 
     internal async Task<T> RunAsync<T>(string path, GitCommand command, FakeGitRule rule, IGitJournal? journal, Func<T> step, CancellationToken cancellationToken)
     {
+        Task? hold;
         lock (State)
         {
             State.Calls.Add(new FakeGitCall(path, command, journal is not null));
@@ -102,6 +137,13 @@ public sealed class FakeGit : IGit
             {
                 throw failure;
             }
+
+            _holds.Remove(command, out hold);
+        }
+
+        if (hold is not null)
+        {
+            await hold.WaitAsync(cancellationToken);
         }
 
         if (journal is null || rule == FakeGitRule.NotNeeded)

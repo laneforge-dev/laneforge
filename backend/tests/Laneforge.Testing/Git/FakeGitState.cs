@@ -15,6 +15,8 @@ public sealed class FakeGitState
     public Dictionary<string, List<GitStashEntry>> Stashes { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, GitStatus> Statuses { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, string> RemoteUrls { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, HashSet<string>> RemoteBranches { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, GitDivergence> Divergences { get; } = new(StringComparer.Ordinal);
     public Queue<GitMergeResult> MergeResults { get; } = new();
     public List<FakeGitCall> Calls { get; } = [];
     public Dictionary<GitCommand, LaneforgeException> Failures { get; } = [];

@@ -20,6 +20,7 @@ public sealed class AppHarness : IAsyncLifetime
     private readonly IServiceProvider? _attached;
     private IHost? _host;
     private TestStore? _store;
+    private bool _ownsStore;
     private ClientEventRecorder? _recorder;
 
     public AppHarness()
@@ -60,7 +61,8 @@ public sealed class AppHarness : IAsyncLifetime
             return;
         }
 
-        _store = await TestStore.CreateAsync(CancellationToken.None);
+        _ownsStore = _builder!.Store is null;
+        _store = _builder.Store ?? await TestStore.CreateAsync(CancellationToken.None);
         _builder!.SetUpDatabase(_store.DatabasePath);
         var builder = Host.CreateApplicationBuilder(new HostApplicationBuilderSettings
         {
@@ -90,7 +92,7 @@ public sealed class AppHarness : IAsyncLifetime
             _host.Dispose();
         }
 
-        if (_store is not null)
+        if (_store is not null && _ownsStore)
         {
             await _store.DisposeAsync();
         }

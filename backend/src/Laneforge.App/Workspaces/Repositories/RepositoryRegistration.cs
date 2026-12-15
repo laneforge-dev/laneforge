@@ -1,4 +1,5 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Persistence;
 using Laneforge.App.Workspaces.Lanes;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Lanes.Persistence;
@@ -21,13 +22,13 @@ internal static class RepositoryRegistration
             BaseBranch = location.BaseBranch,
             RegisteredAt = now
         };
-        if (!await work.Store.Repositories.AddIfMissingAsync(repository, cancellationToken))
+        if (await work.Store.Repositories.Active().FirstOrDefaultAsync(row => row.Path == location.MainWorktreePath, cancellationToken) is { } existing)
         {
-            var existing = await work.Store.Repositories.GetActiveByPathAsync(location.MainWorktreePath, cancellationToken);
             var main = await work.Store.Lanes.GetMainAsync(existing.Id, cancellationToken);
             return new RegisteredRepository(existing, main.Id, false);
         }
 
+        work.Store.Repositories.Add(repository);
         var mainLane = new LaneRecord
         {
             Id = Guid.CreateVersion7(now),

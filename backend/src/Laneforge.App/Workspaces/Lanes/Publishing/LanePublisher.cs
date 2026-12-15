@@ -1,3 +1,4 @@
+using Laneforge.App.Persistence;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Abstraction.Jobs;
 using Laneforge.App.Workspaces.Lanes.Mapping;
@@ -14,7 +15,6 @@ namespace Laneforge.App.Workspaces.Lanes.Publishing;
 
 internal sealed class LanePublisher(
     ILaneforgeStore store,
-    IUnitOfWorkFactory unitOfWork,
     IGit git,
     IPathRules paths,
     RadarSignals radar) : IJobService
@@ -38,12 +38,10 @@ internal sealed class LanePublisher(
             return null;
         }
 
+        var laneId = lane.Id;
+        await store.Lanes.Where(row => row.Id == laneId && row.Status == LaneStatus.Publishing)
+            .ExecuteUpdateAsync(row => row.Status, LaneStatus.Ready, cancellationToken);
         lane.Status = LaneStatus.Ready;
-        await using (var work = unitOfWork.Begin())
-        {
-            work.Store.Lanes.Update(lane);
-            await work.CommitAsync(cancellationToken);
-        }
 
         radar.Request(repository.Id);
         return LaneMapper.ToContract(lane, null, deletionPending: false);

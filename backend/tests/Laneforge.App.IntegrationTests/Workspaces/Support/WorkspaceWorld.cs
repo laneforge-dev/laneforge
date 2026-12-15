@@ -5,38 +5,54 @@ using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Testing.Files;
 using Laneforge.Testing.Git;
 using Laneforge.Testing.Hosting;
+using Laneforge.Testing.Store;
 
 namespace Laneforge.App.IntegrationTests.Workspaces.Support;
 
-internal sealed class WorkspaceWorld(AppHarness harness, FakeGit git, FakeGitHub gitHub, FakeConflictRadar radar, string root) : IAsyncDisposable
+internal sealed class WorkspaceWorld : IAsyncDisposable
 {
-    public AppHarness Harness { get; } = harness;
+    private readonly TestStore _store;
+    private readonly Action<AppHarnessBuilder>? _configure;
+    private readonly string _root;
 
-    public FakeGit Git { get; } = git;
+    private WorkspaceWorld(TestStore store, Action<AppHarnessBuilder>? configure, string root, FakeGit git, FakeGitHub gitHub, FakeConflictRadar radar)
+    {
+        _store = store;
+        _configure = configure;
+        _root = root;
+        Git = git;
+        GitHub = gitHub;
+        Radar = radar;
+        RepositoryPath = Path.Combine(root, "repo");
+    }
 
-    public FakeGitHub GitHub { get; } = gitHub;
+    public AppHarness Harness { get; private set; } = null!;
 
-    public FakeConflictRadar Radar { get; } = radar;
+    public FakeGit Git { get; }
 
-    public string RepositoryPath { get; } = Path.Combine(root, "repo");
+    public FakeGitHub GitHub { get; }
+
+    public FakeConflictRadar Radar { get; }
+
+    public string RepositoryPath { get; }
+
+    public string Root => _root;
 
     public static async Task<WorkspaceWorld> CreateAsync(Action<AppHarnessBuilder>? configure = null)
     {
         var root = Path.Combine(Path.GetTempPath(), "laneforge-w-" + Guid.NewGuid().ToString("N"));
         var repositoryPath = Path.Combine(root, "repo");
         Directory.CreateDirectory(repositoryPath);
-        var git = new FakeGit().WithRepository(repositoryPath);
-        var gitHub = new FakeGitHub();
-        var radar = new FakeConflictRadar();
-        var builder = AppHarness.Create()
-            .WithGit(git)
-            .WithGitHub(gitHub)
-            .WithConflictRadar(radar)
-            .WithConfiguration("Laneforge:App:Radar:WatchFileSystem", "false");
-        configure?.Invoke(builder);
-        var harness = builder.Build();
-        await harness.InitializeAsync();
-        return new WorkspaceWorld(harness, git, gitHub, radar, root);
+        var store = await TestStore.CreateAsync(TestContext.Current.CancellationToken);
+        var world = new WorkspaceWorld(store, configure, root, new FakeGit().WithRepository(repositoryPath), new FakeGitHub(), new FakeConflictRadar());
+        world.Harness = await world.StartAsync();
+        return world;
+    }
+
+    public async Task RestartAsync()
+    {
+        await Harness.DisposeAsync();
+        Harness = await StartAsync();
     }
 
     public async Task<RepositoryContract> RegisterAsync() =>
@@ -56,6 +72,21 @@ internal sealed class WorkspaceWorld(AppHarness harness, FakeGit git, FakeGitHub
     public async ValueTask DisposeAsync()
     {
         await Harness.DisposeAsync();
-        TestDirectory.Delete(root);
+        await _store.DisposeAsync();
+        TestDirectory.Delete(_root);
+    }
+
+    private async Task<AppHarness> StartAsync()
+    {
+        var builder = AppHarness.Create()
+            .WithStore(_store)
+            .WithGit(Git)
+            .WithGitHub(GitHub)
+            .WithConflictRadar(Radar)
+            .WithConfiguration("Laneforge:App:Radar:WatchFileSystem", "false");
+        _configure?.Invoke(builder);
+        var harness = builder.Build();
+        await harness.InitializeAsync();
+        return harness;
     }
 }

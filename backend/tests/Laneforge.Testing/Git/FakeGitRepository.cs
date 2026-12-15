@@ -60,7 +60,7 @@ public sealed class FakeGitRepository(FakeGit git, string path, IGitJournal? jou
         Run<string?>(GitCommand.MergeBase, FakeGitRule.NotNeeded, () => null, cancellationToken);
 
     public Task<GitDivergence> DivergenceAsync(string baseRevision, string headRevision, CancellationToken cancellationToken) =>
-        Run(GitCommand.RevList, FakeGitRule.NotNeeded, () => new GitDivergence(0, 0), cancellationToken);
+        Run(GitCommand.RevList, FakeGitRule.NotNeeded, () => State.Divergences.GetValueOrDefault(Path), cancellationToken);
 
     public Task<IReadOnlyList<string>> RevertedCommitsAsync(string fork, string baseRevision, CancellationToken cancellationToken) =>
         Run<IReadOnlyList<string>>(GitCommand.Log, FakeGitRule.NotNeeded, () => [], cancellationToken);
@@ -119,7 +119,8 @@ public sealed class FakeGitRepository(FakeGit git, string path, IGitJournal? jou
 
             var head = branches.GetValueOrDefault(request.StartPoint) ?? FakeGitState.NewSha();
             branches[request.Branch] = head;
-            var worktree = new GitWorktree(request.Path, head, request.Branch, false, false, false, false, null);
+            var locked = journal is not null;
+            var worktree = new GitWorktree(request.Path, head, request.Branch, false, false, false, locked, locked ? "laneforge: adding" : null);
             WorktreesOf().Add(worktree);
             return worktree;
         }, cancellationToken);
@@ -144,7 +145,8 @@ public sealed class FakeGitRepository(FakeGit git, string path, IGitJournal? jou
         Run<string?>(GitCommand.Reflog, FakeGitRule.NotNeeded, () => null, cancellationToken);
 
     public Task<bool> ExistsOnRemoteAsync(string remote, string branch, CancellationToken cancellationToken) =>
-        Run(GitCommand.ForEachRef, FakeGitRule.NotNeeded, () => false, cancellationToken);
+        Run(GitCommand.ForEachRef, FakeGitRule.NotNeeded,
+            () => State.RemoteBranches.TryGetValue(Path, out var remoteBranches) && remoteBranches.Contains($"{remote}/{branch}"), cancellationToken);
 
     public Task CreateAsync(string branch, string startPoint, CancellationToken cancellationToken) =>
         Run(GitCommand.UpdateRef, FakeGitRule.SupportedWithFinalize, () =>

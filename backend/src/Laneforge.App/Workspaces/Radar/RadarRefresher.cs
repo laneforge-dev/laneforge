@@ -132,15 +132,9 @@ internal sealed class RadarRefresher(
                 continue;
             }
 
-            var lane = await work.Store.Lanes.FirstOrDefaultAsync(row => row.Id == radarLane.Lane.Id, cancellationToken);
-            if (lane is null)
-            {
-                continue;
-            }
-
-            lane.LastHeadCommit = radarLane.Changes.HeadCommit;
+            var laneId = radarLane.Lane.Id;
+            await work.Store.Lanes.Where(row => row.Id == laneId).ExecuteUpdateAsync(row => row.LastHeadCommit, radarLane.Changes.HeadCommit, cancellationToken);
             radarLane.Lane.LastHeadCommit = radarLane.Changes.HeadCommit;
-            work.Store.Lanes.Update(lane);
         }
 
         work.Events.Publish(new RadarUpdated(snapshot.RepositoryId, RadarMapper.ToContract(snapshot, time.GetUtcNow())));

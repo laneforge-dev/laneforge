@@ -1,6 +1,7 @@
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Testing.Agents;
 using Laneforge.Testing.Git;
+using Laneforge.Testing.Store;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Testing.Hosting;
@@ -22,6 +23,8 @@ public sealed class AppHarnessBuilder
 
     internal IReadOnlyList<FakeAgent> Agents => _agents;
 
+    internal TestStore? Store { get; private set; }
+
     internal IReadOnlyDictionary<string, string?> Configuration => _configuration;
 
     internal IReadOnlyList<Action<IServiceCollection>> Services => _services;
@@ -34,6 +37,12 @@ public sealed class AppHarnessBuilder
             _configuration[$"Laneforge:Git:Commands:AdditionalEnvironment:{name}"] = value;
         }
 
+        return this;
+    }
+
+    public AppHarnessBuilder WithStore(TestStore store)
+    {
+        Store = store;
         return this;
     }
 
