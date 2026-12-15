@@ -49,4 +49,26 @@ public sealed class BufferPoolTests
         var action = () => _ = buffer.Length;
         action.Should().Throw<ObjectDisposedException>();
     }
+
+    [Fact]
+    public async Task Buffer_memory_can_be_written_to_an_asynchronous_file()
+    {
+        using var provider = new ServiceCollection().AddCommon().BuildServiceProvider();
+        using var buffer = provider.GetRequiredService<IBufferPool>().Rent<byte>(16);
+        buffer.Append("pinned"u8);
+        var path = Path.Combine(Path.GetTempPath(), $"laneforge-pin-{Guid.NewGuid():N}.bin");
+        try
+        {
+            await using (var file = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.Asynchronous))
+            {
+                await file.WriteAsync(buffer.Written, TestContext.Current.CancellationToken);
+            }
+
+            (await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken)).Should().Equal("pinned"u8.ToArray());
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
 }
