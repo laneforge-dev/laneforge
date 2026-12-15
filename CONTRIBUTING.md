@@ -70,6 +70,10 @@ Agent protocol fixtures belong in `backend/tests/Laneforge.Testing/Fixtures`. Ke
 
 Add a rule as an `internal sealed class` implementing `ICostInsightRule` in `backend/src/Laneforge.App/Costs/Insights/Rules/`; it is registered automatically. Read only `CostInsightContext`: per session `CostSessionInput` with `CostUsage` and slim `CostActivity` rows (tool category, name, input, file path, result length). Never parse event payloads or call git. Use agent-neutral tool categories, not tool names, so the rule works for every agent. Add a case to `CostInsightRuleTests`.
 
+### Settings
+
+To add a setting, add a property with its default to the group record in `<Area>/Models/` (App: `GeneralSettings` or `AgentsSettings`, Costs: `BudgetSettings`), add the field to the contract (`SettingsContract` and `UpdateSettingsRequest`, or the area's own contract), map it in `SettingsMapping` and `UpdateSettingsHandler`, and add a rule to `UpdateSettingsValidator` when the value can be invalid. A new group is registered by its area with `AddSettingsGroup(name, typeInfo, defaults)` and gets its own JSON file under the settings folder. Never store settings in SQLite.
+
 ## Database migrations
 
 The SQLite schema comes from the App entity attributes. After changing them, run `dotnet run --project backend/tools/Laneforge.Migrations -- add <Name>`, review the generated script in `backend/src/Laneforge.App/Persistence/Scripts/`, and commit it. The app applies new scripts at startup and records them in `schema_history`; the CLI never migrates and asks you to start the app when the schema is behind. Never edit a script that has been released.

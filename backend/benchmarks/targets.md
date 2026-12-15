@@ -34,3 +34,9 @@ One target per scenario, in user-facing terms, chosen by the rules in [Choosing 
 | CostReportBenchmarks | WarmCache | 100 ms | re-opening or filtering the cost page feels instant |
 | GitParsersBenchmarks | * | 2 ms | each git output is parsed per lane on every radar refresh; parsing must stay far below the git process time |
 | OverlapDetectorBenchmarks | * | 1 ms | overlap detection for 30 lanes runs on every radar refresh; it must be negligible next to git |
+| SettingsReadBenchmarks | * | 100 µs | settings are read on every settings page load, agent start, continue and cost report; the read must be negligible next to the request it serves |
+| AttachmentUploadBenchmarks | 100KB | 100 ms | attaching a screenshot feels instant |
+| AttachmentUploadBenchmarks | 5MB | 1 s | attaching a document keeps the user in flow |
+| AttachmentUploadBenchmarks | 50MB | 3 s | the largest allowed file is ready within a few seconds of the user picking it |
+| MediaRegistrationBenchmarks | 1 | 500 µs | media registration runs inside the applier batch; for one event it may take at most half of the applier's 1 ms target |
+| MediaRegistrationBenchmarks | 64 | 8 ms | a 64-event burst with media stays within half a frame, so streaming never stutters |

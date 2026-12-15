@@ -173,6 +173,17 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 - Usage limits change only through `UsageLimitsState` and `UsageLimitsRefresher` (job + `JobTrigger`); pushes from agents are coalesced per agent and persisted by the next run.
 - User-changeable values live in `ISettings<T>` groups; `budgets` is owned by Costs.
 
+## Settings, attachments and media
+
+- User-changeable values live only in `ISettings<T>` groups: one JSON file per group under `ILaneforgeDirectories.Settings`, one record per group in `<Area>/Models/`, and the owning area registers its group (`AddSettingsGroup`). App owns `general` and `agents`; Costs owns `budgets`.
+- Agents never read settings: callers pass `AgentSettings` from `IAgentSettingsProvider.For(agentId)`.
+- The preferred agent comes only from `PreferredAgentResolver`: a stored known agent wins; otherwise the first agent with usable readiness, with the `missingPreferredAgent` hint. An unknown preferred agent is rejected on save.
+- Reactions to settings changes live in `SettingsChangeReactions` (one `settings.changed` per changed group, carrying only the group name) and in the agent catalog's readiness refresher. `IAgentAvailability.GetAsync` caches readiness per agent and `AgentSettings` for five minutes.
+- All paths come from `ILaneforgeDirectories`: blobs under `Blobs`, attachments under `Attachments`.
+- Attachments change only through `AttachmentStore`, media only through `SessionMediaRegistry`. Both write rows in the caller's unit of work; blob puts happen before the commit. Files on disk are removed after a failed commit by the caller (`RemoveFolders`) or later by the sweep (`AttachmentSweepJob`: staged uploads older than 24 h, folders of missing or deleted sessions, unreferenced blobs older than 1 h).
+- File copies and hashing use `IBufferPool` buffers; `Memory<byte>` crosses `await`, `Span<byte>` stays synchronous.
+- Media content is served with `X-Content-Type-Options: nosniff` and a sandboxed CSP; open and reveal go through `IFileLauncher` (macOS `open`, Windows `explorer.exe`).
+
 ## Server rules
 
 - Every endpoint calls `RequireClient(ClientKind)`: `Cli` for hooks, launcher and live commands; `Ui | Cli` for reads both use; `Ui` otherwise. Startup throws when an endpoint has none.

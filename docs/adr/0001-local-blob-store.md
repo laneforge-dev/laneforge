@@ -9,7 +9,7 @@ Agent images and user attachments are binary content. Keeping the bytes in SQLit
 ## Decision
 
 - Binary content goes through `IBlobStore`, an interface shaped like Azure Blob and S3: `PutAsync`, `OpenReadAsync`, `ExistsAsync`, `DeleteAsync`, `ListAsync(prefix)`.
-- The first and only implementation is a filesystem store under the Laneforge data folder (`blobs/<sha256[0..2]>/<sha256>`).
+- The first and only implementation is `FileSystemBlobStore` in `App/Blobs` (`IBlobStore` is internal to App), rooted at `ILaneforgeDirectories.Blobs` (`<root>/<sha256[0..2]>/<sha256>`); since #89 this replaces the old `Laneforge.Core/Blobs`.
 - Keys are content-addressed by SHA-256, so the same bytes are stored once across sessions and features.
 - SQLite stores only metadata rows (`attachments`, `session_media`) that reference a blob key.
 - Clean-up is mark-and-sweep: at start and on a timer, blobs no row references and older than about one hour are deleted. No reference counting.

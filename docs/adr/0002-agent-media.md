@@ -11,7 +11,7 @@ Agents return images (tool results, generated images) and produce files (written
 - Every image and file of a session is a **Media** row in `session_media`, with a set of sources: `Tool`, `Generated`, `Written`, `Mentioned`, `Sent`.
 - Images are copied into the blob store when the event is parsed (any size, deduplicated by SHA-256), so they survive temporary-folder clean-up and show what the agent saw.
 - Files are references (`id → absolute path`), one row per session and path, never copied. A file that disappears shows as missing.
-- Parsers attach `MediaCapture`s to agent events; the host registers them and stores `MediaReference`s in the event payload. Captures are never persisted.
+- Parsers in `Agents/Common/Media` attach `AgentMediaCapture`s to agent events; `SessionMediaRegistry` in `App/Media` registers them in the caller's unit of work and returns `MediaReference`s per event (since #89). Captures are never persisted.
 - The host streams image content only. Other files are opened or revealed by the host through the operating system, by media id; the URL never carries a path.
 - Mentioned paths count only when a regular file exists at parse time.
 - The media list is paged, searched and filtered on the server.

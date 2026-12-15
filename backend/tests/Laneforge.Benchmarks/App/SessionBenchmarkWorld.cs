@@ -30,9 +30,15 @@ internal sealed class SessionBenchmarkWorld
 
     public Guid LaneId { get; }
 
-    public static SessionBenchmarkWorld Create(FakeAgent agent)
+    public static SessionBenchmarkWorld Create(FakeAgent agent, params FakeAgent[] others)
     {
-        var harness = AppHarness.Create().WithFakeAgent(agent).Build();
+        var builder = AppHarness.Create().WithFakeAgent(agent);
+        foreach (var other in others)
+        {
+            builder.WithFakeAgent(other);
+        }
+
+        var harness = builder.Build();
         harness.InitializeAsync().AsTask().GetAwaiter().GetResult();
         var repository = new RepositoryRecord { Id = Guid.NewGuid(), Path = "/repo", Name = "repo", BaseBranch = "main", RegisteredAt = Now };
         var lane = new LaneRecord
