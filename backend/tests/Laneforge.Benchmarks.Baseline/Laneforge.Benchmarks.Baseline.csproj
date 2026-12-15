@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>Laneforge.Benchmarks.Baseline</RootNamespace>
+    </PropertyGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="BenchmarkDotNet" />
+        <PackageReference Include="Mediator.Abstractions" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.Contracts/Laneforge.Contracts.csproj" />
+        <ProjectReference Include="../../src/Laneforge.Core/Laneforge.Core.csproj" />
+        <ProjectReference Include="../../src/Laneforge.Host/Laneforge.Host.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Compile Include="../Shared/Core/IsolatedGitCommandRunner.cs" Link="Shared/IsolatedGitCommandRunner.cs" />
+    </ItemGroup>
+</Project>

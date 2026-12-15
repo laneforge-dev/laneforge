@@ -28,6 +28,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="Laneforge.Host.IntegrationTests"/>
+        <InternalsVisibleTo Include="Laneforge.Benchmarks.Baseline"/>
     </ItemGroup>
 
     <ItemGroup>
