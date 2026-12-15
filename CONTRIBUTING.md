@@ -66,6 +66,10 @@ Tests mirror the modules: Common unit tests; Git integration tests; Agents unit 
 
 Agent protocol fixtures belong in `backend/tests/Laneforge.Testing/Fixtures`. Keep captured upstream schemas in a new `.agent-schemas/<vendor>/<version>/` folder instead of changing an existing version. Run agent benchmarks with `dotnet run -c Release --project backend/tests/Laneforge.Benchmarks -- --local --filter "Laneforge.Benchmarks.Agents.*"` and record results under `backend/benchmarks/results/agents-*.md`.
 
+### Cost insight rules
+
+Add a rule as an `internal sealed class` implementing `ICostInsightRule` in `backend/src/Laneforge.App/Costs/Insights/Rules/`; it is registered automatically. Read only `CostInsightContext`: per session `CostSessionInput` with `CostUsage` and slim `CostActivity` rows (tool category, name, input, file path, result length). Never parse event payloads or call git. Use agent-neutral tool categories, not tool names, so the rule works for every agent. Add a case to `CostInsightRuleTests`.
+
 ## Database migrations
 
 The SQLite schema comes from the App entity attributes. After changing them, run `dotnet run --project backend/tools/Laneforge.Migrations -- add <Name>`, review the generated script in `backend/src/Laneforge.App/Persistence/Scripts/`, and commit it. The app applies new scripts at startup and records them in `schema_history`; the CLI never migrates and asks you to start the app when the schema is behind. Never edit a script that has been released.

@@ -14,3 +14,6 @@ results/*
 !results/agent-event-applier.md
 !results/observed-ingestion.md
 !results/app-hooks.md
+!results/cost-report.md
+!results/model-pricing.md
+!results/budget-guard.md

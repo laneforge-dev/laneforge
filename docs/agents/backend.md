@@ -164,6 +164,15 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 - A `Publishing` lane is only finished forward by `LanePublisher`, never rolled back by a handler.
 - Handlers do not catch git errors; only the radar job boundary turns `GitCommandException` into a snapshot error.
 
+## Costs
+
+- `Costs/` holds `Models/`, `Persistence/`, `Pricing/`, `Report/`, `Budgets/`, `Insights/` (with `Rules/`), `Yield/`, `UsageLimits/` and `Mapping/`, one folder per slice.
+- Costs are captured at write time: `AgentEventApplier` prices each `UsageReported` once through `AgentEventPricer` and writes one `cost_records` row in the same unit of work. Reports never re-price.
+- Reports aggregate in SQL through `IStoreSqlReader` (`CostReportSql`); tool activity comes from `json_extract` as slim `CostActivity` rows, cached per `(session, last sequence)`. Lane yield is cached per git state and read with at most three lanes in parallel.
+- Budgets go only through `IBudgetGuard`: every entry point that starts or feeds an agent calls `EnsureNewWorkAllowed`; spend is recorded after commit; each budget has its own `AtLimit` (`warn`, `block`, `stop`).
+- Usage limits change only through `UsageLimitsState` and `UsageLimitsRefresher` (job + `JobTrigger`); pushes from agents are coalesced per agent and persisted by the next run.
+- User-changeable values live in `ISettings<T>` groups; `budgets` is owned by Costs.
+
 ## Server rules
 
 - Every endpoint calls `RequireClient(ClientKind)`: `Cli` for hooks, launcher and live commands; `Ui | Cli` for reads both use; `Ui` otherwise. Startup throws when an endpoint has none.
