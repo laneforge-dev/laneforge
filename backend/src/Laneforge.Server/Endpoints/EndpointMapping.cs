@@ -1,3 +1,4 @@
+using Laneforge.Server.Endpoints.Costs;
 using Laneforge.Server.Endpoints.Live;
 using Laneforge.Server.Endpoints.Sessions;
 using Laneforge.Server.Endpoints.Workspaces;
@@ -20,6 +21,7 @@ internal static class EndpointMapping
         app.MapLaneGitEndpoints();
         app.MapRadarEndpoints();
         app.MapEditorEndpoints();
+        app.MapCostEndpoints();
         additional?.Invoke(app);
         ThrowIfUnprotected(app);
         return app;

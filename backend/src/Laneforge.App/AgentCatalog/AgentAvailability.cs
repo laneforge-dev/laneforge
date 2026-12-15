@@ -3,6 +3,7 @@ using Laneforge.Agents.Exceptions;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.App.Abstraction.AgentCatalog;
 using Laneforge.App.Settings;
+using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Settings;
 
 namespace Laneforge.App.AgentCatalog;

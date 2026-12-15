@@ -1,4 +1,6 @@
 using Laneforge.App.Abstraction.Events;
+using Laneforge.App.Costs.Budgets;
+using Laneforge.App.Costs.Budgets.Models;
 using Laneforge.App.Costs.UsageLimits;
 using Laneforge.App.Events;
 using Laneforge.App.Jobs;
@@ -9,6 +11,7 @@ using Laneforge.App.Persistence.Operations;
 using Laneforge.App.Sessions.Observed;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
+using Laneforge.App.Settings.Models;
 using Laneforge.App.Workspaces.Lanes;
 using Laneforge.App.Workspaces.Lanes.Deletions;
 using Laneforge.App.Workspaces.Lanes.Merged;
@@ -21,6 +24,8 @@ namespace Laneforge.App;
 
 public static class AppServiceCollectionExtensions
 {
+    public const string BudgetSettingsGroup = "budgets";
+
     public static IServiceCollection AddApp(this IServiceCollection services)
     {
         services.AddLaneforgeAppServices();
@@ -43,12 +48,13 @@ public static class AppServiceCollectionExtensions
         });
         services.AddOptions<LiveOptions>().BindConfiguration(LiveOptions.Section);
         services.AddOptions<ObservedOptions>().BindConfiguration(ObservedOptions.Section);
-        services.AddSettingsGroup("general", AppSettingsJsonContext.Default.GeneralSettings, static () => GeneralSettings.Default);
-        services.AddSettingsGroup("agents", AppSettingsJsonContext.Default.AgentsSettings, static () => AgentsSettings.Default);
+        services.AddSettingsGroups();
+        services.AddSettingsGroup(BudgetSettingsGroup, BudgetSettingsJsonContext.Default.BudgetSettings, static () => new BudgetSettings());
         services.AddJob<OperationRecoveryJob, OperationRecovery>();
         services.AddJob<ObservedIngestionJob, ObservedIngestion>();
-        services.TryAddSingleton<JobTrigger<UsageLimitsRefresher>>();
-        services.TryAddScoped<UsageLimitsRefresher>();
+        services.AddOptions<UsageLimitsOptions>().BindConfiguration(UsageLimitsOptions.Section).ValidateOnStart();
+        services.AddJob<UsageLimitsRefreshJob, UsageLimitsRefresher>();
+        services.AddHostedService<UsageLimitUpdatesListener>();
         services.AddOptions<LaneOptions>().BindConfiguration(LaneOptions.Section).ValidateOnStart();
         services.AddOptions<RadarOptions>().BindConfiguration(RadarOptions.Section).ValidateOnStart();
         services.AddOptions<LaneDeletionOptions>().BindConfiguration(LaneDeletionOptions.Section).ValidateOnStart();

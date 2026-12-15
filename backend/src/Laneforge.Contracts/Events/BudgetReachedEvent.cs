@@ -3,9 +3,9 @@ using Laneforge.Contracts.Costs.Models;
 
 namespace Laneforge.Contracts.Events;
 
-public sealed record BudgetReached(
-    Guid? SessionId,
-    Guid? LaneId,
+public sealed record BudgetReachedEvent(
+    Guid SessionId,
+    Guid LaneId,
     BudgetPeriodContract? Period,
     double LimitUsd,
     double SpentUsd,

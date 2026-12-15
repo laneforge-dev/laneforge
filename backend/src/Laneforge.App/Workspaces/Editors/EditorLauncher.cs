@@ -1,4 +1,5 @@
 using Laneforge.App.Settings;
+using Laneforge.App.Settings.Models;
 using Laneforge.App.Workspaces.Editors.Exceptions;
 using Laneforge.Common.Abstraction.Processes;
 using Laneforge.Common.Abstraction.Settings;
@@ -12,7 +13,7 @@ internal sealed class EditorLauncher(EditorCatalog catalog, ISettings<GeneralSet
     public async Task OpenAsync(string folder, string? file, CancellationToken cancellationToken)
     {
         var detected = await catalog.DetectAsync(cancellationToken);
-        var command = Resolve(general.Current.Editor.Trim(), detected, folder, file);
+        var command = Resolve((general.Current.Editor ?? string.Empty).Trim(), detected, folder, file);
         IRunningProcess process;
         try
         {

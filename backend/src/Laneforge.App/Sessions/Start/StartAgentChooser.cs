@@ -3,6 +3,7 @@ using Laneforge.Agents.Exceptions;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.App.Abstraction.AgentCatalog;
 using Laneforge.App.Settings;
+using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Settings;
 
 namespace Laneforge.App.Sessions.Start;
@@ -19,12 +20,12 @@ internal sealed class StartAgentChooser(IAgentFactory agents, IAgentAvailability
             return agent;
         }
 
-        var preferred = new AgentId(general.Current.PreferredAgent);
+        var preferred = general.Current.PreferredAgent;
         foreach (var candidate in agents.All)
         {
-            if (candidate.Descriptor.Id == preferred)
+            if (candidate.Descriptor.Id.Value == preferred)
             {
-                await availability.EnsureReadyAsync(preferred, cancellationToken);
+                await availability.EnsureReadyAsync(candidate.Descriptor.Id, cancellationToken);
                 return candidate;
             }
         }
@@ -43,6 +44,6 @@ internal sealed class StartAgentChooser(IAgentFactory agents, IAgentAvailability
             }
         }
 
-        throw first ?? (Exception)new AgentNotFoundException(preferred);
+        throw first ?? (Exception)new AgentNotFoundException(new AgentId(preferred ?? string.Empty));
     }
 }

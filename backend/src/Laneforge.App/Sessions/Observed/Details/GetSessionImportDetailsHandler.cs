@@ -5,6 +5,7 @@ using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Settings;
+using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Sessions.Responses;
 using Mediator;

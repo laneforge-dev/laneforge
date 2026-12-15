@@ -23,6 +23,7 @@
     </ItemGroup>
     <ItemGroup>
         <EmbeddedResource Include="Persistence/Scripts/*.sql" LogicalName="Laneforge.App.Persistence.Scripts.%(Filename)%(Extension)" />
+        <EmbeddedResource Include="Costs/Pricing/model-prices.json" LogicalName="Laneforge.App.Costs.Pricing.model-prices.json" />
     </ItemGroup>
     <ItemGroup>
         <InternalsVisibleTo Include="Laneforge.App.UnitTests" />

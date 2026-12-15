@@ -26,7 +26,7 @@ internal sealed class AgentEffectRunner(
     {
         if (effects.UsageLimits is { } reading)
         {
-            usageLimits.Offer(effects.AgentId, reading);
+            usageLimits.Report(effects.AgentId, reading);
             usageLimitsRefresh.Request();
         }
 
@@ -49,8 +49,12 @@ internal sealed class AgentEffectRunner(
         {
             foreach (var crossing in budget.Record(spend))
             {
-                events.Publish(BudgetReachedMapping.From(crossing));
-                if (crossing is { Crossed: true, AtLimit: BudgetLimitActionContract.Stop, State: BudgetStateContract.Over })
+                if (crossing.Crossed)
+                {
+                    events.Publish(BudgetReachedMapping.From(crossing));
+                }
+
+                if (crossing is { AtLimit: BudgetLimitActionContract.Stop, State: BudgetStateContract.Over })
                 {
                     await StopForBudgetAsync(crossing, cancellationToken);
                 }
@@ -60,9 +64,9 @@ internal sealed class AgentEffectRunner(
 
     private async Task StopForBudgetAsync(BudgetCrossing crossing, CancellationToken cancellationToken)
     {
-        if (crossing.SessionId is { } sessionId)
+        if (crossing.Period is null)
         {
-            if (liveSessions.Find(sessionId) is { } live)
+            if (liveSessions.Find(crossing.SessionId) is { } live)
             {
                 await starter.StopForBudgetAsync(live, crossing, cancellationToken);
             }

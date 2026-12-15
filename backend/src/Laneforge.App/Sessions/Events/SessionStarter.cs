@@ -14,6 +14,7 @@ using Laneforge.App.Sessions.PendingInputs;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
+using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Sessions.Models;
@@ -94,8 +95,11 @@ internal sealed class SessionStarter(
 
     public async Task StopForBudgetAsync(LiveSession live, BudgetCrossing crossing, CancellationToken cancellationToken)
     {
-        var limit = crossing.LimitUsd.ToString("0.##", CultureInfo.InvariantCulture);
-        await ApplyLifecycleAsync(live.SessionId, [new ErrorRaised($"Stopped: this agent reached its budget of ${limit}.")], cancellationToken);
+        var limit = crossing.LimitUsd.ToString("N2", CultureInfo.InvariantCulture);
+        var message = crossing.Period is { } period
+            ? $"Stopped: the {BudgetExceededException.PeriodName(period)} budget of ${limit} is used up."
+            : $"Stopped: this agent reached its budget of ${limit}.";
+        await ApplyLifecycleAsync(live.SessionId, [new ErrorRaised(message)], cancellationToken);
         await live.InterruptThenStopAsync(LiveStopReason.Budget, cancellationToken);
     }
 

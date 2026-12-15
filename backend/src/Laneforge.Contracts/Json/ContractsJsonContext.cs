@@ -1,5 +1,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Laneforge.Contracts.Costs.Models;
+using Laneforge.Contracts.Costs.Requests;
+using Laneforge.Contracts.Costs.Responses;
 using Laneforge.Contracts.Discovery;
 using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Features.Health.Endpoints.GetHealth;
@@ -7,6 +10,7 @@ using Laneforge.Contracts.Live.Models;
 using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Sessions.Requests;
 using Laneforge.Contracts.Sessions.Responses;
+using Laneforge.Contracts.Settings.Models;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Contracts.Workspaces.Requests;
 using Laneforge.Contracts.Workspaces.Responses;
@@ -43,7 +47,7 @@ namespace Laneforge.Contracts.Json;
 [JsonSerializable(typeof(AgentSessionDeleted))]
 [JsonSerializable(typeof(PendingInputChanged))]
 [JsonSerializable(typeof(QueuedMessageChanged))]
-[JsonSerializable(typeof(BudgetReached))]
+[JsonSerializable(typeof(BudgetReachedEvent))]
 [JsonSerializable(typeof(RepositoryContract))]
 [JsonSerializable(typeof(IReadOnlyList<RepositoryContract>))]
 [JsonSerializable(typeof(RegisterRepositoryRequest))]
@@ -73,4 +77,11 @@ namespace Laneforge.Contracts.Json;
 [JsonSerializable(typeof(GetEditorsResponse))]
 [JsonSerializable(typeof(RadarUpdated))]
 [JsonSerializable(typeof(RepositoryRemoved))]
+[JsonSerializable(typeof(CostSummaryContract))]
+[JsonSerializable(typeof(BudgetSettingsContract))]
+[JsonSerializable(typeof(IReadOnlyList<BudgetStatusContract>))]
+[JsonSerializable(typeof(UpdateBudgetsRequest))]
+[JsonSerializable(typeof(SettingsContract))]
+[JsonSerializable(typeof(GetUsageLimitsResponse))]
+[JsonSerializable(typeof(UsageLimitsUpdatedEvent))]
 public sealed partial class ContractsJsonContext : JsonSerializerContext;

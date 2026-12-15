@@ -8,6 +8,7 @@ using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
+using Laneforge.App.Settings.Models;
 using Laneforge.App.Workspaces.Lanes.Exceptions;
 using Laneforge.App.Workspaces.Lanes.Persistence;
 using Laneforge.Common.Abstraction.Settings;

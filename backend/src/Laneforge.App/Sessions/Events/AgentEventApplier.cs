@@ -2,7 +2,6 @@ using Laneforge.Agents.Models.Events;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Costs.Budgets;
 using Laneforge.App.Costs.Pricing;
-using Laneforge.App.Costs.Records;
 using Laneforge.App.Media;
 using Laneforge.App.Sessions.Mapping;
 using Laneforge.App.Sessions.Models;
@@ -67,8 +66,9 @@ internal sealed class AgentEventApplier(
                     break;
                 case UsageReported usage:
                     var priced = pricer.Price(usage);
-                    if (costs.Record(work, session, next, priced) is { } record)
+                    if (costs.Create(session, next, priced) is { } record)
                     {
+                        work.Store.CostRecords.Add(record);
                         spent += record.CostUsd ?? 0;
                     }
 
