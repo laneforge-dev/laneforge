@@ -30,6 +30,18 @@ internal static class AgentEventQueries
         return record;
     }
 
+    public static AgentEvent ReadEvent(AgentEventRecord record)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize(record.Payload, AgentEventJsonContext.Default.AgentEvent) ?? new ErrorRaised("Unreadable event.");
+        }
+        catch (JsonException)
+        {
+            return new ErrorRaised("Unreadable event.");
+        }
+    }
+
     public static Task<IReadOnlyList<AgentEventRecord>> ForSessionAsync(this IQueryable<AgentEventRecord> events, Guid sessionId, long after, int limit, CancellationToken cancellationToken) =>
         events.Where(agentEvent => agentEvent.SessionId == sessionId && agentEvent.Sequence > after)
             .OrderBy(agentEvent => agentEvent.Sequence)

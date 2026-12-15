@@ -1,6 +1,6 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Workspaces.Lanes.Deletions.Persistence;
-using Laneforge.App.Workspaces.Lanes.Mapping;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Radar;
 using Laneforge.Contracts.Workspaces.Models;
@@ -25,7 +25,7 @@ internal sealed class LaneViews(ILaneforgeStore store, RadarState radar)
         for (var index = 0; index < lanes.Count; index++)
         {
             var lane = lanes[index];
-            result[index] = LaneMapper.ToContract(lane, FindChanges(snapshot, lane.Id), pending.Contains(lane.Id));
+            result[index] = Mapper.Map(lane, FindChanges(snapshot, lane.Id), pending.Contains(lane.Id));
         }
 
         return result;

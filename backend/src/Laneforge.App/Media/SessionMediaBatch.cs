@@ -1,6 +1,6 @@
 using Laneforge.Agents.Models.Events;
 using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Media.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.App.Media.Models;
 using Laneforge.App.Sessions.Models;
 using Laneforge.Contracts.Events;
@@ -57,7 +57,7 @@ internal sealed class SessionMediaBatch(IUnitOfWork work, AgentSessionRecord ses
                 continue;
             }
 
-            work.Events.Publish(new AgentMediaUpdatedEvent(session.Id, session.LaneId, MediaMapper.ToContract(row)));
+            work.Events.Publish(new AgentMediaUpdatedEvent(session.Id, session.LaneId, Mapper.Map(row)));
         }
 
         _added.Clear();

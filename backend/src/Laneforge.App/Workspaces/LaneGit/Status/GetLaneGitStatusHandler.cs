@@ -1,5 +1,5 @@
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Runtime;
-using Laneforge.App.Workspaces.Lanes.Mapping;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Models.Status;
@@ -19,7 +19,7 @@ internal sealed class GetLaneGitStatusHandler(LaneGitTargets targets, IGit git, 
         var files = new LaneGitFileContract[status.Uncommitted.Count];
         for (var index = 0; index < files.Length; index++)
         {
-            files[index] = new LaneGitFileContract(status.Uncommitted[index].Path, LaneMapper.ToContract(status.Uncommitted[index].Kind));
+            files[index] = new LaneGitFileContract(status.Uncommitted[index].Path, Mapper.Map(status.Uncommitted[index].Kind));
         }
 
         return new LaneGitStatusContract(

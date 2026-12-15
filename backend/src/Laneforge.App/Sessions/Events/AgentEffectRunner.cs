@@ -3,7 +3,7 @@ using Laneforge.App.Abstraction.Events;
 using Laneforge.App.Costs.Budgets;
 using Laneforge.App.Costs.UsageLimits;
 using Laneforge.App.Jobs;
-using Laneforge.App.Sessions.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Workspaces.Lanes.Deletions;
 using Laneforge.App.Workspaces.Radar;
@@ -51,7 +51,7 @@ internal sealed class AgentEffectRunner(
             {
                 if (crossing.Crossed)
                 {
-                    events.Publish(BudgetReachedMapping.From(crossing));
+                    events.Publish(Mapper.Map(crossing));
                 }
 
                 if (crossing is { AtLimit: BudgetLimitActionContract.Stop, State: BudgetStateContract.Over })

@@ -3,10 +3,10 @@ using Laneforge.App.Abstraction.Costs;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Costs.Budgets.Models;
 using Laneforge.App.Costs.Insights;
-using Laneforge.App.Costs.Mapping;
 using Laneforge.App.Costs.Models;
 using Laneforge.App.Costs.Persistence;
 using Laneforge.App.Costs.Yield;
+using Laneforge.App.Mappers;
 using Laneforge.App.Persistence;
 using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Settings;
@@ -36,7 +36,7 @@ internal sealed class GetCostReportHandler(
         var laneYields = await yields.ReadAsync(data.CostLanes, cancellationToken);
         var yield = CostYieldAggregator.Summarize(inputs, laneYields);
         var insights = analyzer.FindInsights(inputs, overlaps.For(RepositoryIds(data)), EnabledSettings(general.Current));
-        return CostMapper.ToContract(
+        return Mapper.Map(
             data,
             inputs,
             laneYields,

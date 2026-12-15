@@ -1,7 +1,7 @@
+using Laneforge.App.Mappers;
 using Laneforge.App.Persistence;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Abstraction.Jobs;
-using Laneforge.App.Workspaces.Lanes.Mapping;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Lanes.Persistence;
 using Laneforge.App.Workspaces.Repositories.Models;
@@ -44,7 +44,7 @@ internal sealed class LanePublisher(
         lane.Status = LaneStatus.Ready;
 
         radar.Request(repository.Id);
-        return LaneMapper.ToContract(lane, null, deletionPending: false);
+        return Mapper.Map(lane, null, deletionPending: false);
     }
 
     private async Task<bool> IsFinalizedAsync(RepositoryRecord repository, LaneRecord lane, CancellationToken cancellationToken)

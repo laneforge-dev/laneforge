@@ -1,5 +1,5 @@
 using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Sessions.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.Contracts.Sessions.Models;
 using Mediator;
@@ -17,7 +17,7 @@ internal sealed class GetSessionEventsHandler(ILaneforgeStore store) : IQueryHan
         var result = new AgentEventContract[rows.Count];
         for (var index = 0; index < rows.Count; index++)
         {
-            result[index] = AgentEventMapper.ToContract(rows[index]);
+            result[index] = Mapper.Map(rows[index]);
         }
 
         return result;

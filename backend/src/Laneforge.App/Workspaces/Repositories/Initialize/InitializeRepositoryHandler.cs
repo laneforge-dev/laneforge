@@ -1,6 +1,6 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Workspaces.Radar;
-using Laneforge.App.Workspaces.Repositories.Mapping;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Exceptions;
 using Laneforge.Git.Models.Repositories;
@@ -30,6 +30,6 @@ internal sealed class InitializeRepositoryHandler(
         var registration = await RepositoryRegistration.AddAsync(work, new GitRepositoryLocation(initialized.Path, initialized.Branch), time.GetUtcNow(), cancellationToken);
         await work.CommitAsync(cancellationToken);
         radar.Request(registration.Repository.Id);
-        return RepositoryMapper.ToContract(registration.Repository, registration.MainLaneId);
+        return Mapper.Map(registration.Repository, registration.MainLaneId);
     }
 }

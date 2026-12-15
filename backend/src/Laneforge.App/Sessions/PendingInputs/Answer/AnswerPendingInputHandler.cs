@@ -4,9 +4,9 @@ using Laneforge.Agents.Models.Events;
 using Laneforge.Agents.Models.PendingInputs;
 using Laneforge.Agents.Models.Sessions;
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Events;
 using Laneforge.App.Sessions.Exceptions;
-using Laneforge.App.Sessions.Mapping;
 using Laneforge.App.Sessions.PendingInputs.Persistence;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
@@ -35,7 +35,7 @@ internal sealed class AnswerPendingInputHandler(
         }
 
         var answer = new PendingInputAnswer(
-            PendingInputMapper.Decision(command.Decision),
+            Mapper.Map(command.Decision),
             command.Message,
             command.PlanMode,
             command.Answers);
@@ -54,7 +54,7 @@ internal sealed class AnswerPendingInputHandler(
             await work.CommitAsync(cancellationToken);
         }
 
-        return PendingInputMapper.ToContract(PendingInputMapper.ToResolved(entry, PendingInputStatusContract.Answered, answer, time.GetUtcNow()));
+        return Mapper.Map(Mapper.MapResolved(entry, PendingInputStatusContract.Answered, answer, time.GetUtcNow()));
     }
 
     private async Task AnswerManagedAsync(PendingInputEntry entry, PendingInputAnswer answer, CancellationToken cancellationToken)

@@ -2,7 +2,7 @@ using Laneforge.Agents.Abstraction;
 using Laneforge.Agents.Exceptions;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Sessions.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
@@ -41,7 +41,7 @@ internal sealed class ImportSessionsHandler(
             }
             else
             {
-                skipped.Add(new SessionImportSkipContract(key.AgentId, key.ExternalSessionId, SessionImportMapper.ToContract(outcome.Skipped ?? SessionImportSkipReason.NotFound)));
+                skipped.Add(new SessionImportSkipContract(key.AgentId, key.ExternalSessionId, Mapper.Map(outcome.Skipped ?? SessionImportSkipReason.NotFound)));
             }
         }
 

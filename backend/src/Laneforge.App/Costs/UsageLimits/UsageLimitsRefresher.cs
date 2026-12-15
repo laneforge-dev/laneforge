@@ -4,9 +4,9 @@ using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.UsageLimits;
 using Laneforge.App.Abstraction.Jobs;
 using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Costs.UsageLimits.Mapping;
 using Laneforge.App.Costs.UsageLimits.Models;
 using Laneforge.App.Costs.UsageLimits.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Errors;
 using Laneforge.Common.Abstraction.Settings;
@@ -99,7 +99,7 @@ internal sealed partial class UsageLimitsRefresher(
             }
         }
 
-        work.Events.Publish(new UsageLimitsUpdatedEvent(UsageLimitMapping.ToContract(entry, timeProvider.GetUtcNow(), options.Value.StaleAfter)));
+        work.Events.Publish(new UsageLimitsUpdatedEvent(Mapper.Map(entry, timeProvider.GetUtcNow(), options.Value.StaleAfter)));
     }
 
     private static bool IsRequested(IReadOnlyList<UsageLimitRefreshRequest> requests, AgentId agentId)

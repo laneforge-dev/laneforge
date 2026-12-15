@@ -1,5 +1,5 @@
 using Laneforge.Agents.Models.Events;
-using Laneforge.App.Media.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.Contracts.Media.Models;
 
 namespace Laneforge.App.Media.List;
@@ -16,7 +16,7 @@ internal static class MediaSourceNames
                 return false;
             }
 
-            sources |= MediaMapper.ToSources(source);
+            sources |= Mapper.Map(source);
         }
 
         return true;

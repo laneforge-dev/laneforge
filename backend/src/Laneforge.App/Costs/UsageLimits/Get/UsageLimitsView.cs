@@ -1,5 +1,5 @@
 using Laneforge.Agents.Abstraction;
-using Laneforge.App.Costs.UsageLimits.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.Contracts.Costs.Models;
 using Laneforge.Contracts.Costs.Responses;
 
@@ -16,7 +16,7 @@ internal sealed class UsageLimitsView(IAgentFactory agents, UsageLimitsState sta
         {
             if (agent.Descriptor.HasUsageLimits)
             {
-                snapshots.Add(UsageLimitMapping.ToContract(state.Get(agent.Descriptor.Id), now, options.Value.StaleAfter));
+                snapshots.Add(Mapper.Map(state.Get(agent.Descriptor.Id), now, options.Value.StaleAfter));
             }
         }
 

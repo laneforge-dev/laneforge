@@ -1,6 +1,6 @@
 using Laneforge.Agents.Models.PendingInputs;
 using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Sessions.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Models;
 using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Sessions.Models;
@@ -17,7 +17,7 @@ internal sealed class PendingInputCoordinator(PendingInputs inputs, TimeProvider
     {
         var entry = new PendingInputEntry(id, session.Id, session.LaneId, source, request, inputFingerprint, time.GetUtcNow());
         inputs.Open(entry);
-        work.Events.Publish(new PendingInputChanged(entry.LaneId, PendingInputMapper.ToContract(entry)));
+        work.Events.Publish(new PendingInputChanged(entry.LaneId, Mapper.Map(entry)));
         return entry;
     }
 
@@ -28,9 +28,9 @@ internal sealed class PendingInputCoordinator(PendingInputs inputs, TimeProvider
             return false;
         }
 
-        var record = PendingInputMapper.ToResolved(entry, status, answer, time.GetUtcNow());
+        var record = Mapper.MapResolved(entry, status, answer, time.GetUtcNow());
         work.Store.ResolvedPendingInputs.Add(record);
-        work.Events.Publish(new PendingInputChanged(entry.LaneId, PendingInputMapper.ToContract(record)));
+        work.Events.Publish(new PendingInputChanged(entry.LaneId, Mapper.Map(record)));
         work.Events.Add(new PendingInputResolved(id, answer));
         return true;
     }

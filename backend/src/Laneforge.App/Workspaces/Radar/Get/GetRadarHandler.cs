@@ -1,6 +1,6 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Workspaces.Repositories.Persistence;
-using Laneforge.App.Workspaces.Radar.Mapping;
 using Laneforge.Contracts.Workspaces.Models;
 using Mediator;
 
@@ -20,7 +20,7 @@ internal sealed class GetRadarHandler(ILaneforgeStore store, RadarState state, R
         }
 
         return snapshot is null
-            ? RadarMapper.Empty(repository.Id, repository.BaseBranch, time.GetUtcNow())
-            : RadarMapper.ToContract(snapshot, time.GetUtcNow());
+            ? Mapper.MapEmpty(repository.Id, repository.BaseBranch, time.GetUtcNow())
+            : Mapper.Map(snapshot, time.GetUtcNow());
     }
 }

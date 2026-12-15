@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Persistence;
 using Laneforge.App.Abstraction.Jobs;
 using Laneforge.App.Metrics;
@@ -8,7 +9,6 @@ using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Lanes.Persistence;
 using Laneforge.App.Workspaces.Repositories.Models;
 using Laneforge.App.Workspaces.Repositories.Persistence;
-using Laneforge.App.Workspaces.Radar.Mapping;
 using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
@@ -137,7 +137,7 @@ internal sealed class RadarRefresher(
             radarLane.Lane.LastHeadCommit = radarLane.Changes.HeadCommit;
         }
 
-        work.Events.Publish(new RadarUpdated(snapshot.RepositoryId, RadarMapper.ToContract(snapshot, time.GetUtcNow())));
+        work.Events.Publish(new RadarUpdated(snapshot.RepositoryId, Mapper.Map(snapshot, time.GetUtcNow())));
         await work.CommitAsync(cancellationToken);
     }
 

@@ -1,7 +1,7 @@
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.UsageLimits;
 using Laneforge.App.Costs.UsageLimits;
-using Laneforge.App.Costs.UsageLimits.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.Contracts.Costs.Models;
 
 namespace Laneforge.App.UnitTests.UsageLimits;
@@ -23,7 +23,7 @@ public sealed class UsageLimitMappingTests
     [Fact]
     public void Fresh_snapshot_is_available()
     {
-        var contract = UsageLimitMapping.ToContract(Entry(Good, Now.AddMinutes(-5), Good), Now, StaleAfter);
+        var contract = Mapper.Map(Entry(Good, Now.AddMinutes(-5), Good), Now, StaleAfter);
 
         contract.AgentId.Should().Be("codex");
         contract.State.Should().Be(UsageLimitStateContract.Available);
@@ -36,7 +36,7 @@ public sealed class UsageLimitMappingTests
     [Fact]
     public void Old_snapshot_is_stale()
     {
-        UsageLimitMapping.ToContract(Entry(Good, Now.AddMinutes(-16), Good), Now, StaleAfter).State.Should().Be(UsageLimitStateContract.Stale);
+        Mapper.Map(Entry(Good, Now.AddMinutes(-16), Good), Now, StaleAfter).State.Should().Be(UsageLimitStateContract.Stale);
     }
 
     [Theory]
@@ -44,7 +44,7 @@ public sealed class UsageLimitMappingTests
     [InlineData(UsageLimitState.RateLimited)]
     public void Failed_attempt_keeps_the_last_good_values_as_stale(UsageLimitState state)
     {
-        var contract = UsageLimitMapping.ToContract(Entry(Good, Now.AddMinutes(-1), UsageLimitReading.Failed(state, "failed")), Now, StaleAfter);
+        var contract = Mapper.Map(Entry(Good, Now.AddMinutes(-1), UsageLimitReading.Failed(state, "failed")), Now, StaleAfter);
 
         contract.State.Should().Be(UsageLimitStateContract.Stale);
         contract.Windows.Should().ContainSingle();
@@ -57,7 +57,7 @@ public sealed class UsageLimitMappingTests
     [InlineData(UsageLimitState.Unsupported, UsageLimitStateContract.Unsupported)]
     public void Account_states_hide_old_values(UsageLimitState state, UsageLimitStateContract expected)
     {
-        var contract = UsageLimitMapping.ToContract(Entry(Good, Now, UsageLimitReading.Failed(state, "no")), Now, StaleAfter);
+        var contract = Mapper.Map(Entry(Good, Now, UsageLimitReading.Failed(state, "no")), Now, StaleAfter);
 
         contract.State.Should().Be(expected);
         contract.Windows.Should().BeEmpty();
@@ -67,10 +67,10 @@ public sealed class UsageLimitMappingTests
     [Fact]
     public void Never_read_is_unavailable_with_a_hint()
     {
-        var contract = UsageLimitMapping.ToContract(UsageLimitEntry.Empty(Agent), Now, StaleAfter);
+        var contract = Mapper.Map(UsageLimitEntry.Empty(Agent), Now, StaleAfter);
 
         contract.State.Should().Be(UsageLimitStateContract.Unavailable);
-        contract.Message.Should().Be(UsageLimitMapping.NotReadYet);
+        contract.Message.Should().Be(UsageLimitEntry.NotReadYet);
     }
 
     [Fact]
@@ -78,7 +78,7 @@ public sealed class UsageLimitMappingTests
     {
         foreach (var state in Enum.GetValues<UsageLimitState>())
         {
-            UsageLimitMapping.ToContract(state).ToString().Should().Be(state.ToString());
+            Mapper.Map(state).ToString().Should().Be(state.ToString());
         }
     }
 
@@ -87,7 +87,7 @@ public sealed class UsageLimitMappingTests
     {
         foreach (var kind in Enum.GetValues<UsageLimitWindowKind>())
         {
-            UsageLimitMapping.ToContract(kind).ToString().Should().Be(kind.ToString());
+            Mapper.Map(kind).ToString().Should().Be(kind.ToString());
         }
     }
 

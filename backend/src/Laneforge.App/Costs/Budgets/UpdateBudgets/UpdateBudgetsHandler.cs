@@ -1,5 +1,5 @@
 using Laneforge.App.Costs.Budgets.Models;
-using Laneforge.App.Costs.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Costs.Models;
 using Mediator;
@@ -29,6 +29,6 @@ internal sealed class UpdateBudgetsHandler(ISettings<BudgetSettings> settings)
             await settings.SaveAsync(updated, cancellationToken);
         }
 
-        return CostMapper.ToContract(updated);
+        return Mapper.Map(updated);
     }
 }

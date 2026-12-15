@@ -3,8 +3,8 @@ using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Attachments;
 using Laneforge.App.Live.Exceptions;
 using Laneforge.App.Live.Models;
+using Laneforge.App.Mappers;
 using Laneforge.App.Persistence;
-using Laneforge.App.Sessions.Mapping;
 using Laneforge.App.Sessions.Models;
 using Laneforge.Contracts.Events;
 
@@ -34,7 +34,7 @@ internal sealed class LiveMessageQueue(AttachmentStore attachments, TimeProvider
             UpdatedAt = now
         };
         work.Store.LiveMessages.Add(record);
-        work.Events.Publish(new QueuedMessageChanged(session.Id, session.LaneId, QueuedMessageMapper.ToContract(record, committed)));
+        work.Events.Publish(new QueuedMessageChanged(session.Id, session.LaneId, Mapper.Map(record, committed)));
         return new QueuedMessage(record.Id, text, committed, now);
     }
 
@@ -48,7 +48,7 @@ internal sealed class LiveMessageQueue(AttachmentStore attachments, TimeProvider
         work.Store.LiveMessages.Remove(record);
         record.State = LiveMessageState.Dropped;
         record.UpdatedAt = time.GetUtcNow();
-        work.Events.Publish(new QueuedMessageChanged(session.Id, session.LaneId, QueuedMessageMapper.ToContract(record, resolved)));
+        work.Events.Publish(new QueuedMessageChanged(session.Id, session.LaneId, Mapper.Map(record, resolved)));
         return new QueuedMessage(record.Id, record.Text, resolved, record.CreatedAt);
     }
 
@@ -75,7 +75,7 @@ internal sealed class LiveMessageQueue(AttachmentStore attachments, TimeProvider
             record.State = LiveMessageState.Delivered;
             record.UpdatedAt = now;
             work.Store.LiveMessages.Update(record);
-            work.Events.Publish(new QueuedMessageChanged(session.Id, session.LaneId, QueuedMessageMapper.ToContract(record, mine)));
+            work.Events.Publish(new QueuedMessageChanged(session.Id, session.LaneId, Mapper.Map(record, mine)));
             result.Add(new QueuedMessage(record.Id, record.Text, mine, record.CreatedAt));
         }
 
@@ -91,7 +91,7 @@ internal sealed class LiveMessageQueue(AttachmentStore attachments, TimeProvider
             record.State = LiveMessageState.Dropped;
             record.UpdatedAt = now;
             work.Store.LiveMessages.Update(record);
-            work.Events.Publish(new QueuedMessageChanged(session.Id, session.LaneId, QueuedMessageMapper.ToContract(record, [])));
+            work.Events.Publish(new QueuedMessageChanged(session.Id, session.LaneId, Mapper.Map(record, [])));
         }
     }
 

@@ -1,5 +1,5 @@
 using Laneforge.Agents.Models.Events;
-using Laneforge.App.Sessions.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Sessions.Verification;
 using Laneforge.Contracts.Sessions.Models;
@@ -17,7 +17,7 @@ internal static class SessionStateReducer
                 session.ReviewedSequence = session.LastResponseSequence;
                 break;
             case StatusChanged changed:
-                session.Status = SessionStatusMapping.From(changed.Status);
+                session.Status = Mapper.Map(changed.Status);
                 session.ExternalSessionId = changed.ExternalSessionId ?? session.ExternalSessionId;
                 break;
             case TextReceived:

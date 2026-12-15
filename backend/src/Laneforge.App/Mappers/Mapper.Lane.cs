@@ -1,0 +1,27 @@
+using Laneforge.App.Workspaces.Lanes.Models;
+using Laneforge.Contracts.Workspaces.Models;
+using Laneforge.Git.Models.Overlaps;
+
+namespace Laneforge.App.Mappers;
+
+internal static partial class Mapper
+{
+    public static LaneContract Map(LaneRecord lane, RadarLaneChanges? changes, bool deletionPending) =>
+        new(
+            lane.Id,
+            lane.RepositoryId,
+            lane.Name,
+            lane.Kind,
+            lane.Branch,
+            lane.WorktreePath,
+            changes?.HeadCommit ?? "",
+            changes?.Divergence.Ahead ?? 0,
+            changes?.Divergence.Behind ?? 0,
+            changes?.HasUncommittedChanges ?? false,
+            changes is null ? [] : Map(changes.Files),
+            null,
+            lane.CreatedAt,
+            lane.ArchivedAt,
+            lane.MergedAt,
+            deletionPending);
+}

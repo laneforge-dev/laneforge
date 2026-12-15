@@ -1,6 +1,6 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Workspaces.Lanes.Persistence;
-using Laneforge.App.Workspaces.Repositories.Mapping;
 using Laneforge.App.Workspaces.Repositories.Persistence;
 using Laneforge.Contracts.Workspaces.Models;
 using Mediator;
@@ -21,7 +21,7 @@ internal sealed class GetRepositoriesHandler(ILaneforgeStore store) : IQueryHand
         var result = new List<RepositoryContract>(repositories.Count);
         foreach (var repository in repositories)
         {
-            result.Add(RepositoryMapper.ToContract(repository, mainLanes.GetValueOrDefault(repository.Id)));
+            result.Add(Mapper.Map(repository, mainLanes.GetValueOrDefault(repository.Id)));
         }
 
         return result;

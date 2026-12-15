@@ -12,7 +12,7 @@ namespace Laneforge.Benchmarks.Settings;
 
 [Scenario(
     "Settings read",
-    "GetSettingsQuery -> GetSettingsHandler -> SettingsMapping.ToContractAsync",
+    "GetSettingsQuery -> GetSettingsHandler -> SettingsViews.ToContractAsync",
     89,
     "69/89-e-settings-attachments",
     "GetSettings with stored `general` and `agents` groups, 2 known agents, preferred agent set")]

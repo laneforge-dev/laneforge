@@ -1,5 +1,5 @@
 using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Sessions.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.PendingInputs.Persistence;
 using Laneforge.Contracts.Sessions.Models;
 using Mediator;
@@ -17,7 +17,7 @@ internal sealed class GetPendingInputsHandler(ILaneforgeStore store, PendingInpu
             var result = new PendingInputContract[count];
             for (var index = 0; index < count; index++)
             {
-                result[index] = PendingInputMapper.ToContract(open[index]);
+                result[index] = Mapper.Map(open[index]);
             }
 
             return result;
@@ -27,7 +27,7 @@ internal sealed class GetPendingInputsHandler(ILaneforgeStore store, PendingInpu
         var contracts = new PendingInputContract[resolved.Count];
         for (var index = 0; index < resolved.Count; index++)
         {
-            contracts[index] = PendingInputMapper.ToContract(resolved[index]);
+            contracts[index] = Mapper.Map(resolved[index]);
         }
 
         return contracts;

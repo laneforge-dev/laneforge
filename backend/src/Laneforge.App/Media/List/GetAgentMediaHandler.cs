@@ -1,5 +1,5 @@
 using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Media.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.Contracts.Media.Models;
 using Laneforge.Contracts.Media.Responses;
@@ -22,7 +22,7 @@ internal sealed class GetAgentMediaHandler(ILaneforgeStore store, SessionMediaRe
         var items = new AgentMediaContract[page.Items.Count];
         for (var index = 0; index < items.Length; index++)
         {
-            items[index] = MediaMapper.ToContract(page.Items[index]);
+            items[index] = Mapper.Map(page.Items[index]);
         }
 
         return new GetAgentMediaResponse(items, page.NextCursor, page.Total);

@@ -1,4 +1,4 @@
-using Laneforge.App.Workspaces.Lanes.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Contracts.Workspaces.Responses;
 using Laneforge.Git.Abstraction;
@@ -43,7 +43,7 @@ internal sealed class GetLaneHistoryHandler(LaneFileTargets targets, LaneContent
             {
                 if (file.Uncommitted)
                 {
-                    uncommitted.Add(new HistoryFileContract(file.Path, LaneMapper.ToContract(file.Kind)));
+                    uncommitted.Add(new HistoryFileContract(file.Path, Mapper.Map(file.Kind)));
                 }
             }
         }
@@ -63,7 +63,7 @@ internal sealed class GetLaneHistoryHandler(LaneFileTargets targets, LaneContent
         var result = new HistoryFileContract[files.Count];
         for (var index = 0; index < files.Count; index++)
         {
-            result[index] = new HistoryFileContract(files[index].Path, LaneMapper.ToContract(files[index].Kind));
+            result[index] = new HistoryFileContract(files[index].Path, Mapper.Map(files[index].Kind));
         }
 
         return result;

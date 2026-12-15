@@ -2,8 +2,8 @@ using Laneforge.Agents.Models.Events;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Costs.Budgets;
 using Laneforge.App.Costs.Pricing;
+using Laneforge.App.Mappers;
 using Laneforge.App.Media;
-using Laneforge.App.Sessions.Mapping;
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Sessions.PendingInputs;
 using Laneforge.App.Sessions.Persistence;
@@ -62,7 +62,7 @@ internal sealed class AgentEventApplier(
                     live?.TrackInput(requested.Request.RequestId, entry.Id);
                     break;
                 case InputClosed closed when live?.TakeInput(closed.RequestId) is { } pendingId:
-                    pendingInputs.Resolve(work, pendingId, PendingInputStatusMapping.From(closed.Status), null);
+                    pendingInputs.Resolve(work, pendingId, Mapper.Map(closed.Status), null);
                     break;
                 case UsageReported usage:
                     var priced = pricer.Price(usage);
@@ -85,7 +85,7 @@ internal sealed class AgentEventApplier(
             SessionStateReducer.Apply(session, agentEvent, next, now);
             if (publishEach)
             {
-                work.Events.Publish(new AgentEventAdded(session.Id, session.LaneId, AgentEventMapper.ToContract(stored, agentEvent)));
+                work.Events.Publish(new AgentEventAdded(session.Id, session.LaneId, Mapper.Map(stored, agentEvent)));
             }
 
             effects = effects with

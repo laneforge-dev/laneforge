@@ -4,8 +4,8 @@ using Laneforge.App.Attachments.Models;
 using Laneforge.App.Live.Channels;
 using Laneforge.App.Live.Messages;
 using Laneforge.App.Live.Models;
+using Laneforge.App.Mappers;
 using Laneforge.App.Persistence;
-using Laneforge.App.Sessions.Mapping;
 using Laneforge.App.Sessions.Models;
 using Laneforge.Contracts.Sessions.Models;
 
@@ -19,11 +19,11 @@ internal sealed class SessionViews(ILaneforgeStore store, LiveSessions liveSessi
         var connected = IsConnected(session);
         if (!connected)
         {
-            return SessionMapper.ToContract(session, new SessionRuntimeView(liveSessions.IsLive(session.Id), false, []));
+            return Mapper.Map(session, new SessionRuntimeView(liveSessions.IsLive(session.Id), false, []));
         }
 
         var queued = await store.LiveMessages.QueuedAsync(session.Id, cancellationToken);
-        return SessionMapper.ToContract(session, new SessionRuntimeView(liveSessions.IsLive(session.Id), true, await QueuedAsync(session.Id, queued, cancellationToken)));
+        return Mapper.Map(session, new SessionRuntimeView(liveSessions.IsLive(session.Id), true, await QueuedAsync(session.Id, queued, cancellationToken)));
     }
 
     public async Task<IReadOnlyList<AgentSessionContract>> ToContractsAsync(IReadOnlyList<AgentSessionRecord> sessions, CancellationToken cancellationToken)
@@ -51,7 +51,7 @@ internal sealed class SessionViews(ILaneforgeStore store, LiveSessions liveSessi
             }
 
             var messages = mine.Count == 0 ? [] : await QueuedAsync(session.Id, mine, cancellationToken);
-            result.Add(SessionMapper.ToContract(session, new SessionRuntimeView(liveSessions.IsLive(session.Id), IsConnected(session), messages)));
+            result.Add(Mapper.Map(session, new SessionRuntimeView(liveSessions.IsLive(session.Id), IsConnected(session), messages)));
         }
 
         return result;
@@ -60,7 +60,7 @@ internal sealed class SessionViews(ILaneforgeStore store, LiveSessions liveSessi
     public async Task<QueuedAgentMessageContract> ToContractAsync(LiveMessageRecord message, CancellationToken cancellationToken)
     {
         var attachments = await store.Attachments.Where(attachment => attachment.SessionId == message.SessionId).ToListAsync(cancellationToken);
-        return QueuedMessageMapper.ToContract(message, Resolve(message, attachments));
+        return Mapper.Map(message, Resolve(message, attachments));
     }
 
     private bool IsConnected(AgentSessionRecord session) =>
@@ -78,7 +78,7 @@ internal sealed class SessionViews(ILaneforgeStore store, LiveSessions liveSessi
         var result = new List<QueuedAgentMessageContract>(queued.Count);
         foreach (var message in queued)
         {
-            result.Add(QueuedMessageMapper.ToContract(message, Resolve(message, attachments)));
+            result.Add(Mapper.Map(message, Resolve(message, attachments)));
         }
 
         return result;

@@ -1,4 +1,4 @@
-using Laneforge.App.Workspaces.Lanes.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.Contracts.Workspaces.Responses;
 using Mediator;
 
@@ -16,6 +16,6 @@ internal sealed class GetLaneDiffHandler(LaneFileTargets targets) : IQueryHandle
             target.Repository.BaseBranch,
             mergeBase,
             target.HeadCommit,
-            target.Changes is null ? [] : LaneMapper.ToContracts(target.Changes.Files));
+            target.Changes is null ? [] : Mapper.Map(target.Changes.Files));
     }
 }

@@ -1,6 +1,6 @@
 using Laneforge.Agents.Models.Hooks;
 using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Sessions.Mapping;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Sessions.PendingInputs;
 using Laneforge.Common.Runtime;
@@ -98,7 +98,7 @@ internal sealed class PendingInputHooks(
     public async Task<AgentHookResult> CloseAllAsync(AgentSessionRecord session, InputsClosedHookRequest closed, CancellationToken cancellationToken)
     {
         await using var work = unitOfWork.Begin();
-        coordinator.ResolveAll(work, session.Id, PendingInputSourceContract.Hook, PendingInputStatusMapping.From(closed.Status));
+        coordinator.ResolveAll(work, session.Id, PendingInputSourceContract.Hook, Mapper.Map(closed.Status));
         await work.CommitAsync(cancellationToken);
         return DefaultHookResult.Instance;
     }

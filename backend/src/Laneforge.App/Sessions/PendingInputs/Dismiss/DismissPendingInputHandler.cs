@@ -1,7 +1,7 @@
 using Laneforge.Agents.Models.PendingInputs;
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Exceptions;
-using Laneforge.App.Sessions.Mapping;
 using Laneforge.App.Sessions.PendingInputs.Persistence;
 using Laneforge.Contracts.Sessions.Models;
 using Mediator;
@@ -36,6 +36,6 @@ internal sealed class DismissPendingInputHandler(
         }
 
         await work.CommitAsync(cancellationToken);
-        return PendingInputMapper.ToContract(PendingInputMapper.ToResolved(entry, PendingInputStatusContract.Dismissed, null, time.GetUtcNow()));
+        return Mapper.Map(Mapper.MapResolved(entry, PendingInputStatusContract.Dismissed, null, time.GetUtcNow()));
     }
 }

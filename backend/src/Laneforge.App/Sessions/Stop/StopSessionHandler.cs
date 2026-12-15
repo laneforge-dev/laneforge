@@ -2,7 +2,6 @@ using Laneforge.Agents.Models.Events;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Sessions.Events;
 using Laneforge.App.Sessions.Exceptions;
-using Laneforge.App.Sessions.Mapping;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.Contracts.Sessions.Models;
@@ -30,7 +29,7 @@ internal sealed class StopSessionHandler(
         {
             await live.StopAsync(LiveStopReason.User, cancellationToken);
         }
-        else if (SessionStatusMapping.IsActive(session.Status) || session.Status == AgentSessionStatusContract.Resumable)
+        else if (session.Status is AgentSessionStatusContract.Starting or AgentSessionStatusContract.Running or AgentSessionStatusContract.Resumable)
         {
             await starter.ApplyLifecycleAsync(session, [new StatusChanged(AgentStatus.Stopped, null, null)], cancellationToken);
         }

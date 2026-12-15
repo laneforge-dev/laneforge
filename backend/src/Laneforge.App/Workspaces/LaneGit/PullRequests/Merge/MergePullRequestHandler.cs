@@ -1,4 +1,5 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Workspaces.Lanes.Persistence;
 using Laneforge.App.Workspaces.Repositories;
 using Laneforge.App.Workspaces.Radar;
@@ -40,7 +41,7 @@ internal sealed class MergePullRequestHandler(
             throw new GitHubPullRequestNotFoundException(pullRequest?.Number ?? 0);
         }
 
-        await github.Pr.MergeAsync(pullRequest.Number, PullRequestMapper.ToGitHub(command.Method), cancellationToken);
+        await github.Pr.MergeAsync(pullRequest.Number, Mapper.Map(command.Method), cancellationToken);
         await using (var work = unitOfWork.Begin())
         {
             var lane = await work.Store.Lanes.GetAsync(target.Lane.Id, cancellationToken);

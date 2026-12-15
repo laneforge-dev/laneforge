@@ -1,6 +1,6 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Mappers;
 using Laneforge.App.Workspaces.Radar;
-using Laneforge.App.Workspaces.Repositories.Mapping;
 using Laneforge.Git.Abstraction;
 using Mediator;
 
@@ -25,6 +25,6 @@ internal sealed class RegisterRepositoryHandler(
             radar.Request(registration.Repository.Id);
         }
 
-        return new RegisterRepositoryResult(RepositoryMapper.ToContract(registration.Repository, registration.MainLaneId), registration.Added);
+        return new RegisterRepositoryResult(Mapper.Map(registration.Repository, registration.MainLaneId), registration.Added);
     }
 }

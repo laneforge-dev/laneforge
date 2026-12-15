@@ -1,4 +1,5 @@
 using Laneforge.App.Jobs;
+using Laneforge.App.Mappers;
 using Laneforge.App.Workspaces.Lanes.Merged;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction.GitHub;
@@ -21,7 +22,7 @@ internal sealed class GetLanePullRequestHandler(
         var access = await github.Auth.StatusAsync(cancellationToken);
         if (!access.IsAvailable)
         {
-            return new LanePullRequestStatusContract(PullRequestMapper.ToContract(access.Availability), access.Message, null);
+            return new LanePullRequestStatusContract(Mapper.Map(access.Availability), access.Message, null);
         }
 
         var pullRequest = await github.Pr.ViewForBranchAsync(target.Branch, cancellationToken);
@@ -34,6 +35,6 @@ internal sealed class GetLanePullRequestHandler(
         return new LanePullRequestStatusContract(
             GitHubAvailabilityContract.Available,
             null,
-            pullRequest is null ? null : PullRequestMapper.ToContract(pullRequest));
+            pullRequest is null ? null : Mapper.Map(pullRequest));
     }
 }

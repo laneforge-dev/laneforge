@@ -15,11 +15,12 @@ The durable decision is recorded in [ADR 0006](../adr/0006-backend-module-archit
 | Server contains endpoints only: route → `mediator.Send` → result; no mapping, persistence, Git or Agents access | Server lacks Git and Agents references | HTTP remains a thin edge |
 | Module exceptions derive from `LaneforgeException` with `LaneforgeErrorKind`; `HttpStatusCode` exists only in Server | Common base type | Server maps error kinds once |
 | Error codes use `Area.Name`; Git and Agents own their constants; Contracts mirrors their strings | Review and contract comparison tests | Modules and UI share one spelling |
-| Agents owns its enums; Contracts mirrors them; App maps by name with Mapperly | Agents cannot reference Contracts | Agents remains reusable |
+| Agents owns its enums; Contracts mirrors them; App maps them with `Mapper` | Agents cannot reference Contracts | Agents remains reusable |
+| App maps only in one `internal static partial class Mapper` in `Mappers/`, one file per target type (`Mapper.<Target>.cs`, `Contract` suffix dropped); overloads by source type are all named `Map` (a second target from the same source gets a descriptive name such as `MapSummary`); extra inputs are parameters; enum conversions are `Map` overloads too; mappers are static, synchronous and dependency-free; composers that need services or async lookups stay services in their area (`SessionViews`, `SettingsViews`) and call `Mapper.Map`; Contracts holds no mappers | Review | One place to find every mapping |
 | SSE events use dotted names; stored enum text uses lowercase kebab-case; data directory override is `LANEFORGE_DATA_DIR` | LFET005 and review | Stable wire and storage formats |
 | App feature folders mirror Contracts; infrastructure lives in `Persistence/`, `Events/`, `Mediator/`, `Jobs/`, `Startup/` and `Live/` | Review | A use case is discoverable from its route |
 | Only Laneforge.Git starts `git` or `gh`; every call names a `GitCommand` | Git runner is internal | Undo, finalize and metrics stay centralized |
-| One type per file, no nested types, no tuples, no comments, file-scoped namespaces, namespaces match folders | Review | Code stays navigable and searchable |
+| One type per file (except the `Mapper` partials), no nested types, no tuples, no comments, file-scoped namespaces, namespaces match folders | Review | Code stays navigable and searchable |
 | Across awaits use `Memory<T>`; use `Span<T>` only synchronously; pooled buffers use `IBufferPool` with `using`; hot paths avoid LINQ, use `SearchValues`, and limit stackalloc to 1 KB | Counting-pool tests and benchmarks | Enforce the allocation budget |
 | Each module owns one internal static `<Module>Metrics` meter and measures only at central points | Review | Metrics remain coherent |
 | Each module owns its test projects; shared helpers live only in `Laneforge.Testing`; prefer real Git, SQLite and FakeAgents; fake only at `IGit` and `IAgent` seams | Project layout | Tests exercise stable interfaces |
@@ -166,7 +167,7 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 
 ## Costs
 
-- `Costs/` holds `Models/`, `Persistence/`, `Pricing/`, `Report/`, `Budgets/`, `Insights/` (with `Rules/`), `Yield/`, `UsageLimits/` and `Mapping/`, one folder per slice.
+- `Costs/` holds `Models/`, `Persistence/`, `Pricing/`, `Report/`, `Budgets/`, `Insights/` (with `Rules/`), `Yield/` and `UsageLimits/`, one folder per slice.
 - Costs are captured at write time: `AgentEventApplier` prices each `UsageReported` once through `AgentEventPricer` and writes one `cost_records` row in the same unit of work. Reports never re-price.
 - Reports aggregate in SQL through `IStoreSqlReader` (`CostReportSql`); tool activity comes from `json_extract` as slim `CostActivity` rows, cached per `(session, last sequence)`. Lane yield is cached per git state and read with at most three lanes in parallel.
 - Budgets go only through `IBudgetGuard`: every entry point that starts or feeds an agent calls `EnsureNewWorkAllowed`; spend is recorded after commit; each budget has its own `AtLimit` (`warn`, `block`, `stop`).

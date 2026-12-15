@@ -1,5 +1,4 @@
 using Laneforge.Agents.Models.Identity;
-using Laneforge.App.Settings.Mapping;
 using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Settings.Models;
@@ -10,7 +9,7 @@ namespace Laneforge.App.Settings.Update;
 internal sealed class UpdateSettingsHandler(
     ISettings<GeneralSettings> general,
     ISettings<AgentsSettings> agents,
-    SettingsMapping mapping) : ICommandHandler<UpdateSettingsCommand, SettingsContract>
+    SettingsViews views) : ICommandHandler<UpdateSettingsCommand, SettingsContract>
 {
     public async ValueTask<SettingsContract> Handle(UpdateSettingsCommand command, CancellationToken cancellationToken)
     {
@@ -41,7 +40,7 @@ internal sealed class UpdateSettingsHandler(
             await general.SaveAsync(nextGeneral, cancellationToken);
         }
 
-        return await mapping.ToContractAsync(nextGeneral, cancellationToken);
+        return await views.ToContractAsync(nextGeneral, cancellationToken);
     }
 
     private static string? Normalize(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
