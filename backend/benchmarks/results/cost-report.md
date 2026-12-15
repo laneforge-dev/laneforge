@@ -1,13 +1,33 @@
-# Cost report benchmark
+# Cost report
 
-BenchmarkDotNet 0.15.8 short run on Apple M5, macOS 27.2.1, .NET 10.0.15.
+**Verdict:** The cost report over a month of history allocates 81–87% less than before, but is not much faster: a cold report takes 401 ms (9% slower than the old 368 ms) and a warm one 265 ms (29% faster). Cold is within its 500 ms target; warm misses its 100 ms target.
 
-`CostReportBenchmarks` seeds one `TestStore` with 50 managed sessions, 50,000 usage events with their `cost_records` rows and 50,000 tool events (25,000 started + 25,000 finished with 2 KB results), all inside the default 30-day range.
+**Target:** 100 ms p50, because re-opening or filtering the cost page feels instant.
+**Indicator:** 🔴 After is 265% of target (`WarmCache`, the highest share).
 
-| Method | Mean | StdDev | Ratio | Allocated | Alloc Ratio |
-|---|---:|---:|---:|---:|---:|
-| OldPathPayloadScan (stand-in: deserialize every event payload in the range, price each usage twice) | 188.1 ms | 3.0 ms | 1.00 | 364.67 MB | 1.00 |
-| ColdCache (`GetCostReportHandler`, activity and yield caches cleared) | 396.0 ms | 2.9 ms | 2.11 | 88.30 MB | 0.24 |
-| WarmCache (`GetCostReportHandler`, caches warm) | 263.6 ms | 1.8 ms | 1.40 | 61.32 MB | 0.17 |
+| | Before | After |
+|---|---|---|
+| Code | `pre-69`, `GetCostsQueryHandler (via IMediator) -> CostReportService.BuildAsync, no cache` | `69/88-k-costs-budgets` (#88), `GetCostReportHandler (via IMediator)` |
+| Entry | `bench/baseline`, `CostReportBenchmarks` | `CostReportBenchmarks` |
 
-The old `CostEventReader` + `CostAnalyzer.BuildInputs` + `CostAggregator.Summarize` path lives in the legacy Core/Host store and was not run against the pre-K commit; the baseline is a stand-in for only its read and pricing part, without the aggregation, insights, yield and budget work the full report does. The new path allocates 4-6x less, but its wall time is not yet below the stand-in. Follow-up: profile the warm path (per-session `cost_records` materialization and insight evaluation over 50k rows).
+Machine: Apple M5, macOS 27.2.1, .NET 10.0.15, BenchmarkDotNet 0.15.8, MediumRun, CPU idle check passed.
+Input: 50 managed sessions with the 50,000 usage events and 25,000 tool calls (2 KB results) of `costs/cost-history.tsv`, report over the default 30-day range; generator seed 69.
+
+| Case | Before | After | Change | Alloc before | Alloc after | Change | Target share | | Ref |
+|---|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|
+| `ColdCache` | 368 ms | 401 ms | +9% ❌ | 454 MB | 88.32 MB | -81% ✅ | 80% | 🟡 | 1, 2, 3 |
+| `WarmCache` | 373 ms | 265 ms | -29% ✅ | 454 MB | 61.33 MB | -87% ✅ | 265% | 🔴 | 1, 2, 3 |
+
+✅ better · ➖ within ±5% · ❌ worse · 🟢 < 50% of target · 🟡 50-100% · 🔴 over target
+
+## What changed
+
+| Ref | Change | Issue | Commit |
+|:-:|---|---|---|
+| 1 | Usage is priced once at write time into `cost_records`; the report aggregates those rows in SQL through `IStoreSqlReader` (`CostReportSql`) instead of `CostEventReader` deserializing and pricing every usage event payload of the range on each request | #88 | feat(app): implement costs, budgets and usage limits |
+| 2 | Tool activity is read with `json_extract` as slim `CostActivity` rows and cached per session and last event sequence (`CostActivityCache`) | #88 | feat(app): implement costs, budgets and usage limits |
+| 3 | Lane yield is cached per git state (`LaneYieldCache`) and read with at most three lanes in parallel | #88 | feat(app): implement costs, budgets and usage limits |
+
+**Trade-offs:** a cold report is 9% slower than before; it also fills the activity and yield caches; in exchange memory drops from 454 MB to 61–88 MB per report and repeated reports are faster.
+
+**Over target:** `WarmCache` is 🔴 at 265% of target (265 ms against 100 ms). With both caches warm, the time goes into materializing the 50,000 per-session `cost_records` rows and evaluating insights over them; aggregating more in SQL and caching the per-session summary by last sequence are the likely fixes. Not profiled yet.

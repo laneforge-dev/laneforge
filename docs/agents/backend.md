@@ -184,6 +184,42 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 - Use source-generated `System.Text.Json`; avoid reflection and EF Core.
 - Console logs go to stderr because the first stdout line is the sidecar `{"port":n}` handshake.
 
+## Performance
+
+Every benchmark result says what it was before, what it is now, which change made the difference, and whether the number is good enough.
+
+- **Pipeline:** `rtk sh scripts/benchmark.sh run <Class>` (Windows: `rtk pwsh -File scripts/benchmark.ps1 run <Class>`) checks out `bench/baseline` into a temporary worktree, runs the baseline side, then the current side (`backend/tests/Laneforge.Benchmarks`), with the same fixtures, and writes `backend/benchmarks/results/<name>.md`. `fixtures [--seed n]` only generates inputs; `report <Class>` rewrites the result file from the newest artifacts. The tool lives in `backend/tools/Laneforge.BenchmarkReport`.
+- **Baseline:** the tag `pre-69` marks the branch point of the #69 stack. The branch `bench/baseline` (from `pre-69`, never merged) holds `Laneforge.Benchmarks.Baseline`, one adapter class per scenario against the old `Laneforge.Core` and `Laneforge.Host` code. A new scenario with an old counterpart needs an adapter there with the same class, method and parameter names.
+- **Fixtures:** generated deterministically (default seed 69) into the git-ignored `backend/benchmarks/fixtures/`, read by both sides through `LANEFORGE_BENCH_FIXTURES`. No real logs in the repository.
+- **Scenario metadata:** every current-side class carries `[Scenario(title, code, issue, branch, input)]`; a new class or method carries `[NewInIssue(n)]`. Counts (git spawns, commits, client events) go through `BenchmarkCounters` into `counters.tsv` and appear as extra columns.
+
+Rules:
+
+1. **The function existed before:** before/after is required. Before is the real old code on `pre-69`, never a legacy re-implementation inside the new code and never the new code configured to act like the old one.
+2. **The old code has no callable unit** (logic inside a Host endpoint or background service): measure at the common boundary, the same input from outside on both sides (in-process HTTP to the real server, the same log file to import, the same folder to discover), plus counts as extra columns.
+3. **The function is new:** current state only, `Before: none, new in #<issue>`, no change columns.
+4. **Every result has a target** in `backend/benchmarks/targets.md` (confirmed by the user, chosen as in [Choosing a target](#choosing-a-target)). The indicator compares the after or current median with it: 🟢 under 50%, 🟡 50–100%, 🔴 over the target. A 🔴 result is documented in its result file with the cause and a possible fix; a follow-up issue is opened only when decided, not automatically. Change columns: ✅ faster or smaller by more than 5%, ➖ within 5%, ❌ slower or larger by more than 5%.
+5. **Name every change by issue and commit title**, never by a hash. Branch names and the tag `pre-69` are allowed.
+6. **Measurement conditions:** `MediumRun`, the reference machine (Apple M5, macOS), CPU idle check before each side (abort above 20% load), both sides one after the other in one script run.
+7. **When to benchmark:** a hot path (per event, per line, per request), something the user waits for, something that grows with data, or a claimed improvement. Rare work on small data that nobody waits for gets no benchmark; a claimed count improvement there is asserted in a test.
+
+### Choosing a target
+
+A target says what is good enough for the user, on the fixture's input size. It is never derived from the current measurement. Pick the rule that fits the scenario, round to a plain number and write the reason in user terms in the `Reason` column:
+
+1. **The user sees the result:** use perception thresholds. 16 ms (one frame) for streamed output and UI updates; 100 ms for something that should feel instant (filtering, a warm page); 1 s for something that should keep the user in flow (a dialog filling, the radar after a change); a few seconds for an explicit action the user started (an import).
+2. **Something blocks on the answer:** an agent hook or another process waiting for the app gets a budget that adds no noticeable delay to its own step (low milliseconds).
+3. **Hot path:** work that runs per event, per line or per request must be negligible next to what surrounds it (the event, a git process of several milliseconds, an HTTP request). This gives budgets in microseconds.
+4. **Throughput:** a stream reader or parser must stay far ahead of its producer; state the rate (for example 200 MB/s for process output) and turn it into a time for the fixture.
+5. **Grows with data:** fix the size in the input (10,000 lines, 20 MB, 30 lanes, 50,000 usage rows) and apply rule 1 or 2 to that size.
+
+A scenario with several cases of different weight gets one row per case (`Burst64`, `64`, `ColdCache`); otherwise one `*` row. Change a confirmed target only with the user's agreement, and say why in the commit.
+
+Result file templates (generated; `Verdict`, the `Ref` column, `What changed` and `Trade-offs`/`Follow-up` are written by hand and kept on every re-run):
+
+- **Before/after:** title, `**Verdict:**`, `**Indicator:**` for the worst case, a table with scenario, input, code (`pre-69` and the current branch and issue) and machine, then per case before, after, change, allocations before/after, target share, indicator and ref, extra count columns, `## What changed` (ref, change, issue, commit title) and `**Trade-offs:**`.
+- **Current only:** the same header with `| Before | none, new in #<issue> |`, per case median, allocations, target share, indicator and ref, `## What changed` and `**Follow-up:**`.
+
 ## Skills
 
 - Test runs: `dotnet-test:run-tests`

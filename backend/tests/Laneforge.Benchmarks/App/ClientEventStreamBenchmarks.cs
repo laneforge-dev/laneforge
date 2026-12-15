@@ -1,21 +1,18 @@
-using System.Text.Json;
-using System.Threading.Channels;
 using BenchmarkDotNet.Attributes;
 using Laneforge.App.Abstraction.Events;
 using Laneforge.App.Events;
 using Laneforge.Contracts.Events;
-using Laneforge.Contracts.Json;
 using Microsoft.Extensions.Options;
 
 namespace Laneforge.Benchmarks.App;
 
+[Scenario("Client event stream", "ClientEventStream.Publish + subscriber drain", 93, "69/93-f5-app-server-foundation", "one `ready` client event published and drained by every subscriber; `Burst64` publishes 64 events per drain and reports the time per event")]
 public class ClientEventStreamBenchmarks : BenchmarkBase
 {
     private static readonly ReadyEvent Event = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), false);
 
     private ClientEventStream _stream = null!;
     private IClientEventSubscription[] _subscriptions = [];
-    private Channel<string>[] _legacy = [];
 
     [Params(0, 1, 3)]
     public int Subscribers { get; set; }
@@ -25,7 +22,6 @@ public class ClientEventStreamBenchmarks : BenchmarkBase
     {
         _stream = new ClientEventStream(Options.Create(new ClientEventOptions()), TimeProvider.System);
         _subscriptions = [.. Enumerable.Range(0, Subscribers).Select(_ => _stream.Subscribe(null))];
-        _legacy = [.. Enumerable.Range(0, Subscribers).Select(_ => Channel.CreateBounded<string>(2048))];
     }
 
     [GlobalCleanup]
@@ -35,23 +31,6 @@ public class ClientEventStreamBenchmarks : BenchmarkBase
         {
             subscription.Dispose();
         }
-    }
-
-    [Benchmark(Baseline = true)]
-    public int LegacySerializeToString()
-    {
-        var json = JsonSerializer.Serialize(Event, ContractsJsonContext.Default.ReadyEvent);
-        var read = 0;
-        foreach (var channel in _legacy)
-        {
-            channel.Writer.TryWrite(json);
-            while (channel.Reader.TryRead(out _))
-            {
-                read++;
-            }
-        }
-
-        return read;
     }
 
     [Benchmark]

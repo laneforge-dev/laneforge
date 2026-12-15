@@ -4,20 +4,23 @@ using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Radar;
 using Laneforge.App.Workspaces.Repositories.Models;
 using Laneforge.Contracts.Workspaces.Models;
-using Laneforge.Git.Models.Overlaps;
-using Laneforge.Git.Models.Status;
-using Laneforge.Testing.Git;
 using Laneforge.Testing.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Benchmarks.App;
 
+[Scenario(
+    "Radar refresher",
+    "RadarRefresher.RefreshAsync with real git",
+    87,
+    "69/87-w-workspaces",
+    "one repository with 30 worktree lanes built from `radar/radar-30-lanes.json` (one shared file of five and one own file per lane), refreshed with real git; `Cold` changes every lane first, `Warm` refreshes unchanged lanes")]
 public class RadarRefresherBenchmarks : BenchmarkBase
 {
-    private const string RepositoryPath = "/bench/repo";
     private static readonly DateTimeOffset Now = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
     private readonly List<Guid> _laneIds = [];
+    private RadarLayout _layout = null!;
     private AppHarness _harness = null!;
     private RadarSignals _signals = null!;
     private Guid _repositoryId;
@@ -28,40 +31,27 @@ public class RadarRefresherBenchmarks : BenchmarkBase
     [GlobalSetup]
     public void Setup()
     {
-        var git = new FakeGit().WithRepository(RepositoryPath);
-        var radar = new FakeConflictRadar();
+        _layout = RadarLayout.Create(Lanes);
         _harness = AppHarness.Create()
-            .WithGit(git)
-            .WithConflictRadar(radar)
+            .WithRealGit()
             .WithConfiguration("Laneforge:App:Radar:WatchFileSystem", "false")
             .Build();
         _harness.InitializeAsync().AsTask().GetAwaiter().GetResult();
         _signals = _harness.Services.GetRequiredService<RadarSignals>();
-        var repository = new RepositoryRecord { Id = Guid.NewGuid(), Path = RepositoryPath, Name = "repo", BaseBranch = "main", RegisteredAt = Now };
+        var repository = new RepositoryRecord { Id = Guid.NewGuid(), Path = _layout.Repository, Name = "repo", BaseBranch = "main", RegisteredAt = Now };
         _repositoryId = repository.Id;
-        var lanes = new List<LaneRecord>(Lanes);
-        for (var index = 0; index < Lanes; index++)
+        var lanes = _layout.Lanes.Select(name => new LaneRecord
         {
-            var name = $"lane-{index}";
-            git.State.Branches[RepositoryPath][name] = FakeGitState.NewSha();
-            var lane = new LaneRecord
-            {
-                Id = Guid.NewGuid(),
-                RepositoryId = repository.Id,
-                Kind = LaneKind.Branch,
-                Status = LaneStatus.Ready,
-                Name = name,
-                Branch = name,
-                WorktreePath = $"/bench/worktrees/{name}",
-                CreatedAt = Now
-            };
-            lanes.Add(lane);
-            _laneIds.Add(lane.Id);
-            radar.WithLaneFiles(lane.Id,
-                new RadarChangedFile($"src/shared/file-{index % 5}.cs", GitChangeKind.Modified, true, false, 4, 2),
-                new RadarChangedFile($"src/lane-{index}/own.cs", GitChangeKind.Added, true, true, 20, 0));
-        }
-
+            Id = Guid.NewGuid(),
+            RepositoryId = repository.Id,
+            Kind = LaneKind.Branch,
+            Status = LaneStatus.Ready,
+            Name = name,
+            Branch = name,
+            WorktreePath = _layout.WorktreeOf(name),
+            CreatedAt = Now
+        }).ToArray();
+        _laneIds.AddRange(lanes.Select(lane => lane.Id));
         CommitAsync(work =>
         {
             work.Store.Repositories.Add(repository);
@@ -74,9 +64,13 @@ public class RadarRefresherBenchmarks : BenchmarkBase
     }
 
     [GlobalCleanup]
-    public void Cleanup() => _harness.DisposeAsync().AsTask().GetAwaiter().GetResult();
+    public void Cleanup()
+    {
+        _harness.DisposeAsync().AsTask().GetAwaiter().GetResult();
+        _layout.Delete();
+    }
 
-    [Benchmark(Baseline = true)]
+    [Benchmark]
     public Task Cold()
     {
         foreach (var laneId in _laneIds)

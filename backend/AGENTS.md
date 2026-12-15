@@ -9,12 +9,9 @@ Run from `backend/` so `global.json` selects the pinned SDK:
 - Add migration: `rtk dotnet run --project tools/Laneforge.Migrations -- add <Name>`
 - Check migrations: `rtk dotnet run --project tools/Laneforge.Migrations -- check`
 - Native AOT sidecar: `rtk sh ../scripts/build-sidecar.sh` (Windows: `rtk pwsh -File ../scripts/build-sidecar.ps1`)
-- Benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --filter <pattern>`
-- Git parser benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "*GitParserBenchmarks*" "*OverlapDetectorBenchmarks*"`; Git process counts: add `--git-process-counts` instead of the filter
-- Agents benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "Laneforge.Benchmarks.Agents.*"`; results in `benchmarks/results/agents-*.md`
-- Session benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "*AgentEventApplierBenchmarks*" "*ObservedIngestionBenchmarks*" "*App.HookBenchmarks*"`; results in `benchmarks/results/agent-event-applier.md`, `observed-ingestion.md`, `app-hooks.md`
+- Benchmarks (pre-69 baseline vs. current, writes `benchmarks/results/<name>.md`): `rtk sh ../scripts/benchmark.sh run <Class>` (Windows: `rtk pwsh -File ../scripts/benchmark.ps1 run <Class>`); fixtures only: `... fixtures`; report from existing artifacts: `... report <Class>`. Rules, templates and targets: [Performance](../docs/agents/backend.md#performance)
+- Git process counts: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --git-process-counts`
 - Agents tests only: `rtk bypass dotnet test --project tests/Laneforge.Agents.UnitTests` and `tests/Laneforge.Agents.IntegrationTests` (the integration tests drive `Laneforge.FakeAgents` through `FakeAgentExecutables`; Codex daemon tests use `FakeCodexDaemon` for the Unix-socket/WebSocket protocol)
-- Workspace benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "*RadarRefresherBenchmarks*" "*RadarWatcherIgnoreBenchmarks*" "*DiscoverRepositoriesBenchmarks*"`; results in `benchmarks/results/radar-refresher.md`, `radar-watcher-ignore.md`, `discover-repositories.md`
 - Local runs need Git 2.38 or newer on `PATH`.
 - Git tests only: `rtk bypass dotnet test --project tests/Laneforge.Git.IntegrationTests` (needs Git 2.38 or newer on `PATH`)
 - Metrics: `rtk dotnet-counters monitor -n Laneforge.Server --counters Laneforge.*` (use the legacy Host process name until the Server composition root replaces it)

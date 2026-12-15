@@ -1,73 +1,49 @@
+using System.Reflection;
 using BenchmarkDotNet.Attributes;
 using Laneforge.App.Workspaces.Radar;
+using Laneforge.Testing.Hosting;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Benchmarks.App;
 
+[Scenario(
+    "Radar watcher ignore filter",
+    "RadarWatcher.OnChanged -> RadarWatcher.IsIgnored",
+    87,
+    "69/87-w-workspaces",
+    "10,000 file-system change paths under one lane worktree (`radar/watcher-paths.txt`: source files, `.git/objects`, `.git/logs`, `.git/index`, `node_modules`, `bin`, `obj`, docs), each passed through the watcher's change handler")]
 public class RadarWatcherIgnoreBenchmarks : BenchmarkBase
 {
-    private const int PathCount = 10_000;
     private const string Root = "/Users/dev/worktrees/lane";
 
-    private static readonly string[] OldIgnoredSegments =
-    [
-        $"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}objects",
-        $"{Path.DirectorySeparatorChar}.git{Path.DirectorySeparatorChar}logs"
-    ];
-
-    private static readonly string[] Shapes =
-    [
-        "src/Feature/Handlers/CreateThingHandler.cs",
-        ".git/objects/ab/cdef0123456789",
-        ".git/index",
-        "web/node_modules/react/cjs/react.development.js",
-        "src/App/bin/Debug/net10.0/App.dll",
-        "src/App/obj/project.assets.json",
-        "docs/guide/getting-started.md",
-        ".git/logs/refs/heads/main"
-    ];
-
-    private string[] _fullPaths = [];
-    private string[] _relativePaths = [];
+    private AppHarness _harness = null!;
+    private Action<WatchedLane, string> _onChanged = null!;
+    private WatchedLane _lane;
+    private string[] _paths = [];
 
     [GlobalSetup]
     public void Setup()
     {
-        _fullPaths = new string[PathCount];
-        _relativePaths = new string[PathCount];
-        for (var index = 0; index < PathCount; index++)
-        {
-            _relativePaths[index] = Shapes[index % Shapes.Length];
-            _fullPaths[index] = $"{Root}/{_relativePaths[index]}";
-        }
+        _paths = [.. BenchmarkFixtures.Text("radar/watcher-paths.txt").Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(path => $"{Root}/{path}")];
+        _harness = AppHarness.Create().WithConfiguration("Laneforge:App:Radar:WatchFileSystem", "false").Build();
+        _harness.InitializeAsync().AsTask().GetAwaiter().GetResult();
+        var watcher = _harness.Services.GetRequiredService<RadarWatcher>();
+        var method = typeof(RadarWatcher).GetMethod("OnChanged", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        _onChanged = method.CreateDelegate<Action<WatchedLane, string>>(watcher);
+        _lane = new WatchedLane(Guid.NewGuid(), Guid.NewGuid(), Root);
     }
 
-    [Benchmark(Baseline = true)]
-    public int OldContainsFilter()
-    {
-        var ignored = 0;
-        foreach (var path in _fullPaths)
-        {
-            if (OldIgnoredSegments.Any(segment => path.Contains(segment, StringComparison.Ordinal)))
-            {
-                ignored++;
-            }
-        }
-
-        return ignored;
-    }
+    [GlobalCleanup]
+    public void Cleanup() => _harness.DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     [Benchmark]
-    public int SpanSegmentFilter()
+    public int HandleEvents()
     {
-        var ignored = 0;
-        foreach (var path in _fullPaths)
+        foreach (var path in _paths)
         {
-            if (RadarWatcher.IsIgnored(path.AsSpan(Root.Length + 1)))
-            {
-                ignored++;
-            }
+            _onChanged(_lane, path);
         }
 
-        return ignored;
+        return _paths.Length;
     }
 }

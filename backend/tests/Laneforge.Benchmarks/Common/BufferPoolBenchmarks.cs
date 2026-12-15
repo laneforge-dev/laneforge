@@ -4,6 +4,8 @@ using Laneforge.Common.Memory;
 
 namespace Laneforge.Benchmarks.Common;
 
+[NewInIssue(73)]
+[Scenario("Buffer pool", "BufferPool.Rent + PooledBuffer.Append", 73, "69/73-f3-common-building-blocks", "one 64 KiB copy into a rented buffer per operation")]
 public class BufferPoolBenchmarks : BenchmarkBase
 {
     private const int Size = 64 * 1024;
@@ -20,13 +22,5 @@ public class BufferPoolBenchmarks : BenchmarkBase
         using var buffer = _pool.Rent<byte>(Size);
         buffer.Append(_source);
         _consumer.Consume(buffer.WrittenSpan[^1]);
-    }
-
-    [Benchmark(Baseline = true)]
-    public void NewArray()
-    {
-        var buffer = new byte[Size];
-        _source.CopyTo(buffer, 0);
-        _consumer.Consume(buffer[^1]);
     }
 }

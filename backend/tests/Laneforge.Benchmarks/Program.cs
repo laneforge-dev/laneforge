@@ -10,8 +10,12 @@ if (args.Contains(Laneforge.Benchmarks.Git.GitProcessCounts.Argument, StringComp
 
 var local = args.Contains("--local", StringComparer.Ordinal);
 var arguments = args.Where(argument => argument != "--local").ToArray();
-var artifactsPath = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "benchmarks");
-var config = DefaultConfig.Instance.WithArtifactsPath(Path.GetFullPath(artifactsPath));
+var artifactsIndex = Array.IndexOf(arguments, "--artifacts");
+var artifactsPath = artifactsIndex >= 0 && artifactsIndex + 1 < arguments.Length
+    ? arguments[artifactsIndex + 1]
+    : Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "benchmarks", "artifacts", "after"));
+Laneforge.Benchmarks.ScenarioManifestWriter.Write(artifactsPath);
+var config = DefaultConfig.Instance.WithArtifactsPath(artifactsPath);
 if (local)
 {
     config = config.AddJob(Job.ShortRun);

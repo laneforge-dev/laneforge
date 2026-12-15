@@ -1,22 +1,26 @@
 using System.Buffers;
-using System.Text;
 using BenchmarkDotNet.Attributes;
 using Laneforge.Common.Memory;
 using Laneforge.Common.Processes;
 
 namespace Laneforge.Benchmarks.Common;
 
+[Scenario(
+    "Process line reader",
+    "ProcessLineReader.TryReadLine + IBufferPool.Copy",
+    73,
+    "69/73-f3-common-building-blocks",
+    "20 MiB of process output with mixed line lengths from 100 B to 1 MiB (`lines/mixed-20mb.txt`), read line by line")]
 public class ProcessLineReaderBenchmarks : BenchmarkBase
 {
-    private const int DataSize = 20 * 1024 * 1024;
     private readonly BufferPool _pool = new();
     private byte[] _data = null!;
 
     [GlobalSetup]
-    public void Setup() => _data = CreateData();
+    public void Setup() => _data = BenchmarkFixtures.Bytes("lines/mixed-20mb.txt");
 
-    [Benchmark(Baseline = true)]
-    public long PipeLineReader()
+    [Benchmark]
+    public long ReadLines()
     {
         var sequence = new ReadOnlySequence<byte>(_data);
         long bytes = 0;
@@ -27,42 +31,5 @@ public class ProcessLineReaderBenchmarks : BenchmarkBase
         }
 
         return bytes;
-    }
-
-    [Benchmark]
-    public async Task<long> StreamReaderAsync()
-    {
-        await using var stream = new MemoryStream(_data, writable: false);
-        using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: false);
-        long characters = 0;
-        while (await reader.ReadLineAsync() is { } line)
-        {
-            characters += line.Length;
-        }
-
-        return characters;
-    }
-
-    private static byte[] CreateData()
-    {
-        int[] lengths = [100, 4 * 1024, 64 * 1024, 1024 * 1024];
-        using var stream = new MemoryStream(DataSize + 1024 * 1024);
-        var value = (byte)'x';
-        var index = 0;
-        while (stream.Length < DataSize)
-        {
-            var length = Math.Min(lengths[index++ % lengths.Length], checked((int)(DataSize - stream.Length - 1)));
-            if (length <= 0)
-            {
-                break;
-            }
-
-            var line = new byte[length];
-            line.AsSpan().Fill(value);
-            stream.Write(line);
-            stream.WriteByte((byte)'\n');
-        }
-
-        return stream.ToArray();
     }
 }

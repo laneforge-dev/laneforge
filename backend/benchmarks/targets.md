@@ -1,0 +1,36 @@
+# Benchmark targets
+
+One target per scenario, in user-facing terms, chosen by the rules in [Choosing a target](../../docs/agents/backend.md#choosing-a-target): perception thresholds where the user sees the result, a no-noticeable-delay budget where something blocks on the answer, negligible next to the surrounding cost on hot paths, and a rate ahead of the producer for streams. The result file compares the after (or current) median with it: 🟢 under 50% of the target, 🟡 50–100%, 🔴 over the target. A 🔴 result is documented in its result file (cause and a possible fix); a follow-up issue is opened only when decided, not automatically.
+
+`Scenario` is the benchmark class, `Case` is the method, the method with parameters (`Publish(Subscribers=3)`), a parameter value (`64`) or `*` for every case of the class. The most specific match wins.
+
+| Scenario | Case | Target | Reason |
+|---|---|---|---|
+| AgentsEventParsersBenchmarks | * | 50 ms | 10,000 agent output lines parse in well under a second, so a fast agent never queues output behind the parser |
+| AgentsObservedReadBenchmarks | * | 500 ms | reading a 20 MB terminal transcript stays under half a second, so opening or importing a long session feels quick |
+| AgentsHooksBenchmarks | * | 2 ms | Claude Code blocks on every hook call; the answer must add no noticeable delay to a tool call |
+| AppHooksBenchmarks | * | 5 ms | a hook for a known session, including the database write, adds no noticeable delay to a tool call or turn end |
+| AgentEventApplierBenchmarks | 1 | 1 ms | one streamed event reaches the store and the UI well within one 16 ms frame |
+| AgentEventApplierBenchmarks | 16 | 8 ms | a burst of 16 events is applied within half a frame |
+| AgentEventApplierBenchmarks | 64 | 16 ms | a burst of 64 events is applied within one frame, so streaming text never stutters |
+| ClientEventStreamBenchmarks | Publish | 10 µs | one event fan-out runs for every agent event; it must be negligible next to the event itself |
+| ClientEventStreamBenchmarks | Burst64 | 500 µs | a burst of 64 events reaches every open window well within one frame |
+| ClientTokensBenchmarks | * | 1 µs | token matching runs on every HTTP request; it must be invisible in request time |
+| ValidationBehaviourBenchmarks | * | 5 µs | validation runs on every command and query; it must be invisible in request time |
+| StoreCommitBenchmarks | 1 | 2 ms | a single-row commit happens per event; it must leave room for many events per frame |
+| StoreCommitBenchmarks | 64 | 10 ms | a 64-row batch commits within one frame |
+| RadarRefresherBenchmarks | Cold | 1 s | after a lane changes, the conflict radar shows the new state within a second |
+| RadarRefresherBenchmarks | Warm | 200 ms | a periodic refresh of unchanged lanes costs little CPU while agents run |
+| RadarWatcherIgnoreBenchmarks | * | 10 ms | a burst of 10,000 file events (an install or build) is filtered without the app falling behind |
+| BufferPoolBenchmarks | * | 1 µs | renting, filling and returning a buffer runs per output line; it must be negligible |
+| ProcessLineReaderBenchmarks | * | 100 ms | 20 MiB of agent output is split into lines at 200 MB/s or more, far faster than any agent writes |
+| DiscoverRepositoriesBenchmarks | * | 1 s | the user waits on the add-repository dialog; 20 repositories appear within a second |
+| ObservedIngestionBenchmarks | * | 2 s | the user waits after clicking import; a 20 MB session is imported within two seconds |
+| ModelPricingBenchmarks | * | 20 µs | pricing 10 usage records runs per usage event and per report row; it must be negligible |
+| BudgetGuardBenchmarks | EnsureNewWorkAllowed | 1 ms | the budget is checked before every agent start and prompt; it must add no noticeable delay |
+| BudgetGuardBenchmarks | Current | 5 ms | budget status shown in the UI updates within a frame |
+| BudgetGuardBenchmarks | Record | 10 µs | recording spend runs per usage event; it must be negligible |
+| CostReportBenchmarks | ColdCache | 500 ms | opening the cost page with a month of history renders within half a second |
+| CostReportBenchmarks | WarmCache | 100 ms | re-opening or filtering the cost page feels instant |
+| GitParsersBenchmarks | * | 2 ms | each git output is parsed per lane on every radar refresh; parsing must stay far below the git process time |
+| OverlapDetectorBenchmarks | * | 1 ms | overlap detection for 30 lanes runs on every radar refresh; it must be negligible next to git |

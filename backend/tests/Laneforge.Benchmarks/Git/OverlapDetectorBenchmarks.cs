@@ -1,58 +1,47 @@
+using System.Globalization;
 using BenchmarkDotNet.Attributes;
 using Laneforge.Git.Models.History;
 using Laneforge.Git.Models.Overlaps;
 using Laneforge.Git.Models.Status;
 using Laneforge.Git.Overlaps;
-using Old = Laneforge.Benchmarks.Git.Baseline;
 
 namespace Laneforge.Benchmarks.Git;
 
+[Scenario(
+    "Overlap detector",
+    "OverlapDetector.Detect",
+    84,
+    "69/84-g-git-module",
+    "30 lanes with up to 50 changed files each over 80 shared paths, one 3-line hunk per file (`radar/overlap-30-lanes.tsv`)")]
 public class OverlapDetectorBenchmarks : BenchmarkBase
 {
-    private const int Lanes = 30;
-    private const int FilesPerLane = 50;
-    private const int SharedPaths = 80;
-
-    private IReadOnlyList<Old.Lane> _baselineLanes = null!;
-    private IReadOnlyList<RadarLaneChanges> _lanes = null!;
+    private IReadOnlyList<RadarLaneChanges> _lanes = [];
 
     [GlobalSetup]
     public void Setup()
     {
-        List<Old.Lane> baseline = [];
-        List<RadarLaneChanges> lanes = [];
-        for (var lane = 0; lane < Lanes; lane++)
+        Dictionary<int, List<RadarChangedFile>> files = [];
+        Dictionary<int, Dictionary<string, GitFileDiff>> diffs = [];
+        foreach (var line in BenchmarkFixtures.Text("radar/overlap-30-lanes.tsv").Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1))
         {
-            List<Old.ChangedFile> oldFiles = [];
-            Dictionary<string, Old.GitFileDiff> oldDiffs = new(StringComparer.Ordinal);
-            List<RadarChangedFile> files = [];
-            Dictionary<string, GitFileDiff> diffs = new(StringComparer.Ordinal);
-            for (var file = 0; file < FilesPerLane; file++)
+            var cells = line.Split('\t');
+            var lane = int.Parse(cells[0], CultureInfo.InvariantCulture);
+            var start = int.Parse(cells[2], CultureInfo.InvariantCulture);
+            if (!files.TryGetValue(lane, out var laneFiles))
             {
-                var path = $"src/shared-{(lane * 7 + file * 3) % SharedPaths}.cs";
-                if (diffs.ContainsKey(path))
-                {
-                    continue;
-                }
-
-                var start = (lane * 13 + file * 17) % 400 + 1;
-                oldFiles.Add(new Old.ChangedFile(path, Old.FileChangeKind.Modified, true, false));
-                oldDiffs[path] = new Old.GitFileDiff(path, 3, 1, [new Old.GitLineRange(start, start + 2)], false);
-                files.Add(new RadarChangedFile(path, GitChangeKind.Modified, true, false, 3, 1));
-                diffs[path] = new GitFileDiff(path, 3, 1, [new GitLineRange(start, start + 2, false)], false);
+                laneFiles = [];
+                files[lane] = laneFiles;
+                diffs[lane] = new Dictionary<string, GitFileDiff>(StringComparer.Ordinal);
             }
 
-            baseline.Add(new Old.Lane($"lane-{lane}", $"feature-{lane}", oldFiles, oldDiffs));
-            lanes.Add(new RadarLaneChanges($"lane-{lane}", $"feature-{lane}", "head", "base", new GitDivergence(0, 1), false, files, diffs));
+            laneFiles.Add(new RadarChangedFile(cells[1], GitChangeKind.Modified, true, false, 3, 1));
+            diffs[lane][cells[1]] = new GitFileDiff(cells[1], 3, 1, [new GitLineRange(start, start + 2, false)], false);
         }
 
-        _baselineLanes = baseline;
-        _lanes = lanes;
+        _lanes = [.. files.Keys.Order().Select(lane =>
+            new RadarLaneChanges($"lane-{lane}", $"feature-{lane}", "head", "base", new GitDivergence(0, 1), false, files[lane], diffs[lane]))];
     }
 
-    [Benchmark(Baseline = true)]
-    public int Baseline() => Old.OverlapDetector.Detect(_baselineLanes).Count;
-
     [Benchmark]
-    public int Detector() => OverlapDetector.Detect(_lanes).Count;
+    public int Detect() => OverlapDetector.Detect(_lanes).Count;
 }

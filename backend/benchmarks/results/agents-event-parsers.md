@@ -1,13 +1,34 @@
-# Agents event parser benchmark
+# Agents event parsers
 
-BenchmarkDotNet 0.15.8 short run on Apple M5, macOS 27.2.1, .NET 10.0.15. Inputs come from `AgentBenchmarkData`: 10,000 Claude stream-json lines (text, tool use, 20 KB tool result, result) and 10,000 Codex JSON-RPC messages (70 % `item/agentMessage/delta`, agent message, command execution with a 20 KB output, token usage).
+**Verdict:** Codex parsing is 35% faster and allocates 61% less; streaming deltas are skipped without allocating. Claude parsing is only 8% faster (127 ms per 10,000 lines) and misses its 50 ms target: deserializing whole lines with large tool results still dominates.
 
-"Before" is `Laneforge.Core` on the same machine, measured in the same run through a temporary `InternalsVisibleTo("Laneforge.Benchmarks")` on `Laneforge.Core` that was removed afterwards. The old pipeline received one `string` per line, so its numbers include the UTF-8 decode.
+**Target:** 50.0 ms p50, because 10,000 agent output lines parse in well under a second, so a fast agent never queues output behind the parser.
+**Indicator:** 🔴 After is 255% of target (`ClaudeParse`, the highest share).
 
-| Benchmark | Before | After | Allocated before | Allocated after |
-|---|---:|---:|---:|---:|
-| Claude parse (`ClaudeCodeEventParser.Parse(string)` -> `ClaudeEventParser.Parse(span)`) | 127.66 ms | 127.2 ms | 222.99 MB | 115.93 MB |
-| Codex parse (`JsonRpcMessage` DOM + `CodexEventParser` -> `CodexEnvelope.Read` + span parser) | 54.34 ms | 41.93 ms | 112.51 MB | 43.68 MB |
-| Codex `CodexEnvelope.Read` alone | n/a | 14.07 ms | n/a | 0 B |
+| | Before | After |
+|---|---|---|
+| Code | `pre-69`, `ClaudeCodeEventParser.Parse(string) / JsonLine.TryRead<JsonRpcMessage> + CodexEventParser.Parse` | `69/85-a-agents-module` (#85), `ClaudeEventParser.Parse / CodexEnvelope.Read + CodexEventParser.Parse` |
+| Entry | `bench/baseline`, `AgentsEventParsersBenchmarks` | `AgentsEventParsersBenchmarks` |
 
-Deltas are skipped before any allocation: `EnvelopeOnly` allocates nothing. Claude time is unchanged; the remaining cost is the typed deserialisation of large tool results.
+Machine: Apple M5, macOS 27.2.1, .NET 10.0.15, BenchmarkDotNet 0.15.8, MediumRun, CPU idle check passed.
+Input: 10,000 Claude stream-json lines (`agents/claude-10k.jsonl`) and 10,000 Codex JSON-RPC messages (`agents/codex-10k.jsonl`), one full pass per operation; generator seed 69.
+
+| Case | Before | After | Change | Alloc before | Alloc after | Change | Target share | | Ref |
+|---|---:|---:|---:|---:|---:|---:|---:|:-:|:-:|
+| `ClaudeParse` | 139 ms | 127 ms | -8% ✅ | 223 MB | 116 MB | -48% ✅ | 255% | 🔴 | 1 |
+| `CodexParse` | 63.0 ms | 40.7 ms | -35% ✅ | 113 MB | 43.68 MB | -61% ✅ | 81% | 🟡 | 2, 3 |
+| `CodexEnvelopeOnly` | new in #85 | 12.7 ms | — | new in #85 | 0 B | — | 25% | 🟢 | 2 |
+
+✅ better · ➖ within ±5% · ❌ worse · 🟢 < 50% of target · 🟡 50-100% · 🔴 over target
+
+## What changed
+
+| Ref | Change | Issue | Commit |
+|:-:|---|---|---|
+| 1 | `ClaudeEventParser.Parse` reads each line from UTF-8 bytes with source-generated JSON instead of `ClaudeCodeEventParser.Parse` on a decoded string, halving allocation | #85 | feat(agents): implement Agents module and readiness |
+| 2 | `CodexEnvelope.Read` reads method and id with a `Utf8JsonReader` and skips `item/agentMessage/delta` notifications before any allocation, instead of building a `JsonRpcMessage` DOM per message | #85 | feat(agents): implement Agents module and readiness |
+| 3 | `CodexEventParser` reads only the params it maps from the remaining span | #85 | feat(agents): implement Agents module and readiness |
+
+**Trade-offs:** none.
+
+**Over target:** `ClaudeParse` is 🔴 at 255% of target (12.7 µs per line, 116 MB per 10,000 lines). Each line is deserialized whole into a typed `ClaudeStreamMessage`, including 20 KB tool results and `ToolUseResult`/`Input` as `JsonElement` documents; reading those parts as raw UTF-8 slices until they are needed should bring it under target.

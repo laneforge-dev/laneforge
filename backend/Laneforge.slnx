@@ -21,6 +21,7 @@
         <Project Path="tests/Laneforge.App.IntegrationTests/Laneforge.App.IntegrationTests.csproj" />
         <Project Path="tests/Laneforge.Server.IntegrationTests/Laneforge.Server.IntegrationTests.csproj" />
         <Project Path="tests/Laneforge.Benchmarks/Laneforge.Benchmarks.csproj" />
+        <Project Path="tests/Laneforge.BenchmarkReport.UnitTests/Laneforge.BenchmarkReport.UnitTests.csproj" />
         <Project Path="tests/Laneforge.Core.UnitTests/Laneforge.Core.UnitTests.csproj" />
         <Project Path="tests/Laneforge.FakeAgents/Laneforge.FakeAgents.csproj" />
         <Project Path="tests/Laneforge.Cli.IntegrationTests/Laneforge.Cli.IntegrationTests.csproj" />
@@ -28,6 +29,7 @@
         <Project Path="tests/Laneforge.SourceGenerators.UnitTests/Laneforge.SourceGenerators.UnitTests.csproj" />
     </Folder>
     <Folder Name="/tools/">
+        <Project Path="tools/Laneforge.BenchmarkReport/Laneforge.BenchmarkReport.csproj" />
         <Project Path="tools/Laneforge.Migrations/Laneforge.Migrations.csproj" />
     </Folder>
 </Solution>

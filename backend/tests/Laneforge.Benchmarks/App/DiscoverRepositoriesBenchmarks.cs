@@ -1,48 +1,37 @@
 using BenchmarkDotNet.Attributes;
 using Laneforge.App.Workspaces.Repositories.Discover;
-using Laneforge.Testing.Files;
-using Laneforge.Testing.Git;
+using Laneforge.Benchmarks.Git;
 using Laneforge.Testing.Hosting;
 using Mediator;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Benchmarks.App;
 
+[Scenario(
+    "Discover repositories",
+    "DiscoverRepositoriesHandler (via IMediator) with real git",
+    87,
+    "69/87-w-workspaces",
+    "the fixture folder `discover/` with 20 repositories (half of them one level deeper) and one plain folder, discovered with real git")]
 public class DiscoverRepositoriesBenchmarks : BenchmarkBase
 {
-    private const int RepositoryCount = 20;
-
-    private readonly List<GitTestRepository> _repositories = [];
     private AppHarness _harness = null!;
     private string _root = "";
 
     [GlobalSetup]
     public void Setup()
     {
-        _root = Path.Combine(Path.GetTempPath(), "laneforge-discover-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(_root);
-        for (var index = 0; index < RepositoryCount; index++)
-        {
-            var repository = GitTestRepository.Create();
-            Directory.Move(repository.Path, Path.Combine(_root, $"repo-{index:00}"));
-            _repositories.Add(repository);
-        }
-
+        _root = Path.Combine(BenchmarkFixtures.Root, "discover");
         _harness = AppHarness.Create().WithRealGit().Build();
         _harness.InitializeAsync().AsTask().GetAwaiter().GetResult();
+        using var counter = new GitSpawnCounter();
+        var found = Discover().GetAwaiter().GetResult();
+        BenchmarkCounters.Write($"{nameof(DiscoverRepositoriesBenchmarks)}.{nameof(Discover)}", "git spawns", counter.Count);
+        BenchmarkCounters.Write($"{nameof(DiscoverRepositoriesBenchmarks)}.{nameof(Discover)}", "repositories", found);
     }
 
     [GlobalCleanup]
-    public void Cleanup()
-    {
-        _harness.DisposeAsync().AsTask().GetAwaiter().GetResult();
-        foreach (var repository in _repositories)
-        {
-            repository.Dispose();
-        }
-
-        TestDirectory.Delete(_root);
-    }
+    public void Cleanup() => _harness.DisposeAsync().AsTask().GetAwaiter().GetResult();
 
     [Benchmark]
     public async Task<int> Discover()

@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 
 namespace Laneforge.Benchmarks.App;
 
+[Scenario("Store commit", "LaneforgeConnection.BeginImmediate + Table<AgentEventRecord>.Add + Commit", 93, "69/93-f5-app-server-foundation", "agent event rows committed in one transaction on a migrated WAL database with the app's connection settings")]
 public class StoreCommitBenchmarks : BenchmarkBase
 {
     private static readonly Guid SessionId = Guid.Parse("0193e0a0-0000-7000-8000-000000000010");
@@ -20,16 +21,12 @@ public class StoreCommitBenchmarks : BenchmarkBase
     [Params(1, 64)]
     public int Inserts { get; set; }
 
-    [Params("NORMAL", "FULL")]
-    public string Synchronous { get; set; } = "NORMAL";
-
     [GlobalSetup]
     public void Setup()
     {
         _store = TestStore.CreateAsync(CancellationToken.None).GetAwaiter().GetResult();
         var connections = new LaneforgeConnectionFactory(new FakeLaneforgeDirectories(_store.DataRoot), Options.Create(new StoreOptions()));
         _connection = connections.Open();
-        _connection.Execute($"PRAGMA synchronous = {Synchronous};");
         _connection.Execute("PRAGMA foreign_keys = OFF;");
     }
 

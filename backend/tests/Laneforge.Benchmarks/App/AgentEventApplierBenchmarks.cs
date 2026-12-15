@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Benchmarks.App;
 
+[Scenario("Agent event applier", "AgentEventApplier.ApplyAsync in one unit of work + commit", 86, "69/86-s-sessions-live", "a batch of text events for one managed session, applied and committed the way the run loop does (old: one commit per event)")]
 public class AgentEventApplierBenchmarks : BenchmarkBase
 {
     private SessionBenchmarkWorld _world = null!;

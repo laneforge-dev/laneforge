@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Benchmarks.App;
 
+[Scenario("Validation behaviour", "ValidationBehaviour.Handle", 93, "69/93-f5-app-server-foundation", "one command with a single `NotEmpty` rule through the validation pipeline behaviour")]
 public class ValidationBehaviourBenchmarks : BenchmarkBase
 {
     private static readonly BenchmarkCommand Valid = new("name");
@@ -33,21 +34,6 @@ public class ValidationBehaviourBenchmarks : BenchmarkBase
     {
         _empty.Dispose();
         _withValidator.Dispose();
-    }
-
-    [Benchmark(Baseline = true)]
-    public int LegacyOneValidValidator()
-    {
-        var validators = _withValidator.GetServices<IValidator<BenchmarkCommand>>().ToArray();
-        var failures = new List<ValidationFailure>();
-        foreach (var validator in validators)
-        {
-            var errors = new ValidationErrors();
-            validator.Validate(Valid, ref errors);
-            failures.AddRange(errors.Failures);
-        }
-
-        return failures.Count == 0 ? Next(Valid, CancellationToken.None).Result : 0;
     }
 
     [Benchmark]
