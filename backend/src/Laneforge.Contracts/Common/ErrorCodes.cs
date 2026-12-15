@@ -55,6 +55,7 @@ public static class ErrorCodes
     public const string LaneDeletionTranscriptNotDeleted = "LaneDeletion.TranscriptNotDeleted";
     public const string LaneDeletionMainWorktree = "LaneDeletion.MainWorktree";
     public const string LaneDeletionNotPending = "LaneDeletion.NotPending";
+    public const string LaneDeletionNotCancellable = "LaneDeletion.NotCancellable";
     public const string EditorUnavailable = "Editor.Unavailable";
     public const string EditorLaunchFailed = "Editor.LaunchFailed";
     public const string HookWaitSuperseded = "Hook.WaitSuperseded";

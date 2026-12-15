@@ -1,0 +1,71 @@
+using Laneforge.App.Workspaces.Lanes.Mapping;
+using Laneforge.Contracts.Workspaces.Models;
+using Laneforge.Contracts.Workspaces.Responses;
+using Laneforge.Git.Abstraction;
+using Laneforge.Git.Models.History;
+using Laneforge.Git.Models.Status;
+using Mediator;
+
+namespace Laneforge.App.Workspaces.Lanes.Files.GetLaneHistory;
+
+internal sealed class GetLaneHistoryHandler(LaneFileTargets targets, LaneContentCache cache, IGit git) : IQueryHandler<GetLaneHistoryQuery, GetLaneHistoryResponse>
+{
+    private const int CommitLimit = 50;
+
+    public async ValueTask<GetLaneHistoryResponse> Handle(GetLaneHistoryQuery query, CancellationToken cancellationToken)
+    {
+        var target = await targets.ResolveAsync(query.RepositoryId, query.LaneId, cancellationToken);
+        var mergeBase = await targets.MergeBaseAsync(target, cancellationToken);
+        var repo = git.In(target.Repository.Path);
+        var key = new LaneHistoryKey(mergeBase, target.HeadCommit);
+        if (!cache.TryGetHistory(key, out var commits))
+        {
+            commits = string.Equals(mergeBase, target.HeadCommit, StringComparison.Ordinal)
+                ? []
+                : await repo.LogAsync(new GitLogRange(mergeBase.Length == 0 ? target.BaseCommit : mergeBase, target.HeadCommit, CommitLimit), cancellationToken);
+            cache.SetHistory(key, commits);
+        }
+
+        var branch = target.Lane.Branch ?? target.Repository.BaseBranch;
+        var stashes = new List<LaneStashContract>();
+        foreach (var stash in await repo.Stash.ListAsync(includeFiles: true, cancellationToken))
+        {
+            if (string.Equals(stash.Branch, branch, StringComparison.Ordinal))
+            {
+                stashes.Add(new LaneStashContract(stash.Reference, stash.Commit, stash.Message, stash.CreatedAt, ToContracts(stash.Files)));
+            }
+        }
+
+        var uncommitted = new List<HistoryFileContract>();
+        if (target.Changes is { } changes)
+        {
+            foreach (var file in changes.Files)
+            {
+                if (file.Uncommitted)
+                {
+                    uncommitted.Add(new HistoryFileContract(file.Path, LaneMapper.ToContract(file.Kind)));
+                }
+            }
+        }
+
+        var commitContracts = new LaneCommitContract[commits.Count];
+        for (var index = 0; index < commits.Count; index++)
+        {
+            var commit = commits[index];
+            commitContracts[index] = new LaneCommitContract(commit.Sha, commit.Subject, commit.Author, commit.CommittedAt, ToContracts(commit.Files));
+        }
+
+        return new GetLaneHistoryResponse(target.Repository.Id, target.Lane.Id, commitContracts, uncommitted, stashes);
+    }
+
+    private static IReadOnlyList<HistoryFileContract> ToContracts(IReadOnlyList<GitFileChange> files)
+    {
+        var result = new HistoryFileContract[files.Count];
+        for (var index = 0; index < files.Count; index++)
+        {
+            result[index] = new HistoryFileContract(files[index].Path, LaneMapper.ToContract(files[index].Kind));
+        }
+
+        return result;
+    }
+}

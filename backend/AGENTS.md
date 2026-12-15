@@ -14,6 +14,8 @@ Run from `backend/` so `global.json` selects the pinned SDK:
 - Agents benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "Laneforge.Benchmarks.Agents.*"`; results in `benchmarks/results/agents-*.md`
 - Session benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "*AgentEventApplierBenchmarks*" "*ObservedIngestionBenchmarks*" "*App.HookBenchmarks*"`; results in `benchmarks/results/agent-event-applier.md`, `observed-ingestion.md`, `app-hooks.md`
 - Agents tests only: `rtk bypass dotnet test --project tests/Laneforge.Agents.UnitTests` and `tests/Laneforge.Agents.IntegrationTests` (the integration tests drive `Laneforge.FakeAgents` through `FakeAgentExecutables`; Codex daemon tests use `FakeCodexDaemon` for the Unix-socket/WebSocket protocol)
+- Workspace benchmarks: `rtk dotnet run -c Release --project tests/Laneforge.Benchmarks -- --local --filter "*RadarRefresherBenchmarks*" "*RadarWatcherIgnoreBenchmarks*" "*DiscoverRepositoriesBenchmarks*"`; results in `benchmarks/results/radar-refresher.md`, `radar-watcher-ignore.md`, `discover-repositories.md`
+- Local runs need Git 2.38 or newer on `PATH`.
 - Git tests only: `rtk bypass dotnet test --project tests/Laneforge.Git.IntegrationTests` (needs Git 2.38 or newer on `PATH`)
 - Metrics: `rtk dotnet-counters monitor -n Laneforge.Server --counters Laneforge.*` (use the legacy Host process name until the Server composition root replaces it)
 

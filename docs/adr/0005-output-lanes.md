@@ -33,3 +33,5 @@ An agent may still need repository context. Giving it the Main worktree as its w
 - Repository delivery always passes through a branch lane and its existing review safeguards.
 - Snapshot creation consumes extra time and disk space. Large repositories need progress, cancellation, and cleanup in implementation.
 - Files written through undeclared external tools cannot be fully contained by the output-path check; stronger process sandboxing can be added independently.
+
+Note (backend refactor #69): Output lanes reuse the lane row (`LaneKind.Output`); the radar skips them.

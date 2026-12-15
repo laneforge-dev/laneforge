@@ -7,6 +7,9 @@ using Laneforge.Contracts.Live.Models;
 using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Sessions.Requests;
 using Laneforge.Contracts.Sessions.Responses;
+using Laneforge.Contracts.Workspaces.Models;
+using Laneforge.Contracts.Workspaces.Requests;
+using Laneforge.Contracts.Workspaces.Responses;
 
 namespace Laneforge.Contracts.Json;
 
@@ -41,4 +44,33 @@ namespace Laneforge.Contracts.Json;
 [JsonSerializable(typeof(PendingInputChanged))]
 [JsonSerializable(typeof(QueuedMessageChanged))]
 [JsonSerializable(typeof(BudgetReached))]
+[JsonSerializable(typeof(RepositoryContract))]
+[JsonSerializable(typeof(IReadOnlyList<RepositoryContract>))]
+[JsonSerializable(typeof(RegisterRepositoryRequest))]
+[JsonSerializable(typeof(InitializeRepositoryRequest))]
+[JsonSerializable(typeof(GetRepositoryBranchesResponse))]
+[JsonSerializable(typeof(DiscoverRepositoriesResponse))]
+[JsonSerializable(typeof(LaneContract))]
+[JsonSerializable(typeof(IReadOnlyList<LaneContract>))]
+[JsonSerializable(typeof(CreateLaneRequest))]
+[JsonSerializable(typeof(RadarSnapshotContract))]
+[JsonSerializable(typeof(GetLaneDiffResponse))]
+[JsonSerializable(typeof(GetLaneFileResponse))]
+[JsonSerializable(typeof(GetLaneHistoryResponse))]
+[JsonSerializable(typeof(LaneRevisionFileContract))]
+[JsonSerializable(typeof(LaneGitStatusContract))]
+[JsonSerializable(typeof(LaneGitResultContract))]
+[JsonSerializable(typeof(CommitLaneChangesRequest))]
+[JsonSerializable(typeof(DiscardLaneChangesRequest))]
+[JsonSerializable(typeof(CreatePullRequestRequest))]
+[JsonSerializable(typeof(CreatePullRequestResponse))]
+[JsonSerializable(typeof(MergePullRequestRequest))]
+[JsonSerializable(typeof(LanePullRequestStatusContract))]
+[JsonSerializable(typeof(OpenLaneInEditorRequest))]
+[JsonSerializable(typeof(RequestLaneDeletionRequest))]
+[JsonSerializable(typeof(LaneDeletionResultContract))]
+[JsonSerializable(typeof(LaneDeletionPreviewContract))]
+[JsonSerializable(typeof(GetEditorsResponse))]
+[JsonSerializable(typeof(RadarUpdated))]
+[JsonSerializable(typeof(RepositoryRemoved))]
 public sealed partial class ContractsJsonContext : JsonSerializerContext;

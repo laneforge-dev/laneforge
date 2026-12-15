@@ -7,7 +7,8 @@ internal sealed record GeneralSettings(
     string DefaultMode,
     bool ConciseResponses,
     bool CompactCommandOutput,
-    bool DiscoverSessions)
+    bool DiscoverSessions,
+    string Editor = "")
 {
     public static GeneralSettings Default { get; } = new("claude-code", AgentModes.Default, false, false, false);
 }

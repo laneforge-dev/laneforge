@@ -1,3 +1,5 @@
+using Laneforge.Contracts.Features.Radar.Models;
+
 namespace Laneforge.Contracts.Features.Radar.Endpoints.GetLaneDiff;
 
 public sealed record GetLaneDiffResponse(

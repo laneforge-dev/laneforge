@@ -1,0 +1,69 @@
+using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Abstraction.Jobs;
+using Laneforge.App.Workspaces.Lanes.Mapping;
+using Laneforge.App.Workspaces.Lanes.Models;
+using Laneforge.App.Workspaces.Lanes.Persistence;
+using Laneforge.App.Workspaces.Repositories.Models;
+using Laneforge.App.Workspaces.Repositories.Persistence;
+using Laneforge.App.Workspaces.Radar;
+using Laneforge.Contracts.Workspaces.Models;
+using Laneforge.Common.Abstraction.Paths;
+using Laneforge.Git.Abstraction;
+
+namespace Laneforge.App.Workspaces.Lanes.Publishing;
+
+internal sealed class LanePublisher(
+    ILaneforgeStore store,
+    IUnitOfWorkFactory unitOfWork,
+    IGit git,
+    IPathRules paths,
+    RadarSignals radar) : IJobService
+{
+    public async Task RunAsync(CancellationToken cancellationToken)
+    {
+        foreach (var lane in await store.Lanes.PublishingAsync(cancellationToken))
+        {
+            var repository = await store.Repositories.FindAsync(lane.RepositoryId, cancellationToken);
+            if (repository is not null)
+            {
+                await PublishAsync(repository, lane, cancellationToken);
+            }
+        }
+    }
+
+    public async Task<LaneContract?> PublishAsync(RepositoryRecord repository, LaneRecord lane, CancellationToken cancellationToken)
+    {
+        if (!await IsFinalizedAsync(repository, lane, cancellationToken))
+        {
+            return null;
+        }
+
+        lane.Status = LaneStatus.Ready;
+        await using (var work = unitOfWork.Begin())
+        {
+            work.Store.Lanes.Update(lane);
+            await work.CommitAsync(cancellationToken);
+        }
+
+        radar.Request(repository.Id);
+        return LaneMapper.ToContract(lane, null, deletionPending: false);
+    }
+
+    private async Task<bool> IsFinalizedAsync(RepositoryRecord repository, LaneRecord lane, CancellationToken cancellationToken)
+    {
+        if (lane.WorktreePath is not { } worktreePath)
+        {
+            return false;
+        }
+
+        foreach (var worktree in await git.In(repository.Path).Worktree.ListAsync(cancellationToken))
+        {
+            if (paths.AreSame(worktree.Path, worktreePath))
+            {
+                return !worktree.IsLocked && string.Equals(worktree.Branch, lane.Branch, StringComparison.Ordinal);
+            }
+        }
+
+        return false;
+    }
+}

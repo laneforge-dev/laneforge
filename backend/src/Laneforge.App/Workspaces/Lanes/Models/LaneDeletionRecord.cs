@@ -1,3 +1,4 @@
+using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.App.Workspaces.Repositories.Models;
 
 namespace Laneforge.App.Workspaces.Lanes.Models;

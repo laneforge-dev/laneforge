@@ -54,3 +54,4 @@ Assertions cover the UI plus real side effects: Git branches, worktrees and the 
 
 Deleting runs against the sandbox only: the host gets `ObservedSessionsOptions__ClaudeHomePath` and `ObservedSessionsOptions__CodexHomePath` under the sandbox home, so no real transcript is touched. The test checks the worktrees, branches, transcript file, `agent_sessions` and `deleted_sessions` rows afterwards.
 
+Lane ids are Guids. Real E2E scripts read them from the lane list or the `Location` header of a created lane; they never build them from names.

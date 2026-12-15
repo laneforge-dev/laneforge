@@ -41,3 +41,8 @@ App owns use-case composition and the persistence unit of work. Server is a thin
 - Git steps of a unit of work are journaled in `operations` / `operation_steps` before they run. Commit marks the operation committed with its finalize steps in the same transaction; failures roll Git back, and a recovery job finishes or undoes what a crash left behind.
 - The schema is generated from entity attributes into embedded, append-only SQL scripts and applied at startup with a `schema_history` table; databases from before this table are discarded.
 - In-process events are dispatched after commit only. Client events are published after commit, serialized once, and streamed over SSE with epoch-scoped ids, a bounded replay ring and an explicit `resync` instead of disconnects.
+
+## Repositories and lanes
+
+- Removing a repository soft-deletes it: the repository, its lanes and sessions get `deleted_at`, cost records stay, worktrees on disk are untouched. Registering the same path again creates a new repository row.
+- Lane creation and lane deletion finish forward. A created lane stays `Publishing` until its worktree is finalized and `LanePublisher` marks it `Ready`; a decided deletion is retried by `LaneDeletionProcessor` until it completes, and `LaneRecovery` resumes it after a restart.

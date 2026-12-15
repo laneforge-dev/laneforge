@@ -1,8 +1,11 @@
 using Laneforge.Agents.Abstraction;
 using Laneforge.Common.Abstraction.Paths;
 using Laneforge.Git.Abstraction;
+using Laneforge.Git.Abstraction.GitHub;
+using Laneforge.Git.Abstraction.Overlaps;
 using Laneforge.Testing.Agents;
 using Laneforge.Testing.Fakes;
+using Laneforge.Testing.Git;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -22,7 +25,14 @@ internal static class AppHarnessServices
             services.RemoveAll<IGit>();
             services.AddSingleton<IGit>(builder.Git);
             services.AddSingleton(builder.Git);
+            services.RemoveAll<IConflictRadar>();
+            services.AddSingleton<IConflictRadar>(builder.Radar);
+            services.AddSingleton(builder.Radar);
         }
+
+        services.RemoveAll<IGitHub>();
+        services.AddSingleton<IGitHub>(builder.GitHub);
+        services.AddSingleton(builder.GitHub);
 
         services.RemoveAll<IAgentFactory>();
         services.AddSingleton<IAgentFactory>(new FakeAgentFactory([.. builder.Agents]));

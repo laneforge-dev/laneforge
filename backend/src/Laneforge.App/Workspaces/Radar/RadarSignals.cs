@@ -1,18 +1,35 @@
 using System.Collections.Concurrent;
+using Laneforge.App.Jobs;
 
 namespace Laneforge.App.Workspaces.Radar;
 
 [SingletonService]
-internal sealed class RadarSignals
+internal sealed class RadarSignals(JobTrigger<RadarRefresher> trigger)
 {
-    private readonly ConcurrentQueue<Guid> _bumpedLanes = new();
-    private readonly ConcurrentQueue<Guid> _requestedRepositories = new();
+    private readonly ConcurrentDictionary<Guid, long> _dirty = new();
+    private readonly ConcurrentDictionary<Guid, byte> _pending = new();
 
-    public IReadOnlyCollection<Guid> BumpedLanes => _bumpedLanes;
+    public long DirtyStamp(Guid laneId) => _dirty.TryGetValue(laneId, out var stamp) ? stamp : 0;
 
-    public IReadOnlyCollection<Guid> RequestedRepositories => _requestedRepositories;
+    public void Bump(Guid laneId) => _dirty.AddOrUpdate(laneId, 1, static (_, stamp) => stamp + 1);
 
-    public void Bump(Guid laneId) => _bumpedLanes.Enqueue(laneId);
+    public void Request(Guid repositoryId)
+    {
+        _pending[repositoryId] = 0;
+        trigger.Request();
+    }
 
-    public void Request(Guid repositoryId) => _requestedRepositories.Enqueue(repositoryId);
+    public IReadOnlyList<Guid> TakePending()
+    {
+        var taken = new List<Guid>(_pending.Count);
+        foreach (var id in _pending.Keys)
+        {
+            if (_pending.TryRemove(id, out _))
+            {
+                taken.Add(id);
+            }
+        }
+
+        return taken;
+    }
 }

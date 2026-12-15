@@ -16,6 +16,10 @@ public sealed class AppHarnessBuilder
 
     internal FakeGit Git { get; private set; } = new();
 
+    internal FakeGitHub GitHub { get; private set; } = new();
+
+    internal FakeConflictRadar Radar { get; private set; } = new();
+
     internal IReadOnlyList<FakeAgent> Agents => _agents;
 
     internal IReadOnlyDictionary<string, string?> Configuration => _configuration;
@@ -36,6 +40,18 @@ public sealed class AppHarnessBuilder
     public AppHarnessBuilder WithGit(FakeGit git)
     {
         Git = git;
+        return this;
+    }
+
+    public AppHarnessBuilder WithGitHub(FakeGitHub gitHub)
+    {
+        GitHub = gitHub;
+        return this;
+    }
+
+    public AppHarnessBuilder WithConflictRadar(FakeConflictRadar radar)
+    {
+        Radar = radar;
         return this;
     }
 

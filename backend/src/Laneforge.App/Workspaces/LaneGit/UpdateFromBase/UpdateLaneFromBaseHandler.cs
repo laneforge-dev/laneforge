@@ -1,0 +1,34 @@
+using Laneforge.App.Workspaces.Repositories;
+using Laneforge.App.Workspaces.Radar;
+using Laneforge.Contracts.Workspaces.Models;
+using Laneforge.Git.Abstraction;
+using Laneforge.Git.Exceptions;
+using Laneforge.Git.Models.Changes;
+using Laneforge.Git.Models.Status;
+using Mediator;
+
+namespace Laneforge.App.Workspaces.LaneGit.UpdateFromBase;
+
+internal sealed class UpdateLaneFromBaseHandler(IGit git, LaneGitTargets targets, RepositoryLocks locks, RadarSignals radar)
+    : ICommandHandler<UpdateLaneFromBaseCommand, LaneGitResultContract>
+{
+    public async ValueTask<LaneGitResultContract> Handle(UpdateLaneFromBaseCommand command, CancellationToken cancellationToken)
+    {
+        var target = await targets.ResolveAsync(command.RepositoryId, command.LaneId, cancellationToken);
+        using var lease = await locks.Write.AcquireAsync(target.Repository.Id, cancellationToken);
+        targets.EnsureIdle(target);
+        var lane = git.In(target.WorktreePath);
+        var status = await lane.StatusAsync(new GitStatusOptions(target.Repository.BaseBranch) { IncludeCommitSubjects = false, IncludeOrigin = false }, cancellationToken);
+        if (status.Operation != GitOperationKind.None)
+        {
+            throw new GitOperationInProgressException(target.WorktreePath, status.Operation);
+        }
+
+        var result = await lane.MergeAsync(new GitMergeRequest(target.Repository.BaseBranch, GitMergeMode.Default), cancellationToken);
+        radar.Bump(target.Lane.Id);
+        radar.Request(target.Repository.Id);
+        return result.Outcome == GitMergeOutcome.Conflicts
+            ? LaneGitResults.Conflict(result.ConflictedFiles, ConflictPrompt.ForUpdate(target.Repository.BaseBranch, result.ConflictedFiles))
+            : LaneGitResults.From(result);
+    }
+}

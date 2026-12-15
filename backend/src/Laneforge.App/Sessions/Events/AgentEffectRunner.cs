@@ -5,7 +5,7 @@ using Laneforge.App.Costs.UsageLimits;
 using Laneforge.App.Jobs;
 using Laneforge.App.Sessions.Mapping;
 using Laneforge.App.Sessions.Runtime;
-using Laneforge.App.Workspaces.Lanes.Deletion;
+using Laneforge.App.Workspaces.Lanes.Deletions;
 using Laneforge.App.Workspaces.Radar;
 using Laneforge.Contracts.Costs.Models;
 

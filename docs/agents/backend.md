@@ -154,6 +154,16 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 - Queued terminal messages change only through `LiveMessageQueue` with an `IUnitOfWork`, so they survive a restart.
 - Hook pending inputs register their waiter before the input becomes visible, so an answer is never lost.
 
+## Workspaces
+
+- `Workspaces/` holds `Repositories/`, `Lanes/` (with `Files/`, `Publishing/`, `Merged/`, `Deletions/`), `LaneGit/`, `Radar/` and `Editors/`, one folder per slice.
+- Lanes are rows with Guid ids. Every repository has one Main lane (its own checkout); Branch lanes live in their own worktree under `ILaneforgeDirectories.Worktrees`.
+- Git and store changes go together only through `IUnitOfWork`; git-only writes (commit, discard, pull, push, merge) run under `RepositoryLocks.Write` for the repository.
+- The radar refreshes only through `RadarSignals`: `Bump(laneId)` marks a lane dirty, `Request(repositoryId)` asks for a refresh. `RadarRefresher` reads only lanes whose `(laneId, head, mergeBase, dirtyStamp)` changed and publishes `radar.updated` only when `RadarSnapshotEquality` sees a change.
+- `LaneCleanup` is the only path that removes a lane; a lane deletion is decided once (`Waiting` → `Deleting`) and then only finished forward by `LaneDeletionProcessor`.
+- A `Publishing` lane is only finished forward by `LanePublisher`, never rolled back by a handler.
+- Handlers do not catch git errors; only the radar job boundary turns `GitCommandException` into a snapshot error.
+
 ## Server rules
 
 - Every endpoint calls `RequireClient(ClientKind)`: `Cli` for hooks, launcher and live commands; `Ui | Cli` for reads both use; `Ui` otherwise. Startup throws when an endpoint has none.

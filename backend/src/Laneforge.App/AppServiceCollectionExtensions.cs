@@ -9,7 +9,11 @@ using Laneforge.App.Persistence.Operations;
 using Laneforge.App.Sessions.Observed;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
-using Laneforge.App.Workspaces.Lanes.Deletion;
+using Laneforge.App.Workspaces.Lanes;
+using Laneforge.App.Workspaces.Lanes.Deletions;
+using Laneforge.App.Workspaces.Lanes.Merged;
+using Laneforge.App.Workspaces.Lanes.Publishing;
+using Laneforge.App.Workspaces.Radar;
 using Laneforge.Common.Settings;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -45,8 +49,13 @@ public static class AppServiceCollectionExtensions
         services.AddJob<ObservedIngestionJob, ObservedIngestion>();
         services.TryAddSingleton<JobTrigger<UsageLimitsRefresher>>();
         services.TryAddScoped<UsageLimitsRefresher>();
-        services.TryAddSingleton<JobTrigger<LaneDeletionProcessor>>();
-        services.TryAddScoped<LaneDeletionProcessor>();
+        services.AddOptions<LaneOptions>().BindConfiguration(LaneOptions.Section).ValidateOnStart();
+        services.AddOptions<RadarOptions>().BindConfiguration(RadarOptions.Section).ValidateOnStart();
+        services.AddOptions<LaneDeletionOptions>().BindConfiguration(LaneDeletionOptions.Section).ValidateOnStart();
+        services.AddJob<LanePublishJob, LanePublisher>();
+        services.AddJob<RadarRefreshJob, RadarRefresher>();
+        services.AddJob<LaneDeletionJob, LaneDeletionProcessor>();
+        services.AddJob<LaneMergedJob, LaneMergeRecorder>();
         services.AddHostedService<LiveSessionsShutdown>();
         return services;
     }
