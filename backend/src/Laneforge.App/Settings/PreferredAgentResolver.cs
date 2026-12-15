@@ -1,11 +1,11 @@
 using Laneforge.Agents.Abstraction;
+using Laneforge.App.Abstraction.AgentCatalog;
 using Laneforge.App.Settings.Models;
-using Laneforge.Common.Abstraction.Settings;
 
 namespace Laneforge.App.Settings;
 
 [SingletonService]
-internal sealed class PreferredAgentResolver(IAgentFactory agents, ISettings<AgentsSettings> agentsSettings)
+internal sealed class PreferredAgentResolver(IAgentFactory agents, IAgentAvailability availability)
 {
     public async Task<PreferredAgentChoice> ResolveAsync(GeneralSettings settings, CancellationToken cancellationToken)
     {
@@ -23,11 +23,10 @@ internal sealed class PreferredAgentResolver(IAgentFactory agents, ISettings<Age
 
         for (var index = 0; index < all.Count; index++)
         {
-            var agent = all[index];
-            var readiness = await agent.Installation.InspectAsync(agentsSettings.Current.For(agent.Descriptor.Id), cancellationToken);
+            var readiness = await availability.GetAsync(all[index].Descriptor.Id, cancellationToken);
             if (readiness.IsUsable)
             {
-                return new PreferredAgentChoice(agent.Descriptor.Id, settings.PreferredAgent);
+                return new PreferredAgentChoice(all[index].Descriptor.Id, settings.PreferredAgent);
             }
         }
 

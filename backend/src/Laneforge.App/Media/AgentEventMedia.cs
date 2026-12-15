@@ -5,24 +5,27 @@ using Laneforge.App.Sessions.Models;
 namespace Laneforge.App.Media;
 
 [ScopedService]
-internal sealed class AgentEventMedia
+internal sealed class AgentEventMedia(SessionMediaRegistry registry)
 {
-    public Task<PreparedEventMedia> PrepareAsync(IReadOnlyList<AgentEvent> events, CancellationToken cancellationToken)
+    public async Task<PreparedEventMedia> PrepareAsync(IReadOnlyList<AgentEvent> events, CancellationToken cancellationToken)
     {
-        var perEvent = new IReadOnlyList<AgentMediaCapture>[events.Count];
+        var perEvent = new IReadOnlyList<PreparedMediaCapture>[events.Count];
+        var empty = true;
         for (var index = 0; index < events.Count; index++)
         {
-            perEvent[index] = events[index] switch
+            var captures = events[index] switch
             {
                 TextReceived text => text.Media,
                 ToolFinished finished => finished.Media,
                 _ => []
             };
+            perEvent[index] = captures.Count == 0 ? [] : await registry.PrepareAsync(captures, cancellationToken);
+            empty &= perEvent[index].Count == 0;
         }
 
-        return Task.FromResult(new PreparedEventMedia(perEvent));
+        return new PreparedEventMedia(perEvent) { IsEmpty = empty };
     }
 
-    public Task<SessionMediaBatch?> BeginAsync(IUnitOfWork work, AgentSessionRecord session, PreparedEventMedia prepared, CancellationToken cancellationToken) =>
-        Task.FromResult<SessionMediaBatch?>(null);
+    public async Task<SessionMediaBatch?> BeginAsync(IUnitOfWork work, AgentSessionRecord session, PreparedEventMedia prepared, CancellationToken cancellationToken) =>
+        prepared.IsEmpty ? null : await registry.BeginAsync(work, session, cancellationToken);
 }

@@ -49,21 +49,20 @@ internal sealed class SendMessageHandler(
         var session = await store.AgentSessions.GetRequiredAsync(command.SessionId, cancellationToken);
         budget.EnsureNewWorkAllowed(session.TotalCostUsd);
         await availability.EnsureReadyAsync(session.AgentId, cancellationToken);
-        var staged = await attachments.ResolveStagedAsync(command.AttachmentIds, cancellationToken);
         if (session.Kind == AgentSessionKindContract.Observed)
         {
-            await SendObservedAsync(session, command.Prompt, staged, cancellationToken);
+            await SendObservedAsync(session, command.Prompt, command.AttachmentIds, cancellationToken);
         }
         else
         {
             using var lifecycle = await locks.Lifecycle.AcquireAsync(session.Id, cancellationToken);
-            await SendManagedAsync(session.Id, command.Prompt, staged, cancellationToken);
+            await SendManagedAsync(session.Id, command.Prompt, command.AttachmentIds, cancellationToken);
         }
 
         return await views.ToContractAsync(await store.AgentSessions.GetRequiredAsync(session.Id, cancellationToken), cancellationToken);
     }
 
-    private async Task SendObservedAsync(AgentSessionRecord session, string text, IReadOnlyList<StagedAttachment> staged, CancellationToken cancellationToken)
+    private async Task SendObservedAsync(AgentSessionRecord session, string text, IReadOnlyList<Guid> attachmentIds, CancellationToken cancellationToken)
     {
         if (session.ExternalSessionId is not { } externalId)
         {
@@ -76,7 +75,7 @@ internal sealed class SendMessageHandler(
             IReadOnlyList<AgentAttachment> committed;
             await using (var work = unitOfWork.Begin())
             {
-                committed = await attachments.CommitAsync(work, session.Id, staged, cancellationToken);
+                committed = await attachments.CommitAsync(work, session.Id, attachmentIds, cancellationToken);
                 await work.CommitAsync(cancellationToken);
             }
 
@@ -92,20 +91,20 @@ internal sealed class SendMessageHandler(
 
         await using (var work = unitOfWork.Begin())
         {
-            await queue.EnqueueAsync(work, session, text, staged, cancellationToken);
+            await queue.EnqueueAsync(work, session, text, attachmentIds, cancellationToken);
             await work.CommitAsync(cancellationToken);
         }
 
         channels.Notify(key);
     }
 
-    private async Task SendManagedAsync(Guid sessionId, string text, IReadOnlyList<StagedAttachment> staged, CancellationToken cancellationToken)
+    private async Task SendManagedAsync(Guid sessionId, string text, IReadOnlyList<Guid> attachmentIds, CancellationToken cancellationToken)
     {
         var session = await store.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
         IReadOnlyList<AgentAttachment> committed;
         await using (var work = unitOfWork.Begin())
         {
-            committed = await attachments.CommitAsync(work, session.Id, staged, cancellationToken);
+            committed = await attachments.CommitAsync(work, session.Id, attachmentIds, cancellationToken);
             await work.CommitAsync(cancellationToken);
         }
 

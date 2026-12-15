@@ -99,7 +99,7 @@ internal sealed class SessionViews(ILaneforgeStore store, LiveSessions liveSessi
             {
                 if (row.Id == id)
                 {
-                    result.Add(new AgentAttachment(row.Id, row.Name, Path.Combine(paths.AttachmentFolder(message.SessionId, row.Id), row.Name), row.MediaType, row.SizeBytes));
+                    result.Add(new AgentAttachment(row.Id, row.Name, paths.File(message.SessionId, row.Id, row.Name), row.MediaType, row.SizeBytes));
                     break;
                 }
             }

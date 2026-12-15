@@ -66,7 +66,15 @@ internal sealed class PooledBuffer<T> : MemoryManager<T>, IPooledBuffer<T>
         _length = 0;
     }
 
-    public override MemoryHandle Pin(int elementIndex = 0) => throw new NotSupportedException();
+    public override unsafe MemoryHandle Pin(int elementIndex = 0)
+    {
+        var array = GetArray();
+        ArgumentOutOfRangeException.ThrowIfNegative(elementIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(elementIndex, array.Length);
+        var handle = GCHandle.Alloc(array, GCHandleType.Pinned);
+        return new MemoryHandle(Unsafe.Add<T>((void*)handle.AddrOfPinnedObject(), elementIndex), handle);
+    }
+
     public override void Unpin()
     {
     }

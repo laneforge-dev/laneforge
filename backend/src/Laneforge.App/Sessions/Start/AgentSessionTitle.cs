@@ -1,4 +1,4 @@
-using Laneforge.App.Attachments;
+using Laneforge.Agents.Models.Sessions;
 
 namespace Laneforge.App.Sessions.Start;
 
@@ -6,7 +6,7 @@ internal static class AgentSessionTitle
 {
     private const int MaxLength = 80;
 
-    public static string FromPrompt(string prompt, IReadOnlyList<StagedAttachment> attachments)
+    public static string FromPrompt(string prompt, IReadOnlyList<AgentAttachment> attachments)
     {
         if (string.IsNullOrWhiteSpace(prompt) && attachments.Count > 0)
         {

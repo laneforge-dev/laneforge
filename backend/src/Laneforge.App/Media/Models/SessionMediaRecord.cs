@@ -1,5 +1,5 @@
 using Laneforge.App.Sessions.Models;
-using Laneforge.Contracts.Features.Media.Models;
+using Laneforge.Contracts.Media.Models;
 
 namespace Laneforge.App.Media.Models;
 

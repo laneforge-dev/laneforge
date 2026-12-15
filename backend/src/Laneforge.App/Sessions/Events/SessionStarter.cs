@@ -46,7 +46,7 @@ internal sealed class SessionStarter(
         {
             ConciseResponses = session.ConciseResponses,
             CompactCommandOutput = session.CompactCommandOutput,
-            AttachmentDirectory = attachmentPaths.SessionFolder(session.Id)
+            AttachmentDirectory = attachmentPaths.Session(session.Id)
         };
 
         IAgentSession handle;

@@ -1,5 +1,6 @@
-using Laneforge.Agents.Models.Events;
-
 namespace Laneforge.App.Media;
 
-internal sealed record PreparedEventMedia(IReadOnlyList<IReadOnlyList<AgentMediaCapture>> PerEvent);
+internal sealed record PreparedEventMedia(IReadOnlyList<IReadOnlyList<PreparedMediaCapture>> PerEvent)
+{
+    public bool IsEmpty { get; init; }
+}

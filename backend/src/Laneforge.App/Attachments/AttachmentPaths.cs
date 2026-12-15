@@ -6,10 +6,15 @@ namespace Laneforge.App.Attachments;
 [SingletonService]
 internal sealed class AttachmentPaths(ILaneforgeDirectories directories)
 {
-    public string SessionFolder(Guid sessionId) => Path.Combine(directories.Attachments, sessionId.ToString("N", CultureInfo.InvariantCulture));
+    private const string UploadsFolder = ".uploads";
 
-    public string StagedFile(string blobKey) => Path.Combine(directories.Blobs, blobKey);
+    public string Root => directories.Attachments;
 
-    public string AttachmentFolder(Guid sessionId, Guid attachmentId) =>
-        Path.Combine(SessionFolder(sessionId), attachmentId.ToString("N", CultureInfo.InvariantCulture));
+    public string Uploads => Path.Combine(directories.Attachments, UploadsFolder);
+
+    public string Session(Guid sessionId) => Path.Combine(directories.Attachments, sessionId.ToString("N", CultureInfo.InvariantCulture));
+
+    public string Folder(Guid sessionId, Guid attachmentId) => Path.Combine(Session(sessionId), attachmentId.ToString("N", CultureInfo.InvariantCulture));
+
+    public string File(Guid sessionId, Guid attachmentId, string name) => Path.Combine(Folder(sessionId, attachmentId), name);
 }

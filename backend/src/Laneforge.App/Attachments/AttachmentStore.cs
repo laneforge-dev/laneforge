@@ -1,74 +1,133 @@
 using Laneforge.Agents.Models.Sessions;
+using Laneforge.App.Abstraction.Blobs;
 using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Attachments.Exceptions;
+using Laneforge.App.Attachments.Get;
 using Laneforge.App.Attachments.Models;
+using Laneforge.App.Attachments.Persistence;
+using Laneforge.App.Blobs;
 using Laneforge.App.Persistence;
 
 namespace Laneforge.App.Attachments;
 
 [ScopedService]
-internal sealed class AttachmentStore(ILaneforgeStore store, AttachmentPaths paths, TimeProvider time)
+internal sealed class AttachmentStore(
+    IBlobStore blobs,
+    AttachmentPaths paths,
+    AttachmentCopy copy,
+    TimeProvider timeProvider)
 {
-    public async Task<IReadOnlyList<StagedAttachment>> ResolveStagedAsync(IReadOnlyList<Guid> attachmentIds, CancellationToken cancellationToken)
+    public async Task<StagedAttachment> StageAsync(IUnitOfWork work, string? name, string? mediaType, Stream content, CancellationToken cancellationToken)
+    {
+        var fileName = AttachmentFileNames.Sanitize(name);
+        var upload = Path.Combine(Directory.CreateDirectory(paths.Uploads).FullName, $"{Guid.NewGuid():N}.tmp");
+        try
+        {
+            var copied = await copy.CopyLimitedAsync(content, upload, fileName, cancellationToken);
+            if (copied.SizeBytes == 0)
+            {
+                throw AttachmentRejectedException.Empty(fileName);
+            }
+
+            await using (var stored = new FileStream(upload, FileMode.Open, FileAccess.Read, FileShare.Read, 1, FileOptions.Asynchronous))
+            {
+                await blobs.PutAsync(copied.BlobKey, stored, cancellationToken);
+            }
+
+            var staged = new StagedAttachment(Guid.NewGuid(), fileName, AttachmentMediaTypes.Resolve(mediaType, fileName), copied.SizeBytes, copied.BlobKey);
+            work.Store.Attachments.Add(new AttachmentRecord
+            {
+                Id = staged.Id,
+                SessionId = null,
+                BlobKey = staged.BlobKey,
+                Name = staged.Name,
+                MediaType = staged.MediaType,
+                SizeBytes = staged.SizeBytes,
+                CreatedAt = timeProvider.GetUtcNow()
+            });
+            return staged;
+        }
+        finally
+        {
+            BlobFiles.TryDelete(upload);
+        }
+    }
+
+    public async Task<bool> DeleteStagedAsync(IUnitOfWork work, Guid attachmentId, CancellationToken cancellationToken)
+    {
+        var row = await work.Store.Attachments.Staged().FirstOrDefaultAsync(attachment => attachment.Id == attachmentId, cancellationToken);
+        if (row is null)
+        {
+            return false;
+        }
+
+        work.Store.Attachments.Remove(row);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<AgentAttachment>> CommitAsync(IUnitOfWork work, Guid sessionId, IReadOnlyList<Guid> attachmentIds, CancellationToken cancellationToken)
     {
         if (attachmentIds.Count == 0)
         {
             return [];
         }
 
-        var staged = new List<StagedAttachment>(attachmentIds.Count);
-        foreach (var id in attachmentIds)
+        var ids = Distinct(attachmentIds);
+        if (ids.Count > AttachmentLimits.MaxFilesPerMessage)
         {
-            var record = await store.Attachments.FirstOrDefaultAsync(attachment => attachment.Id == id, cancellationToken);
-            if (record is null || record.SessionId is not null)
-            {
-                throw new AttachmentNotFoundException(id);
-            }
-
-            staged.Add(new StagedAttachment(record.Id, record.Name, record.MediaType, record.SizeBytes, paths.StagedFile(record.BlobKey)));
+            throw AttachmentRejectedException.TooMany();
         }
 
-        return staged;
-    }
-
-    public async Task<IReadOnlyList<AgentAttachment>> CommitAsync(IUnitOfWork work, Guid sessionId, IReadOnlyList<StagedAttachment> staged, CancellationToken cancellationToken)
-    {
-        if (staged.Count == 0)
+        var rows = await work.Store.Attachments.StagedIn(ids).ToListAsync(cancellationToken);
+        if (rows.Count != ids.Count)
         {
-            return [];
+            throw AttachmentRejectedException.NotFound();
         }
 
-        var now = time.GetUtcNow();
-        var committed = new List<AgentAttachment>(staged.Count);
-        foreach (var attachment in staged)
+        long total = 0;
+        foreach (var row in rows)
         {
-            var record = await store.Attachments.FirstOrDefaultAsync(row => row.Id == attachment.Id, cancellationToken)
-                         ?? throw new AttachmentNotFoundException(attachment.Id);
-            var folder = paths.AttachmentFolder(sessionId, attachment.Id);
-            Directory.CreateDirectory(folder);
-            var target = Path.Combine(folder, attachment.Name);
-            if (File.Exists(attachment.Path))
+            total += row.SizeBytes;
+        }
+
+        if (total > AttachmentLimits.MaxMessageBytes)
+        {
+            throw AttachmentRejectedException.MessageTooLarge();
+        }
+
+        var committed = new List<AgentAttachment>(ids.Count);
+        var now = timeProvider.GetUtcNow();
+        try
+        {
+            foreach (var id in ids)
             {
-                File.Copy(attachment.Path, target, true);
+                var row = Find(rows, id);
+                committed.Add(await MaterializeAsync(sessionId, row, cancellationToken));
+                row.SessionId = sessionId;
+                row.CommittedAt = now;
+                work.Store.Attachments.Update(row);
+            }
+        }
+        catch
+        {
+            foreach (var id in ids)
+            {
+                BlobFiles.TryDeleteDirectory(paths.Folder(sessionId, id));
             }
 
-            record.SessionId = sessionId;
-            record.CommittedAt = now;
-            work.Store.Attachments.Update(record);
-            committed.Add(new AgentAttachment(attachment.Id, attachment.Name, target, attachment.MediaType, attachment.SizeBytes));
+            throw;
         }
 
         return committed;
     }
 
-    public async Task<IReadOnlyList<AgentAttachment>> FindCommittedAsync(Guid sessionId, IReadOnlyList<Guid> attachmentIds, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<AgentAttachment>> FindCommittedAsync(ILaneforgeStore store, Guid sessionId, IReadOnlyList<Guid> attachmentIds, CancellationToken cancellationToken)
     {
         if (attachmentIds.Count == 0)
         {
             return [];
         }
 
-        var rows = await store.Attachments.Where(attachment => attachment.SessionId == sessionId).ToListAsync(cancellationToken);
+        var rows = await store.Attachments.ForSession(sessionId).ToListAsync(cancellationToken);
         var found = new List<AgentAttachment>(attachmentIds.Count);
         foreach (var id in attachmentIds)
         {
@@ -85,37 +144,72 @@ internal sealed class AttachmentStore(ILaneforgeStore store, AttachmentPaths pat
         return found;
     }
 
-    public void RemoveFolders(Guid sessionId, IReadOnlyList<StagedAttachment> staged)
+    public void RemoveFolders(Guid sessionId, IReadOnlyList<AgentAttachment> attachments)
     {
-        foreach (var attachment in staged)
+        foreach (var attachment in attachments)
         {
-            var folder = paths.AttachmentFolder(sessionId, attachment.Id);
-            if (Directory.Exists(folder))
-            {
-                Directory.Delete(folder, true);
-            }
+            BlobFiles.TryDeleteDirectory(paths.Folder(sessionId, attachment.Id));
         }
     }
 
-    public string SessionDirectory(Guid sessionId) => paths.SessionFolder(sessionId);
+    public string SessionDirectory(Guid sessionId) => paths.Session(sessionId);
+
+    public async Task<AttachmentContent?> OpenAsync(ILaneforgeStore store, Guid sessionId, Guid attachmentId, CancellationToken cancellationToken)
+    {
+        var row = await store.Attachments.ForSession(sessionId).FirstOrDefaultAsync(attachment => attachment.Id == attachmentId, cancellationToken);
+        if (row is null || await blobs.OpenReadAsync(row.BlobKey, cancellationToken) is not { } content)
+        {
+            return null;
+        }
+
+        return new AttachmentContent(row.Name, row.MediaType, row.SizeBytes, AttachmentMediaTypes.IsNativeImage(row.MediaType), content);
+    }
 
     public async Task DeleteSessionAsync(IUnitOfWork work, Guid sessionId, CancellationToken cancellationToken)
     {
-        foreach (var row in await store.Attachments.Where(attachment => attachment.SessionId == sessionId).ToListAsync(cancellationToken))
+        foreach (var row in await work.Store.Attachments.ForSession(sessionId).ToListAsync(cancellationToken))
         {
             work.Store.Attachments.Remove(row);
         }
     }
 
-    public void RemoveSessionFolder(Guid sessionId)
+    public void RemoveSessionFolder(Guid sessionId) => BlobFiles.TryDeleteDirectory(paths.Session(sessionId));
+
+    private async Task<AgentAttachment> MaterializeAsync(Guid sessionId, AttachmentRecord row, CancellationToken cancellationToken)
     {
-        var folder = paths.SessionFolder(sessionId);
-        if (Directory.Exists(folder))
-        {
-            Directory.Delete(folder, true);
-        }
+        await using var content = await blobs.OpenReadAsync(row.BlobKey, cancellationToken) ?? throw AttachmentRejectedException.NotFound();
+        Directory.CreateDirectory(paths.Folder(sessionId, row.Id));
+        await copy.CopyAsync(content, paths.File(sessionId, row.Id, row.Name), cancellationToken);
+        return ToAgent(sessionId, row);
     }
 
     private AgentAttachment ToAgent(Guid sessionId, AttachmentRecord row) =>
-        new(row.Id, row.Name, Path.Combine(paths.AttachmentFolder(sessionId, row.Id), row.Name), row.MediaType, row.SizeBytes);
+        new(row.Id, row.Name, paths.File(sessionId, row.Id, row.Name), row.MediaType, row.SizeBytes);
+
+    private static List<Guid> Distinct(IReadOnlyList<Guid> ids)
+    {
+        var distinct = new List<Guid>(ids.Count);
+        foreach (var id in ids)
+        {
+            if (!distinct.Contains(id))
+            {
+                distinct.Add(id);
+            }
+        }
+
+        return distinct;
+    }
+
+    private static AttachmentRecord Find(IReadOnlyList<AttachmentRecord> rows, Guid id)
+    {
+        foreach (var row in rows)
+        {
+            if (row.Id == id)
+            {
+                return row;
+            }
+        }
+
+        throw AttachmentRejectedException.NotFound();
+    }
 }

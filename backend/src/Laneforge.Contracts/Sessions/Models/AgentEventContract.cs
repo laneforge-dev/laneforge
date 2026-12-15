@@ -1,4 +1,4 @@
-using Laneforge.Contracts.Features.Media.Models;
+using Laneforge.Contracts.Media.Models;
 
 namespace Laneforge.Contracts.Sessions.Models;
 

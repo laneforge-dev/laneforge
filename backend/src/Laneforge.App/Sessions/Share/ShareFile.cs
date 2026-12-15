@@ -24,12 +24,14 @@ internal sealed class ShareFile(IUnitOfWorkFactory unitOfWork, SessionMediaRegis
             return new AnswerHookResult(null, new ShareFileAnswer(null, exception.Message));
         }
 
+        var prepared = await media.PrepareAsync([capture], cancellationToken);
         using var writeLease = await locks.Write.AcquireAsync(session.Id, cancellationToken);
         await using var work = unitOfWork.Begin();
         var current = await work.Store.AgentSessions.GetRequiredAsync(session.Id, cancellationToken);
-        var latest = await work.Store.AgentEvents.NextSequenceAsync(current.Id, cancellationToken) - 1;
-        var mediaId = await media.RegisterAsync(work, current, capture, Math.Max(latest, 0), cancellationToken);
+        var batch = await media.BeginAsync(work, current, cancellationToken);
+        var references = batch.Register(Math.Max(batch.NextEventSequence - 1, 0), prepared);
+        batch.Complete();
         await work.CommitAsync(cancellationToken);
-        return new AnswerHookResult(null, new ShareFileAnswer(mediaId, null));
+        return new AnswerHookResult(null, new ShareFileAnswer(references.Count > 0 ? references[0].Id : null, null));
     }
 }

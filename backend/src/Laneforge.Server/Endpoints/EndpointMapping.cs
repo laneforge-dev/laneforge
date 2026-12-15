@@ -1,6 +1,9 @@
+using Laneforge.Server.Endpoints.Attachments;
 using Laneforge.Server.Endpoints.Costs;
 using Laneforge.Server.Endpoints.Live;
+using Laneforge.Server.Endpoints.Media;
 using Laneforge.Server.Endpoints.Sessions;
+using Laneforge.Server.Endpoints.Settings;
 using Laneforge.Server.Endpoints.Workspaces;
 using Laneforge.Server.Events;
 using Laneforge.Server.Health;
@@ -22,6 +25,9 @@ internal static class EndpointMapping
         app.MapRadarEndpoints();
         app.MapEditorEndpoints();
         app.MapCostEndpoints();
+        app.MapSettingsEndpoints();
+        app.MapAttachmentEndpoints();
+        app.MapMediaEndpoints();
         additional?.Invoke(app);
         ThrowIfUnprotected(app);
         return app;

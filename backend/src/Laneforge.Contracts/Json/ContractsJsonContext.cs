@@ -6,11 +6,14 @@ using Laneforge.Contracts.Costs.Responses;
 using Laneforge.Contracts.Discovery;
 using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Features.Health.Endpoints.GetHealth;
+using Laneforge.Contracts.Attachments.Responses;
 using Laneforge.Contracts.Live.Models;
+using Laneforge.Contracts.Media.Responses;
 using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Sessions.Requests;
 using Laneforge.Contracts.Sessions.Responses;
 using Laneforge.Contracts.Settings.Models;
+using Laneforge.Contracts.Settings.Requests;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Contracts.Workspaces.Requests;
 using Laneforge.Contracts.Workspaces.Responses;
@@ -84,4 +87,9 @@ namespace Laneforge.Contracts.Json;
 [JsonSerializable(typeof(SettingsContract))]
 [JsonSerializable(typeof(GetUsageLimitsResponse))]
 [JsonSerializable(typeof(UsageLimitsUpdatedEvent))]
+[JsonSerializable(typeof(UpdateSettingsRequest))]
+[JsonSerializable(typeof(SettingsChangedEvent))]
+[JsonSerializable(typeof(AgentMediaUpdatedEvent))]
+[JsonSerializable(typeof(UploadAttachmentResponse))]
+[JsonSerializable(typeof(GetAgentMediaResponse))]
 public sealed partial class ContractsJsonContext : JsonSerializerContext;

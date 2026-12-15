@@ -13,9 +13,9 @@ namespace Laneforge.App.Live.Messages;
 [ScopedService]
 internal sealed class LiveMessageQueue(AttachmentStore attachments, TimeProvider time)
 {
-    public async Task<QueuedMessage> EnqueueAsync(IUnitOfWork work, AgentSessionRecord session, string text, IReadOnlyList<StagedAttachment> staged, CancellationToken cancellationToken)
+    public async Task<QueuedMessage> EnqueueAsync(IUnitOfWork work, AgentSessionRecord session, string text, IReadOnlyList<Guid> attachmentIds, CancellationToken cancellationToken)
     {
-        var committed = await attachments.CommitAsync(work, session.Id, staged, cancellationToken);
+        var committed = await attachments.CommitAsync(work, session.Id, attachmentIds, cancellationToken);
         var ids = new Guid[committed.Count];
         for (var index = 0; index < committed.Count; index++)
         {
@@ -44,7 +44,7 @@ internal sealed class LiveMessageQueue(AttachmentStore attachments, TimeProvider
                          message => message.Id == messageId && message.SessionId == session.Id && message.State == LiveMessageState.Queued,
                          cancellationToken)
                      ?? throw new QueuedMessageNotFoundException(session.Id, messageId);
-        var resolved = await attachments.FindCommittedAsync(session.Id, LiveMessageAttachmentIds.Read(record.AttachmentIds), cancellationToken);
+        var resolved = await attachments.FindCommittedAsync(work.Store, session.Id, LiveMessageAttachmentIds.Read(record.AttachmentIds), cancellationToken);
         work.Store.LiveMessages.Remove(record);
         record.State = LiveMessageState.Dropped;
         record.UpdatedAt = time.GetUtcNow();
@@ -66,7 +66,7 @@ internal sealed class LiveMessageQueue(AttachmentStore attachments, TimeProvider
             allIds.AddRange(LiveMessageAttachmentIds.Read(record.AttachmentIds));
         }
 
-        var committed = allIds.Count == 0 ? [] : await attachments.FindCommittedAsync(session.Id, allIds, cancellationToken);
+        var committed = allIds.Count == 0 ? [] : await attachments.FindCommittedAsync(work.Store, session.Id, allIds, cancellationToken);
         var now = time.GetUtcNow();
         var result = new List<QueuedMessage>(queued.Count);
         foreach (var record in queued)

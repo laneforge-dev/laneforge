@@ -36,7 +36,6 @@ internal sealed class StartSessionHandler(
         budget.EnsureNewWorkAllowed(null);
         var agent = await chooser.ChooseAsync(command.AgentId, cancellationToken);
         var settings = general.Current;
-        var staged = await attachments.ResolveStagedAsync(command.AttachmentIds, cancellationToken);
 
         await using var work = unitOfWork.Begin();
         var lane = await work.Store.Lanes.Active().FirstOrDefaultAsync(row => row.Id == command.LaneId, cancellationToken)
@@ -53,10 +52,11 @@ internal sealed class StartSessionHandler(
             command.Mode ?? settings.DefaultMode,
             command.ConciseResponses ?? settings.ConciseResponses,
             command.CompactCommandOutput ?? settings.CompactCommandOutput,
-            AgentSessionTitle.FromPrompt(command.Prompt, staged),
+            AgentSessionTitle.FromPrompt(command.Prompt),
             time.GetUtcNow());
         work.Store.AgentSessions.Add(session);
-        var stored = await attachments.CommitAsync(work, session.Id, staged, cancellationToken);
+        var stored = await attachments.CommitAsync(work, session.Id, command.AttachmentIds, cancellationToken);
+        session.Title = AgentSessionTitle.FromPrompt(command.Prompt, stored);
         work.Events.Publish(new AgentSessionChanged(session.Id, await views.ToContractAsync(session, cancellationToken)));
         try
         {
@@ -64,7 +64,7 @@ internal sealed class StartSessionHandler(
         }
         catch
         {
-            attachments.RemoveFolders(session.Id, staged);
+            attachments.RemoveFolders(session.Id, stored);
             throw;
         }
 
