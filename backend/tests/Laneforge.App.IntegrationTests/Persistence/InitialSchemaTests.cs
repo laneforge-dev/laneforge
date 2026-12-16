@@ -57,7 +57,7 @@ public sealed class InitialSchemaTests : IAsyncLifetime
 
         connection.ReadStrings("SELECT name FROM sqlite_schema WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name;")
             .Should().Equal(
-                "ix_agent_events_kind_created_at", "ix_agent_sessions_lane_id", "ix_agent_sessions_repository_id",
+                "ix_agent_events_kind_created_at", "ix_agent_sessions_lane_id", "ix_agent_sessions_repository_id", "ix_agent_sessions_updated_at",
                 "ix_attachments_blob_key", "ix_attachments_session_id", "ix_cost_records_lane_id_occurred_at",
                 "ix_cost_records_occurred_at", "ix_cost_records_session_id", "ix_lane_deletions_status",
                 "ix_lanes_repository_id_status", "ix_live_messages_session_id_state", "ix_live_messages_state",
