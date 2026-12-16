@@ -1,5 +1,6 @@
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.IntegrationTests.Support;
+using Laneforge.App.Jobs;
 using Laneforge.App.Persistence.Operations;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Exceptions;
@@ -30,6 +31,7 @@ public sealed class OperationJournalTests : IAsyncLifetime
                 services.RemoveAll<IGit>();
                 services.AddSingleton<IGit>(_git);
             })
+            .WithoutOperationRecoveryJob()
             .Build();
         await _harness.InitializeAsync();
     }
@@ -88,6 +90,7 @@ public sealed class OperationJournalTests : IAsyncLifetime
         var operation = _harness.OpenOperations().Should().ContainSingle().Subject;
         operation.State.Should().Be(OperationState.Committed);
         operation.Attempts.Should().Be(1);
+        RecoveryRequested().Should().BeTrue();
 
         _git.FinalizeFailure = null;
         await _harness.RecoverAsync();
@@ -124,13 +127,14 @@ public sealed class OperationJournalTests : IAsyncLifetime
         }
 
         var operation = _harness.OpenOperations().Should().ContainSingle().Subject;
-        operation.Attempts.Should().BeGreaterThanOrEqualTo(1);
+        operation.Attempts.Should().Be(1);
+        RecoveryRequested().Should().BeTrue();
         operation.LastError.Should().Contain("dirty worktree");
         _harness.WithConnection((store, connection) => store.Steps(connection, operation.Id, GitJournalPhase.Undo)).Should().ContainSingle();
 
         await _harness.RecoverAsync();
 
-        _harness.OpenOperations().Single().Attempts.Should().BeGreaterThan(operation.Attempts);
+        _harness.OpenOperations().Single().Attempts.Should().Be(2);
         _fake.Undone.Should().BeEmpty();
     }
 
@@ -146,4 +150,7 @@ public sealed class OperationJournalTests : IAsyncLifetime
         _fake.Undone.Should().BeEmpty();
         _harness.OpenOperations().Should().ContainSingle();
     }
+
+    private bool RecoveryRequested() =>
+        _harness.Services.GetRequiredService<JobTrigger<OperationRecovery>>().WaitAsync(TestContext.Current.CancellationToken).IsCompletedSuccessfully;
 }

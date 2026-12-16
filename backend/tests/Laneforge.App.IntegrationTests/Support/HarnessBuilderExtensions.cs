@@ -4,6 +4,7 @@ using Laneforge.App.Events;
 using Laneforge.App.Abstraction.Media;
 using Laneforge.App.Attachments.Sweep;
 using Laneforge.App.Costs.UsageLimits;
+using Laneforge.App.Persistence.Operations;
 using Laneforge.Common.Abstraction.Memory;
 using Laneforge.Testing.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,6 +26,13 @@ internal static class HarnessBuilderExtensions
         builder.WithServices(services =>
         {
             var job = services.Single(service => service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(UsageLimitsRefreshJob));
+            services.Remove(job);
+        });
+
+    public static AppHarnessBuilder WithoutOperationRecoveryJob(this AppHarnessBuilder builder) =>
+        builder.WithServices(services =>
+        {
+            var job = services.Single(service => service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(OperationRecoveryJob));
             services.Remove(job);
         });
 
