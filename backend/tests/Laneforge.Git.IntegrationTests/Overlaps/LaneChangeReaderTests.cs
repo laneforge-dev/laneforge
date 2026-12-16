@@ -23,6 +23,22 @@ public sealed class LaneChangeReaderTests : GitTestBase
     }
 
     [Fact]
+    public async Task A_known_merge_base_is_not_read_again()
+    {
+        var baseCommit = Repository.Head();
+        var lane = Repository.AddWorktree("lane", "feature");
+        Repository.WriteFile("README.md", "# Test\nmore\n", lane).CommitAll("Feature", lane);
+        Harness.Processes.Reset();
+
+        var query = new RadarLaneQuery("k", "feature", Repository.Path, baseCommit, Repository.Head(lane), lane) { MergeBase = new RadarMergeBase(baseCommit) };
+        var changes = await Harness.Radar.ReadLaneAsync(query, Token);
+
+        changes.MergeBase.Should().Be(baseCommit);
+        changes.Files.Select(file => file.Path).Should().Equal("README.md");
+        Harness.Processes.Started.Should().NotContain("merge-base");
+    }
+
+    [Fact]
     public async Task Uncommitted_untracked_and_binary()
     {
         var baseCommit = Repository.Head();
