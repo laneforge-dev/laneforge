@@ -31,7 +31,10 @@ internal sealed class ProcessRunner(
 
             if (request.RawOutput)
             {
-                await process.ReadAllAsync(output, linked.Token);
+                if (await process.ReadAllAsync(output, request.MaxOutputBytes, linked.Token))
+                {
+                    return new ProcessResult(-1, output, process.StandardErrorTail, false, truncated: true);
+                }
             }
             else
             {

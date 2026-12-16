@@ -11,5 +11,6 @@ public sealed record ProcessRequest(string Executable, IReadOnlyList<string> Arg
     public ReadOnlyMemory<byte> Input { get; init; }
     public int? MaxLineBytes { get; init; }
     public bool RawOutput { get; init; }
+    public long? MaxOutputBytes { get; init; }
     public ProcessLaunch Launch { get; init; } = ProcessLaunch.Attached;
 }

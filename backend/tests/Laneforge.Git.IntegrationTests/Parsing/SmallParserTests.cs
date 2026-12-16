@@ -21,6 +21,17 @@ public sealed class SmallParserTests : ParserTestBase
     }
 
     [Fact]
+    public void Cat_file_contents_missing_and_cut()
+    {
+        var contents = Parse<CatFileContentParser, IReadOnlyList<CatFileContent>>("abc blob 3\nhi\n\nHEAD:x missing\ndef blob 10\n0123");
+
+        contents.Should().HaveCount(3);
+        contents[0].Should().Be(new CatFileContent(new CatFileObject("abc", "blob", 3, false), 11, true));
+        contents[1].Object.Missing.Should().BeTrue();
+        contents[2].Should().Be(new CatFileContent(new CatFileObject("def", "blob", 10, false), 42, false));
+    }
+
+    [Fact]
     public void Left_right_count()
     {
         Parse<LeftRightCountParser, GitDivergence>("3\t5\n").Should().Be(new GitDivergence(3, 5));

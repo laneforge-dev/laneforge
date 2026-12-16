@@ -98,11 +98,11 @@ internal sealed class RunningProcess : IRunningProcess
         }
     }
 
-    public async Task ReadAllAsync(IPooledBuffer<byte> output, CancellationToken cancellationToken)
+    public async Task<bool> ReadAllAsync(IPooledBuffer<byte> output, long? maxBytes, CancellationToken cancellationToken)
     {
         if (_output is null)
         {
-            return;
+            return false;
         }
 
         if (Interlocked.Exchange(ref _reading, 1) != 0)
@@ -113,15 +113,28 @@ internal sealed class RunningProcess : IRunningProcess
         while (true)
         {
             var read = await _output.ReadAsync(cancellationToken);
-            foreach (var segment in read.Buffer)
+            var buffer = read.Buffer;
+            var room = maxBytes is { } limit ? limit - output.Length : long.MaxValue;
+            var truncated = buffer.Length > room;
+            if (truncated)
+            {
+                buffer = buffer.Slice(0, room);
+            }
+
+            foreach (var segment in buffer)
             {
                 output.Append(segment.Span);
             }
 
-            _output.AdvanceTo(read.Buffer.End);
+            _output.AdvanceTo(buffer.End);
+            if (truncated)
+            {
+                return true;
+            }
+
             if (read.IsCompleted)
             {
-                return;
+                return false;
             }
         }
     }

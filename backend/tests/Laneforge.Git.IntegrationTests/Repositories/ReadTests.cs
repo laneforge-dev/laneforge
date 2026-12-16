@@ -124,6 +124,39 @@ public sealed class ReadTests : GitTestBase
     }
 
     [Fact]
+    public async Task Show_and_show_pair_start_one_git_process()
+    {
+        var baseCommit = Repository.Head();
+        Repository.WriteFile("README.md", "# Changed\n").CommitAll("Change");
+        Harness.Processes.Reset();
+
+        using (await Repo.ShowAsync("HEAD", "README.md", GitShowOptions.Default, Token))
+        {
+        }
+
+        using (await Repo.ShowPairAsync(baseCommit, "HEAD", "README.md", GitShowOptions.Default, Token))
+        {
+        }
+
+        Harness.Processes.Started.Should().Equal("cat-file", "cat-file");
+    }
+
+    [Fact]
+    public async Task Show_pair_reads_the_head_after_a_too_large_base()
+    {
+        Repository.WriteFile("file.txt", new string('x', 64 * 1024)).CommitAll("Big");
+        var baseCommit = Repository.Head();
+        Repository.WriteFile("file.txt", "small\n").CommitAll("Small");
+
+        using var pair = await Repo.ShowPairAsync(baseCommit, "HEAD", "file.txt", new GitShowOptions(100), Token);
+
+        pair.Base!.Kind.Should().Be(GitFileContentKind.TooLarge);
+        pair.Base.Size.Should().Be(64 * 1024);
+        pair.Head!.Kind.Should().Be(GitFileContentKind.Text);
+        System.Text.Encoding.UTF8.GetString(pair.Head.Content!.WrittenSpan).Should().Be("small\n");
+    }
+
+    [Fact]
     public async Task Parents_fork_point_divergence_and_reverts()
     {
         var first = Repository.Head();

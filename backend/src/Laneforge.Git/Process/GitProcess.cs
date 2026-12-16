@@ -65,6 +65,7 @@ internal sealed partial class GitProcess(
             Environment = environment.Variables,
             Input = invocation.Input,
             RawOutput = true,
+            MaxOutputBytes = invocation.OutputLimit,
             Timeout = invocation.UsesNetwork ? options.Value.NetworkTimeout : options.Value.CommandTimeout
         };
     }

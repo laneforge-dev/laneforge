@@ -86,6 +86,27 @@ public sealed class ProcessRunnerTests
     }
 
     [Fact]
+    public async Task RunAsync_with_output_limit_stops_reading_and_marks_the_result_truncated()
+    {
+        using var provider = CreateProvider();
+        var runner = provider.GetRequiredService<IProcessRunner>();
+        var encoded = Convert.ToBase64String("0123456789"u8);
+
+        using var within = await runner.RunAsync(
+            new ProcessRequest(FakeAgentExecutables.Arguments, ["--raw-base64", encoded]) { RawOutput = true, MaxOutputBytes = 10 },
+            TestContext.Current.CancellationToken);
+        using var above = await runner.RunAsync(
+            new ProcessRequest(FakeAgentExecutables.Arguments, ["--raw-base64", encoded]) { RawOutput = true, MaxOutputBytes = 4 },
+            TestContext.Current.CancellationToken);
+
+        within.Truncated.Should().BeFalse();
+        within.Succeeded.Should().BeTrue();
+        above.Truncated.Should().BeTrue();
+        above.Succeeded.Should().BeFalse();
+        above.Output.WrittenSpan.ToArray().Should().Equal("0123"u8.ToArray());
+    }
+
+    [Fact]
     public async Task RunAsync_accepts_exact_line_limit_and_rejects_larger_line()
     {
         using var provider = CreateProvider();

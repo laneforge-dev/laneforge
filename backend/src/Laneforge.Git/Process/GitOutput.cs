@@ -6,6 +6,8 @@ internal sealed class GitOutput(ProcessResult result) : IDisposable
 
     public bool TimedOut => result.TimedOut;
 
+    public bool Truncated => result.Truncated;
+
     public ReadOnlySpan<byte> Span => result.Output.WrittenSpan;
 
     public ReadOnlyMemory<byte> Memory => result.Output.Written;
@@ -14,7 +16,7 @@ internal sealed class GitOutput(ProcessResult result) : IDisposable
 
     public string StandardError => result.StandardError;
 
-    public bool IsAccepted(GitExitCodes accepted) => !result.TimedOut && GitErrors.IsAccepted(accepted, ExitCode);
+    public bool IsAccepted(GitExitCodes accepted) => !result.TimedOut && (result.Truncated || GitErrors.IsAccepted(accepted, ExitCode));
 
     public string TrimmedText() => GitText.DecodeTrimmed(Span);
 

@@ -6,7 +6,8 @@ internal readonly record struct GitInvocation(
     IReadOnlyList<string> Arguments,
     ReadOnlyMemory<byte> Input,
     GitExitCodes Accepted,
-    GitRemoteTarget? Remote)
+    GitRemoteTarget? Remote,
+    long? OutputLimit = null)
 {
     public bool UsesNetwork => Remote is not null;
 
@@ -16,6 +17,8 @@ internal readonly record struct GitInvocation(
     public GitInvocation WithInput(ReadOnlyMemory<byte> input) => this with { Input = input };
 
     public GitInvocation Accepting(GitExitCodes accepted) => this with { Accepted = accepted };
+
+    public GitInvocation Limiting(long outputBytes) => this with { OutputLimit = outputBytes };
 
     public GitInvocation Against(GitRemoteTarget remote) => this with { Remote = remote };
 }
