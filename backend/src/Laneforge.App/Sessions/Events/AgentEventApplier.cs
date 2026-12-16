@@ -43,7 +43,7 @@ internal sealed class AgentEventApplier(
     public async Task<AppliedEffects> ApplyAsync(IUnitOfWork work, AgentSessionRecord session, IReadOnlyList<AgentEvent> events, PreparedEventMedia preparedMedia, LiveSession? live, bool publishEach, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var next = await work.Store.AgentEvents.NextSequenceAsync(session.Id, cancellationToken);
+        var next = await work.Store.NextEventSequenceAsync(session.Id, cancellationToken);
         var mediaBatch = await media.BeginAsync(work, session, preparedMedia, cancellationToken);
         var costBefore = session.TotalCostUsd ?? 0;
         var spent = 0d;
@@ -68,7 +68,11 @@ internal sealed class AgentEventApplier(
                     break;
                 case UsageReported usage:
                     var priced = pricer.Price(usage);
-                    if (costs.Create(session, next, priced) is { } record)
+                    if (usage.Usage.OccurredAt <= session.CostsBookedUntil)
+                    {
+                        costBefore += priced.Cost.TurnUsd ?? 0;
+                    }
+                    else if (costs.Create(session, next, priced) is { } record)
                     {
                         work.Store.CostRecords.Add(record);
                         spent += record.CostUsd ?? 0;

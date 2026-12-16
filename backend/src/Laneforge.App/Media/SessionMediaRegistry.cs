@@ -46,7 +46,7 @@ internal sealed partial class SessionMediaRegistry(IBlobStore blobs, IBufferPool
     public async Task<SessionMediaBatch> BeginAsync(IUnitOfWork work, AgentSessionRecord session, CancellationToken cancellationToken)
     {
         var rows = await work.Store.SessionMedia.ForSession(session.Id).ToListAsync(cancellationToken);
-        var next = await work.Store.AgentEvents.NextSequenceAsync(session.Id, cancellationToken);
+        var next = await work.Store.NextEventSequenceAsync(session.Id, cancellationToken);
         return new SessionMediaBatch(work, session, next, [.. rows], timeProvider.GetUtcNow());
     }
 

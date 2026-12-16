@@ -1,14 +1,15 @@
+using Laneforge.App.Abstraction.Jobs;
+using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Events;
 using Laneforge.App.Mappers;
 using Laneforge.App.Persistence;
-using Laneforge.App.Abstraction.Persistence;
-using Laneforge.App.Abstraction.Jobs;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Lanes.Persistence;
+using Laneforge.App.Workspaces.Radar;
 using Laneforge.App.Workspaces.Repositories.Models;
 using Laneforge.App.Workspaces.Repositories.Persistence;
-using Laneforge.App.Workspaces.Radar;
-using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Common.Abstraction.Paths;
+using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
 
 namespace Laneforge.App.Workspaces.Lanes.Publishing;
@@ -18,6 +19,7 @@ internal sealed partial class LanePublisher(
     IGit git,
     IPathRules paths,
     RadarSignals radar,
+    EventDispatcher events,
     ILogger<LanePublisher> logger) : IJobService
 {
     public async Task RunAsync(CancellationToken cancellationToken)
@@ -52,6 +54,7 @@ internal sealed partial class LanePublisher(
         await store.Lanes.Where(row => row.Id == laneId && row.Status == LaneStatus.Publishing)
             .ExecuteUpdateAsync(row => row.Status, LaneStatus.Ready, cancellationToken);
         lane.Status = LaneStatus.Ready;
+        await events.DispatchAsync(new LanesChanged(), cancellationToken);
 
         radar.Request(repository.Id);
         return Mapper.Map(lane, null, deletionPending: false);

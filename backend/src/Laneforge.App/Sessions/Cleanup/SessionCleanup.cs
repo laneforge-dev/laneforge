@@ -5,6 +5,8 @@ using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Attachments;
 using Laneforge.App.Live.Channels;
 using Laneforge.App.Live.Messages;
+using Laneforge.App.Media.Persistence;
+using Laneforge.App.Persistence;
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Sessions.PendingInputs;
 using Laneforge.App.Sessions.Persistence;
@@ -24,8 +26,7 @@ internal sealed class SessionCleanup(
     LiveSessions liveSessions,
     LiveChannels channels,
     PendingInputCoordinator pendingInputs,
-    AttachmentStore attachments,
-    TimeProvider time)
+    AttachmentStore attachments)
 {
     public async Task StopAsync(AgentSessionRecord session, CancellationToken cancellationToken)
     {
@@ -46,7 +47,7 @@ internal sealed class SessionCleanup(
     public Task DeleteFilesAsync(AgentSessionRecord session, AgentTranscriptFiles files, bool includeLeftovers, CancellationToken cancellationToken) =>
         agents.Get(session.AgentId).Transcripts.DeleteAsync(session.ExternalSessionId, files, includeLeftovers, agentSettings.Current.For(session.AgentId), cancellationToken);
 
-    public async Task MarkDeletedAsync(IUnitOfWork work, AgentSessionRecord session, CancellationToken cancellationToken)
+    public async Task MarkDeletedAsync(IUnitOfWork work, AgentSessionRecord session, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await work.Store.AgentEvents.DeleteForSessionAsync(session.Id, cancellationToken);
         foreach (var cursor in await work.Store.ObservedCursors.ForSessionAsync(session.Id, cancellationToken))
@@ -55,9 +56,10 @@ internal sealed class SessionCleanup(
         }
 
         await work.Store.LiveMessages.DeleteForSessionAsync(session.Id, cancellationToken);
+        await work.Store.SessionMedia.ForSession(session.Id).ExecuteDeleteAsync(cancellationToken);
         await attachments.DeleteSessionAsync(work, session.Id, cancellationToken);
         pendingInputs.ResolveAll(work, session.Id, null, PendingInputStatusContract.Cancelled);
-        session.DeletedAt = time.GetUtcNow();
+        session.DeletedAt = now;
         session.Revision++;
         work.Store.AgentSessions.Update(session);
         work.Events.Publish(new AgentSessionDeleted(session.Id, session.LaneId));

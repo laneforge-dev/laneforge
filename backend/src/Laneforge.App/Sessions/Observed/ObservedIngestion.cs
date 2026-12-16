@@ -95,7 +95,15 @@ internal sealed partial class ObservedIngestion(
         var session = await store.AgentSessions.FindByExternalIdAsync(agent.Descriptor.Id, externalSessionId, cancellationToken);
         if (session is not null)
         {
-            return session.DeletedAt is null ? session : null;
+            if (session.DeletedAt is null)
+            {
+                return session;
+            }
+
+            if (await store.IsBlockedAsync(session, cancellationToken))
+            {
+                return null;
+            }
         }
 
         if (!general.Current.DiscoverSessions)
@@ -118,12 +126,12 @@ internal sealed partial class ObservedIngestion(
     {
         using var importLease = await observedLocks.Import.AcquireAsync(new SessionImportKey(agentId, head.ExternalSessionId), cancellationToken);
         var existing = await store.AgentSessions.FindByExternalIdAsync(agentId, head.ExternalSessionId, cancellationToken);
-        if (existing is { DeletedAt: not null })
+        if (existing is not null && await store.IsBlockedAsync(existing, cancellationToken))
         {
             return SessionImportOutcome.Skip(SessionImportSkipReason.Deleted);
         }
 
-        if (existing is not null)
+        if (existing is { DeletedAt: null })
         {
             return SessionImportOutcome.Imported(existing.Id);
         }
@@ -156,7 +164,16 @@ internal sealed partial class ObservedIngestion(
         };
         await using (var work = unitOfWork.Begin())
         {
-            work.Store.AgentSessions.Add(session);
+            if (existing is null)
+            {
+                work.Store.AgentSessions.Add(session);
+            }
+            else
+            {
+                await work.Store.CarryOverAsync(existing, session, cancellationToken);
+                work.Store.AgentSessions.Update(session);
+            }
+
             work.Events.Publish(new AgentSessionChanged(session.Id, await views.ToContractAsync(session, cancellationToken)));
             await work.CommitAsync(cancellationToken);
         }
@@ -250,7 +267,7 @@ internal sealed partial class ObservedIngestion(
             try
             {
                 var existing = await store.AgentSessions.FindByExternalIdAsync(agent.Descriptor.Id, head.ExternalSessionId, cancellationToken);
-                if (existing is not null)
+                if (existing is { DeletedAt: null } || (existing is not null && await store.IsBlockedAsync(existing, cancellationToken)))
                 {
                     if (existing is { DeletedAt: null, Kind: AgentSessionKindContract.Observed })
                     {
@@ -333,7 +350,7 @@ internal sealed partial class ObservedIngestion(
         AppliedEffects? applied = null;
         if (session.Kind == AgentSessionKindContract.Observed && !(chunk.Restarted && cursor is not null))
         {
-            var from = await work.Store.AgentEvents.NextSequenceAsync(session.Id, cancellationToken);
+            var from = await work.Store.NextEventSequenceAsync(session.Id, cancellationToken);
             if (chunk.Events.Count > 0)
             {
                 applied = await applier.ApplyAsync(work, session, chunk.Events, null, publishEach: false, cancellationToken);

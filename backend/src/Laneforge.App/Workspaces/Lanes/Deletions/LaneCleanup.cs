@@ -4,11 +4,11 @@ using Laneforge.App.Sessions.Cleanup;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Lanes.Persistence;
+using Laneforge.App.Workspaces.Radar;
 using Laneforge.App.Workspaces.Repositories.Models;
 using Laneforge.App.Workspaces.Repositories.Persistence;
-using Laneforge.App.Workspaces.Radar;
-using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Common.Abstraction.Paths;
+using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Abstraction.Repositories;
 
@@ -58,7 +58,7 @@ internal sealed class LaneCleanup(
             {
                 if (await work.Store.AgentSessions.FindActiveAsync(session.Id, cancellationToken) is { } row)
                 {
-                    await sessions.MarkDeletedAsync(work, row, cancellationToken);
+                    await sessions.MarkDeletedAsync(work, row, time.GetUtcNow(), cancellationToken);
                 }
             }
 
@@ -66,6 +66,7 @@ internal sealed class LaneCleanup(
             laneRow.Status = LaneStatus.Deleted;
             laneRow.DeletedAt = time.GetUtcNow();
             work.Store.Lanes.Update(laneRow);
+            work.Events.Add(new LanesChanged());
             if (await work.Store.LaneDeletions.FirstOrDefaultAsync(row => row.Id == deletion.Id, cancellationToken) is { } deletionRow)
             {
                 work.Store.LaneDeletions.Remove(deletionRow);

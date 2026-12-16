@@ -3,8 +3,9 @@ using Laneforge.App.Persistence;
 using Laneforge.App.Sessions.Cleanup;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
-using Laneforge.App.Workspaces.Radar;
+using Laneforge.App.Workspaces.Lanes;
 using Laneforge.App.Workspaces.Lanes.Models;
+using Laneforge.App.Workspaces.Radar;
 using Laneforge.App.Workspaces.Repositories.Models;
 using Laneforge.App.Workspaces.Repositories.Persistence;
 using Laneforge.Contracts.Events;
@@ -41,7 +42,7 @@ internal sealed class RepositoryCleanup(
 
             foreach (var session in await work.Store.AgentSessions.Active().Where(session => session.RepositoryId == repository.Id).ToListAsync(cancellationToken))
             {
-                await sessions.MarkDeletedAsync(work, session, cancellationToken);
+                await sessions.MarkDeletedAsync(work, session, now, cancellationToken);
                 removedSessions.Add(session.Id);
             }
 
@@ -50,6 +51,7 @@ internal sealed class RepositoryCleanup(
                 work.Store.LaneDeletions.Remove(deletion);
             }
 
+            work.Events.Add(new LanesChanged());
             work.Events.Publish(new RepositoryRemoved(repository.Id));
             await work.CommitAsync(cancellationToken);
         }

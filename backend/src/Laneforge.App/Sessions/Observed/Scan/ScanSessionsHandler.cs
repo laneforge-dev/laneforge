@@ -50,7 +50,12 @@ internal sealed class ScanSessionsHandler(
                 var existing = byKey.GetValueOrDefault(key);
                 if (existing is { DeletedAt: not null })
                 {
-                    continue;
+                    if (await store.IsBlockedAsync(existing, cancellationToken))
+                    {
+                        continue;
+                    }
+
+                    existing = null;
                 }
 
                 if (!folders.TryGetValue(head.Cwd, out var candidates))

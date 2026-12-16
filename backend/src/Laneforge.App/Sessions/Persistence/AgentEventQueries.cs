@@ -2,6 +2,7 @@ using System.Text.Json;
 using Laneforge.Agents.Exceptions;
 using Laneforge.Agents.Models.Events;
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Costs.Persistence;
 using Laneforge.App.Persistence;
 using Laneforge.App.Sessions.Models;
 
@@ -9,12 +10,12 @@ namespace Laneforge.App.Sessions.Persistence;
 
 internal static class AgentEventQueries
 {
-    public static async Task<long> NextSequenceAsync(this IQueryable<AgentEventRecord> events, Guid sessionId, CancellationToken cancellationToken)
+    public static async Task<long> NextEventSequenceAsync(this ILaneforgeStore store, Guid sessionId, CancellationToken cancellationToken)
     {
-        var last = await events.Where(agentEvent => agentEvent.SessionId == sessionId)
+        var last = await store.AgentEvents.Where(agentEvent => agentEvent.SessionId == sessionId)
             .OrderByDescending(agentEvent => agentEvent.Sequence)
             .FirstOrDefaultAsync(cancellationToken);
-        return (last?.Sequence ?? 0) + 1;
+        return (last?.Sequence ?? await store.CostRecords.LastSequenceAsync(sessionId, cancellationToken)) + 1;
     }
 
     public static AgentEventRecord Append(this IStoreSet<AgentEventRecord> events, Guid sessionId, long sequence, AgentEvent agentEvent, DateTimeOffset now)

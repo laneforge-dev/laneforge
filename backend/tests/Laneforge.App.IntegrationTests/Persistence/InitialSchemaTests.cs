@@ -31,7 +31,7 @@ public sealed class InitialSchemaTests : IAsyncLifetime
     [InlineData("repositories", "id,path,name,base_branch,registered_at,deleted_at")]
     [InlineData("lanes", "id,repository_id,kind,status,name,branch,worktree_path,created_at,fork_commit,last_head_commit,merged_at,archived_at,deleted_at")]
     [InlineData("lane_deletions", "id,repository_id,lane_id,mode,status,remove_worktree,remove_agent_files,requested_at,decided_at,attempts,last_error")]
-    [InlineData("agent_sessions", "id,kind,agent_id,repository_id,lane_id,external_session_id,cwd,mode,status,title,total_cost_usd,created_at,updated_at,cost_estimated,concise_responses,compact_command_output,revision,archived_at,last_verification_command,last_verification_passed,last_verification_at,pending_verification_tool_use_id,pending_verification_command,last_text_sequence,last_response_sequence,reviewed_sequence,lane_deletion_id,deleted_at")]
+    [InlineData("agent_sessions", "id,kind,agent_id,repository_id,lane_id,external_session_id,cwd,mode,status,title,total_cost_usd,created_at,updated_at,cost_estimated,concise_responses,compact_command_output,revision,archived_at,last_verification_command,last_verification_passed,last_verification_at,pending_verification_tool_use_id,pending_verification_command,last_text_sequence,last_response_sequence,reviewed_sequence,lane_deletion_id,deleted_at,costs_booked_until")]
     [InlineData("agent_events", "id,session_id,sequence,kind,payload,created_at")]
     [InlineData("observed_cursors", "path,session_id,cursor,last_write_time,updated_at")]
     [InlineData("resolved_pending_inputs", "id,session_id,lane_id,kind,source,status,decision,action,detail,reason,tool_name,is_subagent,created_at,resolved_at,working_directory")]

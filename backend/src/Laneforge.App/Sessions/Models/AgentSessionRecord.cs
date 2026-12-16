@@ -67,6 +67,8 @@ internal sealed class AgentSessionRecord
 
     public long? ReviewedSequence { get; set; }
 
+    public DateTimeOffset? CostsBookedUntil { get; set => field = value?.ToUniversalTime(); }
+
     public Guid? LaneDeletionId { get; set; }
 
     public DateTimeOffset? DeletedAt { get; set => field = value?.ToUniversalTime(); }

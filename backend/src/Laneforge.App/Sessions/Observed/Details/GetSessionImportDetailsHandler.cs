@@ -30,7 +30,8 @@ internal sealed class GetSessionImportDetailsHandler(
             throw new SessionImportNotFoundException(query.AgentId, query.ExternalSessionId);
         }
 
-        if (await store.AgentSessions.FindByExternalIdAsync(agentId, query.ExternalSessionId, cancellationToken) is { DeletedAt: not null })
+        if (await store.AgentSessions.FindByExternalIdAsync(agentId, query.ExternalSessionId, cancellationToken) is { } existing
+            && await store.IsBlockedAsync(existing, cancellationToken))
         {
             throw new SessionImportNotFoundException(query.AgentId, query.ExternalSessionId);
         }

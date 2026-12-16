@@ -40,6 +40,7 @@ internal static class RepositoryRegistration
             CreatedAt = now
         };
         work.Store.Lanes.Add(mainLane);
+        work.Events.Add(new LanesChanged());
         return new RegisteredRepository(repository, mainLane.Id, true);
     }
 }

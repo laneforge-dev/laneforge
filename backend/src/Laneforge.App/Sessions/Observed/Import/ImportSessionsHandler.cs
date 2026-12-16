@@ -61,12 +61,12 @@ internal sealed class ImportSessionsHandler(
         }
 
         var existing = await store.AgentSessions.FindByExternalIdAsync(agentId, externalSessionId, cancellationToken);
-        if (existing is { DeletedAt: not null })
+        if (existing is not null && await store.IsBlockedAsync(existing, cancellationToken))
         {
             return SessionImportOutcome.Skip(SessionImportSkipReason.Deleted);
         }
 
-        if (existing is not null)
+        if (existing is { DeletedAt: null })
         {
             return SessionImportOutcome.Imported(existing.Id);
         }

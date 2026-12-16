@@ -29,7 +29,7 @@ public sealed class CleanupRecoveryTests
         {
             await using var work = scope.ServiceProvider.GetRequiredService<IUnitOfWorkFactory>().Begin();
             var current = await world.Harness.SessionAsync(session.Id);
-            await scope.ServiceProvider.GetRequiredService<SessionCleanup>().MarkDeletedAsync(work, current, TestContext.Current.CancellationToken);
+            await scope.ServiceProvider.GetRequiredService<SessionCleanup>().MarkDeletedAsync(work, current, Seed.Now, TestContext.Current.CancellationToken);
             await work.CommitAsync(TestContext.Current.CancellationToken);
         }
 

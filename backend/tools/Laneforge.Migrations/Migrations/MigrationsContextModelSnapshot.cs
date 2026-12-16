@@ -449,6 +449,10 @@ namespace Laneforge.Migrations.Migrations
                         .HasColumnType("INTEGER")
                         .HasColumnName("cost_estimated");
 
+                    b.Property<DateTimeOffset?>("CostsBookedUntil")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("costs_booked_until");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");

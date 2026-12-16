@@ -5,6 +5,7 @@ using Laneforge.Agents.Exceptions;
 using Laneforge.App.Workspaces.Lanes.Exceptions;
 using Laneforge.Common.Abstraction.Errors;
 using Laneforge.Common.Errors;
+using Laneforge.Common.Texts;
 using Laneforge.Git.Exceptions;
 
 namespace Laneforge.App.UnitTests.Errors;
@@ -78,6 +79,11 @@ public sealed class ErrorValuesTests
         {
             samples.Add("47.11");
             return new Version(47, 11);
+        }
+
+        if (target == typeof(DisplayText))
+        {
+            return DisplayText.Plain("Test.Text", "text");
         }
 
         if (target == typeof(Exception))
