@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import type { Editor } from "../../api/types/settings";
+import { Select } from "../../components/Select";
 import { useStore } from "../../state/createStore";
 import { requireClient, settingsStore } from "../../state/stores";
 import { SettingsRow } from "./SettingsRow";
@@ -79,11 +80,11 @@ export function EditorSettingsRow() {
               : "No editor found. Choose a custom command."
       }
     >
-      <select
+      <Select
         id="settings-editor"
+        className="w-[220px] max-[780px]:w-full"
         value={selectionValue(choice)}
         onChange={(event) => select(event.target.value)}
-        className="min-h-9 rounded-sm border border-line-strong bg-surface px-2 text-[13px]"
       >
         <option value={automaticValue}>Automatic{first ? ` (${first})` : ""}</option>
         {(editors ?? []).map((editor) => (
@@ -92,7 +93,7 @@ export function EditorSettingsRow() {
           </option>
         ))}
         <option value={customValue}>Custom command…</option>
-      </select>
+      </Select>
       {choice.kind === "custom" && (
         <Input
           aria-label="Custom editor command"

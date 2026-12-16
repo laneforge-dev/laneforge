@@ -1,7 +1,10 @@
+import { Info } from "lucide-react";
 import { toast } from "sonner";
 import type { AgentCatalogEntry, AgentHookInstallStatus, AgentReadinessState } from "../../api/types/agentCatalog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Hint } from "../../components/Hint";
+import { cn } from "@/lib/utils";
 import { checkAgent, useAgentCatalog } from "../agentCatalog/agentCatalogStore";
 import { InstallHooksButton } from "../agentCatalog/InstallHooksButton";
 import { RemoveHooksButton } from "../agentCatalog/RemoveHooksButton";
@@ -56,18 +59,57 @@ async function checkAgain(agent: AgentCatalogEntry) {
   }
 }
 
+function readinessNotes(agent: AgentCatalogEntry): string[] {
+  const { readiness } = agent;
+  const message = readiness.state === "Ready" ? [] : [readiness.message.text];
+  return [...new Set([...message, ...readiness.warnings.map((warning) => warning.message.text)].filter(Boolean))];
+}
+
+function ReadinessNotes({ agent }: { agent: AgentCatalogEntry }) {
+  const notes = readinessNotes(agent);
+  if (notes.length === 0) {
+    return null;
+  }
+
+  return (
+    <Hint
+      label={
+        <span className="grid gap-1">
+          {notes.map((note) => (
+            <span key={note}>{note}</span>
+          ))}
+        </span>
+      }
+    >
+      <button
+        type="button"
+        aria-label={`${agent.displayName} readiness details`}
+        className="inline-flex size-6 items-center justify-center rounded-sm text-muted-foreground hover:text-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <Info aria-hidden="true" strokeWidth={1.8} className="size-4" />
+      </button>
+    </Hint>
+  );
+}
+
+function ButtonLabel({ hidden, children }: { hidden: boolean; children: string }) {
+  return (
+    <span aria-hidden={hidden || undefined} className={cn("col-start-1 row-start-1", hidden && "invisible")}>
+      {children}
+    </span>
+  );
+}
+
 function AgentDescription({ agent }: { agent: AgentCatalogEntry }) {
   const { readiness } = agent;
   const details = [readiness.version, readiness.executablePath].filter(Boolean).join(" · ");
+  if (!details && !agent.hooks.message) {
+    return null;
+  }
+
   return (
     <span className="grid gap-1">
-      <span>{readiness.message.text}</span>
       {details && <span className="font-mono">{details}</span>}
-      {readiness.warnings.map((warning) => (
-        <span key={warning.kind} className="text-warn">
-          {warning.message.text}
-        </span>
-      ))}
       {agent.hooks.message && <span>{agent.hooks.message.text}</span>}
     </span>
   );
@@ -88,12 +130,18 @@ export function AgentCatalogSettings() {
       ) : (
         agents.map((agent) => (
           <SettingsRow key={agent.agentId} label={agent.displayName} description={<AgentDescription agent={agent} />}>
-            <Badge variant={readinessVariant(agent.readiness.state)}>{readinessLabels[agent.readiness.state]}</Badge>
+            <span className="inline-flex items-center gap-1">
+              <Badge variant={readinessVariant(agent.readiness.state)}>{readinessLabels[agent.readiness.state]}</Badge>
+              <ReadinessNotes agent={agent} />
+            </span>
             <Badge variant={hookVariant(agent.hooks.status)}>{hookLabels[agent.hooks.status]}</Badge>
             <InstallHooksButton agent={agent} />
             <RemoveHooksButton agent={agent} />
             <Button variant="outline" disabled={state.checking.includes(agent.agentId)} onClick={() => void checkAgain(agent)}>
-              {state.checking.includes(agent.agentId) ? "Checking…" : "Check again"}
+              <span className="grid">
+                <ButtonLabel hidden={state.checking.includes(agent.agentId)}>Check again</ButtonLabel>
+                <ButtonLabel hidden={!state.checking.includes(agent.agentId)}>Checking…</ButtonLabel>
+              </span>
             </Button>
           </SettingsRow>
         ))

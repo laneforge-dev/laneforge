@@ -104,6 +104,17 @@ describe("ExecutableSettings", () => {
     expect(JSON.parse(String((putCalls(fetcher)[0][1] as RequestInit).body))).toMatchObject({ editor: "zed" });
   });
 
+  it("editor_should_use_the_shared_settings_select", async () => {
+    connectFakeHost({ "GET /api/settings/editors": { body: { editors: [{ id: "vscode", name: "Visual Studio Code" }] } } });
+    render(<ExecutableSettings />);
+
+    const editor = await screen.findByLabelText("Editor");
+    const wrapper = editor.parentElement;
+    expect(wrapper).toHaveClass("w-[220px]");
+    expect(wrapper?.querySelector("svg.lucide-chevron-down")).not.toBeNull();
+    expect(editor).toHaveClass("appearance-none");
+  });
+
   it("editor_should_show_a_stored_custom_command", async () => {
     settingsStore.set(settings({ editor: "nvim-qt {path}" }));
     connectFakeHost({ "GET /api/settings/editors": { body: { editors: [] } } });

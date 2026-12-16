@@ -7,7 +7,6 @@ import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 
 const controlClass = "w-[220px] max-[780px]:w-full";
-const previewClass = "mt-2 rounded-sm border border-line bg-raised px-3 py-2 text-sm font-normal text-text [overflow-wrap:anywhere]";
 
 export function AppearanceSettings() {
   const appearance = useStore(appearanceStore);
@@ -53,18 +52,7 @@ export function AppearanceSettings() {
           ))}
         </Select>
       </SettingsRow>
-      <SettingsRow
-        label="UI font"
-        htmlFor="settings-ui-font"
-        description={
-          <>
-            Labels, navigation, and messages.
-            <span className={`${previewClass} block`} style={{ fontFamily: "var(--font-ui)" }}>
-              Review 3 changes before the agent continues.
-            </span>
-          </>
-        }
-      >
+      <SettingsRow label="UI font" htmlFor="settings-ui-font" description="Labels, navigation, and messages.">
         <Select
           id="settings-ui-font"
           className={controlClass}
@@ -84,10 +72,6 @@ export function AppearanceSettings() {
         description={
           <>
             Branches, paths, costs, diffs, and code.
-            <span className={`${previewClass} block font-mono`}>
-              lf/oauth-refresh · ~/code/laneforge · $12.48 · <span className="text-good">+42</span>{" "}
-              <span className="text-warn">−7</span>
-            </span>
             {appearance.codeFont === "iosevka" && (
               <span className="mt-1 block">Iosevka is not bundled. Install it locally; until then the system monospace font is used.</span>
             )}

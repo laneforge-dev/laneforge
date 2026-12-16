@@ -61,7 +61,7 @@ export function BudgetRow({ id, label, description, value, error, onCommit, chil
       <Input
         id={id}
         inputMode="decimal"
-        className="w-[180px] text-right font-mono"
+        className="w-[120px] text-center font-mono"
         placeholder="No limit"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

@@ -27,6 +27,8 @@ const actionLabels: Record<BudgetLimitAction, string> = {
   Stop: "Stop agents"
 };
 
+const selectClass = "w-[170px] max-[780px]:w-full";
+
 const empty: Budgets = {
   dailyUsd: null,
   dailyAtLimit: "Warn",
@@ -97,7 +99,7 @@ export function BudgetSettings() {
           <Select
             id={`budget-${row.action}`}
             aria-label={`${row.label}: at the limit`}
-            className="w-[170px] max-[780px]:w-full"
+            className={selectClass}
             value={budgets[row.action]}
             onChange={(event) => void save({ [row.action]: event.target.value as BudgetLimitAction }, row.action)}
           >
@@ -112,7 +114,7 @@ export function BudgetSettings() {
       <SettingsRow label="Warning threshold" description="Show a warning before the budget is exhausted." htmlFor="budget-warn">
         <Select
           id="budget-warn"
-          className="w-[220px] max-[780px]:w-full"
+          className={selectClass}
           value={String(warnAtPercent)}
           onChange={(event) => void save({ warnAtPercent: Number(event.target.value) }, null)}
         >
