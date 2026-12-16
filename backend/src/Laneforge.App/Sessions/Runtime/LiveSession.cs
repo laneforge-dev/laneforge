@@ -1,4 +1,5 @@
 using Laneforge.Agents.Abstraction.Parts;
+using Laneforge.Agents.Models.Events;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Common.Runtime;
 
@@ -19,9 +20,12 @@ internal sealed class LiveSession(LiveSessionStart start)
     public KeyedLockLease LaneLease { get; } = start.LaneLease;
     public string Mode { get; set; } = start.Mode;
     public LiveStopReason? StopReason { get; private set; }
+    public AgentStatus Status { get; set; } = AgentStatus.Starting;
     public Task Loop { get; set; } = Task.CompletedTask;
 
     public bool IsEnding => StopReason is LiveStopReason.Replace or LiveStopReason.Shutdown;
+
+    public bool IsBusy => !IsEnding && Status is AgentStatus.Starting or AgentStatus.Running;
 
     public void EnterLoop() => CurrentLoop.Value = this;
 

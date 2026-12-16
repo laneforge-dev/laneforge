@@ -55,6 +55,9 @@ internal sealed class AgentEventApplier(
             {
                 case StatusChanged { Status: AgentStatus.Stopped } when live is { IsEnding: true }:
                     continue;
+                case StatusChanged changed when live is not null:
+                    live.Status = changed.Status;
+                    break;
                 case UsageLimitsReported limits:
                     effects = effects with { UsageLimits = limits.Reading };
                     continue;

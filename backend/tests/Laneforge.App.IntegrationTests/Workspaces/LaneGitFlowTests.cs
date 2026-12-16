@@ -1,3 +1,4 @@
+using Laneforge.Agents.Models.Events;
 using Laneforge.App.IntegrationTests.Sessions.Support;
 using Laneforge.App.IntegrationTests.Workspaces.Support;
 using Laneforge.App.Persistence;
@@ -6,6 +7,8 @@ using Laneforge.App.Workspaces.LaneGit.Commit;
 using Laneforge.App.Workspaces.LaneGit.Exceptions;
 using Laneforge.App.Workspaces.LaneGit.Pull;
 using Laneforge.App.Workspaces.LaneGit.PullRequests.Get;
+using Laneforge.App.Workspaces.LaneGit.Status;
+using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Exceptions;
 using Laneforge.Git.Models.Changes;
@@ -105,6 +108,44 @@ public sealed class LaneGitFlowTests
         error.ErrorCode.Should().Be("LaneGit.AgentRunning");
         error.Kind.Should().Be(LaneforgeErrorKind.Conflict);
         world.Git.State.Calls.Should().NotContain(call => call.Command == GitCommand.Commit);
+    }
+
+    [Fact]
+    public async Task Git_actions_while_the_lane_agent_is_running_a_turn_are_rejected()
+    {
+        var agent = FakeAgent.Exclusive();
+        var session = new FakeAgentSession("ext-running", new FakeAgentScript().Then(AgentEvents.Status(AgentStatus.Running, "ext-running")));
+        agent.Sessions.NextSession(session);
+        await using var world = await WorkspaceWorld.CreateAsync(builder => builder.WithFakeAgent(agent));
+        var target = await LaneAsync(world);
+        var started = await world.Harness.SendAsync(new StartSessionCommand(agent.Descriptor.Id.Value, target.Lane.Id, "work", null, null, null, []));
+        await Eventually.UntilAsync(async _ => (await world.Harness.SessionAsync(started.Id)).Status == AgentSessionStatusContract.Running, cancellationToken: TestContext.Current.CancellationToken);
+
+        var status = await world.Harness.QueryAsync(new GetLaneGitStatusQuery(target.Repository.Id, target.Lane.Id));
+        var act = () => world.Harness.SendAsync(new CommitLaneChangesCommand(target.Repository.Id, target.Lane.Id, "Fix it", ["src/app.cs"]));
+
+        status.AgentRunning.Should().BeTrue();
+        (await act.Should().ThrowAsync<LaneAgentRunningException>()).Which.ErrorCode.Should().Be("LaneGit.AgentRunning");
+        Commits(world).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Git_actions_while_the_lane_agent_is_idle_are_allowed()
+    {
+        var agent = FakeAgent.Exclusive();
+        var session = new FakeAgentSession("ext-idle", new FakeAgentScript().Then(AgentEvents.Status(AgentStatus.Running, "ext-idle"), AgentEvents.Status(AgentStatus.Idle)));
+        agent.Sessions.NextSession(session);
+        await using var world = await WorkspaceWorld.CreateAsync(builder => builder.WithFakeAgent(agent));
+        var target = await LaneAsync(world);
+        var started = await world.Harness.SendAsync(new StartSessionCommand(agent.Descriptor.Id.Value, target.Lane.Id, "work", null, null, null, []));
+        await Eventually.UntilAsync(async _ => (await world.Harness.SessionAsync(started.Id)).Status == AgentSessionStatusContract.Idle, cancellationToken: TestContext.Current.CancellationToken);
+
+        var status = await world.Harness.QueryAsync(new GetLaneGitStatusQuery(target.Repository.Id, target.Lane.Id));
+        await world.Harness.SendAsync(new CommitLaneChangesCommand(target.Repository.Id, target.Lane.Id, "Fix it", ["src/app.cs"]));
+
+        status.AgentRunning.Should().BeFalse();
+        Commits(world).Should().Be(1);
+        session.Stopped.Should().BeFalse();
     }
 
     [Fact]

@@ -15,7 +15,7 @@ internal sealed class LiveSessions
     {
         foreach (var live in _bySession.Values)
         {
-            if (live.LaneId == laneId && !live.IsEnding)
+            if (live.LaneId == laneId && live.IsBusy)
             {
                 return true;
             }
