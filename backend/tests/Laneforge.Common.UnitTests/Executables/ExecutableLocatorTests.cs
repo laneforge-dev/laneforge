@@ -37,7 +37,7 @@ public sealed class ExecutableLocatorTests : IDisposable
     {
         Directory.CreateDirectory(_directory);
         var direct = Path.Combine(_directory, "direct-tool");
-        var directoryTool = Path.Combine(_directory, "directory-tool");
+        var directoryTool = Path.Combine(_directory, FileName("directory-tool"));
         await File.WriteAllTextAsync(direct, "", TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(directoryTool, "", TestContext.Current.CancellationToken);
         using var provider = CreateProvider();
@@ -66,7 +66,7 @@ public sealed class ExecutableLocatorTests : IDisposable
         var locator = provider.GetRequiredService<IExecutableLocator>();
 
         (await locator.FindAsync(query, TestContext.Current.CancellationToken)).Found.Should().BeFalse();
-        await File.WriteAllTextAsync(Path.Combine(_directory, name), "", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_directory, FileName(name)), "", TestContext.Current.CancellationToken);
         (await locator.FindAsync(query, TestContext.Current.CancellationToken)).Found.Should().BeFalse();
 
         locator.Invalidate(name);
@@ -84,7 +84,7 @@ public sealed class ExecutableLocatorTests : IDisposable
         var locator = provider.GetRequiredService<IExecutableLocator>();
 
         (await locator.FindAsync(query, TestContext.Current.CancellationToken)).Found.Should().BeFalse();
-        await File.WriteAllTextAsync(Path.Combine(_directory, name), "", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(_directory, FileName(name)), "", TestContext.Current.CancellationToken);
         time.Advance(TimeSpan.FromSeconds(31));
 
         (await locator.FindAsync(query, TestContext.Current.CancellationToken)).Found.Should().BeTrue();
@@ -124,6 +124,8 @@ public sealed class ExecutableLocatorTests : IDisposable
     }
 
     public void Dispose() => TestDirectory.Delete(_directory);
+
+    private static string FileName(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
 
     private static ServiceProvider CreateProvider(TimeProvider? time = null, TestUserEnvironment? environment = null)
     {
