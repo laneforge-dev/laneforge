@@ -11,6 +11,7 @@ using Laneforge.App.Mediator;
 using Laneforge.App.Persistence.Connections;
 using Laneforge.App.Persistence.Operations;
 using Laneforge.App.Sessions.Observed;
+using Laneforge.App.Sessions.PendingInputs.Prune;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
 using Laneforge.App.Settings.Models;
@@ -57,6 +58,8 @@ public static class AppServiceCollectionExtensions
         services.AddSettingsGroup(BudgetSettingsGroup, BudgetSettingsJsonContext.Default.BudgetSettings, static () => new BudgetSettings());
         services.AddJob<OperationRecoveryJob, OperationRecovery>();
         services.AddJob<ObservedIngestionJob, ObservedIngestion>();
+        services.AddOptions<PendingInputPruneOptions>().BindConfiguration(PendingInputPruneOptions.Section).ValidateOnStart();
+        services.AddJob<PruneResolvedPendingInputsJob, PruneResolvedPendingInputs>();
         services.AddOptions<UsageLimitsOptions>().BindConfiguration(UsageLimitsOptions.Section).ValidateOnStart();
         services.AddJob<UsageLimitsRefreshJob, UsageLimitsRefresher>();
         services.AddHostedService<UsageLimitUpdatesListener>();

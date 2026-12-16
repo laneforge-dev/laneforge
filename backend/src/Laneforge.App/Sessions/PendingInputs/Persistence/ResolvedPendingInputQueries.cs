@@ -13,4 +13,10 @@ internal static class ResolvedPendingInputQueries
         var query = laneId is { } lane ? resolved.Where(input => input.LaneId == lane) : resolved;
         return query.OrderByDescending(input => input.ResolvedAt).Take(limit).ToListAsync(cancellationToken);
     }
+
+    public static IQueryable<ResolvedPendingInputRecord> ResolvedBefore(this IQueryable<ResolvedPendingInputRecord> resolved, DateTimeOffset cutoff, int take)
+    {
+        var bound = cutoff.ToUniversalTime();
+        return resolved.Where(input => input.ResolvedAt < bound).OrderBy(input => input.ResolvedAt).Take(take);
+    }
 }
