@@ -121,6 +121,64 @@ public sealed class ObservedTests
         cursor!.Cursor.Should().Be("c1");
     }
 
+    [Theory]
+    [InlineData(ObservedTurn.Open, 1, AgentSessionStatusContract.Running, false)]
+    [InlineData(ObservedTurn.Open, 3, AgentSessionStatusContract.Stopped, false)]
+    [InlineData(ObservedTurn.Completed, 3, AgentSessionStatusContract.Idle, true)]
+    [InlineData(ObservedTurn.Completed, 31, AgentSessionStatusContract.Stopped, true)]
+    [InlineData(ObservedTurn.Aborted, 3, AgentSessionStatusContract.Idle, false)]
+    [InlineData(ObservedTurn.Aborted, 31, AgentSessionStatusContract.Stopped, false)]
+    public async Task The_turn_and_its_age_decide_status_and_response(ObservedTurn turn, int ageMinutes, AgentSessionStatusContract status, bool hasResponse)
+    {
+        var agent = FakeAgent.Exclusive();
+        var source = new ObservedSource("/logs/a.jsonl", 10, Seed.Now.AddMinutes(-ageMinutes));
+        agent.ObservedSessions.AddHead(new ObservedSessionHead(source, "ext-1", "/worktrees/lane", null, null, "hi", source.ChangedAt));
+        agent.ObservedSessions.AddChunk(source, Chunk("ext-1", "c1", new PromptSent("hi", []), AgentEvents.Text("hello")) with { Turn = turn });
+        await using var world = await SessionWorld.CreateAsync(agent);
+
+        var response = await world.Harness.SendAsync(new ImportSessionsCommand([new SessionImportKeyContract(agent.Id().Value, "ext-1")]));
+
+        var sessionId = response.Imported.Single().Id;
+        var session = await world.Harness.LoadAsync((store, token) => store.AgentSessions.FirstOrDefaultAsync(row => row.Id == sessionId, token));
+        session!.Status.Should().Be(status);
+        session.LastResponseSequence.HasValue.Should().Be(hasResponse);
+    }
+
+    [Fact]
+    public async Task One_log_is_never_read_twice_at_the_same_time()
+    {
+        var reading = 0;
+        var overlaps = 0;
+        var agent = FakeAgent.Exclusive();
+        var known = new ObservedSource("/logs/known.jsonl", 10, Recent);
+        agent.ObservedSessions.AddChunk(known, Chunk("ext-1", "c1", AgentEvents.Text("one")));
+        agent.ObservedSessions.BeforeRead(async () =>
+        {
+            if (Interlocked.Increment(ref reading) > 1)
+            {
+                Interlocked.Increment(ref overlaps);
+            }
+
+            await Task.Delay(100, TestContext.Current.CancellationToken);
+            Interlocked.Decrement(ref reading);
+        });
+        await using var world = await SessionWorld.CreateAsync(agent);
+        var session = await world.AddObservedAsync("ext-1");
+        await world.Harness.CommitAsync(work => work.Store.ObservedCursors.Add(new App.Sessions.Models.ObservedCursorRecord
+        {
+            Path = known.Key,
+            SessionId = session.Id,
+            Cursor = "c0",
+            LastWriteTime = Seed.Now.AddHours(-1),
+            UpdatedAt = Seed.Now
+        }));
+
+        await Task.WhenAll(RunScanAsync(world), RunScanAsync(world), RunScanAsync(world));
+
+        overlaps.Should().Be(0);
+        (await world.Harness.EventsAsync(session.Id)).Should().ContainSingle();
+    }
+
     private static async Task RunScanAsync(SessionWorld world)
     {
         await using var scope = world.Harness.Services.CreateAsyncScope();
@@ -128,5 +186,5 @@ public sealed class ObservedTests
     }
 
     private static ObservedChunk Chunk(string externalSessionId, string next, params AgentEvent[] events) =>
-        new(externalSessionId, null, null, null, null, events, false, false, false, new ObservedCursor(next));
+        new(externalSessionId, null, null, null, null, events, ObservedTurn.Open, false, false, new ObservedCursor(next));
 }

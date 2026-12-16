@@ -7,7 +7,7 @@ public sealed record ObservedChunk(
     string? Branch,
     double? TotalCostUsd,
     IReadOnlyList<AgentEvent> Events,
-    bool TurnCompleted,
+    ObservedTurn Turn,
     bool Restarted,
     bool HasMore,
     ObservedCursor Next);

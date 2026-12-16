@@ -75,6 +75,8 @@ Module exceptions derive from `LaneforgeException`. Choose the closest `Laneforg
 - Codex connects through the app-server daemon (Unix socket, WebSocket upgrade) when `Laneforge:Agents:Codex:UseDaemon` is on and `codex app-server daemon version` reports a usable daemon, and falls back to a stdio `codex app-server` otherwise; `CodexConnector` owns that choice.
 - Readiness checks executable, minimum version, sign-in and hooks in order. Only `NotReady` blocks work; `Warning` and `CheckFailed` remain usable. A missing, outdated, signed-out or hook-restricted Codex daemon produces one warning and disables shared live sessions while managed sessions use stdio fallback.
 
+Observed logs: the parser reports `ObservedTurn` (`Open`, `Completed`, `Aborted`). `Completed` and `Aborted` make the session idle, only `Completed` marks a response as ready. One log is read and applied by one caller at a time under `ObservedLocks.Source`. The lock order is import, source, session write; code that holds the session write lock never starts an ingest.
+
 ## Adding an agent
 
 1. Create one folder under `Laneforge.Agents` (beside `Claude/` and `Codex/`) and never reference another agent's folder.

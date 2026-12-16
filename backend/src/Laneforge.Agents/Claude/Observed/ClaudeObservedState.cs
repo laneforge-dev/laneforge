@@ -30,7 +30,7 @@ internal sealed class ClaudeObservedState : IObservedState
 
     public long LastUsageOutputTokens { get; set; }
 
-    public bool TurnCompleted { get; set; }
+    public ObservedTurn Turn { get; set; }
 
     [JsonIgnore]
     public int LastUsageIndex { get; set; } = -1;
@@ -55,7 +55,7 @@ internal sealed class ClaudeObservedState : IObservedState
         LastUsageCachedInputTokens = 0;
         LastUsageCacheWriteTokens = 0;
         LastUsageOutputTokens = 0;
-        TurnCompleted = false;
+        Turn = ObservedTurn.Open;
         LastUsageIndex = -1;
     }
 }

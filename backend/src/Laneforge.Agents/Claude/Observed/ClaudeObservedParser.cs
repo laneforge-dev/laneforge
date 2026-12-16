@@ -9,6 +9,8 @@ namespace Laneforge.Agents.Claude.Observed;
 internal static class ClaudeObservedParser
 {
     private const string EndTurn = "end_turn";
+    private const string StopSequence = "stop_sequence";
+    private const string Refusal = "refusal";
     private const string InterruptMarker = "[Request interrupted by user";
 
     public static void Apply(ClaudeObservedState state, ClaudeTranscriptEntry entry, List<AgentEvent> events)
@@ -32,15 +34,21 @@ internal static class ClaudeObservedParser
         switch (entry)
         {
             case ClaudeTranscriptUser user:
-                if (UserEvents(user, state.Media, events))
+                var start = events.Count;
+                UserEvents(user, state.Media, events);
+                if (IsInterrupt(user))
                 {
-                    state.TurnCompleted = false;
+                    state.Turn = ObservedTurn.Aborted;
+                }
+                else if (events.Count > start)
+                {
+                    state.Turn = ObservedTurn.Open;
                 }
 
                 break;
             case ClaudeTranscriptAssistant assistant:
                 ClaudeContent.Assistant(assistant.Message, assistant.IsApiError, state.Media, events);
-                state.TurnCompleted |= assistant is { IsApiError: false, Message.StopReason: EndTurn };
+                state.Turn = TurnAfter(assistant);
                 break;
             case ClaudeTranscriptCostState { TotalCostUsd: { } cost }:
                 state.TotalCost = cost;
@@ -101,27 +109,54 @@ internal static class ClaudeObservedParser
         state.LastUsageOutputTokens = usage.OutputTokens;
     }
 
-    private static bool UserEvents(ClaudeTranscriptUser user, ClaudeMedia media, List<AgentEvent> events)
+    private static ObservedTurn TurnAfter(ClaudeTranscriptAssistant assistant) =>
+        assistant switch
+        {
+            { IsApiError: true } => ObservedTurn.Aborted,
+            { Message.StopReason: EndTurn } => ObservedTurn.Completed,
+            { Message.StopReason: StopSequence or Refusal } => ObservedTurn.Aborted,
+            _ => ObservedTurn.Open
+        };
+
+    private static bool IsInterrupt(ClaudeTranscriptUser user)
     {
         if (user.Message?.Content is not { } content)
         {
             return false;
         }
 
-        var start = events.Count;
         if (content.Blocks is not { } blocks)
         {
-            if (AddLiveMessages(content.Text, events))
+            return IsInterruptText(content.Text);
+        }
+
+        foreach (var block in blocks)
+        {
+            if (block is ClaudeTextBlock { Text: var text } && IsInterruptText(text))
             {
                 return true;
             }
+        }
 
-            if (user.IsMeta != true && IsPrompt(content.Text))
+        return false;
+    }
+
+    private static void UserEvents(ClaudeTranscriptUser user, ClaudeMedia media, List<AgentEvent> events)
+    {
+        if (user.Message?.Content is not { } content)
+        {
+            return;
+        }
+
+        var start = events.Count;
+        if (content.Blocks is not { } blocks)
+        {
+            if (!AddLiveMessages(content.Text, events) && user.IsMeta != true && IsPrompt(content.Text))
             {
                 events.Add(Prompt(content.Text!));
             }
 
-            return events.Count > start;
+            return;
         }
 
         foreach (var block in blocks)
@@ -132,14 +167,9 @@ internal static class ClaudeObservedParser
             }
         }
 
-        if (events.Count > start)
+        if (events.Count > start || user.IsMeta == true)
         {
-            return true;
-        }
-
-        if (user.IsMeta == true)
-        {
-            return false;
+            return;
         }
 
         foreach (var block in blocks)
@@ -150,9 +180,7 @@ internal static class ClaudeObservedParser
             }
         }
 
-        var prompts = events.Count > start;
         ClaudeContent.ToolResults(user.Message, user.ToolUseResult, media, events);
-        return prompts;
     }
 
     private static bool AddLiveMessages(string? text, List<AgentEvent> events)
@@ -169,5 +197,7 @@ internal static class ClaudeObservedParser
     private static PromptSent Prompt(string text) => new(text, []);
 
     private static bool IsPrompt(string? text) =>
-        ObservedPromptFilter.IsUserPrompt(text) && text?.StartsWith(InterruptMarker, StringComparison.Ordinal) != true;
+        ObservedPromptFilter.IsUserPrompt(text) && !IsInterruptText(text);
+
+    private static bool IsInterruptText(string? text) => text?.StartsWith(InterruptMarker, StringComparison.Ordinal) == true;
 }

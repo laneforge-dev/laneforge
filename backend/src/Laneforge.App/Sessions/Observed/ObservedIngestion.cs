@@ -30,7 +30,7 @@ internal sealed partial class ObservedIngestion(
     AgentEventApplier applier,
     AgentEffectRunner effects,
     ObservedLaneResolver lanes,
-    ObservedImportLocks importLocks,
+    ObservedLocks observedLocks,
     SessionLocks locks,
     LiveSessions liveSessions,
     SessionViews views,
@@ -116,7 +116,7 @@ internal sealed partial class ObservedIngestion(
 
     public async Task<SessionImportOutcome> ImportAsync(AgentId agentId, ObservedSessionHead head, CancellationToken cancellationToken)
     {
-        using var importLease = await importLocks.Lock.AcquireAsync(new SessionImportKey(agentId, head.ExternalSessionId), cancellationToken);
+        using var importLease = await observedLocks.Import.AcquireAsync(new SessionImportKey(agentId, head.ExternalSessionId), cancellationToken);
         var existing = await store.AgentSessions.FindByExternalIdAsync(agentId, head.ExternalSessionId, cancellationToken);
         if (existing is { DeletedAt: not null })
         {
@@ -288,28 +288,35 @@ internal sealed partial class ObservedIngestion(
     private async Task IngestAsync(IAgent agent, ObservedSource source, Guid sessionId, DateTimeOffset now, CancellationToken cancellationToken)
     {
         var settings = agentSettings.Current.For(agent.Descriptor.Id);
-        while (true)
+        while (await IngestNextAsync(agent, source, sessionId, settings, now, cancellationToken))
+        {
+        }
+    }
+
+    private async Task<bool> IngestNextAsync(IAgent agent, ObservedSource source, Guid sessionId, AgentSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        ObservedChunk chunk;
+        AppliedEffects? applied;
+        using (await observedLocks.Source.AcquireAsync(source.Key, cancellationToken))
         {
             var cursor = await store.ObservedCursors.FindAsync(source.Key, cancellationToken);
             var position = cursor is null ? (ObservedCursor?)null : new ObservedCursor(cursor.Cursor);
-            var chunk = await agent.ObservedSessions.ReadAsync(source, position, settings, cancellationToken);
+            chunk = await agent.ObservedSessions.ReadAsync(source, position, settings, cancellationToken);
             AppMetrics.ObservedChunks.Add(1);
             if (chunk.Events.Count == 0 && cursor is not null && cursor.Cursor == chunk.Next.Value && cursor.LastWriteTime == source.ChangedAt)
             {
-                return;
+                return false;
             }
 
-            var applied = await ApplyChunkAsync(source, sessionId, chunk, now, cancellationToken);
-            if (applied is not null)
-            {
-                await effects.RunAsync(null, applied, cancellationToken);
-            }
-
-            if (!chunk.HasMore)
-            {
-                return;
-            }
+            applied = await ApplyChunkAsync(source, sessionId, chunk, now, cancellationToken);
         }
+
+        if (applied is not null)
+        {
+            await effects.RunAsync(null, applied, cancellationToken);
+        }
+
+        return chunk.HasMore;
     }
 
     private async Task<AppliedEffects?> ApplyChunkAsync(ObservedSource source, Guid sessionId, ObservedChunk chunk, DateTimeOffset now, CancellationToken cancellationToken)
@@ -358,9 +365,9 @@ internal sealed partial class ObservedIngestion(
             session.CostEstimated = false;
         }
 
-        session.Status = StatusAt(chunk.TurnCompleted, source.ChangedAt, now);
+        session.Status = StatusAt(chunk.Turn != ObservedTurn.Open, source.ChangedAt, now);
         session.UpdatedAt = source.ChangedAt;
-        if (chunk.TurnCompleted)
+        if (chunk.Turn == ObservedTurn.Completed)
         {
             SessionStateReducer.EndTurn(session);
         }

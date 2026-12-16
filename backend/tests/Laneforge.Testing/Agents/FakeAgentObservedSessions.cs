@@ -10,6 +10,7 @@ public sealed class FakeAgentObservedSessions : IAgentObservedSessions
     private readonly Dictionary<string, Queue<ObservedChunk>> _chunks = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ObservedCursor> _positions = new(StringComparer.Ordinal);
     private readonly List<ObservedSessionHead> _heads = [];
+    private Func<Task>? _beforeRead;
 
     public FakeAgentObservedSessions AddChunk(ObservedSource source, ObservedChunk chunk)
     {
@@ -38,6 +39,12 @@ public sealed class FakeAgentObservedSessions : IAgentObservedSessions
         return this;
     }
 
+    public FakeAgentObservedSessions BeforeRead(Func<Task> action)
+    {
+        _beforeRead = action;
+        return this;
+    }
+
     public Task<IReadOnlyList<ObservedSource>> FindChangedAsync(ObservedScan scan, CancellationToken cancellationToken)
     {
         lock (_chunks)
@@ -62,18 +69,23 @@ public sealed class FakeAgentObservedSessions : IAgentObservedSessions
         }
     }
 
-    public Task<ObservedChunk> ReadAsync(ObservedSource source, ObservedCursor? cursor, AgentSettings settings, CancellationToken cancellationToken)
+    public async Task<ObservedChunk> ReadAsync(ObservedSource source, ObservedCursor? cursor, AgentSettings settings, CancellationToken cancellationToken)
     {
+        if (_beforeRead is { } beforeRead)
+        {
+            await beforeRead();
+        }
+
         lock (_chunks)
         {
             if (_chunks.TryGetValue(source.Key, out var queue) && queue.TryDequeue(out var chunk))
             {
                 _positions[source.Key] = chunk.Next;
-                return Task.FromResult(chunk);
+                return chunk;
             }
 
             var position = _positions.TryGetValue(source.Key, out var reached) ? reached : cursor ?? new ObservedCursor(string.Empty);
-            return Task.FromResult(new ObservedChunk(null, null, null, null, null, [], false, false, false, position));
+            return new ObservedChunk(null, null, null, null, null, [], ObservedTurn.Open, false, false, position);
         }
     }
 

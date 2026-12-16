@@ -21,7 +21,7 @@ public sealed class CodexObservedParserTests
 
         state.SessionId.Should().Be("thread-1");
         state.Branch.Should().Be("main");
-        state.TurnCompleted.Should().BeTrue();
+        state.Turn.Should().Be(ObservedTurn.Completed);
         events[0].Should().Be(new PromptSent("fix the bug", []));
         events[1].Should().BeOfType<TextReceived>().Which.Text.Should().Be("done");
         var usage = events[2].Should().BeOfType<UsageReported>().Which.Usage;
@@ -56,6 +56,21 @@ public sealed class CodexObservedParserTests
         finished.Text.Should().Be("nope");
         finished.IsError.Should().BeTrue();
         finished.ResultData.Should().Be("""{"exitCode":1,"durationMs":500}""");
+    }
+
+    [Theory]
+    [InlineData("""{"timestamp":"t","type":"event_msg","payload":{"type":"turn_aborted"}}""", ObservedTurn.Aborted)]
+    [InlineData("""{"timestamp":"t","type":"event_msg","payload":{"type":"task_started"}}""", ObservedTurn.Open)]
+    [InlineData("""{"timestamp":"t","type":"response_item","payload":{"type":"function_call","name":"exec_command","arguments":"{\"cmd\":[\"ls\"]}","call_id":"call-1"}}""", ObservedTurn.Open)]
+    [InlineData("""{"timestamp":"t","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"again"}]}}""", ObservedTurn.Open)]
+    [InlineData("""{"timestamp":"t","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"late"}]}}""", ObservedTurn.Completed)]
+    public void The_line_after_a_completed_turn_decides_its_state(string line, ObservedTurn expected)
+    {
+        var state = new CodexObservedState();
+
+        Parse(state, [], """{"timestamp":"t","type":"event_msg","payload":{"type":"task_complete"}}""", line);
+
+        state.Turn.Should().Be(expected);
     }
 
     private static void Parse(CodexObservedState state, List<AgentEvent> events, params string[] lines)

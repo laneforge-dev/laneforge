@@ -36,17 +36,25 @@ internal static class CodexObservedParser
             case CodexRolloutResponseItem { Payload: RolloutMessageItem message }:
                 if (MessageEvents(message, state, events))
                 {
-                    state.TurnCompleted = false;
+                    state.Turn = ObservedTurn.Open;
                 }
 
                 break;
             case CodexRolloutEventMsg { Payload: RolloutTaskComplete }:
-                state.TurnCompleted = true;
+                state.Turn = ObservedTurn.Completed;
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutTurnAborted }:
+                state.Turn = ObservedTurn.Aborted;
+                break;
+            case CodexRolloutEventMsg { Payload: RolloutTaskStarted }:
+                state.Turn = ObservedTurn.Open;
                 break;
             case CodexRolloutResponseItem { Payload: RolloutFunctionCall call }:
+                state.Turn = ObservedTurn.Open;
                 CodexRolloutTools.FunctionCall(call, events);
                 break;
             case CodexRolloutResponseItem { Payload: RolloutCustomToolCall call }:
+                state.Turn = ObservedTurn.Open;
                 CodexRolloutTools.CustomToolCall(call, events);
                 break;
             case CodexRolloutResponseItem { Payload: RolloutToolCallOutput output }:

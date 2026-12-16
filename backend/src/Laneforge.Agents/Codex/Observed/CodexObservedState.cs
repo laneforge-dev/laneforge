@@ -20,7 +20,7 @@ internal sealed class CodexObservedState : IObservedState
 
     public long? PreviousTotalTokens { get; set; }
 
-    public bool TurnCompleted { get; set; }
+    public ObservedTurn Turn { get; set; }
 
     public HashSet<string> ImageGenerationIds { get; set; } = new(StringComparer.Ordinal);
 
@@ -54,7 +54,7 @@ internal sealed class CodexObservedState : IObservedState
         Model = null;
         Branch = null;
         PreviousTotalTokens = null;
-        TurnCompleted = false;
+        Turn = ObservedTurn.Open;
         ImageGenerationIds.Clear();
         PendingWritten.Clear();
     }

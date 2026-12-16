@@ -29,7 +29,7 @@ internal sealed class CodexObservedSessions(CodexLocations locations, ObservedLo
             state.Branch,
             state.TotalCost,
             events,
-            state.TurnCompleted,
+            state.Turn,
             read.Restarted || cursor is not null && position == ObservedPosition.Start,
             read.HasMore,
             ObservedCursorCodec.Encode(read.Next, state, typeInfo));
