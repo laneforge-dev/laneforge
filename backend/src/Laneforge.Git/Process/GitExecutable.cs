@@ -17,9 +17,14 @@ internal sealed class GitExecutable(IExecutableLocator locator, IGitPlatform pla
     public async Task<ExecutableLookup> FindAsync(CancellationToken cancellationToken)
     {
         var lookup = await locator.FindAsync(_query, cancellationToken);
-        return lookup.Path is { } path && !XcodeGitShim.IsUsable(path)
-            ? new ExecutableLookup(null, ExecutableSource.NotFound)
-            : lookup;
+        if (lookup.Path is not { } path)
+        {
+            return lookup;
+        }
+
+        return XcodeGitShim.Resolve(path) is { } resolved
+            ? lookup with { Path = resolved }
+            : new ExecutableLookup(null, ExecutableSource.NotFound);
     }
 
     public void Invalidate() => locator.Invalidate(Name);
