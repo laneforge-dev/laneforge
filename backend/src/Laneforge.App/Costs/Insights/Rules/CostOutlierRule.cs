@@ -43,6 +43,7 @@ internal sealed class CostOutlierRule : ICostInsightRule
                     string.Create(
                         CultureInfo.InvariantCulture,
                         $"{cost / average:N1} times the average of the other sessions in this repository. Plan the smallest change first and keep the context narrow."),
+                    new ErrorValues { { "factor", Math.Round(cost / average, 1) } },
                     null,
                     true);
             }

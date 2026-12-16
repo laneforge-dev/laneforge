@@ -8,4 +8,4 @@ internal sealed record RadarSnapshot(
     string BaseCommit,
     IReadOnlyList<RadarLane> Lanes,
     IReadOnlyList<RadarOverlap> Overlaps,
-    string? Error);
+    DisplayText? Error);

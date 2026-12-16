@@ -22,10 +22,12 @@ internal sealed class ClaudeAgent(
     ClaudeAttachments attachments,
     ClaudeTranscripts transcripts) : IAgent
 {
+    public const string DisplayName = "Claude Code";
+
     public static readonly AgentId Id = new("claude-code");
 
     public static readonly AgentDescriptor Definition = new(
-        Id, "Claude Code", "claude", "claude", AgentLiveMode.Exclusive, CanForkActiveSession: false, HasUsageLimits: true);
+        Id, DisplayName, "claude", "claude", AgentLiveMode.Exclusive, CanForkActiveSession: false, HasUsageLimits: true);
 
     public AgentDescriptor Descriptor => Definition;
 

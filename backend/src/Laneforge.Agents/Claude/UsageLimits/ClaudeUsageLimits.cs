@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Laneforge.Agents.Common.Diagnostics;
 using Laneforge.Agents.Common.Executables;
 using Laneforge.Agents.Common.Processes;
+using Laneforge.Agents.Common.UsageLimits;
 using Microsoft.Extensions.Logging;
 
 namespace Laneforge.Agents.Claude.UsageLimits;
@@ -27,7 +28,7 @@ internal sealed class ClaudeUsageLimits(
 
     private static readonly UsageLimitReading Disabled = UsageLimitReading.Failed(
         UsageLimitState.Unavailable,
-        "Claude Code reported model usage while reading limits. Laneforge stopped reading Claude limits until it restarts.");
+        UsageLimitTexts.Stopped(ClaudeAgent.DisplayName));
 
     private volatile bool _disabled;
 
@@ -43,7 +44,7 @@ internal sealed class ClaudeUsageLimits(
         var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
         if (!lookup.Found)
         {
-            return UsageLimitReading.Failed(UsageLimitState.Unavailable, "Claude Code could not be started.");
+            return UsageLimitReading.Failed(UsageLimitState.Unavailable, UsageLimitTexts.StartFailed(ClaudeAgent.DisplayName));
         }
 
         var result = await cli.RunAsync(
@@ -52,12 +53,12 @@ internal sealed class ClaudeUsageLimits(
             cancellationToken);
         if (!result.Started)
         {
-            return UsageLimitReading.Failed(UsageLimitState.Unavailable, "Claude Code could not be started.");
+            return UsageLimitReading.Failed(UsageLimitState.Unavailable, UsageLimitTexts.StartFailed(ClaudeAgent.DisplayName));
         }
 
         if (result.TimedOut)
         {
-            return UsageLimitReading.Failed(UsageLimitState.Unavailable, "Claude Code did not answer the usage request in time.");
+            return UsageLimitReading.Failed(UsageLimitState.Unavailable, UsageLimitTexts.TimedOut(ClaudeAgent.DisplayName));
         }
 
         var parsed = ClaudeUsageParser.Parse(result.Output);

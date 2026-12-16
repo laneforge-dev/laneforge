@@ -6,14 +6,14 @@ internal static class LaneValidationRules
 {
     public static void RepositoryPath(ref ValidationErrors errors, string? path, string propertyName)
     {
-        if (errors.Require(ValidationRules.NotEmpty(path), propertyName, "Path cannot be empty."))
+        if (errors.Require(ValidationRules.NotEmpty(path), propertyName, ValidationTexts.PathRequired))
         {
-            errors.Require(IsRepositoryRelative(path!), propertyName, "Path must be relative to the repository and stay inside it.");
+            errors.Require(IsRepositoryRelative(path!), propertyName, ValidationTexts.PathNotRelative);
         }
     }
 
     public static void CommitSha(ref ValidationErrors errors, string? sha, string propertyName) =>
-        errors.Require(IsFullSha(sha), propertyName, "Sha must be a full commit id (40 or 64 hex characters).");
+        errors.Require(IsFullSha(sha), propertyName, ValidationTexts.CommitInvalid);
 
     public static bool IsRepositoryRelative(string path)
     {

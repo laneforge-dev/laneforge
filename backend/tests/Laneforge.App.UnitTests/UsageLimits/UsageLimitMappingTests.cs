@@ -1,3 +1,4 @@
+using Laneforge.Testing.Texts;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.UsageLimits;
 using Laneforge.App.Costs.UsageLimits;
@@ -44,11 +45,11 @@ public sealed class UsageLimitMappingTests
     [InlineData(UsageLimitState.RateLimited)]
     public void Failed_attempt_keeps_the_last_good_values_as_stale(UsageLimitState state)
     {
-        var contract = Mapper.Map(Entry(Good, Now.AddMinutes(-1), UsageLimitReading.Failed(state, "failed")), Now, StaleAfter);
+        var contract = Mapper.Map(Entry(Good, Now.AddMinutes(-1), UsageLimitReading.Failed(state, TestText.Of("failed"))), Now, StaleAfter);
 
         contract.State.Should().Be(UsageLimitStateContract.Stale);
         contract.Windows.Should().ContainSingle();
-        contract.Message.Should().Be("failed");
+        contract.Message!.Text.Should().Be("failed");
     }
 
     [Theory]
@@ -57,11 +58,11 @@ public sealed class UsageLimitMappingTests
     [InlineData(UsageLimitState.Unsupported, UsageLimitStateContract.Unsupported)]
     public void Account_states_hide_old_values(UsageLimitState state, UsageLimitStateContract expected)
     {
-        var contract = Mapper.Map(Entry(Good, Now, UsageLimitReading.Failed(state, "no")), Now, StaleAfter);
+        var contract = Mapper.Map(Entry(Good, Now, UsageLimitReading.Failed(state, TestText.Of("no"))), Now, StaleAfter);
 
         contract.State.Should().Be(expected);
         contract.Windows.Should().BeEmpty();
-        contract.Message.Should().Be("no");
+        contract.Message!.Text.Should().Be("no");
     }
 
     [Fact]
@@ -70,7 +71,7 @@ public sealed class UsageLimitMappingTests
         var contract = Mapper.Map(UsageLimitEntry.Empty(Agent), Now, StaleAfter);
 
         contract.State.Should().Be(UsageLimitStateContract.Unavailable);
-        contract.Message.Should().Be(UsageLimitEntry.NotReadYet);
+        contract.Message!.Code.Should().Be("UsageLimits.NotReadYet");
     }
 
     [Fact]

@@ -20,7 +20,7 @@ internal static partial class Mapper
             overlaps[index] = Map(snapshot.Overlaps[index], snapshot.Lanes);
         }
 
-        return new RadarSnapshotContract(snapshot.RepositoryId, snapshot.BaseBranch, snapshot.BaseCommit, analyzedAt, lanes, overlaps, snapshot.Error);
+        return new RadarSnapshotContract(snapshot.RepositoryId, snapshot.BaseBranch, snapshot.BaseCommit, analyzedAt, lanes, overlaps, Map(snapshot.Error));
     }
 
     public static RadarSnapshotContract MapEmpty(Guid repositoryId, string baseBranch, DateTimeOffset analyzedAt) =>

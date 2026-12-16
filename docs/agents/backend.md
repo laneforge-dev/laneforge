@@ -49,6 +49,8 @@ Module exceptions derive from `LaneforgeException`. Choose the closest `Laneforg
 
 The message is an English fallback. Every variable part of it also goes into `Values` (`ErrorValues`), and the server writes them as `values` next to `errorCode`, so a client can build the text in its own language. One code with several causes carries a `reason` from an `[EnumText]` enum. `detail` inside `Values` holds only original text of another program, such as stderr. `ErrorValuesTests` checks every exception.
 
+Texts that are not errors follow the same rule. A module returns `DisplayText` (code, English fallback text, values), keeps its codes in `<Module>TextCodes`, and Contracts mirrors all of them in `TextCodes`; `TextCodesTests` checks the mirror. The API sends `DisplayTextContract`. Validators add `ValidationTexts` entries; the problem response keeps `errors` (text per field) and adds `fieldErrors` with field, code, text and values. Cost insights use their `kind` as the code. A missing title or model is `null`, never an English placeholder. The database stores codes, enum texts and user content, never text in a UI language.
+
 ## Git module
 
 - Entry point is `IGit`: `InspectAsync` (git found, version, minimum 2.38 for `merge-tree --write-tree`), `LocateAsync` (main worktree and base branch, fallback `origin/HEAD` → `main` → `master` → current branch), `In(path)` (a lightweight `IGitRepository` handle with the groups `Worktree`, `Branch`, `Stash` and `Remote`), `BeginTransaction(IGitJournal)`, `UndoAsync` and `FinalizeAsync`. GitHub goes through `IGitHub` (`Auth`, `Pr`); lane overlaps through `IConflictRadar`.

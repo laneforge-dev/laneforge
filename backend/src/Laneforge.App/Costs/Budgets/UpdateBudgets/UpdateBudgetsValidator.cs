@@ -18,18 +18,18 @@ internal sealed class UpdateBudgetsValidator : IValidator<UpdateBudgetsCommand>
         errors.Require(
             message.WarnAtPercent is not { } warn || ValidationRules.InRange(warn, BudgetSettings.MinimumWarnAtPercent, BudgetSettings.MaximumWarnAtPercent),
             nameof(message.WarnAtPercent),
-            $"Warning threshold must be between {BudgetSettings.MinimumWarnAtPercent} and {BudgetSettings.MaximumWarnAtPercent} percent.");
+            ValidationTexts.OutOfRange("Warning threshold", BudgetSettings.MinimumWarnAtPercent, BudgetSettings.MaximumWarnAtPercent, " percent"));
         errors.Require(Defined(message.DailyAtLimit), nameof(message.DailyAtLimit), ActionMessage);
         errors.Require(Defined(message.WeeklyAtLimit), nameof(message.WeeklyAtLimit), ActionMessage);
         errors.Require(Defined(message.MonthlyAtLimit), nameof(message.MonthlyAtLimit), ActionMessage);
         errors.Require(Defined(message.PerAgentAtLimit), nameof(message.PerAgentAtLimit), ActionMessage);
     }
 
-    private const string ActionMessage = "At-limit action must be warn, block or stop.";
+    private static readonly DisplayText ActionMessage = ValidationTexts.NotAllowed("At-limit action", BudgetLimitActionContract.Warn.ToText(), BudgetLimitActionContract.Block.ToText(), BudgetLimitActionContract.Stop.ToText());
 
     private static bool Defined(BudgetLimitActionContract? action) => action is not { } value || ValidationRules.IsDefined(value);
 
     private static bool EmptyOrValid(double? value) => value is null || (double.IsFinite(value.Value) && value > 0 && value <= MaximumUsd);
 
-    private static string AmountMessage(string name) => $"{name} must be empty or between 0 and {MaximumUsd:0} USD.";
+    private static DisplayText AmountMessage(string name) => ValidationTexts.OutOfRange(name, 0, MaximumUsd, " USD");
 }

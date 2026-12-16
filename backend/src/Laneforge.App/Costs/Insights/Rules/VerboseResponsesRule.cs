@@ -70,6 +70,7 @@ internal sealed class VerboseResponsesRule : ICostInsightRule
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"Turns averaged {average:0} output tokens; sessions with concise responses on {model} averaged {conciseAverage:0}."),
+                new ErrorValues { { "averageTokens", Math.Round(average) }, { "model", model }, { "conciseTokens", Math.Round(conciseAverage) } },
                 null,
                 true);
         }

@@ -2,7 +2,7 @@ namespace Laneforge.Contracts.Costs.Models;
 
 public sealed record CostSessionContract(
     Guid AgentId,
-    string Title,
+    string? Title,
     Guid? RepositoryId,
     string Agent,
     string? Model,

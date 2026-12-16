@@ -1,3 +1,4 @@
+using Laneforge.Testing.Texts;
 using System.Runtime.CompilerServices;
 using Laneforge.Agents.Abstraction.Parts;
 using Laneforge.Agents.Models.Identity;
@@ -27,7 +28,7 @@ public sealed class FakeAgentUsageLimits(bool hasUsageLimits) : IAgentUsageLimit
     }
 
     public Task<UsageLimitReading> ReadAsync(AgentSettings settings, CancellationToken cancellationToken) =>
-        Task.FromResult(hasUsageLimits ? _reading : UsageLimitReading.Failed(UsageLimitState.Unsupported, "Usage limits are not supported."));
+        Task.FromResult(hasUsageLimits ? _reading : UsageLimitReading.Failed(UsageLimitState.Unsupported, TestText.Of("Usage limits are not supported.")));
 
     public async IAsyncEnumerable<UsageLimitReading> Updates(AgentSettings settings, [EnumeratorCancellation] CancellationToken cancellationToken)
     {

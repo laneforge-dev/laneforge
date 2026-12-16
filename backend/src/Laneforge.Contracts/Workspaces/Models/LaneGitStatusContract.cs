@@ -1,3 +1,5 @@
+using Laneforge.Contracts.Common;
+
 namespace Laneforge.Contracts.Workspaces.Models;
 
 public sealed record LaneGitStatusContract(
@@ -14,5 +16,5 @@ public sealed record LaneGitStatusContract(
     IReadOnlyList<string> ConflictedFiles,
     bool ConflictMarkersRemain,
     bool AgentRunning,
-    string? LocalMergeBlocker,
+    DisplayTextContract? LocalMergeBlocker,
     IReadOnlyList<string> CommitSubjects);

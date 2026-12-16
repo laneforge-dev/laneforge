@@ -41,7 +41,7 @@ internal sealed class GetLaneGitStatusHandler(LaneGitTargets targets, IGit git, 
             status.ConflictedFiles,
             status.ConflictMarkersRemain,
             liveSessions.IsLaneBusy(target.Lane.Id),
-            LocalMergeBlockers.Describe(localMerge.Blocker, baseBranch),
+            Mapper.Map(LaneGitTexts.Blocker(localMerge.Blocker, baseBranch)),
             status.CommitSubjects);
     }
 }

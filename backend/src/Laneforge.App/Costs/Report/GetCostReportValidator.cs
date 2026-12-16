@@ -14,15 +14,15 @@ internal sealed class GetCostReportValidator(IAgentFactory agents) : IValidator<
         errors.Require(
             ValidationRules.InRange(message.TimeZoneOffsetMinutes, -MaximumOffsetMinutes, MaximumOffsetMinutes),
             nameof(message.TimeZoneOffsetMinutes),
-            $"Time zone offset must be between -{MaximumOffsetMinutes} and {MaximumOffsetMinutes} minutes.");
-        errors.Require(message.Agent is not { } agent || IsKnown(agent), nameof(message.Agent), "Agent must be a known agent id.");
+            ValidationTexts.OutOfRange("Time zone offset", -MaximumOffsetMinutes, MaximumOffsetMinutes, " minutes"));
+        errors.Require(message.Agent is not { } agent || IsKnown(agent), nameof(message.Agent), ValidationTexts.Unknown("Agent", message.Agent));
         if (message.From is not { } from || message.To is not { } to)
         {
             return;
         }
 
-        errors.Require(from < to, "from", "From must be before to.");
-        errors.Require((to - from).TotalDays <= MaximumDays, "to", $"The period can be at most {MaximumDays} days.");
+        errors.Require(from < to, "from", ValidationTexts.InvalidOrder);
+        errors.Require((to - from).TotalDays <= MaximumDays, "to", ValidationTexts.PeriodTooLong(MaximumDays));
     }
 
     private bool IsKnown(string agent)

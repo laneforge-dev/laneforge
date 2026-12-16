@@ -44,8 +44,9 @@ internal static class CostReportSql
 
     public const string ByRepository = $"""
         SELECT r.repository_id AS Key,
-               CASE WHEN p.deleted_at IS NULL THEN p.name ELSE p.name || '{CostReportLabels.RemovedSuffix}' END AS Label,
-               {Sums}
+               p.name AS Label,
+               {Sums},
+               p.deleted_at IS NOT NULL AS Removed
         FROM cost_records r JOIN repositories p ON p.id = r.repository_id
         WHERE {Filter}
         GROUP BY r.repository_id ORDER BY CostUsd DESC, Key;

@@ -46,7 +46,7 @@ public sealed class RadarLoadingTests
         var restored = await world.Harness.QueryAsync(new GetRadarQuery(repository.Id));
 
         broken.Error.Should().BeNull();
-        broken.Lanes.Single(item => item.Id == lane.Id).Error.Should().Contain(lane.WorktreePath);
+        broken.Lanes.Single(item => item.Id == lane.Id).Error!.Text.Should().Contain(lane.WorktreePath);
         broken.Lanes.Where(item => item.Id != lane.Id).Should().OnlyContain(item => item.Error == null);
         restored.Lanes.Single(item => item.Id == lane.Id).Error.Should().BeNull();
     }

@@ -18,6 +18,6 @@ internal sealed class CommitLaneChangesHandler(IGit git, LaneGitTargets targets,
         var committed = await git.In(target.WorktreePath).CommitAsync(new GitCommitRequest(command.Message, command.Paths), cancellationToken);
         radar.Bump(target.Lane.Id);
         radar.Request(target.Repository.Id);
-        return LaneGitResults.Succeeded($"Committed {LaneGitResults.Short(committed.Sha)}.");
+        return LaneGitResults.Succeeded(LaneGitTexts.Committed(committed.Sha));
     }
 }

@@ -19,12 +19,12 @@ internal sealed class AbortLaneOperationHandler(IGit git, LaneGitTargets targets
         var status = await lane.StatusAsync(new GitStatusOptions(target.Repository.BaseBranch) { IncludeCommitSubjects = false, IncludeOrigin = false }, cancellationToken);
         if (status.Operation == GitOperationKind.None)
         {
-            return LaneGitResults.Succeeded("Nothing to abort.");
+            return LaneGitResults.Succeeded(LaneGitTexts.NothingToAbort);
         }
 
         await lane.AbortAsync(cancellationToken);
         radar.Bump(target.Lane.Id);
         radar.Request(target.Repository.Id);
-        return LaneGitResults.Succeeded(status.Operation == GitOperationKind.Rebase ? "Rebase aborted." : "Merge aborted.");
+        return LaneGitResults.Succeeded(status.Operation == GitOperationKind.Rebase ? LaneGitTexts.RebaseAborted : LaneGitTexts.MergeAborted);
     }
 }

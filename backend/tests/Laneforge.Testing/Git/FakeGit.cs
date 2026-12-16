@@ -132,7 +132,7 @@ public sealed class FakeGit : IGit
         Task? hold;
         lock (State)
         {
-            State.Calls.Add(new FakeGitCall(path, command, journal is not null));
+            State.Record(new FakeGitCall(path, command, journal is not null));
             if (State.Failures.Remove(command, out var failure))
             {
                 throw failure;

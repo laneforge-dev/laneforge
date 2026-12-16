@@ -6,7 +6,7 @@ internal sealed class CostBucketRow
 {
     public string Key { get; set; } = "";
 
-    public string Label { get; set; } = "";
+    public string? Label { get; set; }
 
     public double CostUsd { get; set; }
 
@@ -18,6 +18,8 @@ internal sealed class CostBucketRow
 
     public double? CodexCredits { get; set; }
 
+    public bool Removed { get; set; }
+
     public static CostBucketRow Read(ref StoreRowReader row) => new()
     {
         Key = row.Get<string>(0),
@@ -27,4 +29,11 @@ internal sealed class CostBucketRow
         Tokens = row.Get<long>(4),
         Sessions = row.Get<int>(5)
     };
+
+    public static CostBucketRow ReadRepository(ref StoreRowReader row)
+    {
+        var bucket = Read(ref row);
+        bucket.Removed = row.Get<bool>(6);
+        return bucket;
+    }
 }

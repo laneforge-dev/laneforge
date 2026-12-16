@@ -15,6 +15,18 @@ internal static class ValidationRules
 
     public static bool MaximumLength(string? value, int maximum) => value is null || value.Length <= maximum;
 
+    public static FieldErrorContract[] Fields(IReadOnlyList<ValidationFailure> failures)
+    {
+        var fields = new FieldErrorContract[failures.Count];
+        for (var i = 0; i < fields.Length; i++)
+        {
+            var (property, error) = failures[i];
+            fields[i] = new FieldErrorContract(JsonNamingPolicy.CamelCase.ConvertName(property), error.Code, error.Text, error.Values);
+        }
+
+        return fields;
+    }
+
     public static IReadOnlyDictionary<string, string[]> Group(IReadOnlyList<ValidationFailure> failures)
     {
         var grouped = new Dictionary<string, List<string>>(StringComparer.Ordinal);
@@ -27,7 +39,7 @@ internal static class ValidationRules
                 grouped[name] = messages;
             }
 
-            messages.Add(failures[i].ErrorMessage);
+            messages.Add(failures[i].Error.Text);
         }
 
         var result = new Dictionary<string, string[]>(grouped.Count, StringComparer.Ordinal);

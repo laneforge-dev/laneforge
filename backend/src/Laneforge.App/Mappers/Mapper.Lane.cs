@@ -6,7 +6,7 @@ namespace Laneforge.App.Mappers;
 
 internal static partial class Mapper
 {
-    public static LaneContract Map(LaneRecord lane, RadarLaneChanges? changes, bool deletionPending, string? error = null) =>
+    public static LaneContract Map(LaneRecord lane, RadarLaneChanges? changes, bool deletionPending, DisplayText? error = null) =>
         new(
             lane.Id,
             lane.RepositoryId,
@@ -19,7 +19,7 @@ internal static partial class Mapper
             changes?.Divergence.Behind ?? 0,
             changes?.HasUncommittedChanges ?? false,
             changes is null ? [] : Map(changes.Files),
-            error,
+            Map(error),
             lane.CreatedAt,
             lane.ArchivedAt,
             lane.MergedAt,

@@ -1,3 +1,4 @@
+using Laneforge.Testing.Texts;
 using Laneforge.App.Mediator;
 using Laneforge.Server.Security;
 using Microsoft.AspNetCore.Builder;
@@ -17,7 +18,7 @@ internal static class TestEndpoints
     {
         app.MapGet(CliOnly, static () => Results.Ok()).RequireClient(ClientKind.Cli);
         app.MapGet(Throw, static (LaneforgeErrorKind kind) => ThrowKind(kind)).RequireClient(ClientKind.Ui);
-        app.MapGet(Invalid, static IResult () => throw new ValidationException([new ValidationFailure("Name", "Name is required.")]))
+        app.MapGet(Invalid, static IResult () => throw new ValidationException([new ValidationFailure("Name", TestText.Of("Name is required."))]))
             .RequireClient(ClientKind.Ui);
         app.MapGet(Crash, static IResult () => throw new InvalidOperationException("secret detail")).RequireClient(ClientKind.Ui);
     }

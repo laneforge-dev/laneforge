@@ -1,3 +1,4 @@
+using Laneforge.Testing.Texts;
 using System.Collections.Concurrent;
 using Laneforge.Git.Abstraction.Overlaps;
 using Laneforge.Git.Models.History;
@@ -87,7 +88,7 @@ public sealed class FakeConflictRadar : IConflictRadar
         {
             if (entries.Count > 1)
             {
-                overlaps.Add(new RadarOverlap(path, entries, RadarOverlapRisk.High, $"{entries.Count} lanes change {path}"));
+                overlaps.Add(new RadarOverlap(path, entries, RadarOverlapRisk.High, TestText.Of($"{entries.Count} lanes change {path}")));
             }
         }
 

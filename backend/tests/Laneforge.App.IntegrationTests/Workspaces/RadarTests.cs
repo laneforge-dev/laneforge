@@ -77,7 +77,7 @@ public sealed class RadarTests
         await world.Harness.RefreshRadarAsync(repository.Id);
         var snapshot = await world.Harness.QueryAsync(new GetRadarQuery(repository.Id));
 
-        snapshot.Error.Should().Contain("main");
+        snapshot.Error.Should().BeEquivalentTo(new { Code = "Radar.BaseBranchNotFound", Values = new Dictionary<string, string> { ["branch"] = "main" } });
     }
 
     [Fact]

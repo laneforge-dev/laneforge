@@ -1,3 +1,4 @@
+using Laneforge.App.Mappers;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Models.Changes;
 
@@ -5,19 +6,17 @@ namespace Laneforge.App.Workspaces.LaneGit;
 
 internal static class LaneGitResults
 {
-    public static LaneGitResultContract Succeeded(string output) => new(LaneGitOutcomeContract.Succeeded, output, [], null);
+    public static LaneGitResultContract Succeeded(DisplayText output) => new(LaneGitOutcomeContract.Succeeded, Mapper.Map(output), [], null);
 
-    public static LaneGitResultContract Failed(string output) => new(LaneGitOutcomeContract.Failed, output, [], null);
+    public static LaneGitResultContract Failed(DisplayText output) => new(LaneGitOutcomeContract.Failed, Mapper.Map(output), [], null);
 
     public static LaneGitResultContract Conflict(IReadOnlyList<string> files, string? resolvePrompt) =>
-        new(LaneGitOutcomeContract.Conflict, "Nothing was changed: the merge would conflict.", files, resolvePrompt);
+        new(LaneGitOutcomeContract.Conflict, Mapper.Map(LaneGitTexts.MergeWouldConflict), files, resolvePrompt);
 
     public static LaneGitResultContract From(GitMergeResult result) => result.Outcome switch
     {
-        GitMergeOutcome.UpToDate => Succeeded("Already up to date."),
+        GitMergeOutcome.UpToDate => Succeeded(LaneGitTexts.UpToDate),
         GitMergeOutcome.Conflicts => Conflict(result.ConflictedFiles, null),
-        _ => Succeeded(result.HeadCommit is { Length: > 0 } head ? $"Merged. HEAD is now {Short(head)}." : "Merged.")
+        _ => Succeeded(LaneGitTexts.Merged(result.HeadCommit))
     };
-
-    public static string Short(string sha) => sha.Length > 7 ? sha[..7] : sha;
 }

@@ -10,5 +10,5 @@ internal sealed class GetBudgetsValidator : IValidator<GetBudgetsQuery>
         errors.Require(
             ValidationRules.InRange(message.TimeZoneOffsetMinutes, -GetCostReportValidator.MaximumOffsetMinutes, GetCostReportValidator.MaximumOffsetMinutes),
             nameof(message.TimeZoneOffsetMinutes),
-            $"Time zone offset must be between -{GetCostReportValidator.MaximumOffsetMinutes} and {GetCostReportValidator.MaximumOffsetMinutes} minutes.");
+            ValidationTexts.OutOfRange("Time zone offset", -GetCostReportValidator.MaximumOffsetMinutes, GetCostReportValidator.MaximumOffsetMinutes, " minutes"));
 }

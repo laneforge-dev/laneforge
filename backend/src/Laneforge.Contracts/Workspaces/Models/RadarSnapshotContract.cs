@@ -1,3 +1,5 @@
+using Laneforge.Contracts.Common;
+
 namespace Laneforge.Contracts.Workspaces.Models;
 
 public sealed record RadarSnapshotContract(
@@ -7,4 +9,4 @@ public sealed record RadarSnapshotContract(
     DateTimeOffset AnalyzedAt,
     IReadOnlyList<LaneContract> Lanes,
     IReadOnlyList<OverlapContract> Overlaps,
-    string? Error);
+    DisplayTextContract? Error);

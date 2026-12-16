@@ -7,9 +7,9 @@ internal sealed class InitializeRepositoryValidator : IValidator<InitializeRepos
 {
     public void Validate(InitializeRepositoryCommand command, ref ValidationErrors errors)
     {
-        if (errors.Require(ValidationRules.NotEmpty(command.Path), nameof(command.Path), "Path cannot be empty."))
+        if (errors.Require(ValidationRules.NotEmpty(command.Path), nameof(command.Path), ValidationTexts.PathRequired))
         {
-            errors.Require(Path.IsPathFullyQualified(command.Path), nameof(command.Path), "Path must be an absolute path.");
+            errors.Require(Path.IsPathFullyQualified(command.Path), nameof(command.Path), ValidationTexts.PathNotAbsolute);
         }
     }
 }

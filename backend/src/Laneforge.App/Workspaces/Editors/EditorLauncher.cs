@@ -32,7 +32,7 @@ internal sealed class EditorLauncher(EditorCatalog catalog, ISettings<GeneralSet
         IReadOnlyList<string> targets = file is null ? [folder] : [folder, file];
         if (configured.Length == 0)
         {
-            return detected.Count == 0 ? throw NoEditor() : new EditorCommand(detected[0].Executable, [.. detected[0].Arguments, .. targets]);
+            return detected.Count == 0 ? throw new EditorUnavailableException() : new EditorCommand(detected[0].Executable, [.. detected[0].Arguments, .. targets]);
         }
 
         foreach (var editor in detected)
@@ -46,7 +46,7 @@ internal sealed class EditorLauncher(EditorCatalog catalog, ISettings<GeneralSet
         var parts = EditorCommandLine.Split(configured);
         if (parts.Count == 0)
         {
-            throw NoEditor();
+            throw new EditorUnavailableException();
         }
 
         var arguments = new List<string>(parts.Count + targets.Count);
@@ -64,9 +64,6 @@ internal sealed class EditorLauncher(EditorCatalog catalog, ISettings<GeneralSet
 
         return new EditorCommand(parts[0], arguments);
     }
-
-    private static EditorUnavailableException NoEditor() =>
-        new("Laneforge found no editor. Choose one in Settings → Tools → Editor.");
 
     private static async Task ReleaseAfterExitAsync(IRunningProcess process)
     {

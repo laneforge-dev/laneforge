@@ -8,7 +8,7 @@ internal sealed class DiscardLaneChangesValidator : IValidator<DiscardLaneChange
 {
     public void Validate(DiscardLaneChangesCommand command, ref ValidationErrors errors)
     {
-        if (errors.Require(command.Paths is { Count: > 0 }, nameof(command.Paths), "Select at least one file."))
+        if (errors.Require(command.Paths is { Count: > 0 }, nameof(command.Paths), ValidationTexts.NoFileSelected))
         {
             foreach (var path in command.Paths)
             {

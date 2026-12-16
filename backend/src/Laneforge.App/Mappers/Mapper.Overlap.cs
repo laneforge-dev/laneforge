@@ -20,7 +20,7 @@ internal static partial class Mapper
             overlap.Path,
             overlapLanes,
             overlap.Risk == RadarOverlapRisk.High ? OverlapRiskContract.High : OverlapRiskContract.Low,
-            overlap.Summary);
+            Map(overlap.Summary));
     }
 
     private static string LaneName(IReadOnlyList<RadarLane> lanes, Guid laneId)

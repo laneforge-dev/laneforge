@@ -7,9 +7,9 @@ internal sealed class DiscoverRepositoriesValidator : IValidator<DiscoverReposit
 {
     public void Validate(DiscoverRepositoriesQuery query, ref ValidationErrors errors)
     {
-        if (errors.Require(ValidationRules.NotEmpty(query.Path), nameof(query.Path), "Path cannot be empty."))
+        if (errors.Require(ValidationRules.NotEmpty(query.Path), nameof(query.Path), ValidationTexts.PathRequired))
         {
-            errors.Require(Path.IsPathFullyQualified(query.Path), nameof(query.Path), "Path must be an absolute path.");
+            errors.Require(Path.IsPathFullyQualified(query.Path), nameof(query.Path), ValidationTexts.PathNotAbsolute);
         }
     }
 }

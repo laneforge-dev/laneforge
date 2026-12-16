@@ -12,7 +12,7 @@ internal sealed record UsageLimitEntry(
     int Failures,
     DateTimeOffset NextRefreshAt)
 {
-    public const string NotReadYet = "Laneforge has not read usage limits yet.";
+    public static readonly DisplayText NotReadYet = DisplayText.Plain(TextCodes.UsageLimitsNotReadYet, "Laneforge has not read usage limits yet.");
 
     public static UsageLimitEntry Empty(AgentId agentId) => new(agentId, null, null, null, null, 0, DateTimeOffset.MinValue);
 

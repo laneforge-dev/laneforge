@@ -6,7 +6,7 @@ namespace Laneforge.App.Mappers;
 internal static partial class Mapper
 {
     public static CostBucketContract Map(CostBucketRow row) =>
-        new(row.Key, row.Label, row.CostUsd, row.EstimatedUsd, row.Tokens, row.Sessions, row.CodexCredits);
+        new(row.Key, row.Label, row.CostUsd, row.EstimatedUsd, row.Tokens, row.Sessions, row.CodexCredits, Removed: row.Removed);
 
     public static CostBucketContract[] Map(IReadOnlyList<CostBucketRow> rows)
     {

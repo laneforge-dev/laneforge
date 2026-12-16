@@ -11,5 +11,5 @@ internal sealed class ChangeSessionModeValidator : IValidator<ChangeSessionModeC
         errors.Require(
             AgentModes.All.Contains(command.Mode),
             nameof(command.Mode),
-            $"Mode must be one of: {string.Join(", ", AgentModes.All)}.");
+            ValidationTexts.NotAllowed("Mode", AgentModes.All));
 }

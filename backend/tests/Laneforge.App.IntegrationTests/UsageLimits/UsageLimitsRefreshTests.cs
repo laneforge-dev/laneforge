@@ -1,3 +1,4 @@
+using Laneforge.Testing.Texts;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.UsageLimits;
 using Laneforge.App.Costs.UsageLimits;
@@ -54,7 +55,7 @@ public sealed class UsageLimitsRefreshTests
         }
 
         var second = FakeAgent.Exclusive();
-        second.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, "down"));
+        second.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, TestText.Of("down")));
         await using var restarted = await StartAsync(second, store);
 
         var snapshot = (await restarted.QueryAsync(new GetUsageLimitsQuery())).Agents.Single(item => item.AgentId == second.Descriptor.Id.Value);
@@ -88,17 +89,17 @@ public sealed class UsageLimitsRefreshTests
     public async Task Failure_backs_off_and_keeps_nothing()
     {
         var agent = FakeAgent.Exclusive();
-        agent.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, "executable not found"));
+        agent.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, TestText.Of("executable not found")));
         await using var harness = await StartAsync(agent);
 
         await Eventually.UntilAsync(() => State(harness).Get(agent.Descriptor.Id).Failures == 1, cancellationToken: TestContext.Current.CancellationToken);
 
         var entry = State(harness).Get(agent.Descriptor.Id);
         entry.NextRefreshAt.Should().Be(harness.Time.GetUtcNow() + TimeSpan.FromMinutes(10));
-        entry.LastAttempt!.Message.Should().Be("executable not found");
+        entry.LastAttempt!.Message!.Text.Should().Be("executable not found");
         entry.LastGood.Should().BeNull();
         (await Snapshots(harness)).Should().BeEmpty();
-        (await harness.QueryAsync(new GetUsageLimitsQuery())).Agents.Single().Message.Should().Be("executable not found");
+        (await harness.QueryAsync(new GetUsageLimitsQuery())).Agents.Single().Message!.Text.Should().Be("executable not found");
     }
 
     [Fact]
@@ -122,7 +123,7 @@ public sealed class UsageLimitsRefreshTests
     public async Task Pushed_updates_are_merged_and_persisted()
     {
         var agent = FakeAgent.Exclusive();
-        agent.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, "down"));
+        agent.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, TestText.Of("down")));
         agent.UsageLimits.AddUpdate(Good with { Windows = [new UsageLimitWindow("w2", UsageLimitWindowKind.Weekly, null, 50, null, null)] });
         await using var harness = await StartAsync(agent);
 
@@ -135,7 +136,7 @@ public sealed class UsageLimitsRefreshTests
     public async Task Usage_limits_reported_by_a_run_are_persisted()
     {
         var agent = FakeAgent.Exclusive();
-        agent.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, "down"));
+        agent.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, TestText.Of("down")));
         agent.Sessions.NextSession(new FakeAgentScript().Then(
             new Laneforge.Agents.Models.Events.UsageLimitsReported(Good with { Windows = [new UsageLimitWindow("w3", UsageLimitWindowKind.Session, null, 70, null, null)] })));
         await using var world = await SessionWorld.CreateAsync(agent);

@@ -8,4 +8,6 @@ internal sealed class ValidationException(IReadOnlyList<ValidationFailure> failu
     public IReadOnlyList<ValidationFailure> Failures { get; } = failures;
 
     public IReadOnlyDictionary<string, string[]> FieldErrors { get; } = ValidationRules.Group(failures);
+
+    public FieldErrorContract[] Fields { get; } = ValidationRules.Fields(failures);
 }

@@ -43,7 +43,7 @@ internal sealed partial class RadarRefresher(
             catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 LogRefreshFailed(repositoryId, exception);
-                await PublishFailureAsync(repositoryId, exception.Message, cancellationToken);
+                await PublishFailureAsync(repositoryId, Mapper.MapText(exception), cancellationToken);
             }
 
             AppMetrics.RadarRefreshDuration.Record(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
@@ -68,7 +68,7 @@ internal sealed partial class RadarRefresher(
         watcher.Sync(repositoryId, WatchedLanes(lanes));
         if (baseCommit is null)
         {
-            await PublishAsync(new RadarSnapshot(repositoryId, repository.BaseBranch, "", [], [], $"Base branch '{repository.BaseBranch}' was not found."), cancellationToken);
+            await PublishAsync(new RadarSnapshot(repositoryId, repository.BaseBranch, "", [], [], BaseBranchNotFound(repository.BaseBranch)), cancellationToken);
             return;
         }
 
@@ -95,7 +95,7 @@ internal sealed partial class RadarRefresher(
             }
 
             var key = new LaneChangesKey(lane.Id, head, mergeBase, signals.DirtyStamp(lane.Id));
-            string? error = null;
+            DisplayText? error = null;
             if (!state.TryGetChanges(key, out var laneChanges))
             {
                 var query = new RadarLaneQuery(lane.Id.ToString("N"), lane.Name, repository.Path, baseCommit, head, lane.WorktreePath);
@@ -107,7 +107,7 @@ internal sealed partial class RadarRefresher(
                 catch (LaneforgeException exception)
                 {
                     laneChanges = Unreadable(query, mergeBase);
-                    error = exception.Message;
+                    error = Mapper.MapText(exception);
                 }
             }
 
@@ -118,7 +118,7 @@ internal sealed partial class RadarRefresher(
         await PublishAsync(new RadarSnapshot(repositoryId, repository.BaseBranch, baseCommit, radarLanes, conflictRadar.FindOverlaps(changes), null), cancellationToken);
     }
 
-    private async Task PublishFailureAsync(Guid repositoryId, string error, CancellationToken cancellationToken)
+    private async Task PublishFailureAsync(Guid repositoryId, DisplayText error, CancellationToken cancellationToken)
     {
         var repository = await store.Repositories.FindAsync(repositoryId, cancellationToken);
         if (repository is not null)
@@ -150,6 +150,9 @@ internal sealed partial class RadarRefresher(
         work.Events.Publish(new RadarUpdated(snapshot.RepositoryId, Mapper.Map(snapshot, time.GetUtcNow())));
         await work.CommitAsync(cancellationToken);
     }
+
+    private static DisplayText BaseBranchNotFound(string branch) =>
+        new(TextCodes.RadarBaseBranchNotFound, $"Base branch '{branch}' was not found.", new ErrorValues { { "branch", branch } });
 
     private static RadarLaneChanges Unreadable(RadarLaneQuery query, string mergeBase) =>
         new(query.Key, query.DisplayName, query.HeadCommit, mergeBase, default, false, [], new Dictionary<string, GitFileDiff>());

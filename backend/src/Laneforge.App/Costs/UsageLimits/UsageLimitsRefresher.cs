@@ -77,7 +77,7 @@ internal sealed partial class UsageLimitsRefresher(
         catch (Exception exception) when (exception is ILaneforgeException)
         {
             LogReadFailed(agent.Descriptor.Id, exception.Message);
-            return UsageLimitReading.Failed(UsageLimitState.Unavailable, exception.Message);
+            return UsageLimitReading.Failed(UsageLimitState.Unavailable, Mapper.MapText(exception));
         }
     }
 

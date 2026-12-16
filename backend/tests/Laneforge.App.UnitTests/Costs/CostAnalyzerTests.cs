@@ -37,6 +37,6 @@ public sealed class CostAnalyzerTests
     private sealed class EverySessionRule(string kind) : ICostInsightRule
     {
         public IEnumerable<CostInsight> Evaluate(CostInsightContext context) =>
-            context.Sessions.Select(input => new CostInsight(kind, CostInsightSeverityContract.Low, input.Session.SessionId, "t", "d", null, true));
+            context.Sessions.Select(input => new CostInsight(kind, CostInsightSeverityContract.Low, input.Session.SessionId, "t", "d", new Dictionary<string, string>(), null, true));
     }
 }

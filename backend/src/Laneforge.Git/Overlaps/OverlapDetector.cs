@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Text;
-
 namespace Laneforge.Git.Overlaps;
 
 internal static class OverlapDetector
@@ -70,14 +67,14 @@ internal static class OverlapDetector
 
         if (added.Count > 1)
         {
-            return new OverlapAssessment(RadarOverlapRisk.High, $"Added in {Names(added)}");
+            return new OverlapAssessment(RadarOverlapRisk.High, OverlapTexts.Added(added));
         }
 
         foreach (var entry in entries)
         {
             if (entry.File.Kind == GitChangeKind.Deleted)
             {
-                return new OverlapAssessment(RadarOverlapRisk.High, $"Deleted in {entry.Lane.DisplayName}, changed in {Names(OtherNames(entries, entry))}");
+                return new OverlapAssessment(RadarOverlapRisk.High, OverlapTexts.Deleted(entry.Lane.DisplayName, OtherNames(entries, entry)));
             }
         }
 
@@ -92,7 +89,7 @@ internal static class OverlapDetector
 
         if (binary.Count > 1)
         {
-            return new OverlapAssessment(RadarOverlapRisk.High, $"Binary file changed in {Names(binary)}");
+            return new OverlapAssessment(RadarOverlapRisk.High, OverlapTexts.Binary(binary));
         }
 
         return AssessHunks(entries);
@@ -145,7 +142,7 @@ internal static class OverlapDetector
                 }
             }
 
-            return new OverlapAssessment(RadarOverlapRisk.High, $"{Names(editors)} {(found.IsInsertion ? "insert" : "edit")} {Lines(found)}");
+            return new OverlapAssessment(RadarOverlapRisk.High, OverlapTexts.SameLines(editors, found));
         }
 
         List<string> all = new(entries.Count);
@@ -168,13 +165,7 @@ internal static class OverlapDetector
         }
 
         spans.Sort(static (left, right) => left.Start.CompareTo(right.Start));
-        var summary = new StringBuilder("Separate edits in ").Append(Names(all));
-        for (var index = 0; index < spans.Count; index++)
-        {
-            summary.Append(index == 0 ? ": " : ", ").Append(Lines(spans[index]));
-        }
-
-        return new OverlapAssessment(RadarOverlapRisk.Low, summary.ToString());
+        return new OverlapAssessment(RadarOverlapRisk.Low, OverlapTexts.SeparateEdits(all, spans));
     }
 
     private static List<string> OtherNames(List<OverlapEntry> entries, OverlapEntry excluded)
@@ -190,18 +181,4 @@ internal static class OverlapDetector
 
         return names;
     }
-
-    private static string Names(List<string> names) => names.Count switch
-    {
-        0 => string.Empty,
-        1 => names[0],
-        _ => string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[^1]
-    };
-
-    private static string Lines(GitLineRange range) =>
-        range.IsInsertion
-            ? string.Create(CultureInfo.InvariantCulture, $"after line {range.Start}")
-            : range.Start == range.End
-                ? string.Create(CultureInfo.InvariantCulture, $"line {range.Start}")
-                : string.Create(CultureInfo.InvariantCulture, $"lines {range.Start}–{range.End}");
 }

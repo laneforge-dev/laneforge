@@ -51,7 +51,7 @@ internal static class LiveEndpoints
     {
         if (!AgentHookKindText.TryParse(hookKind, out var kind))
         {
-            await problems.WriteAsync(context, StatusCodes.Status404NotFound, "Hook not supported", $"Hook kind '{hookKind}' is unknown.", AgentsErrorCodes.HookUnsupported);
+            await problems.WriteAsync(context, StatusCodes.Status404NotFound, "Hook not supported", $"Hook kind '{hookKind}' is unknown.", AgentsErrorCodes.HookUnsupported, new ErrorValues { { "hook", hookKind } });
             return;
         }
 

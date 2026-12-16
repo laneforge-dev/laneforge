@@ -37,6 +37,7 @@ internal sealed class VerboseCommandOutputRule : ICostInsightRule
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"{lengths.Count} command results averaged {lengths.Average() / 1024:0.#} KB. Compact command output keeps failures and trims successful runs."),
+                new ErrorValues { { "count", lengths.Count }, { "averageKilobytes", Math.Round(lengths.Average() / 1024, 1) } },
                 context.Pricing.EstimateStandardInput(input.MainModel, excessTokens),
                 false);
         }

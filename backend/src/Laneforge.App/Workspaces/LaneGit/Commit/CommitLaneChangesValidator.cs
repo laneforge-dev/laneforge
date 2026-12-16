@@ -13,8 +13,8 @@ internal sealed class CommitLaneChangesValidator : IValidator<CommitLaneChangesC
         errors.Require(
             ValidationRules.NotEmpty(command.Message) && ValidationRules.MaximumLength(command.Message, MaximumMessageLength),
             nameof(command.Message),
-            "Message must contain 1 to 65536 characters.");
-        if (errors.Require(command.Paths is { Count: > 0 }, nameof(command.Paths), "Select at least one file."))
+            ValidationTexts.LengthOutOfRange("Message", 1, MaximumMessageLength));
+        if (errors.Require(command.Paths is { Count: > 0 }, nameof(command.Paths), ValidationTexts.NoFileSelected))
         {
             foreach (var path in command.Paths)
             {

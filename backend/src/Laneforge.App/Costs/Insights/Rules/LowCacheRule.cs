@@ -45,6 +45,7 @@ internal sealed class LowCacheRule : ICostInsightRule
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"Only {hitRate * 100:N0}% of the input came from the cache. Stay on one model per session, and start a new session after changing instructions or MCP setup."),
+                new ErrorValues { { "percent", Math.Round(hitRate * 100) } },
                 savings,
                 true);
         }

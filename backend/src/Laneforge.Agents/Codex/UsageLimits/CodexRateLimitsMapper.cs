@@ -1,5 +1,6 @@
 using Laneforge.Agents.Codex.Protocol.RateLimits;
 using Laneforge.Agents.Codex.Protocol.Responses;
+using Laneforge.Agents.Common.UsageLimits;
 
 namespace Laneforge.Agents.Codex.UsageLimits;
 
@@ -12,7 +13,7 @@ internal static class CodexRateLimitsMapper
     {
         if (result is null)
         {
-            return UsageLimitReading.Failed(UsageLimitState.Unavailable, "Codex returned usage limits Laneforge cannot read.");
+            return UsageLimitReading.Failed(UsageLimitState.Unavailable, UsageLimitTexts.Unreadable(CodexAgent.DisplayName));
         }
 
         var main = result.RateLimits;
@@ -41,7 +42,7 @@ internal static class CodexRateLimitsMapper
 
         if (windows.Count == 0 && main?.Credits is null)
         {
-            return UsageLimitReading.Failed(UsageLimitState.Unsupported, "Codex did not report usage limits for this account.");
+            return UsageLimitReading.Failed(UsageLimitState.Unsupported, UsageLimitTexts.Unsupported(CodexAgent.DisplayName));
         }
 
         return new UsageLimitReading(
@@ -76,22 +77,22 @@ internal static class CodexRateLimitsMapper
     {
         if (message.Contains("chatgpt authentication required", StringComparison.OrdinalIgnoreCase))
         {
-            return UsageLimitReading.Failed(UsageLimitState.ApiKey, "Codex uses an API key. Usage limits are only available with a ChatGPT sign-in.");
+            return UsageLimitReading.Failed(UsageLimitState.ApiKey, UsageLimitTexts.ApiKey(CodexAgent.DisplayName, "ChatGPT"));
         }
 
         if (message.Contains("authentication required", StringComparison.OrdinalIgnoreCase))
         {
-            return UsageLimitReading.Failed(UsageLimitState.SignedOut, "Sign in to Codex to see usage limits.");
+            return UsageLimitReading.Failed(UsageLimitState.SignedOut, UsageLimitTexts.SignedOut(CodexAgent.DisplayName));
         }
 
         if (message.Contains("429", StringComparison.Ordinal)
             || message.Contains("too many requests", StringComparison.OrdinalIgnoreCase)
             || message.Contains("rate limited", StringComparison.OrdinalIgnoreCase))
         {
-            return UsageLimitReading.Failed(UsageLimitState.RateLimited, "Codex is rate limiting usage requests. Laneforge retries later.");
+            return UsageLimitReading.Failed(UsageLimitState.RateLimited, UsageLimitTexts.RateLimited(CodexAgent.DisplayName));
         }
 
-        return UsageLimitReading.Failed(UsageLimitState.Unavailable, "Codex could not read usage limits.");
+        return UsageLimitReading.Failed(UsageLimitState.Unavailable, UsageLimitTexts.ReadFailed(CodexAgent.DisplayName));
     }
 
     private static void AddWindows(CodexRateLimitSnapshot snapshot, bool isMain, List<UsageLimitWindow> windows, bool skipExisting)

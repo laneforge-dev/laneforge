@@ -32,7 +32,7 @@ public sealed class LaneGitFlowTests
         var result = await world.Harness.SendAsync(new PullLaneCommand(repository.Id, lane.Id));
 
         result.Outcome.Should().Be(LaneGitOutcomeContract.Succeeded);
-        result.Output.Should().Contain("abcdef1");
+        result.Output.Text.Should().Contain("abcdef1");
         world.Git.State.Calls.Should().Contain(call => call.Path == lane.WorktreePath && call.Command == GitCommand.Fetch);
     }
 

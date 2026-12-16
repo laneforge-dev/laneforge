@@ -23,6 +23,7 @@
         <Using Include="Microsoft.Extensions.DependencyInjection" />
         <Using Include="Laneforge.Common.Abstraction.Memory" />
         <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.Common.Texts" />
         <Using Include="Laneforge.Git.Abstraction" />
         <Using Include="Laneforge.Git.Abstraction.GitHub" />
         <Using Include="Laneforge.Git.Abstraction.Overlaps" />

@@ -7,7 +7,7 @@ internal sealed class GetSessionImportDetailsValidator : IValidator<GetSessionIm
 {
     public void Validate(GetSessionImportDetailsQuery query, ref ValidationErrors errors)
     {
-        errors.Require(ValidationRules.NotEmpty(query.AgentId), nameof(query.AgentId), "Enter an agent id.");
-        errors.Require(ValidationRules.NotEmpty(query.ExternalSessionId), nameof(query.ExternalSessionId), "Enter an external session id.");
+        errors.Require(ValidationRules.NotEmpty(query.AgentId), nameof(query.AgentId), ValidationTexts.Required("Enter an agent id."));
+        errors.Require(ValidationRules.NotEmpty(query.ExternalSessionId), nameof(query.ExternalSessionId), ValidationTexts.Required("Enter an external session id."));
     }
 }

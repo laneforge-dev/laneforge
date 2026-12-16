@@ -1,3 +1,4 @@
+using Laneforge.Testing.Texts;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Radar;
 using Laneforge.Contracts.Workspaces.Models;
@@ -27,7 +28,7 @@ public sealed class RadarSnapshotComparerTests
 
     [Fact]
     public void A_new_error_differs() =>
-        RadarSnapshotComparer.Instance.Equals(Snapshot(), Snapshot() with { Error = "Base branch 'main' was not found." }).Should().BeFalse();
+        RadarSnapshotComparer.Instance.Equals(Snapshot(), Snapshot() with { Error = TestText.Of("Base branch 'main' was not found.") }).Should().BeFalse();
 
     [Fact]
     public void Another_repository_differs() =>
@@ -36,11 +37,11 @@ public sealed class RadarSnapshotComparerTests
     [Fact]
     public void A_lane_that_stays_unreadable_is_equal_until_its_error_changes()
     {
-        var before = Snapshot(new RadarLane(_lane, _changes with { }, false, "missing"));
+        var before = Snapshot(new RadarLane(_lane, _changes with { }, false, TestText.Of("missing")));
 
-        RadarSnapshotComparer.Instance.Equals(before, Snapshot(new RadarLane(_lane, _changes with { }, false, "missing"))).Should().BeTrue();
-        RadarSnapshotComparer.Instance.Equals(before, Snapshot(new RadarLane(_lane, _changes with { }, false, "locked"))).Should().BeFalse();
-        RadarSnapshotComparer.Instance.GetHashCode(before).Should().Be(RadarSnapshotComparer.Instance.GetHashCode(Snapshot(new RadarLane(_lane, _changes, false, "missing"))));
+        RadarSnapshotComparer.Instance.Equals(before, Snapshot(new RadarLane(_lane, _changes with { }, false, TestText.Of("missing")))).Should().BeTrue();
+        RadarSnapshotComparer.Instance.Equals(before, Snapshot(new RadarLane(_lane, _changes with { }, false, TestText.Of("locked")))).Should().BeFalse();
+        RadarSnapshotComparer.Instance.GetHashCode(before).Should().Be(RadarSnapshotComparer.Instance.GetHashCode(Snapshot(new RadarLane(_lane, _changes, false, TestText.Of("missing")))));
     }
 
     private static RadarSnapshot Snapshot(params RadarLane[] lanes) => new(RepositoryId, "main", "base", lanes, [], null);

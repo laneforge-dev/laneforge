@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Laneforge.Contracts.Common;
 using Laneforge.Contracts.Costs.Models;
 using Laneforge.Contracts.Costs.Requests;
 using Laneforge.Contracts.Costs.Responses;
@@ -70,6 +71,7 @@ namespace Laneforge.Contracts.Json;
 [JsonSerializable(typeof(LaneRevisionFileContract))]
 [JsonSerializable(typeof(LaneGitStatusContract))]
 [JsonSerializable(typeof(LaneGitResultContract))]
+[JsonSerializable(typeof(FieldErrorContract[]))]
 [JsonSerializable(typeof(CommitLaneChangesRequest))]
 [JsonSerializable(typeof(DiscardLaneChangesRequest))]
 [JsonSerializable(typeof(CreatePullRequestRequest))]

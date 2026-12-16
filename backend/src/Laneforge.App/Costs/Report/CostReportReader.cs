@@ -24,7 +24,7 @@ internal sealed class CostReportReader(IStoreSqlReader sql, IModelPricing pricin
         IReadOnlyList<CostBucketRow> hours = range.Hourly
             ? await sql.QueryAsync(CostReportSql.ByHour, current, CostBucketRow.Read, cancellationToken)
             : [];
-        var repositories = await sql.QueryAsync(CostReportSql.ByRepository, current, CostBucketRow.Read, cancellationToken);
+        var repositories = await sql.QueryAsync(CostReportSql.ByRepository, current, CostBucketRow.ReadRepository, cancellationToken);
         var lanes = await sql.QueryAsync(CostReportSql.ByLane, current, CostBucketRow.Read, cancellationToken);
         var modelRows = await sql.QueryAsync(CostReportSql.ByModel, current, CostModelRow.Read, cancellationToken);
         var sessions = await sql.QueryAsync(CostReportSql.BySession, current, CostSessionRow.Read, cancellationToken);
@@ -43,7 +43,7 @@ internal sealed class CostReportReader(IStoreSqlReader sql, IModelPricing pricin
             models.Add(new CostBucketRow
             {
                 Key = row.Model,
-                Label = row.Model,
+                Label = row.Model == CostReportLabels.UnknownModel ? null : row.Model,
                 CostUsd = row.CostUsd,
                 EstimatedUsd = row.EstimatedUsd,
                 Tokens = row.Tokens,

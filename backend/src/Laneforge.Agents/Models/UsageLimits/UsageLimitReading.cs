@@ -1,8 +1,8 @@
 namespace Laneforge.Agents.Models.UsageLimits;
 
-public sealed record UsageLimitReading(UsageLimitState State, string? Plan, IReadOnlyList<UsageLimitWindow> Windows, UsageLimitCredits? Credits, bool LimitReached, string? Message)
+public sealed record UsageLimitReading(UsageLimitState State, string? Plan, IReadOnlyList<UsageLimitWindow> Windows, UsageLimitCredits? Credits, bool LimitReached, DisplayText? Message)
 {
-    public static UsageLimitReading Failed(UsageLimitState state, string message) => new(state, null, [], null, false, message);
+    public static UsageLimitReading Failed(UsageLimitState state, DisplayText message) => new(state, null, [], null, false, message);
 
     public UsageLimitReading MergeUpdate(UsageLimitReading update)
     {

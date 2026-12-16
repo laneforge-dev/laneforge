@@ -22,10 +22,12 @@ internal sealed class CodexAgent(
     CodexAttachments attachments,
     CodexTranscripts transcripts) : IAgent
 {
+    public const string DisplayName = "Codex";
+
     public static readonly AgentId Id = new("codex");
 
     public static readonly AgentDescriptor Definition = new(
-        Id, "Codex", "codex", "codex", AgentLiveMode.Shared, CanForkActiveSession: true, HasUsageLimits: true);
+        Id, DisplayName, "codex", "codex", AgentLiveMode.Shared, CanForkActiveSession: true, HasUsageLimits: true);
 
     public AgentDescriptor Descriptor => Definition;
 

@@ -13,6 +13,7 @@ internal static partial class Mapper
             agentTitle,
             insight.Title,
             insight.Detail,
+            insight.Values,
             insight.SavingsUsd,
             insight.Measured,
             CostInsightSettings.For(insight.Kind));

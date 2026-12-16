@@ -30,6 +30,7 @@
         <Using Include="Laneforge.Common.Json" />
         <Using Include="Laneforge.Agents.Metrics" />
         <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.Common.Texts" />
         <Using Include="Laneforge.Agents.Abstraction" />
         <Using Include="Laneforge.Agents.Abstraction.Parts" />
         <Using Include="Laneforge.Agents.Exceptions" />

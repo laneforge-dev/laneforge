@@ -34,6 +34,7 @@ internal sealed class ReadEditRatioRule : ICostInsightRule
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"{reads} reads for {edits} edits. Ask it to read each file and grep for callers before editing, so it needs fewer retries."),
+                new ErrorValues { { "reads", reads }, { "edits", edits } },
                 null,
                 false);
         }

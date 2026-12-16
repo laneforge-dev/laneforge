@@ -32,6 +32,7 @@ internal sealed class DuplicateWorkRule(IPathRules pathRules) : ICostInsightRule
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"{string.Join(" and ", overlap.LaneNames)} change {overlap.Files} of the same files and cost ${costs.Sum():N2} together. Merge one first or split the work."),
+                new ErrorValues { { "lanes", string.Join(", ", overlap.LaneNames) }, { "files", overlap.Files }, { "costUsd", Math.Round(costs.Sum(), 2) } },
                 null,
                 true);
         }

@@ -51,6 +51,7 @@ internal sealed class RereadRule : ICostInsightRule
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"Read {Path.GetFileName(topPath)} {topCount} times, {extra} extra reads in total. Point it at the lines or function it needs."),
+                new ErrorValues { { "file", Path.GetFileName(topPath) }, { "count", topCount }, { "extra", extra } },
                 savings,
                 false);
         }

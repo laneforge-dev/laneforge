@@ -26,6 +26,7 @@ internal sealed class FailingLoopRule : ICostInsightRule
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"The same {run.Tool} call failed {run.Count} times in a row. Stop it after two failed attempts and change the approach."),
+                new ErrorValues { { "tool", run.Tool == FallbackTool ? null : run.Tool }, { "count", run.Count } },
                 null,
                 true);
         }

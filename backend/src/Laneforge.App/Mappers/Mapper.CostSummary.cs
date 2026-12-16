@@ -21,7 +21,7 @@ internal static partial class Mapper
         string? pricesAsOf,
         CostReportRange range)
     {
-        var titles = new Dictionary<Guid, string>(data.Sessions.Count);
+        var titles = new Dictionary<Guid, string?>(data.Sessions.Count);
         foreach (var row in data.Sessions)
         {
             titles[row.SessionId] = SessionTitle(row);
@@ -85,7 +85,7 @@ internal static partial class Mapper
             CostOptimizations.OneShotEditRate(inputs));
     }
 
-    private static string SessionTitle(CostSessionRow row) => string.IsNullOrWhiteSpace(row.Title) ? CostReportLabels.UntitledAgent : row.Title;
+    private static string? SessionTitle(CostSessionRow row) => string.IsNullOrWhiteSpace(row.Title) ? null : row.Title;
 
     private static LaneYieldContract LaneYield(CostBucketRow row, IReadOnlyDictionary<Guid, LaneYieldContract> laneYields) =>
         Guid.TryParse(row.Key, out var laneId) ? laneYields.GetValueOrDefault(laneId, LaneYieldContract.Ambiguous) : LaneYieldContract.Ambiguous;

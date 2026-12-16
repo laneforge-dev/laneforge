@@ -50,11 +50,11 @@ internal sealed class MergePullRequestHandler(
             await work.CommitAsync(cancellationToken);
         }
 
-        var output = $"Merged pull request #{pullRequest.Number}.";
+        var output = LaneGitTexts.PullRequestMerged(pullRequest.Number);
         if (command.DeleteBranch)
         {
             await git.In(target.WorktreePath).PushDeleteAsync(Origin, target.Branch, cancellationToken);
-            output += $" Deleted the remote branch '{target.Branch}'.";
+            output = LaneGitTexts.PullRequestMergedBranchDeleted(pullRequest.Number, target.Branch);
         }
 
         radar.Bump(target.Lane.Id);

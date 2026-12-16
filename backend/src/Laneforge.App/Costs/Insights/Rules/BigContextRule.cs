@@ -33,6 +33,7 @@ internal sealed class BigContextRule : ICostInsightRule
                     input.Session.SessionId,
                     "Context nearly full",
                     string.Create(CultureInfo.InvariantCulture, $"{(double)tokens / window * 100:N0}% of the context window is used. Compact or start fresh before the next task."),
+                    new ErrorValues { { "percent", Math.Round((double)tokens / window * 100) } },
                     null,
                     true);
                 continue;
@@ -55,6 +56,7 @@ internal sealed class BigContextRule : ICostInsightRule
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"Each call sends about {perCall / 1000:N0}k tokens and gets {ratio:N0} times less back. Start fresh with only the goal, the files and the failing output."),
+                new ErrorValues { { "tokensPerCall", perCall }, { "ratio", Math.Round(ratio) } },
                 null,
                 true);
         }

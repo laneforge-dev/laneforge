@@ -17,6 +17,6 @@ internal sealed class DiscardLaneChangesHandler(IGit git, LaneGitTargets targets
         await git.In(target.WorktreePath).RestoreAsync(command.Paths, cancellationToken);
         radar.Bump(target.Lane.Id);
         radar.Request(target.Repository.Id);
-        return LaneGitResults.Succeeded($"Discarded changes in {command.Paths.Count} file(s).");
+        return LaneGitResults.Succeeded(LaneGitTexts.Discarded(command.Paths.Count));
     }
 }

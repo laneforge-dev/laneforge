@@ -20,6 +20,6 @@ internal sealed class PushLaneHandler(IGit git, LaneGitTargets targets, Reposito
         await git.In(target.WorktreePath).PushAsync(new GitPushRequest(Origin, [target.Branch]) { SetUpstream = true }, cancellationToken);
         radar.Bump(target.Lane.Id);
         radar.Request(target.Repository.Id);
-        return LaneGitResults.Succeeded($"Pushed '{target.Branch}' to {Origin}.");
+        return LaneGitResults.Succeeded(LaneGitTexts.Pushed(target.Branch, Origin));
     }
 }

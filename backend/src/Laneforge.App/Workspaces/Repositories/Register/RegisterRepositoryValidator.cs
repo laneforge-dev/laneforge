@@ -7,11 +7,11 @@ internal sealed class RegisterRepositoryValidator : IValidator<RegisterRepositor
 {
     public void Validate(RegisterRepositoryCommand command, ref ValidationErrors errors)
     {
-        if (errors.Require(ValidationRules.NotEmpty(command.Path), nameof(command.Path), "Path cannot be empty."))
+        if (errors.Require(ValidationRules.NotEmpty(command.Path), nameof(command.Path), ValidationTexts.PathRequired))
         {
-            errors.Require(Path.IsPathFullyQualified(command.Path), nameof(command.Path), "Path must be an absolute path.");
+            errors.Require(Path.IsPathFullyQualified(command.Path), nameof(command.Path), ValidationTexts.PathNotAbsolute);
         }
 
-        errors.Require(command.BaseBranch is null || ValidationRules.NotEmpty(command.BaseBranch), nameof(command.BaseBranch), "Base branch cannot be blank.");
+        errors.Require(command.BaseBranch is null || ValidationRules.NotEmpty(command.BaseBranch), nameof(command.BaseBranch), ValidationTexts.BaseBranchRequired);
     }
 }

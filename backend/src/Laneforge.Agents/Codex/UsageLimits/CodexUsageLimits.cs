@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using Laneforge.Agents.Codex.AppServer;
 using Laneforge.Agents.Codex.Parsing;
 using Laneforge.Agents.Codex.Protocol.Requests;
+using Laneforge.Agents.Common.UsageLimits;
 
 namespace Laneforge.Agents.Codex.UsageLimits;
 
@@ -28,7 +29,7 @@ internal sealed class CodexUsageLimits(CodexConnector connector, CodexRateLimitF
         }
         catch (Exception exception) when (exception is CodexRpcException or AgentStartFailedException or AgentUnavailableException or IOException)
         {
-            return UsageLimitReading.Failed(UsageLimitState.Unavailable, "Codex did not answer the usage request.");
+            return UsageLimitReading.Failed(UsageLimitState.Unavailable, UsageLimitTexts.NoAnswer(CodexAgent.DisplayName));
         }
     }
 

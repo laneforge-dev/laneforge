@@ -1,3 +1,4 @@
+using Laneforge.Testing.Texts;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.UsageLimits;
 using Laneforge.App.Costs.UsageLimits;
@@ -38,7 +39,7 @@ public sealed class UsageLimitEntryTests
     public void Failure_keeps_the_last_good_reading_and_backs_off()
     {
         var entry = UsageLimitEntry.Empty(Agent) with { LastGood = Good, FetchedAt = Now.AddHours(-1) };
-        var failed = UsageLimitReading.Failed(UsageLimitState.Unavailable, "down");
+        var failed = UsageLimitReading.Failed(UsageLimitState.Unavailable, TestText.Of("down"));
 
         var next = entry.Next(failed, Now, _options);
 

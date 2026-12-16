@@ -7,6 +7,7 @@ public sealed record CostInsightContract(
     string? AgentTitle,
     string Title,
     string Detail,
+    IReadOnlyDictionary<string, string> Values,
     double? SavingsUsd,
     bool Measured,
     CostInsightSettingContract? Setting = null);

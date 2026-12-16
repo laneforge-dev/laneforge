@@ -38,6 +38,11 @@ public sealed class ExceptionMappingTests : IAsyncLifetime
         response.Should().BeProblem(HttpStatusCode.BadRequest, ErrorCodes.ValidationFailed);
         using var document = JsonDocument.Parse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         document.RootElement.GetProperty("errors").GetProperty("name")[0].GetString().Should().Be("Name is required.");
+        var field = document.RootElement.GetProperty("fieldErrors")[0];
+        field.GetProperty("field").GetString().Should().Be("name");
+        field.GetProperty("code").GetString().Should().Be("Test.Text");
+        field.GetProperty("text").GetString().Should().Be("Name is required.");
+        field.GetProperty("values").ValueKind.Should().Be(JsonValueKind.Object);
         document.RootElement.GetProperty("method").GetString().Should().Be("GET");
         document.RootElement.TryGetProperty("traceId", out _).Should().BeTrue();
     }

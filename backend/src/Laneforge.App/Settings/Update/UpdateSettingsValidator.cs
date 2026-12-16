@@ -13,18 +13,18 @@ internal sealed class UpdateSettingsValidator(IAgentFactory agents) : IValidator
         errors.Require(
             AgentModes.All.Contains(command.DefaultMode),
             nameof(command.DefaultMode),
-            $"Default mode must be one of: {string.Join(", ", AgentModes.All)}.");
+            ValidationTexts.NotAllowed("Default mode", AgentModes.All));
         errors.Require(
             command.PreferredAgent is not { } preferred || Find(preferred) is not null,
             nameof(command.PreferredAgent),
-            $"Preferred agent '{command.PreferredAgent}' is unknown.");
+            ValidationTexts.Unknown("Preferred agent", command.PreferredAgent));
 
         var paths = command.Agents ?? [];
         for (var index = 0; index < paths.Count; index++)
         {
             var path = paths[index];
             var agent = Find(path.AgentId);
-            if (!errors.Require(agent is not null, Field(index, "agentId"), $"Agent '{path.AgentId}' is unknown."))
+            if (!errors.Require(agent is not null, Field(index, "agentId"), ValidationTexts.Unknown("Agent", path.AgentId)))
             {
                 continue;
             }
@@ -32,7 +32,7 @@ internal sealed class UpdateSettingsValidator(IAgentFactory agents) : IValidator
             errors.Require(
                 EmptyOrExistingFile(path.ExecutablePath),
                 Field(index, "executablePath"),
-                $"{agent!.Descriptor.DisplayName} path must be an absolute path to an existing file.");
+                ValidationTexts.FileNotFound(agent!.Descriptor.DisplayName));
         }
     }
 

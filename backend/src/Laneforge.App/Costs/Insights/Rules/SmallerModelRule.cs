@@ -47,6 +47,7 @@ internal sealed class SmallerModelRule : ICostInsightRule
                 input.Session.SessionId,
                 "A smaller model would likely do",
                 string.Create(CultureInfo.InvariantCulture, $"Short answers and no edits on {model}. Sonnet would have cost about ${cheaper:N2}."),
+                new ErrorValues { { "model", model }, { "costUsd", Math.Round(cheaper, 2) } },
                 savings,
                 false);
         }

@@ -40,6 +40,7 @@ internal sealed class LongContextPriceRule : ICostInsightRule
                 string.Create(
                     CultureInfo.InvariantCulture,
                     $"{calls} calls crossed the long-context price line, ${premium:N2} extra. Compact or start fresh before the prompt passes {threshold / 1000:N0}k tokens."),
+                new ErrorValues { { "calls", calls }, { "premiumUsd", Math.Round(premium, 2) }, { "thresholdTokens", threshold } },
                 premium,
                 true);
         }

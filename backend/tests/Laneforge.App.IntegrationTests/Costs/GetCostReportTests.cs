@@ -143,7 +143,7 @@ public sealed class GetCostReportTests : IAsyncLifetime
         var report = await ReportAsync(Now.AddDays(-7), Now, 0);
 
         report.TotalUsd.Should().Be(5);
-        report.Repositories.Should().ContainSingle().Which.Label.Should().Be("gone (removed)");
+        report.Repositories.Should().ContainSingle().Which.Should().BeEquivalentTo(new { Label = "gone", Removed = true });
         report.Lanes.Should().ContainSingle().Which.Label.Should().Be("old");
         report.Sessions.Should().ContainSingle().Which.Deleted.Should().BeTrue();
     }

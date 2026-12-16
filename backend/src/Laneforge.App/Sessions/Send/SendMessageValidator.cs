@@ -9,5 +9,5 @@ internal sealed class SendMessageValidator : IValidator<SendMessageCommand>
         errors.Require(
             ValidationRules.NotEmpty(command.Prompt) || command.AttachmentIds.Count > 0,
             nameof(command.Prompt),
-            "Prompt cannot be empty without attachments.");
+            ValidationTexts.PromptEmpty);
 }

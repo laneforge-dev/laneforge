@@ -8,14 +8,14 @@ internal struct ValidationErrors
 
     public readonly IReadOnlyList<ValidationFailure> Failures => _failures ?? [];
 
-    public void Add(string propertyName, string errorMessage) =>
-        (_failures ??= []).Add(new ValidationFailure(propertyName, errorMessage));
+    public void Add(string propertyName, DisplayText error) =>
+        (_failures ??= []).Add(new ValidationFailure(propertyName, error));
 
-    public bool Require(bool valid, string propertyName, string errorMessage)
+    public bool Require(bool valid, string propertyName, DisplayText error)
     {
         if (!valid)
         {
-            Add(propertyName, errorMessage);
+            Add(propertyName, error);
         }
 
         return valid;

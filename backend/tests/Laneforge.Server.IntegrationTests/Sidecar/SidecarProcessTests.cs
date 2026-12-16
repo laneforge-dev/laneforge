@@ -69,11 +69,11 @@ public sealed class SidecarProcessTests : IDisposable
         using var keptRadar = await GetAsync(restarted, $"/api/repos/{keptId}/radar", cancellation);
         await StopAsync(second, cancellation);
 
-        removedRadar.RootElement.GetProperty("error").GetString().Should().Contain("removed");
+        removedRadar.RootElement.GetProperty("error").GetProperty("text").GetString().Should().Contain("removed");
         keptRadar.RootElement.GetProperty("error").ValueKind.Should().Be(JsonValueKind.Null);
         keptRadar.RootElement.GetProperty("lanes").EnumerateArray()
             .Single(item => item.GetProperty("id").GetGuid() == laneId)
-            .GetProperty("error").GetString().Should().Contain("feature");
+            .GetProperty("error").GetProperty("text").GetString().Should().Contain("feature");
     }
 
     [Fact]

@@ -49,6 +49,7 @@ internal sealed class LaneforgeExceptionHandler(IProblemDetailsService problems)
         if (exception is IFieldErrors fields)
         {
             problem.Extensions["errors"] = fields.FieldErrors;
+            problem.Extensions[ProblemResponses.FieldErrorsKey] = fields.Fields;
         }
 
         httpContext.Response.StatusCode = problem.Status!.Value;

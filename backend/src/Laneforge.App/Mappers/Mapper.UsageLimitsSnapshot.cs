@@ -39,9 +39,9 @@ internal static partial class Mapper
             good.LimitReached,
             entry.FetchedAt,
             entry.RefreshedAt,
-            failed ? attempt!.Message : null);
+            failed ? Map(attempt!.Message) : null);
     }
 
-    private static UsageLimitsSnapshotContract EmptySnapshot(UsageLimitEntry entry, UsageLimitStateContract state, string? message) =>
-        new(entry.AgentId.Value, state, null, [], null, false, entry.FetchedAt, entry.RefreshedAt, message);
+    private static UsageLimitsSnapshotContract EmptySnapshot(UsageLimitEntry entry, UsageLimitStateContract state, DisplayText? message) =>
+        new(entry.AgentId.Value, state, null, [], null, false, entry.FetchedAt, entry.RefreshedAt, Map(message));
 }

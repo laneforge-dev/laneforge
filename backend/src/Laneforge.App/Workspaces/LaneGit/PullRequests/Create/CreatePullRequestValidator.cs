@@ -7,7 +7,7 @@ internal sealed class CreatePullRequestValidator : IValidator<CreatePullRequestC
 {
     public void Validate(CreatePullRequestCommand command, ref ValidationErrors errors)
     {
-        errors.Require(ValidationRules.NotEmpty(command.Title), nameof(command.Title), "Title cannot be empty.");
-        errors.Require(command.Body is not null, nameof(command.Body), "Body is required.");
+        errors.Require(ValidationRules.NotEmpty(command.Title), nameof(command.Title), ValidationTexts.Required("Title cannot be empty."));
+        errors.Require(command.Body is not null, nameof(command.Body), ValidationTexts.Required("Body is required."));
     }
 }

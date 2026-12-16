@@ -1,3 +1,5 @@
+using Laneforge.Contracts.Common;
+
 namespace Laneforge.Contracts.Workspaces.Models;
 
 public sealed record LaneContract(
@@ -12,7 +14,7 @@ public sealed record LaneContract(
     int BehindBy,
     bool HasUncommittedChanges,
     IReadOnlyList<ChangedFileContract> ChangedFiles,
-    string? Error,
+    DisplayTextContract? Error,
     DateTimeOffset CreatedAt,
     DateTimeOffset? ArchivedAt,
     DateTimeOffset? MergedAt,

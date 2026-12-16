@@ -14,7 +14,7 @@ internal sealed class RadarSnapshotComparer : IEqualityComparer<RadarSnapshot>
         if (current.RepositoryId != next.RepositoryId
             || !string.Equals(current.BaseCommit, next.BaseCommit, StringComparison.Ordinal)
             || !string.Equals(current.BaseBranch, next.BaseBranch, StringComparison.Ordinal)
-            || !string.Equals(current.Error, next.Error, StringComparison.Ordinal)
+            || !string.Equals(current.Error?.Text, next.Error?.Text, StringComparison.Ordinal)
             || current.Lanes.Count != next.Lanes.Count)
         {
             return false;
@@ -29,7 +29,7 @@ internal sealed class RadarSnapshotComparer : IEqualityComparer<RadarSnapshot>
                 || before.Lane.ArchivedAt != after.Lane.ArchivedAt
                 || before.Lane.MergedAt != after.Lane.MergedAt
                 || before.DeletionPending != after.DeletionPending
-                || !string.Equals(before.Error, after.Error, StringComparison.Ordinal)
+                || !string.Equals(before.Error?.Text, after.Error?.Text, StringComparison.Ordinal)
                 || !SameChanges(before, after))
             {
                 return false;
@@ -40,7 +40,7 @@ internal sealed class RadarSnapshotComparer : IEqualityComparer<RadarSnapshot>
     }
 
     public int GetHashCode(RadarSnapshot snapshot) =>
-        HashCode.Combine(snapshot.RepositoryId, snapshot.BaseBranch, snapshot.BaseCommit, snapshot.Error, snapshot.Lanes.Count);
+        HashCode.Combine(snapshot.RepositoryId, snapshot.BaseBranch, snapshot.BaseCommit, snapshot.Error?.Text, snapshot.Lanes.Count);
 
     private static bool SameChanges(RadarLane before, RadarLane after) =>
         ReferenceEquals(before.Changes, after.Changes)

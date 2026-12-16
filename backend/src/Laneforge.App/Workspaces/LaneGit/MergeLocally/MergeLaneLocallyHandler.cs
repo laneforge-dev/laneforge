@@ -24,7 +24,7 @@ internal sealed class MergeLaneLocallyHandler(
         using var lease = await locks.Write.AcquireAsync(repository.Id, cancellationToken);
         targets.EnsureIdle(target);
         var check = await git.In(repository.Path).CheckLocalMergeAsync(repository.BaseBranch, target.Branch, cancellationToken);
-        if (LocalMergeBlockers.Describe(check.Blocker, repository.BaseBranch) is { } blocker)
+        if (LaneGitTexts.Blocker(check.Blocker, repository.BaseBranch) is { } blocker)
         {
             return LaneGitResults.Failed(blocker);
         }
@@ -46,6 +46,6 @@ internal sealed class MergeLaneLocallyHandler(
         radar.Request(repository.Id);
         return result.Outcome == GitMergeOutcome.Conflicts
             ? LaneGitResults.Conflict(result.ConflictedFiles, null)
-            : LaneGitResults.Succeeded($"Merged '{target.Branch}' into '{repository.BaseBranch}'.");
+            : LaneGitResults.Succeeded(LaneGitTexts.MergedLocally(target.Branch, repository.BaseBranch));
     }
 }

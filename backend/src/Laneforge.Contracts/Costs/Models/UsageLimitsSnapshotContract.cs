@@ -1,3 +1,5 @@
+using Laneforge.Contracts.Common;
+
 namespace Laneforge.Contracts.Costs.Models;
 
 public sealed record UsageLimitsSnapshotContract(
@@ -9,4 +11,4 @@ public sealed record UsageLimitsSnapshotContract(
     bool LimitReached,
     DateTimeOffset? FetchedAt,
     DateTimeOffset? RefreshedAt,
-    string? Message);
+    DisplayTextContract? Message);
