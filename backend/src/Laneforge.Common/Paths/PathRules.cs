@@ -20,6 +20,8 @@ internal abstract class PathRules(char separator, StringComparison comparison, I
         return end == normalized.Length ? normalized : normalized[..end];
     }
 
+    public PathKey Key(string path) => new(Normalize(path), comparer);
+
     public bool AreSame(string first, string second) => string.Equals(Normalize(first), Normalize(second), comparison);
 
     public bool IsSameOrUnder(string path, string root)

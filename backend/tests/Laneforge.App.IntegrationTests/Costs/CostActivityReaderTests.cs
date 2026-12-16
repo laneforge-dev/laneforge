@@ -1,6 +1,7 @@
 using Laneforge.Agents.Models.Events;
 using Laneforge.App.Costs.Insights;
 using Laneforge.App.IntegrationTests.Support;
+using Laneforge.App.Runtime.CacheKeys;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.Testing.Hosting;
 using Microsoft.Extensions.DependencyInjection;

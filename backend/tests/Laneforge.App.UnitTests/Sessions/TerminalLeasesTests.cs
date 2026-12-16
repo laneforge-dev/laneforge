@@ -10,7 +10,7 @@ public sealed class TerminalLeasesTests
     private static readonly LiveChannelKey Key = new(new AgentId("fake"), "ext-1");
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-01-01T00:00:00Z", System.Globalization.CultureInfo.InvariantCulture);
 
-    private readonly TerminalLeases _leases = new(RuntimeServices.Create(new FakeTimeProvider(Now)));
+    private readonly TerminalLeases _leases = new(RuntimeServices.Caches(new FakeTimeProvider(Now)));
 
     [Fact]
     public void Claim_keeps_the_first_launch()

@@ -1,7 +1,9 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Sessions.Models;
 using Mediator;
 
@@ -9,7 +11,7 @@ namespace Laneforge.App.Sessions.Archive;
 
 internal sealed class ArchiveSessionHandler(
     ILaneforgeStore store,
-    SessionLocks locks,
+    IRuntimeLocks locks,
     LiveSessions liveSessions,
     SessionArchiving archiving,
     SessionViews views,
@@ -17,7 +19,7 @@ internal sealed class ArchiveSessionHandler(
 {
     public async ValueTask<AgentSessionContract> Handle(ArchiveSessionCommand command, CancellationToken cancellationToken)
     {
-        using var lifecycle = await locks.Lifecycle.AcquireAsync(command.SessionId, cancellationToken);
+        using var lifecycle = await locks.AcquireAsync(new SessionLifecycleLock(command.SessionId), cancellationToken);
         var session = await store.AgentSessions.GetRequiredAsync(command.SessionId, cancellationToken);
         if (session.ArchivedAt is not null)
         {

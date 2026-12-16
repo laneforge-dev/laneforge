@@ -7,8 +7,10 @@ using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Costs.UsageLimits.Models;
 using Laneforge.App.Costs.UsageLimits.Persistence;
 using Laneforge.App.Mappers;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Errors;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Events;
 
@@ -16,6 +18,7 @@ namespace Laneforge.App.Costs.UsageLimits;
 
 internal sealed partial class UsageLimitsRefresher(
     UsageLimitsState state,
+    IRuntimeLocks locks,
     IAgentFactory agents,
     ISettings<AgentsSettings> agentSettings,
     IUnitOfWorkFactory units,
@@ -31,7 +34,7 @@ internal sealed partial class UsageLimitsRefresher(
             await using var work = units.Begin();
             foreach (var push in state.TakePushes())
             {
-                using var lease = await state.Locks.AcquireAsync(push.AgentId, cancellationToken);
+                using var lease = await locks.AcquireAsync(new UsageLimitsLock(push.AgentId), cancellationToken);
                 await StoreAsync(work, state.Get(push.AgentId).Apply(push.Update, timeProvider.GetUtcNow()), true, cancellationToken);
             }
 
@@ -44,7 +47,7 @@ internal sealed partial class UsageLimitsRefresher(
 
                 var id = agent.Descriptor.Id;
                 var manual = IsRequested(requests, id);
-                using var lease = await state.Locks.AcquireAsync(id, cancellationToken);
+                using var lease = await locks.AcquireAsync(new UsageLimitsLock(id), cancellationToken);
                 var entry = state.Get(id);
                 var now = timeProvider.GetUtcNow();
                 var skip = manual ? entry.IsThrottled(now, options.Value) : !entry.IsDue(now);

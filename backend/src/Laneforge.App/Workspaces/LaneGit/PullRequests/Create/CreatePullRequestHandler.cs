@@ -1,10 +1,12 @@
-using Laneforge.App.Workspaces.Repositories;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Workspaces.LaneGit.Exceptions;
 using Laneforge.App.Workspaces.Radar;
+using Laneforge.App.Workspaces.Repositories;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Workspaces.Responses;
 using Laneforge.Git.Abstraction;
-using Laneforge.Git.Exceptions;
 using Laneforge.Git.Abstraction.GitHub;
+using Laneforge.Git.Exceptions;
 using Laneforge.Git.Models.Changes;
 using Laneforge.Git.Models.GitHub;
 using Laneforge.Git.Models.Status;
@@ -12,7 +14,7 @@ using Mediator;
 
 namespace Laneforge.App.Workspaces.LaneGit.PullRequests.Create;
 
-internal sealed class CreatePullRequestHandler(IGit git, IGitHub gitHub, LaneGitTargets targets, RepositoryLocks locks, RadarSignals radar)
+internal sealed class CreatePullRequestHandler(IGit git, IGitHub gitHub, LaneGitTargets targets, IRuntimeLocks locks, RadarSignals radar)
     : ICommandHandler<CreatePullRequestCommand, CreatePullRequestResponse>
 {
     private const string Origin = "origin";
@@ -27,7 +29,7 @@ internal sealed class CreatePullRequestHandler(IGit git, IGitHub gitHub, LaneGit
 
         var target = await targets.ResolveAsync(command.RepositoryId, command.LaneId, cancellationToken);
         var baseBranch = target.Repository.BaseBranch;
-        using var lease = await locks.Write.AcquireAsync(target.Repository.Id, cancellationToken);
+        using var lease = await locks.AcquireAsync(new RepositoryWriteLock(target.Repository.Id), cancellationToken);
         targets.EnsureIdle(target);
         var lane = git.In(target.WorktreePath);
         var status = await lane.StatusAsync(new GitStatusOptions(baseBranch) { IncludeCommitSubjects = false, IncludeOrigin = false }, cancellationToken);

@@ -10,7 +10,5 @@ internal sealed class CodexOptions
 
     public TimeSpan DaemonConnectTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
-    public TimeSpan DaemonStatusLifetime { get; set; } = TimeSpan.FromSeconds(60);
-
     public bool UseDaemon { get; set; } = true;
 }

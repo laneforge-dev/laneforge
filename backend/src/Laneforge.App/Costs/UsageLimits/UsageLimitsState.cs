@@ -13,8 +13,6 @@ internal sealed class UsageLimitsState(IRuntimeFactory runtime)
     private Dictionary<AgentId, UsageLimitReading> _pushes = [];
     private List<UsageLimitRefreshRequest> _requests = [];
 
-    public IKeyedLock<AgentId> Locks { get; } = runtime.CreateLock<AgentId>();
-
     public IPendingWaiters<Guid, bool> Refreshes { get; } = runtime.CreateWaiters<Guid, bool>();
 
     public UsageLimitEntry Get(AgentId agentId) => _entries.TryGetValue(agentId, out var entry) ? entry : UsageLimitEntry.Empty(agentId);

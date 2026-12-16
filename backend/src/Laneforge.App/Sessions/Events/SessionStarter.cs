@@ -8,6 +8,7 @@ using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Attachments;
 using Laneforge.App.Costs.Budgets;
 using Laneforge.App.Mappers;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Sessions.PendingInputs;
@@ -15,6 +16,7 @@ using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
 using Laneforge.App.Settings.Models;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Sessions.Models;
@@ -26,7 +28,7 @@ internal sealed class SessionStarter(
     IAgentFactory agents,
     ISettings<AgentsSettings> agentSettings,
     LiveSessions liveSessions,
-    SessionLocks locks,
+    IRuntimeLocks locks,
     AgentRunLoop runLoop,
     AgentEventApplier applier,
     PendingInputCoordinator pendingInputs,
@@ -36,7 +38,7 @@ internal sealed class SessionStarter(
 {
     public async Task<LiveSession> LaunchAsync(AgentSessionRecord session, string? resumeExternalId, CancellationToken cancellationToken)
     {
-        if (!locks.Lane.TryAcquire(session.LaneId, out var lease))
+        if (!locks.TryAcquire(new LaneStartLock(session.LaneId), out var lease))
         {
             throw new LaneBusyException(session.LaneId);
         }
@@ -76,7 +78,7 @@ internal sealed class SessionStarter(
 
     public async Task<AppliedEffects?> EndRunAsync(LiveSession live, CancellationToken cancellationToken)
     {
-        using var writeLease = await locks.Write.AcquireAsync(live.SessionId, cancellationToken);
+        using var writeLease = await locks.AcquireAsync(new SessionWriteLock(live.SessionId), cancellationToken);
         await using var work = unitOfWork.Begin();
         var session = await work.Store.AgentSessions.FindAnyAsync(live.SessionId, cancellationToken);
         if (session is null)
@@ -107,7 +109,7 @@ internal sealed class SessionStarter(
 
     public async Task<AgentSessionRecord> ApplyLifecycleAsync(Guid sessionId, IReadOnlyList<AgentEvent> events, CancellationToken cancellationToken)
     {
-        using var writeLease = await locks.Write.AcquireAsync(sessionId, cancellationToken);
+        using var writeLease = await locks.AcquireAsync(new SessionWriteLock(sessionId), cancellationToken);
         await using var work = unitOfWork.Begin();
         var session = await work.Store.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
         await applier.ApplyAsync(work, session, events, null, publishEach: true, cancellationToken);
@@ -117,7 +119,7 @@ internal sealed class SessionStarter(
 
     public async Task<AgentSessionRecord> MarkSendFailedAsync(Guid sessionId, Exception exception, AgentSessionStatusContract statusOnFailure, CancellationToken cancellationToken)
     {
-        using var writeLease = await locks.Write.AcquireAsync(sessionId, cancellationToken);
+        using var writeLease = await locks.AcquireAsync(new SessionWriteLock(sessionId), cancellationToken);
         await using var work = unitOfWork.Begin();
         var session = await work.Store.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
         List<AgentEvent> events = [Mapper.MapError(exception)];

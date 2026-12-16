@@ -34,7 +34,7 @@ Central package versions live in `Directory.Packages.props`. Managed worktrees l
 Use `Laneforge.Common` for shared technical infrastructure:
 
 - `IProcessRunner`, `IRunningProcess`, `IProcessControl` and `IProcessInfo` instead of `Process.Start` or module-owned process helpers.
-- `IRuntimeFactory` for keyed locks, single-flight caches and pending waiters. Do not maintain `SemaphoreSlim` dictionaries, cache locks or `TaskCompletionSource` registries in feature modules.
+- `IRuntimeCaches` for single-flight caches, `IRuntimeLocks` for keyed locks and `IRuntimeFactory` for pending waiters. Every cache and lock is named by its key type: a cache key implements `ICacheKey<TValue>` and holds the name, lifetime and limits in `Options`; a lock key implements `ILockKey`. Keys live in `Laneforge.App/Runtime/CacheKeys` and `Runtime/LockKeys`, in `Laneforge.Git/Runtime` and next to `CodexDaemon`. One purpose is one key type; never reuse a key for a second cache or lock. Use `PathKey` (`IPathRules.Key`) for paths. Do not maintain `SemaphoreSlim` dictionaries, cache locks or `TaskCompletionSource` registries in feature modules.
 - `ILaneforgeDirectories` and `IPathRules` instead of constructing `~/.laneforge` paths or comparing paths directly.
 - `IExecutableLocator` for configured paths, `PATH`, known locations and cached fresh-path discovery.
 - `IUserEnvironment` for environment variables, the home folder and well-known user folders. Tests replace it with `TestUserEnvironment`.
@@ -79,7 +79,7 @@ Texts that are not errors follow the same rule. A module returns `DisplayText` (
 - Codex connects through the app-server daemon (Unix socket, WebSocket upgrade) when `Laneforge:Agents:Codex:UseDaemon` is on and `codex app-server daemon version` reports a usable daemon, and falls back to a stdio `codex app-server` otherwise; `CodexConnector` owns that choice.
 - Readiness checks executable, minimum version, sign-in and hooks in order. Only `NotReady` blocks work; `Warning` and `CheckFailed` remain usable. A missing, outdated, signed-out or hook-restricted Codex daemon produces one warning and disables shared live sessions while managed sessions use stdio fallback.
 
-Observed logs: the parser reports `ObservedTurn` (`Open`, `Completed`, `Aborted`). `Completed` and `Aborted` make the session idle, only `Completed` marks a response as ready. One log is read and applied by one caller at a time under `ObservedLocks.Source`. The lock order is import, source, session write; code that holds the session write lock never starts an ingest.
+Observed logs: the parser reports `ObservedTurn` (`Open`, `Completed`, `Aborted`). `Completed` and `Aborted` make the session idle, only `Completed` marks a response as ready. One log is read and applied by one caller at a time under `ObservedSourceLock`. The lock order is import, source, session write; code that holds the session write lock never starts an ingest.
 
 ## Adding an agent
 
@@ -168,7 +168,7 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 - `Sessions/` holds the session use cases (one folder per slice), the run loop (`Runtime/`), event application (`Events/`), pending inputs, observed ingestion and import (`Observed/`), share, cleanup and recovery. `Live/` holds the terminal side: hooks, live channels, the queued message store and the terminal handoff.
 - One live run per lane: `LiveSessions` holds the lane lock lease for the life of the run; a second start on the lane fails with `Lane.Busy`.
 - A session's lane is bound once, at start or import, and never changes.
-- One event writer per session: every write to a session's events or row takes `SessionLocks.Write`; lifecycle changes (start, send, stop, take-over) take `SessionLocks.Lifecycle` first.
+- One event writer per session: every write to a session's events or row takes `SessionWriteLock`; lifecycle changes (start, send, stop, take-over) take `SessionLifecycleLock` first.
 - Agent events are applied only through `AgentEventApplier` inside a unit of work; client events are published through the unit of work, never before commit.
 - Hooks reach App only through `ILiveApp` and the generic route `/api/hooks/{agentId}/{hookKind}`; the launcher reports to `/api/live/{agentId}/launcher`. App code never checks an agent name.
 - Exclusive agents (one process owns the session) take queued messages through `wait`/`stop` hooks; Shared agents get them through `IAgentLiveSessions.DeliverAsync`.
@@ -179,7 +179,7 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 
 - `Workspaces/` holds `Repositories/`, `Lanes/` (with `Files/`, `Publishing/`, `Merged/`, `Deletions/`), `LaneGit/`, `Radar/` and `Editors/`, one folder per slice.
 - Lanes are rows with Guid ids. Every repository has one Main lane (its own checkout); Branch lanes live in their own worktree under `ILaneforgeDirectories.Worktrees`.
-- Git and store changes go together only through `IUnitOfWork`; git-only writes (commit, discard, pull, push, merge) run under `RepositoryLocks.Write` for the repository.
+- Git and store changes go together only through `IUnitOfWork`; git-only writes (commit, discard, pull, push, merge) run under `RepositoryWriteLock` for the repository.
 - The radar refreshes only through `RadarSignals`: `Bump(laneId)` marks a lane dirty, `Request(repositoryId)` asks for a refresh. `RadarRefresher` reads only lanes whose `(laneId, head, mergeBase, dirtyStamp)` changed and publishes `radar.updated` only when `RadarSnapshotEquality` sees a change.
 - `LaneCleanup` is the only path that removes a lane; a lane deletion is decided once (`Waiting` → `Deleting`) and then only finished forward by `LaneDeletionProcessor`.
 - A `Publishing` lane is only finished forward by `LanePublisher`, never rolled back by a handler.

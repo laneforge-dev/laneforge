@@ -11,6 +11,7 @@ using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Attachments;
 using Laneforge.App.Live.Channels;
 using Laneforge.App.Live.Messages;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Events;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.Models;
@@ -19,6 +20,7 @@ using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
 using Laneforge.App.Settings.Models;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Sessions.Models;
 using Mediator;
@@ -33,7 +35,7 @@ internal sealed class SendMessageHandler(
     IAgentAvailability availability,
     ISettings<AgentsSettings> agentSettings,
     AttachmentStore attachments,
-    SessionLocks locks,
+    IRuntimeLocks locks,
     LiveSessions liveSessions,
     LiveChannels channels,
     LiveMessageQueue queue,
@@ -55,7 +57,7 @@ internal sealed class SendMessageHandler(
         }
         else
         {
-            using var lifecycle = await locks.Lifecycle.AcquireAsync(session.Id, cancellationToken);
+            using var lifecycle = await locks.AcquireAsync(new SessionLifecycleLock(session.Id), cancellationToken);
             await SendManagedAsync(session.Id, command.Prompt, command.AttachmentIds, cancellationToken);
         }
 
@@ -171,7 +173,7 @@ internal sealed class SendMessageHandler(
             return false;
         }
 
-        using var writeLease = await locks.Write.AcquireAsync(live.SessionId, cancellationToken);
+        using var writeLease = await locks.AcquireAsync(new SessionWriteLock(live.SessionId), cancellationToken);
         await using var work = unitOfWork.Begin();
         var session = await work.Store.AgentSessions.GetRequiredAsync(live.SessionId, cancellationToken);
         foreach (var entry in denied)

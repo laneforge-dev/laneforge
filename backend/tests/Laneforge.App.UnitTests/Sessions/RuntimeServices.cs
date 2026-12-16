@@ -7,12 +7,16 @@ namespace Laneforge.App.UnitTests.Sessions;
 
 internal static class RuntimeServices
 {
-    public static IRuntimeFactory Create(FakeTimeProvider time)
+    public static IRuntimeFactory Create(FakeTimeProvider time) => Build(time).GetRequiredService<IRuntimeFactory>();
+
+    public static IRuntimeCaches Caches(FakeTimeProvider time) => Build(time).GetRequiredService<IRuntimeCaches>();
+
+    private static ServiceProvider Build(FakeTimeProvider time)
     {
         var services = new ServiceCollection();
         services.AddSingleton<TimeProvider>(time);
         services.AddLogging();
         services.AddCommon();
-        return services.BuildServiceProvider().GetRequiredService<IRuntimeFactory>();
+        return services.BuildServiceProvider();
     }
 }

@@ -1,9 +1,10 @@
 using System.Diagnostics;
+using Laneforge.App.Abstraction.Jobs;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Mappers;
-using Laneforge.App.Persistence;
-using Laneforge.App.Abstraction.Jobs;
 using Laneforge.App.Metrics;
+using Laneforge.App.Persistence;
+using Laneforge.App.Runtime.CacheKeys;
 using Laneforge.App.Workspaces.Lanes.Deletions.Persistence;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Lanes.Persistence;
@@ -87,7 +88,7 @@ internal sealed partial class RadarRefresher(
                 continue;
             }
 
-            var pair = new RadarCommitPair(head, baseCommit);
+            var pair = new MergeBaseKey(head, baseCommit);
             if (!state.TryGetMergeBase(pair, out var mergeBase))
             {
                 mergeBase = await repo.MergeBaseAsync(baseCommit, head, cancellationToken) ?? "";

@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
+using Laneforge.App.Runtime.CacheKeys;
 using Laneforge.Common.Abstraction.Errors;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Costs.Models;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
@@ -8,7 +10,7 @@ using Laneforge.Git.Abstraction.Repositories;
 namespace Laneforge.App.Costs.Yield;
 
 [ScopedService]
-internal sealed class LaneYieldReader(IGit git, LaneYieldCache cache)
+internal sealed class LaneYieldReader(IGit git, IRuntimeCaches caches)
 {
     public const int Parallelism = 3;
 
@@ -74,7 +76,7 @@ internal sealed class LaneYieldReader(IGit git, LaneYieldCache cache)
 
             var branchRemoved = currentHead is null && lane.Deleted;
             var key = new LaneYieldKey(lane.LaneId, head, baseHead, fork, branchRemoved);
-            return await cache.Entries.GetOrCreateAsync(key, new LaneYieldRequest(repository, lane, baseHead, head, fork), ClassifyAsync, cancellationToken);
+            return await caches.GetOrCreateAsync(key, new LaneYieldRequest(repository, lane, baseHead, head, fork), ClassifyAsync, cancellationToken);
         }
         catch (Exception exception) when (IsGitFailure(exception))
         {

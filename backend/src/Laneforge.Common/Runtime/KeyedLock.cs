@@ -1,13 +1,9 @@
-using Laneforge.Common.Abstraction.Runtime;
-
 namespace Laneforge.Common.Runtime;
 
-internal sealed class KeyedLock<TKey> : IKeyedLock<TKey> where TKey : notnull
+internal sealed class KeyedLock<TKey> where TKey : notnull
 {
     private readonly object _sync = new();
-    private readonly Dictionary<TKey, KeyedLockGate> _gates;
-
-    public KeyedLock(IEqualityComparer<TKey>? comparer) => _gates = new(comparer ?? EqualityComparer<TKey>.Default);
+    private readonly Dictionary<TKey, KeyedLockGate> _gates = [];
 
     public async ValueTask<KeyedLockLease> AcquireAsync(TKey key, CancellationToken cancellationToken)
     {

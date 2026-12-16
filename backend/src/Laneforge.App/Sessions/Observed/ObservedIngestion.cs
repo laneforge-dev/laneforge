@@ -7,6 +7,7 @@ using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Live.Messages;
 using Laneforge.App.Metrics;
 using Laneforge.App.Persistence;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Events;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.Models;
@@ -30,8 +31,7 @@ internal sealed partial class ObservedIngestion(
     AgentEventApplier applier,
     AgentEffectRunner effects,
     ObservedLaneResolver lanes,
-    ObservedLocks observedLocks,
-    SessionLocks locks,
+    IRuntimeLocks locks,
     LiveSessions liveSessions,
     SessionViews views,
     ISettings<GeneralSettings> general,
@@ -124,7 +124,7 @@ internal sealed partial class ObservedIngestion(
 
     public async Task<SessionImportOutcome> ImportAsync(AgentId agentId, ObservedSessionHead head, CancellationToken cancellationToken)
     {
-        using var importLease = await observedLocks.Import.AcquireAsync(new SessionImportKey(agentId, head.ExternalSessionId), cancellationToken);
+        using var importLease = await locks.AcquireAsync(new SessionImportLock(new SessionImportKey(agentId, head.ExternalSessionId)), cancellationToken);
         var existing = await store.AgentSessions.FindByExternalIdAsync(agentId, head.ExternalSessionId, cancellationToken);
         if (existing is not null && await store.IsBlockedAsync(existing, cancellationToken))
         {
@@ -200,7 +200,7 @@ internal sealed partial class ObservedIngestion(
 
     public async Task<AgentSessionRecord> TakeOverAsync(Guid sessionId, CancellationToken cancellationToken)
     {
-        using var writeLease = await locks.Write.AcquireAsync(sessionId, cancellationToken);
+        using var writeLease = await locks.AcquireAsync(new SessionWriteLock(sessionId), cancellationToken);
         await using var work = unitOfWork.Begin();
         var session = await work.Store.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
         if (session.Kind != AgentSessionKindContract.Observed)
@@ -227,7 +227,7 @@ internal sealed partial class ObservedIngestion(
     {
         var session = await store.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
         await CatchUpAsync(session, cancellationToken);
-        using var writeLease = await locks.Write.AcquireAsync(sessionId, cancellationToken);
+        using var writeLease = await locks.AcquireAsync(new SessionWriteLock(sessionId), cancellationToken);
         await using var work = unitOfWork.Begin();
         session = await work.Store.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
         session.Kind = AgentSessionKindContract.Observed;
@@ -314,7 +314,7 @@ internal sealed partial class ObservedIngestion(
     {
         ObservedChunk chunk;
         AppliedEffects? applied;
-        using (await observedLocks.Source.AcquireAsync(source.Key, cancellationToken))
+        using (await locks.AcquireAsync(new ObservedSourceLock(source.Key), cancellationToken))
         {
             var cursor = await store.ObservedCursors.FindAsync(source.Key, cancellationToken);
             var position = cursor is null ? (ObservedCursor?)null : new ObservedCursor(cursor.Cursor);
@@ -338,7 +338,7 @@ internal sealed partial class ObservedIngestion(
 
     private async Task<AppliedEffects?> ApplyChunkAsync(ObservedSource source, Guid sessionId, ObservedChunk chunk, DateTimeOffset now, CancellationToken cancellationToken)
     {
-        using var writeLease = await locks.Write.AcquireAsync(sessionId, cancellationToken);
+        using var writeLease = await locks.AcquireAsync(new SessionWriteLock(sessionId), cancellationToken);
         await using var work = unitOfWork.Begin();
         var session = await work.Store.AgentSessions.FindActiveAsync(sessionId, cancellationToken);
         if (session is null)
@@ -404,7 +404,7 @@ internal sealed partial class ObservedIngestion(
                 continue;
             }
 
-            using var writeLease = await locks.Write.AcquireAsync(candidate.Id, cancellationToken);
+            using var writeLease = await locks.AcquireAsync(new SessionWriteLock(candidate.Id), cancellationToken);
             await using var work = unitOfWork.Begin();
             var session = await work.Store.AgentSessions.FindActiveAsync(candidate.Id, cancellationToken);
             if (session is not { Kind: AgentSessionKindContract.Observed } || session.Status != candidate.Status)

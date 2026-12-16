@@ -1,5 +1,6 @@
 using Laneforge.Agents.Abstraction;
 using Laneforge.Agents.Models.Identity;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Common.Abstraction.Settings;
@@ -12,10 +13,8 @@ internal sealed class AgentHookChanges(
     IAgentFactory agents,
     ISettings<AgentsSettings> settings,
     AgentCatalogUpdates updates,
-    IRuntimeFactory runtime)
+    IRuntimeLocks locks)
 {
-    private readonly IKeyedLock<AgentId> _locks = runtime.CreateLock<AgentId>();
-
     public Task<AgentCatalogEntryContract> InstallAsync(AgentId agentId, CancellationToken cancellationToken) =>
         ChangeAsync(agentId, static (agent, values, token) => agent.Hooks.InstallAsync(values, token), cancellationToken);
 
@@ -25,7 +24,7 @@ internal sealed class AgentHookChanges(
     private async Task<AgentCatalogEntryContract> ChangeAsync(AgentId agentId, Func<IAgent, AgentSettings, CancellationToken, Task> change, CancellationToken cancellationToken)
     {
         var agent = agents.Get(agentId);
-        using var lease = await _locks.AcquireAsync(agentId, cancellationToken);
+        using var lease = await locks.AcquireAsync(new AgentHooksLock(agentId), cancellationToken);
         try
         {
             await change(agent, settings.Current.For(agentId), cancellationToken);

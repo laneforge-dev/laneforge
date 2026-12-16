@@ -1,3 +1,5 @@
+using Laneforge.Git.Runtime;
+
 namespace Laneforge.Git.Repositories;
 
 [SingletonService]
@@ -12,22 +14,20 @@ internal sealed class GitDirectories
     private readonly GitProcess _process;
     private readonly IPathRules _pathRules;
     private readonly GitDirectoriesParser _parser;
-    private readonly IRuntimeCache<string, GitDirectoryInfo> _cache;
+    private readonly IRuntimeCaches _caches;
 
-    public GitDirectories(GitProcess process, IPathRules pathRules, GitDirectoriesParser parser, IRuntimeFactory runtime)
+    public GitDirectories(GitProcess process, IPathRules pathRules, GitDirectoriesParser parser, IRuntimeCaches caches)
     {
         _process = process;
         _pathRules = pathRules;
         _parser = parser;
-        _cache = runtime.CreateCache<string, GitDirectoryInfo>(
-            new RuntimeCacheOptions("git-directories") { Lifetime = TimeSpan.FromMinutes(10), MaxEntries = 512 },
-            pathRules.PathComparer);
+        _caches = caches;
     }
 
     public ValueTask<GitDirectoryInfo> ResolveAsync(string path, CancellationToken cancellationToken) =>
-        _cache.GetOrCreateAsync(_pathRules.Normalize(path), this, static (key, self, token) => self.ReadAsync(key, token), cancellationToken);
+        _caches.GetOrCreateAsync(new GitDirectoriesKey(_pathRules.Key(path)), this, static (key, self, token) => self.ReadAsync(key.Folder.Path, token), cancellationToken);
 
-    public void Forget(string path) => _cache.Invalidate(_pathRules.Normalize(path));
+    public void Forget(string path) => _caches.Invalidate(new GitDirectoriesKey(_pathRules.Key(path)));
 
     private async Task<GitDirectoryInfo> ReadAsync(string path, CancellationToken cancellationToken)
     {

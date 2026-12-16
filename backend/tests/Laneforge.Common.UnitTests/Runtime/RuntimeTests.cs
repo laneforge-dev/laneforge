@@ -9,8 +9,7 @@ public sealed class RuntimeTests
     [Fact]
     public async Task Keyed_lock_serializes_same_key_and_allows_other_keys()
     {
-        using var provider = new ServiceCollection().AddCommon().BuildServiceProvider();
-        var keyedLock = provider.GetRequiredService<IRuntimeFactory>().CreateLock<string>();
+        var keyedLock = new KeyedLock<string>();
         using var first = await keyedLock.AcquireAsync("same", TestContext.Current.CancellationToken);
 
         var blocked = keyedLock.AcquireAsync("same", TestContext.Current.CancellationToken).AsTask();
@@ -26,9 +25,7 @@ public sealed class RuntimeTests
     [Fact]
     public async Task Cache_shares_concurrent_creation()
     {
-        using var provider = new ServiceCollection().AddCommon().BuildServiceProvider();
-        var cache = provider.GetRequiredService<IRuntimeFactory>()
-            .CreateCache<string, int>(new RuntimeCacheOptions("test"));
+        var cache = new RuntimeCache<string, int>(new RuntimeCacheOptions("test"), null, TimeProvider.System);
         var calls = 0;
 
         var values = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => cache.GetOrCreateAsync(
@@ -48,9 +45,7 @@ public sealed class RuntimeTests
     [Fact]
     public async Task Cache_does_not_cache_failure()
     {
-        using var provider = new ServiceCollection().AddCommon().BuildServiceProvider();
-        var cache = provider.GetRequiredService<IRuntimeFactory>()
-            .CreateCache<string, int>(new RuntimeCacheOptions("test"));
+        var cache = new RuntimeCache<string, int>(new RuntimeCacheOptions("test"), null, TimeProvider.System);
         var calls = 0;
 
         var action = async () => await cache.GetOrCreateAsync(
@@ -66,9 +61,7 @@ public sealed class RuntimeTests
     [Fact]
     public async Task Caller_cancellation_does_not_cancel_shared_cache_creation()
     {
-        using var provider = new ServiceCollection().AddCommon().BuildServiceProvider();
-        var cache = provider.GetRequiredService<IRuntimeFactory>()
-            .CreateCache<string, int>(new RuntimeCacheOptions("test"));
+        var cache = new RuntimeCache<string, int>(new RuntimeCacheOptions("test"), null, TimeProvider.System);
         var source = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var calls = 0;
         using var cancellation = new CancellationTokenSource();
@@ -96,7 +89,7 @@ public sealed class RuntimeTests
     public async Task Invalidation_detaches_a_running_creation()
     {
         var token = TestContext.Current.CancellationToken;
-        var cache = CreateFactory(new FakeTimeProvider()).CreateCache<string, int>(new RuntimeCacheOptions("test"));
+        var cache = new RuntimeCache<string, int>(new RuntimeCacheOptions("test"), null, new FakeTimeProvider());
         var source = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
         var outdated = cache.GetOrCreateAsync("key", (_, _) => source.Task, token).AsTask();
 
@@ -114,22 +107,22 @@ public sealed class RuntimeTests
     public void Cache_expires_and_enforces_entry_and_byte_limits()
     {
         var time = new FakeTimeProvider();
-        var factory = CreateFactory(time);
-        var expiring = factory.CreateCache<string, string>(new RuntimeCacheOptions("expiry") { Lifetime = TimeSpan.FromMinutes(1) });
+        var expiring = new RuntimeCache<string, string>(new RuntimeCacheOptions("expiry") { Lifetime = TimeSpan.FromMinutes(1) }, null, time);
         expiring.Set("key", "value");
         time.Advance(TimeSpan.FromMinutes(1));
         expiring.TryGet("key", out _).Should().BeFalse();
 
-        var entries = factory.CreateCache<string, string>(new RuntimeCacheOptions("entries") { MaxEntries = 1 });
+        var entries = new RuntimeCache<string, string>(new RuntimeCacheOptions("entries") { MaxEntries = 1 }, null, time);
         entries.Set("first", "1");
         time.Advance(TimeSpan.FromTicks(1));
         entries.Set("second", "2");
         entries.TryGet("first", out _).Should().BeFalse();
         entries.TryGet("second", out _).Should().BeTrue();
 
-        var bytes = factory.CreateCache<string, string>(
+        var bytes = new RuntimeCache<string, string>(
             new RuntimeCacheOptions("bytes") { MaxBytes = 3 },
-            sizeOf: value => value.Length);
+            static value => value.Length,
+            time);
         bytes.Set("first", "12");
         time.Advance(TimeSpan.FromTicks(1));
         bytes.Set("second", "34");
@@ -140,9 +133,7 @@ public sealed class RuntimeTests
     [Fact]
     public void Byte_limited_cache_requires_size_selector()
     {
-        var factory = CreateFactory(new FakeTimeProvider());
-
-        var action = () => factory.CreateCache<string, string>(new RuntimeCacheOptions("bytes") { MaxBytes = 1 });
+        var action = () => new RuntimeCache<string, string>(new RuntimeCacheOptions("bytes") { MaxBytes = 1 }, null, new FakeTimeProvider());
 
         action.Should().Throw<ArgumentException>();
     }

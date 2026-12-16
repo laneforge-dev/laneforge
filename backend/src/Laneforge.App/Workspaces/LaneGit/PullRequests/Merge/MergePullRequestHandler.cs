@@ -1,12 +1,14 @@
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Mappers;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Workspaces.Lanes.Persistence;
-using Laneforge.App.Workspaces.Repositories;
 using Laneforge.App.Workspaces.Radar;
+using Laneforge.App.Workspaces.Repositories;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
-using Laneforge.Git.Exceptions;
 using Laneforge.Git.Abstraction.GitHub;
+using Laneforge.Git.Exceptions;
 using Laneforge.Git.Models.GitHub;
 using Mediator;
 
@@ -17,7 +19,7 @@ internal sealed class MergePullRequestHandler(
     IGitHub gitHub,
     IUnitOfWorkFactory unitOfWork,
     LaneGitTargets targets,
-    RepositoryLocks locks,
+    IRuntimeLocks locks,
     RadarSignals radar,
     TimeProvider time) : ICommandHandler<MergePullRequestCommand, LaneGitResultContract>
 {
@@ -26,7 +28,7 @@ internal sealed class MergePullRequestHandler(
     public async ValueTask<LaneGitResultContract> Handle(MergePullRequestCommand command, CancellationToken cancellationToken)
     {
         var target = await targets.ResolveAsync(command.RepositoryId, command.LaneId, cancellationToken);
-        using var lease = await locks.Write.AcquireAsync(target.Repository.Id, cancellationToken);
+        using var lease = await locks.AcquireAsync(new RepositoryWriteLock(target.Repository.Id), cancellationToken);
         targets.EnsureIdle(target);
         var github = gitHub.In(target.WorktreePath);
         var access = await github.Auth.StatusAsync(cancellationToken);

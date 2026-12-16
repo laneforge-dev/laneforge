@@ -1,13 +1,13 @@
+using Laneforge.Git.Runtime;
+
 namespace Laneforge.Git.Repositories;
 
 [SingletonService]
-internal sealed class GitRepositoryLocks(GitDirectories directories, IPathRules pathRules, IRuntimeFactory runtime)
+internal sealed class GitRepositoryLocks(GitDirectories directories, IPathRules pathRules, IRuntimeLocks locks)
 {
-    private readonly IKeyedLock<string> _locks = runtime.CreateLock(pathRules.PathComparer);
-
     public async ValueTask<KeyedLockLease> AcquireAsync(string path, CancellationToken cancellationToken)
     {
-        var directoriesInfo = await directories.ResolveAsync(path, cancellationToken);
-        return await _locks.AcquireAsync(directoriesInfo.CommonDirectory, cancellationToken);
+        var resolved = await directories.ResolveAsync(path, cancellationToken);
+        return await locks.AcquireAsync(new GitRepositoryLock(pathRules.Key(resolved.CommonDirectory)), cancellationToken);
     }
 }

@@ -2,6 +2,7 @@ using Laneforge.Agents.Exceptions;
 using Laneforge.Agents.Models.Installation;
 using Laneforge.App.Abstraction.AgentCatalog;
 using Laneforge.App.AgentCatalog;
+using Laneforge.App.Runtime.CacheKeys;
 using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.AgentCatalog.Models;
@@ -44,7 +45,7 @@ public sealed class AgentAvailabilityTests : IAsyncLifetime
         await Availability.GetAsync(_agent.Descriptor.Id, Token);
         _agent.Installation.Inspections.Should().Be(before);
 
-        _harness.Time.Advance(AgentAvailability.ReadinessLifetime + TimeSpan.FromSeconds(1));
+        _harness.Time.Advance(AgentReadinessKey.Options.Lifetime!.Value + TimeSpan.FromSeconds(1));
         await Availability.GetAsync(_agent.Descriptor.Id, Token);
         _agent.Installation.Inspections.Should().Be(before + 1);
     }

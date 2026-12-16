@@ -21,11 +21,6 @@ internal sealed class CodexOptionsValidator : IValidateOptions<CodexOptions>
             failures.Add("DaemonConnectTimeout must be between 100 milliseconds and 1 minute.");
         }
 
-        if (options.DaemonStatusLifetime < TimeSpan.Zero || options.DaemonStatusLifetime > TimeSpan.FromHours(1))
-        {
-            failures.Add("DaemonStatusLifetime must be between 0 and 1 hour.");
-        }
-
         return failures.Count == 0 ? ValidateOptionsResult.Success : ValidateOptionsResult.Fail(failures);
     }
 }

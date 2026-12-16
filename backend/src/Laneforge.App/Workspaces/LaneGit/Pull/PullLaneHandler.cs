@@ -1,5 +1,7 @@
-using Laneforge.App.Workspaces.Repositories;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Workspaces.Radar;
+using Laneforge.App.Workspaces.Repositories;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Exceptions;
@@ -9,13 +11,13 @@ using Mediator;
 
 namespace Laneforge.App.Workspaces.LaneGit.Pull;
 
-internal sealed class PullLaneHandler(IGit git, LaneGitTargets targets, RepositoryLocks locks, RadarSignals radar)
+internal sealed class PullLaneHandler(IGit git, LaneGitTargets targets, IRuntimeLocks locks, RadarSignals radar)
     : ICommandHandler<PullLaneCommand, LaneGitResultContract>
 {
     public async ValueTask<LaneGitResultContract> Handle(PullLaneCommand command, CancellationToken cancellationToken)
     {
         var target = await targets.ResolveAsync(command.RepositoryId, command.LaneId, cancellationToken);
-        using var lease = await locks.Write.AcquireAsync(target.Repository.Id, cancellationToken);
+        using var lease = await locks.AcquireAsync(new RepositoryWriteLock(target.Repository.Id), cancellationToken);
         targets.EnsureIdle(target);
         var lane = git.In(target.WorktreePath);
         var status = await lane.StatusAsync(new GitStatusOptions(target.Repository.BaseBranch) { IncludeCommitSubjects = false, IncludeOrigin = false }, cancellationToken);

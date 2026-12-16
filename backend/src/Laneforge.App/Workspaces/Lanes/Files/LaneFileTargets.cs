@@ -1,9 +1,10 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Runtime.CacheKeys;
 using Laneforge.App.Workspaces.Lanes.Exceptions;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Lanes.Persistence;
-using Laneforge.App.Workspaces.Repositories.Persistence;
 using Laneforge.App.Workspaces.Radar;
+using Laneforge.App.Workspaces.Repositories.Persistence;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Models.Overlaps;
@@ -34,7 +35,7 @@ internal sealed class LaneFileTargets(ILaneforgeStore store, IGit git, RadarStat
 
     public async Task<string> MergeBaseAsync(LaneFileTarget target, CancellationToken cancellationToken)
     {
-        var pair = new RadarCommitPair(target.HeadCommit, target.BaseCommit);
+        var pair = new MergeBaseKey(target.HeadCommit, target.BaseCommit);
         if (radar.TryGetMergeBase(pair, out var cached))
         {
             return cached;

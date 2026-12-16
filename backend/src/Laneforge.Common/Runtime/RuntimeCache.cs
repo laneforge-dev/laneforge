@@ -1,19 +1,18 @@
 using System.Diagnostics.CodeAnalysis;
-using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Common.Metrics;
 
 namespace Laneforge.Common.Runtime;
 
-internal sealed class RuntimeCache<TKey, TValue> : IRuntimeCache<TKey, TValue> where TKey : notnull
+internal sealed class RuntimeCache<TKey, TValue> : IRuntimeCacheEntries<TKey> where TKey : notnull
 {
     private readonly object _gate = new();
-    private readonly Dictionary<TKey, RuntimeCacheEntry<TValue>> _entries;
-    private readonly Dictionary<TKey, Task<TValue>> _pending;
+    private readonly Dictionary<TKey, RuntimeCacheEntry<TValue>> _entries = [];
+    private readonly Dictionary<TKey, Task<TValue>> _pending = [];
     private readonly RuntimeCacheOptions _options;
     private readonly Func<TValue, long>? _sizeOf;
     private readonly TimeProvider _time;
 
-    public RuntimeCache(RuntimeCacheOptions options, IEqualityComparer<TKey>? comparer, Func<TValue, long>? sizeOf, TimeProvider time)
+    public RuntimeCache(RuntimeCacheOptions options, Func<TValue, long>? sizeOf, TimeProvider time)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(options.Name);
         if (options.MaxEntries is <= 0 || options.MaxBytes is <= 0)
@@ -29,8 +28,6 @@ internal sealed class RuntimeCache<TKey, TValue> : IRuntimeCache<TKey, TValue> w
         _options = options;
         _sizeOf = sizeOf;
         _time = time;
-        _entries = new(comparer ?? EqualityComparer<TKey>.Default);
-        _pending = new(comparer ?? EqualityComparer<TKey>.Default);
     }
 
     public int Count

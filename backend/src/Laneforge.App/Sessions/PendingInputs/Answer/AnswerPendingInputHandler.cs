@@ -1,15 +1,17 @@
-using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Exceptions;
 using Laneforge.Agents.Models.Events;
+using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.PendingInputs;
 using Laneforge.Agents.Models.Sessions;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Mappers;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Events;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.PendingInputs.Persistence;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Sessions.Models;
 using Mediator;
 
@@ -20,7 +22,7 @@ internal sealed class AnswerPendingInputHandler(
     IUnitOfWorkFactory unitOfWork,
     PendingInputCoordinator pendingInputs,
     LiveSessions liveSessions,
-    SessionLocks locks,
+    IRuntimeLocks locks,
     AgentEventApplier applier,
     TimeProvider time) : ICommandHandler<AnswerPendingInputCommand, PendingInputContract>
 {
@@ -73,7 +75,7 @@ internal sealed class AnswerPendingInputHandler(
             throw new PendingInputResolvedException(entry.Id);
         }
 
-        using var writeLease = await locks.Write.AcquireAsync(entry.SessionId, cancellationToken);
+        using var writeLease = await locks.AcquireAsync(new SessionWriteLock(entry.SessionId), cancellationToken);
         await using var work = unitOfWork.Begin();
         var session = await work.Store.AgentSessions.GetRequiredAsync(entry.SessionId, cancellationToken);
         live.TakeInput(entry.Request.RequestId);

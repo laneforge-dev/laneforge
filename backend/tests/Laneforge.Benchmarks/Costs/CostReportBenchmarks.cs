@@ -4,8 +4,10 @@ using Laneforge.App.Costs.Insights;
 using Laneforge.App.Costs.Report;
 using Laneforge.App.Costs.Yield;
 using Laneforge.App.Persistence;
+using Laneforge.App.Runtime.CacheKeys;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.Benchmarks.App;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Testing.Agents;
 using Laneforge.Testing.Builders;
@@ -59,8 +61,9 @@ public class CostReportBenchmarks : BenchmarkBase
     [Benchmark]
     public async Task<double> ColdCache()
     {
-        _world.Harness.Services.GetRequiredService<CostActivityCache>().Entries.Clear();
-        _world.Harness.Services.GetRequiredService<LaneYieldCache>().Entries.Clear();
+        var caches = _world.Harness.Services.GetRequiredService<IRuntimeCaches>();
+        caches.Clear<SessionActivityKey>();
+        caches.Clear<LaneYieldKey>();
         return await ReportAsync();
     }
 

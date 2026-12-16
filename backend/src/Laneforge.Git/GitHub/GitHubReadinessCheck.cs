@@ -1,46 +1,37 @@
+using Laneforge.Git.Runtime;
+
 namespace Laneforge.Git.GitHub;
 
 [SingletonService]
-internal sealed class GitHubReadinessCheck
+internal sealed class GitHubReadinessCheck(GitHubProcess process, GitHubExecutable executable, IRuntimeCaches caches)
 {
-    private readonly GitHubProcess _process;
-    private readonly GitHubExecutable _executable;
-    private readonly IRuntimeCache<string, GitHubInstallation> _cache;
     private readonly Lock _gate = new();
-    private string? _lastKey;
-
-    public GitHubReadinessCheck(GitHubProcess process, GitHubExecutable executable, IRuntimeFactory runtime)
-    {
-        _process = process;
-        _executable = executable;
-        _cache = runtime.CreateCache<string, GitHubInstallation>(
-            new RuntimeCacheOptions("github-readiness") { Lifetime = TimeSpan.FromMinutes(5), MaxEntries = 4 },
-            StringComparer.Ordinal);
-    }
+    private GitHubReadinessKey? _lastKey;
 
     public async Task<GitHubInstallation> InspectAsync(string? executablePath, CancellationToken cancellationToken)
     {
-        var key = string.IsNullOrWhiteSpace(executablePath) ? string.Empty : executablePath;
+        var key = Key(executablePath);
         lock (_gate)
         {
-            if (_lastKey is not null && !string.Equals(_lastKey, key, StringComparison.Ordinal))
+            if (_lastKey is { } last && last != key)
             {
-                _cache.Clear();
-                _executable.Invalidate();
+                caches.Clear<GitHubReadinessKey>();
+                executable.Invalidate();
             }
 
             _lastKey = key;
         }
 
-        return await _cache.GetOrCreateAsync(key, this, static (path, self, token) => self.ProbeAsync(path, token), cancellationToken);
+        return await caches.GetOrCreateAsync(key, this, static (current, self, token) => self.ProbeAsync(current.ExecutablePath, token), cancellationToken);
     }
 
-    public void Forget(string? executablePath) =>
-        _cache.Invalidate(string.IsNullOrWhiteSpace(executablePath) ? string.Empty : executablePath);
+    public void Forget(string? executablePath) => caches.Invalidate(Key(executablePath));
 
-    private async Task<GitHubInstallation> ProbeAsync(string key, CancellationToken cancellationToken)
+    private static GitHubReadinessKey Key(string? executablePath) => new(string.IsNullOrWhiteSpace(executablePath) ? string.Empty : executablePath);
+
+    private async Task<GitHubInstallation> ProbeAsync(string configuredPath, CancellationToken cancellationToken)
     {
-        var lookup = await _executable.FindAsync(key.Length == 0 ? null : key, cancellationToken);
+        var lookup = await executable.FindAsync(configuredPath.Length == 0 ? null : configuredPath, cancellationToken);
         if (lookup.Path is not { } gh)
         {
             return new GitHubInstallation(false, null, false, null);
@@ -50,12 +41,12 @@ internal sealed class GitHubReadinessCheck
         try
         {
             string? version;
-            using (var output = await _process.RunAsync(GhCommand.Version, gh, home, GitHubAuth.VersionArguments, ReadOnlyMemory<byte>.Empty, cancellationToken))
+            using (var output = await process.RunAsync(GhCommand.Version, gh, home, GitHubAuth.VersionArguments, ReadOnlyMemory<byte>.Empty, cancellationToken))
             {
                 version = output.ExitCode == 0 ? VersionNumbers.Find(output.Span) : null;
             }
 
-            using var status = await _process.RunAsync(GhCommand.AuthStatus, gh, home, GitHubAuth.StatusArguments, ReadOnlyMemory<byte>.Empty, cancellationToken);
+            using var status = await process.RunAsync(GhCommand.AuthStatus, gh, home, GitHubAuth.StatusArguments, ReadOnlyMemory<byte>.Empty, cancellationToken);
             var signedIn = status.ExitCode == 0;
             var account = signedIn ? GitHubAccountParser.Find(GitText.Decode(status.Span)) ?? GitHubAccountParser.Find(status.StandardError) : null;
             return new GitHubInstallation(true, version, signedIn, account);

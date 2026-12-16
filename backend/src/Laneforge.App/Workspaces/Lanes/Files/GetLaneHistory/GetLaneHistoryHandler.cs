@@ -1,4 +1,6 @@
 using Laneforge.App.Mappers;
+using Laneforge.App.Runtime.CacheKeys;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Contracts.Workspaces.Responses;
 using Laneforge.Git.Abstraction;
@@ -8,7 +10,7 @@ using Mediator;
 
 namespace Laneforge.App.Workspaces.Lanes.Files.GetLaneHistory;
 
-internal sealed class GetLaneHistoryHandler(LaneFileTargets targets, LaneContentCache cache, IGit git) : IQueryHandler<GetLaneHistoryQuery, GetLaneHistoryResponse>
+internal sealed class GetLaneHistoryHandler(LaneFileTargets targets, IRuntimeCaches caches, IGit git) : IQueryHandler<GetLaneHistoryQuery, GetLaneHistoryResponse>
 {
     private const int CommitLimit = 50;
 
@@ -18,12 +20,12 @@ internal sealed class GetLaneHistoryHandler(LaneFileTargets targets, LaneContent
         var mergeBase = await targets.MergeBaseAsync(target, cancellationToken);
         var repo = git.In(target.Repository.Path);
         var key = new LaneHistoryKey(mergeBase, target.HeadCommit);
-        if (!cache.TryGetHistory(key, out var commits))
+        if (!caches.TryGet<LaneHistoryKey, IReadOnlyList<GitCommit>>(key, out var commits))
         {
             commits = string.Equals(mergeBase, target.HeadCommit, StringComparison.Ordinal)
                 ? []
                 : await repo.LogAsync(new GitLogRange(mergeBase.Length == 0 ? target.BaseCommit : mergeBase, target.HeadCommit, CommitLimit), cancellationToken);
-            cache.SetHistory(key, commits);
+            caches.Set(key, commits);
         }
 
         var branch = target.Lane.Branch ?? target.Repository.BaseBranch;

@@ -1,12 +1,14 @@
 using System.Threading.Channels;
 using Laneforge.Agents.Models.Events;
 using Laneforge.App.Metrics;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Events;
+using Laneforge.Common.Abstraction.Runtime;
 
 namespace Laneforge.App.Sessions.Runtime;
 
 [SingletonService]
-internal sealed partial class AgentRunLoop(IServiceScopeFactory scopes, LiveSessions liveSessions, SessionLocks locks, ILogger<AgentRunLoop> logger)
+internal sealed partial class AgentRunLoop(IServiceScopeFactory scopes, LiveSessions liveSessions, IRuntimeLocks locks, ILogger<AgentRunLoop> logger)
 {
     private const int BatchSize = 64;
 
@@ -66,7 +68,7 @@ internal sealed partial class AgentRunLoop(IServiceScopeFactory scopes, LiveSess
         try
         {
             AppliedEffects applied;
-            using (await locks.Write.AcquireAsync(live.SessionId, CancellationToken.None))
+            using (await locks.AcquireAsync(new SessionWriteLock(live.SessionId), CancellationToken.None))
             {
                 applied = await applier.ApplyLiveAsync(live, batch, CancellationToken.None);
             }

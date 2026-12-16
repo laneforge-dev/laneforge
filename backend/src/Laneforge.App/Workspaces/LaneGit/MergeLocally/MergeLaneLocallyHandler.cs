@@ -1,7 +1,9 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Workspaces.Lanes.Persistence;
-using Laneforge.App.Workspaces.Repositories;
 using Laneforge.App.Workspaces.Radar;
+using Laneforge.App.Workspaces.Repositories;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Models.Changes;
@@ -13,7 +15,7 @@ internal sealed class MergeLaneLocallyHandler(
     IGit git,
     IUnitOfWorkFactory unitOfWork,
     LaneGitTargets targets,
-    RepositoryLocks locks,
+    IRuntimeLocks locks,
     RadarSignals radar,
     TimeProvider time) : ICommandHandler<MergeLaneLocallyCommand, LaneGitResultContract>
 {
@@ -21,7 +23,7 @@ internal sealed class MergeLaneLocallyHandler(
     {
         var target = await targets.ResolveAsync(command.RepositoryId, command.LaneId, cancellationToken);
         var repository = target.Repository;
-        using var lease = await locks.Write.AcquireAsync(repository.Id, cancellationToken);
+        using var lease = await locks.AcquireAsync(new RepositoryWriteLock(repository.Id), cancellationToken);
         targets.EnsureIdle(target);
         var check = await git.In(repository.Path).CheckLocalMergeAsync(repository.BaseBranch, target.Branch, cancellationToken);
         if (LaneGitTexts.Blocker(check.Blocker, repository.BaseBranch) is { } blocker)

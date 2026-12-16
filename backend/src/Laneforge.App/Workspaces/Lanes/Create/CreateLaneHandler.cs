@@ -1,12 +1,14 @@
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Persistence;
 using Laneforge.App.Persistence.Errors;
-using Laneforge.App.Workspaces.Lanes.Publishing;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Workspaces.Lanes.Exceptions;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Lanes.Persistence;
+using Laneforge.App.Workspaces.Lanes.Publishing;
 using Laneforge.App.Workspaces.Repositories;
 using Laneforge.App.Workspaces.Repositories.Persistence;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Exceptions;
@@ -19,7 +21,7 @@ internal sealed class CreateLaneHandler(
     ILaneforgeStore store,
     IUnitOfWorkFactory unitOfWork,
     IGit git,
-    RepositoryLocks locks,
+    IRuntimeLocks locks,
     LanePaths paths,
     LanePublisher publisher,
     TimeProvider time) : ICommandHandler<CreateLaneCommand, LaneContract>
@@ -30,7 +32,7 @@ internal sealed class CreateLaneHandler(
         var baseBranch = command.BaseBranch?.Trim() ?? repository.BaseBranch;
         var startPoint = await git.In(repository.Path).RevParseAsync(baseBranch, cancellationToken)
                          ?? throw new BaseBranchNotFoundException(baseBranch);
-        using var lease = await locks.Write.AcquireAsync(repository.Id, cancellationToken);
+        using var lease = await locks.AcquireAsync(new RepositoryWriteLock(repository.Id), cancellationToken);
         if (await store.Lanes.NameTakenAsync(repository.Id, command.Name, cancellationToken))
         {
             throw new LaneAlreadyExistsException(command.Name);

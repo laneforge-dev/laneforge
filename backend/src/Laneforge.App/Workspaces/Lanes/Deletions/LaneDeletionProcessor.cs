@@ -1,11 +1,13 @@
+using Laneforge.App.Abstraction.Jobs;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Persistence;
-using Laneforge.App.Abstraction.Jobs;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Workspaces.Lanes.Deletions.Persistence;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Lanes.Persistence;
-using Laneforge.App.Workspaces.Repositories;
 using Laneforge.App.Workspaces.Radar;
+using Laneforge.App.Workspaces.Repositories;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Workspaces.Models;
 
 namespace Laneforge.App.Workspaces.Lanes.Deletions;
@@ -15,7 +17,7 @@ internal sealed partial class LaneDeletionProcessor(
     IUnitOfWorkFactory unitOfWork,
     LaneDeletionPlanner planner,
     LaneCleanup cleanup,
-    RepositoryLocks locks,
+    IRuntimeLocks locks,
     RadarSignals radar,
     IOptions<LaneDeletionOptions> options,
     TimeProvider time,
@@ -32,7 +34,7 @@ internal sealed partial class LaneDeletionProcessor(
                     continue;
                 }
 
-                using var lease = await locks.Write.AcquireAsync(deletion.RepositoryId, cancellationToken);
+                using var lease = await locks.AcquireAsync(new RepositoryWriteLock(deletion.RepositoryId), cancellationToken);
                 await cleanup.FinishAsync(deletion, cancellationToken);
             }
             catch (Exception exception) when (exception is not OperationCanceledException)

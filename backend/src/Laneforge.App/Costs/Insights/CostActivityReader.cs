@@ -2,14 +2,16 @@ using Laneforge.Agents.Models.Events;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Costs.Persistence;
 using Laneforge.App.Persistence;
+using Laneforge.App.Runtime.CacheKeys;
+using Laneforge.Common.Abstraction.Runtime;
 
 namespace Laneforge.App.Costs.Insights;
 
 [ScopedService]
-internal sealed class CostActivityReader(IStoreSqlReader sql, CostActivityCache cache)
+internal sealed class CostActivityReader(IStoreSqlReader sql, IRuntimeCaches caches)
 {
     public ValueTask<SessionCostActivity> ReadAsync(SessionActivityKey key, CancellationToken cancellationToken) =>
-        cache.Entries.GetOrCreateAsync(key, sql, LoadAsync, cancellationToken);
+        caches.GetOrCreateAsync(key, sql, LoadAsync, cancellationToken);
 
     private static async Task<SessionCostActivity> LoadAsync(SessionActivityKey key, IStoreSqlReader sql, CancellationToken cancellationToken)
     {

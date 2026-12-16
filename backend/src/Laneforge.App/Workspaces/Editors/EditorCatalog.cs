@@ -1,18 +1,16 @@
 using System.Text;
+using Laneforge.App.Runtime.CacheKeys;
 using Laneforge.Common.Abstraction.Executables;
 using Laneforge.Common.Abstraction.Processes;
 using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Common.Executables;
 using Laneforge.Common.Processes;
-using Laneforge.Common.Runtime;
 
 namespace Laneforge.App.Workspaces.Editors;
 
 [SingletonService]
-internal sealed class EditorCatalog(IExecutableLocator executables, IProcessRunner processes, IRuntimeFactory runtime)
+internal sealed class EditorCatalog(IExecutableLocator executables, IProcessRunner processes, IRuntimeCaches caches)
 {
-    private const string CacheKey = "editors";
-
     private static readonly EditorCandidate[] Candidates =
     [
         new("vscode", "Visual Studio Code", "code", ["Visual Studio Code.app"], [@"Programs\Microsoft VS Code\bin\code.cmd", @"Microsoft VS Code\bin\code.cmd"]),
@@ -30,11 +28,8 @@ internal sealed class EditorCatalog(IExecutableLocator executables, IProcessRunn
         new("sublime", "Sublime Text", "subl", ["Sublime Text.app"], [@"Sublime Text\subl.exe", @"Sublime Text 3\subl.exe"])
     ];
 
-    private readonly IRuntimeCache<string, IReadOnlyList<DetectedEditor>> _detected = runtime.CreateCache<string, IReadOnlyList<DetectedEditor>>(
-        new RuntimeCacheOptions("editors") { Lifetime = TimeSpan.FromMinutes(5) });
-
     public Task<IReadOnlyList<DetectedEditor>> DetectAsync(CancellationToken cancellationToken) =>
-        _detected.GetOrCreateAsync(CacheKey, (_, token) => DetectAllAsync(token), cancellationToken).AsTask();
+        caches.GetOrCreateAsync(new EditorsKey(), (_, token) => DetectAllAsync(token), cancellationToken).AsTask();
 
     private async Task<IReadOnlyList<DetectedEditor>> DetectAllAsync(CancellationToken cancellationToken)
     {

@@ -1,0 +1,39 @@
+using System.Collections.Concurrent;
+using System.Diagnostics.CodeAnalysis;
+using Laneforge.Common.Abstraction.Runtime;
+
+namespace Laneforge.Common.Runtime;
+
+[SingletonService(typeof(IRuntimeCaches))]
+internal sealed class RuntimeCaches(TimeProvider time) : IRuntimeCaches
+{
+    private readonly ConcurrentDictionary<Type, object> _caches = new();
+
+    public ValueTask<TValue> GetOrCreateAsync<TKey, TValue>(TKey key, Func<TKey, CancellationToken, Task<TValue>> create, CancellationToken cancellationToken)
+        where TKey : struct, ICacheKey<TValue> =>
+        CacheFor<TKey, TValue>().GetOrCreateAsync(key, create, cancellationToken);
+
+    public ValueTask<TValue> GetOrCreateAsync<TKey, TState, TValue>(TKey key, TState state, Func<TKey, TState, CancellationToken, Task<TValue>> create, CancellationToken cancellationToken)
+        where TKey : struct, ICacheKey<TValue> =>
+        CacheFor<TKey, TValue>().GetOrCreateAsync(key, state, create, cancellationToken);
+
+    public bool TryGet<TKey, TValue>(TKey key, [MaybeNullWhen(false)] out TValue value) where TKey : struct, ICacheKey<TValue> =>
+        CacheFor<TKey, TValue>().TryGet(key, out value);
+
+    public void Set<TKey, TValue>(TKey key, TValue value) where TKey : struct, ICacheKey<TValue> =>
+        CacheFor<TKey, TValue>().Set(key, value);
+
+    public bool Invalidate<TKey>(TKey key) where TKey : struct, ICacheKey =>
+        EntriesFor<TKey>()?.Invalidate(key) ?? false;
+
+    public void Clear<TKey>() where TKey : struct, ICacheKey => EntriesFor<TKey>()?.Clear();
+
+    private IRuntimeCacheEntries<TKey>? EntriesFor<TKey>() where TKey : struct, ICacheKey =>
+        _caches.TryGetValue(typeof(TKey), out var cache) ? (IRuntimeCacheEntries<TKey>)cache : null;
+
+    private RuntimeCache<TKey, TValue> CacheFor<TKey, TValue>() where TKey : struct, ICacheKey<TValue> =>
+        (RuntimeCache<TKey, TValue>)_caches.GetOrAdd(
+            typeof(TKey),
+            static (_, clock) => new RuntimeCache<TKey, TValue>(TKey.Options, TKey.SizeOf, clock),
+            time);
+}

@@ -10,7 +10,6 @@ using Laneforge.Agents.Common.Executables;
 using Laneforge.Agents.Common.Installation;
 using Laneforge.Agents.Common.Processes;
 using Laneforge.Common.Abstraction.Runtime;
-using Laneforge.Common.Runtime;
 using Microsoft.Extensions.Logging;
 
 namespace Laneforge.Agents.Codex.Daemon;
@@ -20,21 +19,18 @@ internal sealed class CodexDaemon(
     CodexLocations locations,
     AgentExecutables executables,
     AgentCli cli,
-    IRuntimeFactory runtime,
+    IRuntimeCaches caches,
     IBufferPool pool,
     TimeProvider time,
     IOptions<CodexOptions> options,
     ILogger<CodexDaemon> logger)
 {
-    private readonly IRuntimeCache<string, CodexDaemonStatus> _status = runtime.CreateCache<string, CodexDaemonStatus>(
-        new RuntimeCacheOptions("codex-daemon-status") { Lifetime = options.Value.DaemonStatusLifetime }, StringComparer.Ordinal);
-
     private readonly ConcurrentDictionary<string, bool> _reportedFallback = new(StringComparer.Ordinal);
 
     public async Task<CodexDaemonStatus> StatusAsync(AgentSettings settings, CancellationToken cancellationToken) =>
-        await _status.GetOrCreateAsync(locations.Home(settings), settings, (_, state, token) => ReadAsync(state, token), cancellationToken);
+        await caches.GetOrCreateAsync(new CodexDaemonKey(locations.Home(settings)), settings, (_, state, token) => ReadAsync(state, token), cancellationToken);
 
-    public void MarkUnavailable(AgentSettings settings) => _status.Invalidate(locations.Home(settings));
+    public void MarkUnavailable(AgentSettings settings) => caches.Invalidate(new CodexDaemonKey(locations.Home(settings)));
 
     public void ReportFallback(AgentSettings settings, CodexDaemonStatus status)
     {

@@ -6,6 +6,7 @@ using Laneforge.App.Abstraction.AgentCatalog;
 using Laneforge.App.Abstraction.Costs;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Live.Channels;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Events;
 using Laneforge.App.Sessions.Observed;
 using Laneforge.App.Sessions.Persistence;
@@ -13,6 +14,7 @@ using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
 using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Processes;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Sessions.Models;
 using Mediator;
@@ -27,7 +29,7 @@ internal sealed class ReportLauncherHandler(
     IBudgetGuard budget,
     IAgentAvailability availability,
     ISettings<AgentsSettings> agentSettings,
-    SessionLocks locks,
+    IRuntimeLocks locks,
     LiveSessions liveSessions,
     SessionStarter starter,
     ObservedIngestion ingestion,
@@ -61,7 +63,7 @@ internal sealed class ReportLauncherHandler(
             leases.Claim(key, report.LaunchId, report.ProcessId, now);
         }
 
-        using var gate = await leases.Gate.AcquireAsync(key, cancellationToken);
+        using var gate = await locks.AcquireAsync(new TerminalHandoffLock(key), cancellationToken);
         if (leases.Find(key) is not { } lease)
         {
             return AgentLaunchDecision.Blocked;
@@ -127,7 +129,7 @@ internal sealed class ReportLauncherHandler(
             return AgentLaunchDecision.Blocked;
         }
 
-        using (await locks.Lifecycle.AcquireAsync(session.Id, cancellationToken))
+        using (await locks.AcquireAsync(new SessionLifecycleLock(session.Id), cancellationToken))
         {
             await ingestion.CatchUpAsync(session, CancellationToken.None);
             await ingestion.TakeOverAsync(session.Id, CancellationToken.None);
@@ -151,7 +153,7 @@ internal sealed class ReportLauncherHandler(
             return AgentLaunchDecision.Blocked;
         }
 
-        using (await locks.Lifecycle.AcquireAsync(session.Id, cancellationToken))
+        using (await locks.AcquireAsync(new SessionLifecycleLock(session.Id), cancellationToken))
         {
             var current = await store.AgentSessions.GetRequiredAsync(session.Id, cancellationToken);
             if (liveSessions.Find(session.Id) is { } live)

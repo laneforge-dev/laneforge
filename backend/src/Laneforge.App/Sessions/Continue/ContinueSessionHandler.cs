@@ -6,12 +6,14 @@ using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Live;
 using Laneforge.App.Live.Channels;
 using Laneforge.App.Live.Handoff;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.Observed;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
 using Laneforge.App.Settings;
 using Laneforge.App.Settings.Models;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Sessions.Models;
 using Mediator;
@@ -24,7 +26,7 @@ internal sealed class ContinueSessionHandler(
     IBudgetGuard budget,
     IAgentAvailability availability,
     ISettings<AgentsSettings> agentSettings,
-    SessionLocks locks,
+    IRuntimeLocks locks,
     TerminalLeases leases,
     ObservedIngestion ingestion,
     SessionViews views,
@@ -41,14 +43,14 @@ internal sealed class ContinueSessionHandler(
 
         budget.EnsureNewWorkAllowed(session.TotalCostUsd);
         await availability.EnsureReadyAsync(session.AgentId, cancellationToken);
-        using var lifecycle = await locks.Lifecycle.AcquireAsync(session.Id, cancellationToken);
+        using var lifecycle = await locks.AcquireAsync(new SessionLifecycleLock(session.Id), cancellationToken);
         var externalId = session.ExternalSessionId ?? throw new SessionNotResumableException(session.Id);
         var agent = agents.Get(session.AgentId);
         if (agent.Descriptor.LiveMode == AgentLiveMode.Exclusive)
         {
             var key = new LiveChannelKey(session.AgentId, externalId);
             var now = time.GetUtcNow();
-            using (await leases.Gate.AcquireAsync(key, cancellationToken))
+            using (await locks.AcquireAsync(new TerminalHandoffLock(key), cancellationToken))
             {
                 if (leases.IsReturnedRecently(key, now))
                 {

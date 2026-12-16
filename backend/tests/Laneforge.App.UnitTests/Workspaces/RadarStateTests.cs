@@ -1,3 +1,4 @@
+using Laneforge.App.Runtime.CacheKeys;
 using Laneforge.App.UnitTests.Sessions;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Radar;
@@ -19,7 +20,7 @@ public sealed class RadarStateTests
 
     public RadarStateTests()
     {
-        _state = new RadarState(RuntimeServices.Create(_time));
+        _state = new RadarState(RuntimeServices.Caches(_time));
     }
 
     [Fact]
@@ -87,12 +88,12 @@ public sealed class RadarStateTests
     [Fact]
     public void Merge_bases_are_cached_per_commit_pair()
     {
-        var pair = new RadarCommitPair("head", "base");
+        var pair = new MergeBaseKey("head", "base");
         _state.SetMergeBase(pair, "fork");
 
         _state.TryGetMergeBase(pair, out var mergeBase).Should().BeTrue();
         mergeBase.Should().Be("fork");
-        _state.TryGetMergeBase(new RadarCommitPair("base", "head"), out _).Should().BeFalse();
+        _state.TryGetMergeBase(new MergeBaseKey("base", "head"), out _).Should().BeFalse();
     }
 
     private static RadarSnapshot Snapshot(params RadarLane[] lanes) => new(RepositoryId, "main", "base", lanes, [], null);

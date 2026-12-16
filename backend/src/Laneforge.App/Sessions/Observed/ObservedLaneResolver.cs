@@ -1,20 +1,17 @@
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Persistence;
+using Laneforge.App.Runtime.CacheKeys;
 using Laneforge.App.Workspaces.Lanes.Persistence;
 using Laneforge.Common.Abstraction.Paths;
 using Laneforge.Common.Abstraction.Runtime;
-using Laneforge.Common.Runtime;
 using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Workspaces.Models;
 
 namespace Laneforge.App.Sessions.Observed;
 
 [SingletonService]
-internal sealed class ObservedLaneResolver(IServiceScopeFactory scopes, IPathRules paths, IRuntimeFactory runtime)
+internal sealed class ObservedLaneResolver(IServiceScopeFactory scopes, IPathRules paths, IRuntimeCaches caches)
 {
-    private readonly IRuntimeCache<string, ObservedLaneMatch> _matches =
-        runtime.CreateCache<string, ObservedLaneMatch>(new RuntimeCacheOptions("observed-lanes") { Lifetime = TimeSpan.FromSeconds(30) });
-
     public async ValueTask<ObservedLaneMatch> MatchAsync(string? cwd, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(cwd))
@@ -22,11 +19,14 @@ internal sealed class ObservedLaneResolver(IServiceScopeFactory scopes, IPathRul
             return ObservedLaneMatch.None;
         }
 
-        var key = paths.Normalize(cwd);
-        return await _matches.GetOrCreateAsync(key, this, static (path, resolver, token) => resolver.ResolveAsync(path, token), cancellationToken);
+        return await caches.GetOrCreateAsync(
+            new ObservedLaneKey(paths.Key(cwd)),
+            this,
+            static (key, resolver, token) => resolver.ResolveAsync(key.Folder.Path, token),
+            cancellationToken);
     }
 
-    public void Forget() => _matches.Clear();
+    public void Forget() => caches.Clear<ObservedLaneKey>();
 
     private async Task<ObservedLaneMatch> ResolveAsync(string cwd, CancellationToken cancellationToken)
     {

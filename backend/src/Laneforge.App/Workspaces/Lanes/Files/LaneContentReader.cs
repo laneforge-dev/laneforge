@@ -1,15 +1,17 @@
+using Laneforge.App.Runtime.CacheKeys;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Models.History;
 
 namespace Laneforge.App.Workspaces.Lanes.Files;
 
 [SingletonService]
-internal sealed class LaneContentReader(IGit git, LaneContentCache cache)
+internal sealed class LaneContentReader(IGit git, IRuntimeCaches caches)
 {
     public async Task<LaneFileContent?> ReadCommitAsync(string repositoryPath, string commit, string path, CancellationToken cancellationToken)
     {
         var key = new LaneContentKey(LaneContentKind.Commit, commit, path);
-        if (cache.TryGet(key, out var cached))
+        if (caches.TryGet<LaneContentKey, LaneFileContent>(key, out var cached))
         {
             return cached;
         }
@@ -21,7 +23,7 @@ internal sealed class LaneContentReader(IGit git, LaneContentCache cache)
         }
 
         var file = LaneFileContent.FromGit(content);
-        cache.Set(key, file);
+        caches.Set(key, file);
         return file;
     }
 
@@ -41,7 +43,7 @@ internal sealed class LaneContentReader(IGit git, LaneContentCache cache)
 
         var stamp = new LaneFileStamp(info.LastWriteTimeUtc, info.Length);
         var key = new LaneContentKey(LaneContentKind.Worktree, "", fullPath);
-        if (cache.TryGet(key, out var cached) && cached.Stamp == stamp)
+        if (caches.TryGet<LaneContentKey, LaneFileContent>(key, out var cached) && cached.Stamp == stamp)
         {
             return cached;
         }
@@ -49,7 +51,7 @@ internal sealed class LaneContentReader(IGit git, LaneContentCache cache)
         var file = info.Length > LaneFileContent.MaximumLength
             ? new LaneFileContent(null, false, true, stamp)
             : LaneFileContent.FromBytes(await File.ReadAllBytesAsync(fullPath, cancellationToken), stamp);
-        cache.Set(key, file);
+        caches.Set(key, file);
         return file;
     }
 

@@ -1,8 +1,10 @@
 using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.PendingInputs;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Sessions.Models;
 using Mediator;
 
@@ -11,14 +13,14 @@ namespace Laneforge.App.Sessions.Interrupt;
 internal sealed class InterruptSessionHandler(
     ILaneforgeStore store,
     IUnitOfWorkFactory unitOfWork,
-    SessionLocks locks,
+    IRuntimeLocks locks,
     LiveSessions liveSessions,
     PendingInputCoordinator pendingInputs,
     SessionViews views) : ICommandHandler<InterruptSessionCommand, AgentSessionContract>
 {
     public async ValueTask<AgentSessionContract> Handle(InterruptSessionCommand command, CancellationToken cancellationToken)
     {
-        using var lifecycle = await locks.Lifecycle.AcquireAsync(command.SessionId, cancellationToken);
+        using var lifecycle = await locks.AcquireAsync(new SessionLifecycleLock(command.SessionId), cancellationToken);
         var session = await store.AgentSessions.GetRequiredAsync(command.SessionId, cancellationToken);
         if (session.Kind != AgentSessionKindContract.Managed)
         {

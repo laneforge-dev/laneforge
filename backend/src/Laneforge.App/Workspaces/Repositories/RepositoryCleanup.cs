@@ -1,5 +1,6 @@
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Persistence;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Sessions.Cleanup;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
@@ -8,6 +9,7 @@ using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.App.Workspaces.Radar;
 using Laneforge.App.Workspaces.Repositories.Models;
 using Laneforge.App.Workspaces.Repositories.Persistence;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Events;
 
 namespace Laneforge.App.Workspaces.Repositories;
@@ -17,14 +19,14 @@ internal sealed class RepositoryCleanup(
     IUnitOfWorkFactory unitOfWork,
     LiveSessions liveSessions,
     SessionCleanup sessions,
-    RepositoryLocks locks,
+    IRuntimeLocks locks,
     RadarState radar,
     RadarWatcher watcher,
     TimeProvider time)
 {
     public async Task RemoveAsync(RepositoryRecord repository, CancellationToken cancellationToken)
     {
-        using var lease = await locks.Write.AcquireAsync(repository.Id, cancellationToken);
+        using var lease = await locks.AcquireAsync(new RepositoryWriteLock(repository.Id), cancellationToken);
         await liveSessions.StopRepositoryAsync(repository.Id, cancellationToken);
         var now = time.GetUtcNow();
         var removedSessions = new List<Guid>();
