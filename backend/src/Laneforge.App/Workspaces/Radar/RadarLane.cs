@@ -3,4 +3,4 @@ using Laneforge.Git.Models.Overlaps;
 
 namespace Laneforge.App.Workspaces.Radar;
 
-internal sealed record RadarLane(LaneRecord Lane, RadarLaneChanges Changes, bool DeletionPending);
+internal sealed record RadarLane(LaneRecord Lane, RadarLaneChanges Changes, bool DeletionPending, string? Error = null);

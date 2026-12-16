@@ -11,7 +11,7 @@ internal static partial class Mapper
         for (var index = 0; index < lanes.Length; index++)
         {
             var lane = snapshot.Lanes[index];
-            lanes[index] = Map(lane.Lane, lane.Changes, lane.DeletionPending);
+            lanes[index] = Map(lane.Lane, lane.Changes, lane.DeletionPending, lane.Error);
         }
 
         var overlaps = new OverlapContract[snapshot.Overlaps.Count];

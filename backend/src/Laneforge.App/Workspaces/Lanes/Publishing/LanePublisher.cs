@@ -13,20 +13,30 @@ using Laneforge.Git.Abstraction;
 
 namespace Laneforge.App.Workspaces.Lanes.Publishing;
 
-internal sealed class LanePublisher(
+internal sealed partial class LanePublisher(
     ILaneforgeStore store,
     IGit git,
     IPathRules paths,
-    RadarSignals radar) : IJobService
+    RadarSignals radar,
+    ILogger<LanePublisher> logger) : IJobService
 {
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         foreach (var lane in await store.Lanes.PublishingAsync(cancellationToken))
         {
             var repository = await store.Repositories.FindAsync(lane.RepositoryId, cancellationToken);
-            if (repository is not null)
+            if (repository is null)
+            {
+                continue;
+            }
+
+            try
             {
                 await PublishAsync(repository, lane, cancellationToken);
+            }
+            catch (LaneforgeException exception)
+            {
+                LogPublishFailed(lane.Id, exception);
             }
         }
     }
@@ -64,4 +74,7 @@ internal sealed class LanePublisher(
 
         return false;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Publishing lane {LaneId} failed; it stays open")]
+    private partial void LogPublishFailed(Guid laneId, Exception exception);
 }

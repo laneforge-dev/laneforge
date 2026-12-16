@@ -21,7 +21,8 @@ internal static class RadarSnapshotEquality
                 || before.Lane.ArchivedAt != after.Lane.ArchivedAt
                 || before.Lane.MergedAt != after.Lane.MergedAt
                 || before.DeletionPending != after.DeletionPending
-                || !ReferenceEquals(before.Changes, after.Changes))
+                || !string.Equals(before.Error, after.Error, StringComparison.Ordinal)
+                || !SameChanges(before, after))
             {
                 return false;
             }
@@ -29,4 +30,8 @@ internal static class RadarSnapshotEquality
 
         return true;
     }
+
+    private static bool SameChanges(RadarLane before, RadarLane after) =>
+        ReferenceEquals(before.Changes, after.Changes)
+        || after.Error is not null && string.Equals(before.Changes.HeadCommit, after.Changes.HeadCommit, StringComparison.Ordinal);
 }

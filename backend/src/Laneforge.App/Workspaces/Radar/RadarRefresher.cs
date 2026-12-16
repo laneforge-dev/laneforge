@@ -13,12 +13,12 @@ using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Abstraction.Overlaps;
-using Laneforge.Git.Exceptions;
+using Laneforge.Git.Models.History;
 using Laneforge.Git.Models.Overlaps;
 
 namespace Laneforge.App.Workspaces.Radar;
 
-internal sealed class RadarRefresher(
+internal sealed partial class RadarRefresher(
     ILaneforgeStore store,
     IUnitOfWorkFactory unitOfWork,
     IGit git,
@@ -26,7 +26,8 @@ internal sealed class RadarRefresher(
     RadarState state,
     RadarSignals signals,
     RadarWatcher watcher,
-    TimeProvider time) : IJobService
+    TimeProvider time,
+    ILogger<RadarRefresher> logger) : IJobService
 {
     public async Task RunAsync(CancellationToken cancellationToken)
     {
@@ -39,8 +40,9 @@ internal sealed class RadarRefresher(
             {
                 await RefreshAsync(repositoryId, cancellationToken);
             }
-            catch (GitCommandException exception)
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
+                LogRefreshFailed(repositoryId, exception);
                 await PublishFailureAsync(repositoryId, exception.Message, cancellationToken);
             }
 
@@ -93,15 +95,23 @@ internal sealed class RadarRefresher(
             }
 
             var key = new LaneChangesKey(lane.Id, head, mergeBase, signals.DirtyStamp(lane.Id));
+            string? error = null;
             if (!state.TryGetChanges(key, out var laneChanges))
             {
-                laneChanges = await conflictRadar.ReadLaneAsync(
-                    new RadarLaneQuery(lane.Id.ToString("N"), lane.Name, repository.Path, baseCommit, head, lane.WorktreePath),
-                    cancellationToken);
-                state.SetChanges(key, laneChanges);
+                var query = new RadarLaneQuery(lane.Id.ToString("N"), lane.Name, repository.Path, baseCommit, head, lane.WorktreePath);
+                try
+                {
+                    laneChanges = await conflictRadar.ReadLaneAsync(query, cancellationToken);
+                    state.SetChanges(key, laneChanges);
+                }
+                catch (LaneforgeException exception)
+                {
+                    laneChanges = Unreadable(query, mergeBase);
+                    error = exception.Message;
+                }
             }
 
-            radarLanes.Add(new RadarLane(lane, laneChanges, pending.Contains(lane.Id)));
+            radarLanes.Add(new RadarLane(lane, laneChanges, pending.Contains(lane.Id), error));
             changes.Add(laneChanges);
         }
 
@@ -140,6 +150,12 @@ internal sealed class RadarRefresher(
         work.Events.Publish(new RadarUpdated(snapshot.RepositoryId, Mapper.Map(snapshot, time.GetUtcNow())));
         await work.CommitAsync(cancellationToken);
     }
+
+    private static RadarLaneChanges Unreadable(RadarLaneQuery query, string mergeBase) =>
+        new(query.Key, query.DisplayName, query.HeadCommit, mergeBase, default, false, [], new Dictionary<string, GitFileDiff>());
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Refreshing the radar of repository {RepositoryId} failed")]
+    private partial void LogRefreshFailed(Guid repositoryId, Exception exception);
 
     private static IReadOnlyList<WatchedLane> WatchedLanes(IReadOnlyList<LaneRecord> lanes)
     {

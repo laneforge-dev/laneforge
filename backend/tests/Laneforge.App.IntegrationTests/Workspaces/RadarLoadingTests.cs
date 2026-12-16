@@ -5,6 +5,7 @@ using Laneforge.App.Workspaces.Radar;
 using Laneforge.App.Workspaces.Radar.Get;
 using Laneforge.App.Workspaces.Repositories.Register;
 using Laneforge.Contracts.Workspaces.Models;
+using Laneforge.Git.Exceptions;
 using Laneforge.Testing.Git;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -27,6 +28,27 @@ public sealed class RadarLoadingTests
         var state = world.Harness.Services.GetRequiredService<RadarState>();
         state.Find(first.Id).Should().NotBeNull();
         state.Find(second.Id).Should().NotBeNull();
+    }
+
+    [Fact]
+    public async Task A_lane_that_cannot_be_read_keeps_its_place_and_reports_the_error()
+    {
+        await using var world = await WorkspaceWorld.CreateAsync();
+        var repository = await world.RegisterAsync();
+        var lane = await world.CreateLaneAsync(repository.Id, "feature");
+        world.Harness.Services.GetRequiredService<RadarSignals>().Bump(lane.Id);
+        world.Radar.FailLane(lane.Id, new RepositoryFolderNotFoundException(lane.WorktreePath!));
+
+        await world.RestartAsync();
+        var broken = await world.Harness.QueryAsync(new GetRadarQuery(repository.Id));
+        world.Radar.RestoreLane(lane.Id);
+        await world.Harness.RefreshRadarAsync(repository.Id);
+        var restored = await world.Harness.QueryAsync(new GetRadarQuery(repository.Id));
+
+        broken.Error.Should().BeNull();
+        broken.Lanes.Single(item => item.Id == lane.Id).Error.Should().Contain(lane.WorktreePath);
+        broken.Lanes.Where(item => item.Id != lane.Id).Should().OnlyContain(item => item.Error == null);
+        restored.Lanes.Single(item => item.Id == lane.Id).Error.Should().BeNull();
     }
 
     [Fact]

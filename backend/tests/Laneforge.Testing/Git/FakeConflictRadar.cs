@@ -10,6 +10,7 @@ public sealed class FakeConflictRadar : IConflictRadar
 {
     private readonly ConcurrentDictionary<string, IReadOnlyList<RadarChangedFile>> _files = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<RadarLaneQuery> _reads = new();
+    private readonly ConcurrentDictionary<string, Exception> _broken = new(StringComparer.Ordinal);
     private Exception? _failNext;
 
     public IReadOnlyCollection<RadarLaneQuery> Reads => _reads;
@@ -26,11 +27,28 @@ public sealed class FakeConflictRadar : IConflictRadar
         return this;
     }
 
+    public FakeConflictRadar FailLane(Guid laneId, Exception exception)
+    {
+        _broken[laneId.ToString("N")] = exception;
+        return this;
+    }
+
+    public FakeConflictRadar RestoreLane(Guid laneId)
+    {
+        _broken.TryRemove(laneId.ToString("N"), out _);
+        return this;
+    }
+
     public Task<RadarLaneChanges> ReadLaneAsync(RadarLaneQuery query, CancellationToken cancellationToken)
     {
         if (Interlocked.Exchange(ref _failNext, null) is { } failure)
         {
             return Task.FromException<RadarLaneChanges>(failure);
+        }
+
+        if (_broken.TryGetValue(query.Key, out var broken))
+        {
+            return Task.FromException<RadarLaneChanges>(broken);
         }
 
         _reads.Enqueue(query);

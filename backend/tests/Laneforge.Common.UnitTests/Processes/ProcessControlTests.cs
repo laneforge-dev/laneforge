@@ -1,6 +1,7 @@
 using Laneforge.Common.Abstraction.Processes;
 using Laneforge.Common.Processes;
 using Laneforge.Testing.Agents;
+using Laneforge.Testing.Async;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -40,6 +41,18 @@ public sealed class ProcessControlTests
         }
 
         provider.GetRequiredService<IProcessInfo>().HasExited(processId).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Stop_without_grace_kills_the_process()
+    {
+        using var provider = CreateProvider();
+        await using var process = provider.GetRequiredService<IProcessRunner>().Start(
+            new ProcessRequest(FakeAgentExecutables.Arguments, ["--sleep", "30000"]));
+
+        await process.StopAsync(TimeSpan.Zero, TestContext.Current.CancellationToken).WaitAsync(TestTimeouts.Long, TestContext.Current.CancellationToken);
+
+        process.HasExited.Should().BeTrue();
     }
 
     private static ServiceProvider CreateProvider() => new ServiceCollection()

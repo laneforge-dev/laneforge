@@ -11,6 +11,8 @@ namespace Laneforge.Common.Processes.Windows;
 [SupportedOSPlatform("windows")]
 internal sealed class WindowsProcessControl(IOptions<ProcessOptions> options) : IProcessControl
 {
+    private static readonly TimeSpan HelperTimeout = TimeSpan.FromSeconds(5);
+
     public async Task<bool> InterruptAsync(int processId, CancellationToken cancellationToken)
     {
         var executable = options.Value.InterruptHelperPath ?? System.Environment.ProcessPath;
@@ -26,7 +28,7 @@ internal sealed class WindowsProcessControl(IOptions<ProcessOptions> options) : 
         };
         if (string.Equals(Path.GetFileNameWithoutExtension(executable), "dotnet", StringComparison.OrdinalIgnoreCase))
         {
-            startInfo.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "laneforge-cli.dll"));
+            startInfo.ArgumentList.Add(System.Environment.GetCommandLineArgs()[0]);
         }
 
         startInfo.ArgumentList.Add(ProcessInterruptHelper.Command);
@@ -39,8 +41,19 @@ internal sealed class WindowsProcessControl(IOptions<ProcessOptions> options) : 
                 return false;
             }
 
-            await helper.WaitForExitAsync(cancellationToken);
-            return helper.ExitCode == 0;
+            using var timeout = new CancellationTokenSource(HelperTimeout, TimeProvider.System);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
+            try
+            {
+                await helper.WaitForExitAsync(linked.Token);
+                return helper.ExitCode == 0;
+            }
+            catch (OperationCanceledException)
+            {
+                helper.Kill(entireProcessTree: true);
+                cancellationToken.ThrowIfCancellationRequested();
+                return false;
+            }
         }
         catch (Exception exception) when (exception is Win32Exception or InvalidOperationException)
         {
@@ -53,7 +66,7 @@ internal sealed class WindowsProcessControl(IOptions<ProcessOptions> options) : 
         try
         {
             using var process = Process.GetProcessById(processId);
-            if (await InterruptAsync(processId, cancellationToken))
+            if (grace > TimeSpan.Zero && await InterruptAsync(processId, cancellationToken))
             {
                 using var timeout = new CancellationTokenSource(grace, TimeProvider.System);
                 using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeout.Token);
