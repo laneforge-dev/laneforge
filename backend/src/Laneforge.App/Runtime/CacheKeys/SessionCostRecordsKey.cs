@@ -6,5 +6,7 @@ namespace Laneforge.App.Runtime.CacheKeys;
 
 internal readonly record struct SessionCostRecordsKey(Guid SessionId, long LastSequence) : ICacheKey<SessionCostRecords>
 {
-    public static RuntimeCacheOptions Options { get; } = new("costs.records") { Lifetime = TimeSpan.FromMinutes(30), MaxEntries = 2048 };
+    private static readonly RuntimeCacheOptions CacheOptions = new("costs.records") { Lifetime = TimeSpan.FromMinutes(30), MaxEntries = 2048 };
+
+    public RuntimeCacheOptions Options => CacheOptions;
 }

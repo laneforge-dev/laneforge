@@ -45,7 +45,7 @@ public sealed class AgentAvailabilityTests : IAsyncLifetime
         await Availability.GetAsync(_agent.Descriptor.Id, Token);
         _agent.Installation.Inspections.Should().Be(before);
 
-        _harness.Time.Advance(AgentReadinessKey.Options.Lifetime!.Value + TimeSpan.FromSeconds(1));
+        _harness.Time.Advance(default(AgentReadinessKey).Options.Lifetime!.Value + TimeSpan.FromSeconds(1));
         await Availability.GetAsync(_agent.Descriptor.Id, Token);
         _agent.Installation.Inspections.Should().Be(before + 1);
     }

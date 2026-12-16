@@ -38,7 +38,7 @@ public sealed class RuntimeKeysTests : IDisposable
         Find("first").Should().BeNull();
         Find("second").Should().Be("def");
 
-        _time.Advance(TestCacheKey.Options.Lifetime!.Value);
+        _time.Advance(default(TestCacheKey).Options.Lifetime!.Value);
         Find("second").Should().BeNull();
     }
 

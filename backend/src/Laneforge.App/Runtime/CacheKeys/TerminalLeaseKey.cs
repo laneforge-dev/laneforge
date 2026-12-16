@@ -7,5 +7,7 @@ namespace Laneforge.App.Runtime.CacheKeys;
 
 internal readonly record struct TerminalLeaseKey(LiveChannelKey Channel) : ICacheKey<TerminalLease>
 {
-    public static RuntimeCacheOptions Options { get; } = new("live.terminal-leases") { Lifetime = TimeSpan.FromMinutes(5) };
+    private static readonly RuntimeCacheOptions CacheOptions = new("live.terminal-leases") { Lifetime = TimeSpan.FromMinutes(5) };
+
+    public RuntimeCacheOptions Options => CacheOptions;
 }

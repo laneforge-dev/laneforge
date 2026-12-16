@@ -4,5 +4,7 @@ namespace Laneforge.Git.Runtime;
 
 internal readonly record struct GitDirectoriesKey(PathKey Folder) : ICacheKey<GitDirectoryInfo>
 {
-    public static RuntimeCacheOptions Options { get; } = new("git.directories") { Lifetime = TimeSpan.FromMinutes(10), MaxEntries = 512 };
+    private static readonly RuntimeCacheOptions CacheOptions = new("git.directories") { Lifetime = TimeSpan.FromMinutes(10), MaxEntries = 512 };
+
+    public RuntimeCacheOptions Options => CacheOptions;
 }

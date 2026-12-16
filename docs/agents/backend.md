@@ -118,6 +118,7 @@ Options are fixed technical configuration bound at startup under `Laneforge:<Mod
 
 - One top-level type per file; nested types are not allowed.
 - Each project has one root `Abstraction/` directory. Group interfaces by feature and match namespaces to folders.
+- Interfaces declare instance members only: no `static abstract` or `static virtual` members. A type-level value such as cache options goes behind an instance property that returns the type's static field.
 - App use cases use Mediator with Query/Command, Handler and Validator under `<Area>/<UseCase>/`; Server maps the route in `Endpoints/<Area>/` and only sends the message.
 - Use pipeline behaviours, `IEndpoint` and exceptions with `errorCode`.
 - Register services with `[SingletonService]`, `[ScopedService]`, `[TransientService]` or `[RegisterImplementations]`; do not add manual registrations.

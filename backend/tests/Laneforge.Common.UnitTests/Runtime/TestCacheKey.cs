@@ -5,7 +5,9 @@ namespace Laneforge.Common.UnitTests.Runtime;
 
 internal readonly record struct TestCacheKey(string Name) : ICacheKey<string>
 {
-    public static RuntimeCacheOptions Options { get; } = new("test.keys") { Lifetime = TimeSpan.FromMinutes(1), MaxBytes = 5 };
+    private static readonly RuntimeCacheOptions CacheOptions = new("test.keys") { Lifetime = TimeSpan.FromMinutes(1), MaxBytes = 5 };
 
-    public static long SizeOf(string value) => value.Length;
+    public RuntimeCacheOptions Options => CacheOptions;
+
+    public long SizeOf(string value) => value.Length;
 }

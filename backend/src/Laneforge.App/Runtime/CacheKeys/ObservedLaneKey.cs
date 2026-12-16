@@ -7,5 +7,7 @@ namespace Laneforge.App.Runtime.CacheKeys;
 
 internal readonly record struct ObservedLaneKey(PathKey Folder) : ICacheKey<ObservedLaneMatch>
 {
-    public static RuntimeCacheOptions Options { get; } = new("observed.lanes") { Lifetime = TimeSpan.FromSeconds(30) };
+    private static readonly RuntimeCacheOptions CacheOptions = new("observed.lanes") { Lifetime = TimeSpan.FromSeconds(30) };
+
+    public RuntimeCacheOptions Options => CacheOptions;
 }

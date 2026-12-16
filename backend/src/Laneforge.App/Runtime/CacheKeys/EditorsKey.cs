@@ -6,5 +6,7 @@ namespace Laneforge.App.Runtime.CacheKeys;
 
 internal readonly record struct EditorsKey() : ICacheKey<IReadOnlyList<DetectedEditor>>
 {
-    public static RuntimeCacheOptions Options { get; } = new("editors.detected") { Lifetime = TimeSpan.FromMinutes(5) };
+    private static readonly RuntimeCacheOptions CacheOptions = new("editors.detected") { Lifetime = TimeSpan.FromMinutes(5) };
+
+    public RuntimeCacheOptions Options => CacheOptions;
 }

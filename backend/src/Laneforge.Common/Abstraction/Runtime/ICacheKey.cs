@@ -4,5 +4,5 @@ namespace Laneforge.Common.Abstraction.Runtime;
 
 public interface ICacheKey
 {
-    static abstract RuntimeCacheOptions Options { get; }
+    RuntimeCacheOptions Options { get; }
 }

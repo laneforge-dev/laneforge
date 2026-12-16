@@ -6,7 +6,9 @@ namespace Laneforge.App.Runtime.CacheKeys;
 
 internal readonly record struct LaneContentKey(LaneContentKind Kind, string Commit, string Path) : ICacheKey<LaneFileContent>
 {
-    public static RuntimeCacheOptions Options { get; } = new("lanes.content") { MaxBytes = 64 * 1024 * 1024 };
+    private static readonly RuntimeCacheOptions CacheOptions = new("lanes.content") { MaxBytes = 64 * 1024 * 1024 };
 
-    public static long SizeOf(LaneFileContent value) => value.SizeInBytes;
+    public RuntimeCacheOptions Options => CacheOptions;
+
+    public long SizeOf(LaneFileContent value) => value.SizeInBytes;
 }

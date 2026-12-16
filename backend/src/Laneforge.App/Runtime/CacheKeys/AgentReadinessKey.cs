@@ -7,5 +7,7 @@ namespace Laneforge.App.Runtime.CacheKeys;
 
 internal readonly record struct AgentReadinessKey(AgentId Agent, AgentSettings Settings) : ICacheKey<AgentCondition>
 {
-    public static RuntimeCacheOptions Options { get; } = new("agents.readiness") { Lifetime = TimeSpan.FromMinutes(5) };
+    private static readonly RuntimeCacheOptions CacheOptions = new("agents.readiness") { Lifetime = TimeSpan.FromMinutes(5) };
+
+    public RuntimeCacheOptions Options => CacheOptions;
 }

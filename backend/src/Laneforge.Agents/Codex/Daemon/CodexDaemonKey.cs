@@ -5,5 +5,7 @@ namespace Laneforge.Agents.Codex.Daemon;
 
 internal readonly record struct CodexDaemonKey(string Home) : ICacheKey<CodexDaemonStatus>
 {
-    public static RuntimeCacheOptions Options { get; } = new("codex.daemon-status") { Lifetime = TimeSpan.FromSeconds(60) };
+    private static readonly RuntimeCacheOptions CacheOptions = new("codex.daemon-status") { Lifetime = TimeSpan.FromSeconds(60) };
+
+    public RuntimeCacheOptions Options => CacheOptions;
 }
