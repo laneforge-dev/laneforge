@@ -66,3 +66,9 @@ Measured by `scripts/measure-sidecar.*` and `scripts/measure-cli-hook.*` on the 
 | `Usage limit probes per idle hour, no UI` | 1 probes | without a connected window the sidecar starts no `claude /usage` process |
 | `Usage limit probes per idle hour, with UI` | 12 probes | with a window open, usage limits refresh every 5 minutes and no more often |
 | `Sidecar stderr lines per 10 min, one running agent` | 20 lines | the shell forwards every stderr line; a quiet log keeps real warnings visible |
+| `Idle CPU with discovery on` | 1 % | the sidecar runs all day; with discovery on it must stay invisible in Activity Monitor (under 1% of one core) |
+| `Restart with 7 days of files, start to port, median` | 500 ms | a restart with a week of transcripts waits no longer than any other daily start |
+| `Restart with 7 days of files, CPU in the first 30 s, median` | 3 s | a restart does not re-read the week of transcripts; checking file stamps costs at most a few seconds of CPU |
+| `Watcher events per build, kept` | 20 events | build output (`bin`, `obj`) is ignored; only the few files a build touches outside them reach the radar |
+| `Watcher events per build, ignored` | 10,000 events | a build's events are dropped cheaply; this bounds the filter work per build (see `RadarWatcherIgnoreBenchmarks`) |
+| `Radar refreshes per build` | 2 refreshes | a build triggers at most one debounced refresh, plus one if it touches tracked files |
