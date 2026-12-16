@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ApiError } from "../../api/apiError";
-import type { LaneDeletionPreview } from "../../api/types/laneDeletions";
+import type { DeleteLaneRequest, LaneDeletionPreview } from "../../api/types/laneDeletions";
 import { useRetainedValue } from "../../lib/useRetainedValue";
 import { deleteLane, loadLaneDeletion } from "../../state/actions";
 import { runBusyTask } from "../../state/busyTask";
@@ -90,7 +90,6 @@ export function DeleteLaneDialog({ lane: openLane, onClose }: DeleteLaneDialogPr
   }, [openLane?.repositoryId, openLane?.id]);
 
   const preview = state.kind === "loaded" ? state.preview : null;
-  const isMain = preview?.isMain ?? false;
   const runs = preview?.runs ?? [];
   const running = runs.filter((run) => run.running).length;
   const transcripts = runs.flatMap((run) => run.transcripts);
@@ -98,15 +97,14 @@ export function DeleteLaneDialog({ lane: openLane, onClose }: DeleteLaneDialogPr
   const attachments = runs.reduce((total, run) => total + run.attachments, 0);
   const removesWorktree = Boolean(preview?.canRemoveWorktree) && removeWorktree;
   const blocked = running > 0 && !whenFinished;
-  const noun = isMain ? "chat" : "lane";
-  const confirmLabel = running > 0 ? `Delete ${noun} when finished` : `Delete ${noun}`;
+  const confirmLabel = running > 0 ? "Delete lane when finished" : "Delete lane";
 
   const confirm = async () => {
     if (!lane || !preview) {
       return;
     }
 
-    const request = { removeWorktree: removesWorktree, removeAgentFiles, whenFinished: running > 0 };
+    const request: DeleteLaneRequest = { mode: running > 0 ? "WhenIdle" : "Now", removeWorktree: removesWorktree, removeAgentFiles };
     onClose();
     try {
       const result = await runBusyTask(
@@ -117,9 +115,9 @@ export function DeleteLaneDialog({ lane: openLane, onClose }: DeleteLaneDialogPr
         () => deleteLane(lane.repositoryId, lane.id, request)
       );
       toast.success(
-        result.pendingRuns > 0
-          ? `${lane.label} is deleted when ${plural(result.pendingRuns, "agent finishes", "agents finish")}`
-          : `${lane.label} deleted`
+        result.status === "Waiting"
+          ? `${lane.label} is deleted when ${plural(running, "agent finishes", "agents finish")}`
+          : `${lane.label} is being deleted`
       );
     } catch (error) {
       toast.error(errorMessage(error, "The lane could not be deleted."));
@@ -130,12 +128,8 @@ export function DeleteLaneDialog({ lane: openLane, onClose }: DeleteLaneDialogPr
     <Dialog open={openLane !== null} onOpenChange={(next) => !next && onClose()}>
       <DialogContent role="alertdialog" showCloseButton={false}>
         <DialogHeader>
-          <DialogTitle>{isMain ? `Delete the chat in ${lane?.label ?? "main"}?` : `Delete ${lane?.label ?? "lane"}?`}</DialogTitle>
-          <DialogDescription className="mt-1">
-            {isMain
-              ? "Only its chat history is deleted. The main worktree and its branch stay."
-              : "This cannot be undone."}
-          </DialogDescription>
+          <DialogTitle>{`Delete ${lane?.label ?? "lane"}?`}</DialogTitle>
+          <DialogDescription className="mt-1">This cannot be undone.</DialogDescription>
         </DialogHeader>
         {state.kind === "loading" ? (
           <p className="text-sm text-muted-foreground">Checking what this removes…</p>
@@ -184,7 +178,7 @@ export function DeleteLaneDialog({ lane: openLane, onClose }: DeleteLaneDialogPr
               <Toggle checked={whenFinished} onChange={setWhenFinished}>
                 Delete when finished
                 <small className="block text-muted-foreground">
-                  {plural(running, "agent is", "agents are")} still working. The {noun} is deleted once {running === 1 ? "it finishes its turn or waits for you" : "they finish their turns or wait for you"}; until then it shows as deleting and you can cancel.
+                  {plural(running, "agent is", "agents are")} still working. The lane is deleted once {running === 1 ? "it finishes its turn or waits for you" : "they finish their turns or wait for you"}; until then it shows as deleting and you can cancel.
                 </small>
               </Toggle>
             )}

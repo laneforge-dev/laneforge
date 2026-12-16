@@ -1,44 +1,40 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import type { PluginState } from "../../api/types/plugins";
+import type { AgentCatalogEntry } from "../../api/types/agentCatalog";
 import { ConfirmDialog } from "../../components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
-import { vendorLabel } from "../../lib/format";
-import { removePlugin, usePlugins } from "./pluginsStore";
+import { removeAgentHooks, useAgentCatalog } from "./agentCatalogStore";
 
-interface PluginRemoveButtonProps {
-  plugin: PluginState;
+interface RemoveHooksButtonProps {
+  agent: AgentCatalogEntry;
 }
 
-function consequences(plugin: PluginState): string[] {
-  const name = vendorLabel(plugin.vendor);
+function consequences(agent: AgentCatalogEntry): string[] {
+  const name = agent.displayName;
   return [
     `New ${name} sessions you start in a terminal no longer connect to Laneforge.`,
     "You can still watch them here, but you can't send them messages or continue them from Laneforge.",
-    ...(plugin.vendor === "Codex" ? ["Codex stops trusting the Laneforge hooks."] : []),
     "Agents that Laneforge starts itself keep working."
   ];
 }
 
-async function remove(plugin: PluginState) {
-  const name = vendorLabel(plugin.vendor);
+async function remove(agent: AgentCatalogEntry) {
   try {
-    await removePlugin(plugin.vendor);
-    toast.success(`Removed the Laneforge plugin for ${name}.`);
+    await removeAgentHooks(agent.agentId);
+    toast.success(`Removed the Laneforge plugin for ${agent.displayName}.`);
   } catch (error) {
-    toast.error(error instanceof Error ? error.message : `The plugin for ${name} could not be removed.`);
+    toast.error(error instanceof Error ? error.message : `The plugin for ${agent.displayName} could not be removed.`);
   }
 }
 
-export function PluginRemoveButton({ plugin }: PluginRemoveButtonProps) {
-  const { removing } = usePlugins();
+export function RemoveHooksButton({ agent }: RemoveHooksButtonProps) {
+  const { removing } = useAgentCatalog();
   const [confirming, setConfirming] = useState(false);
-  if (plugin.status !== "Installed" && plugin.status !== "HooksUntrusted") {
+  if (agent.hooks.status !== "Installed" && agent.hooks.status !== "Untrusted" && agent.hooks.status !== "Outdated") {
     return null;
   }
 
-  const name = vendorLabel(plugin.vendor);
-  const busy = removing.includes(plugin.vendor);
+  const busy = removing.includes(agent.agentId);
   return (
     <>
       <Button variant="ghost" disabled={busy} onClick={() => setConfirming(true)}>
@@ -46,11 +42,11 @@ export function PluginRemoveButton({ plugin }: PluginRemoveButtonProps) {
       </Button>
       <ConfirmDialog
         open={confirming}
-        title={`Remove the Laneforge plugin for ${name}?`}
+        title={`Remove the Laneforge plugin for ${agent.displayName}?`}
         body="This is what stops working. You can install the plugin again here anytime."
         detail={
           <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
-            {consequences(plugin).map((line) => (
+            {consequences(agent).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
@@ -59,7 +55,7 @@ export function PluginRemoveButton({ plugin }: PluginRemoveButtonProps) {
         tone="danger"
         onConfirm={() => {
           setConfirming(false);
-          void remove(plugin);
+          void remove(agent);
         }}
         onCancel={() => setConfirming(false)}
       />

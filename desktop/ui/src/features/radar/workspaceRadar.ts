@@ -51,8 +51,8 @@ export function buildWorkspaceRadar(
       .map((group) => {
         const overlaps = group.paths.map((path) => byPath.get(path));
         const risk: ConflictRisk = overlaps.some((overlap) => overlap?.risk === "High") ? "high" : "low";
-        const summary = overlaps.find((overlap) => overlap?.risk === "High" && overlap.summary)?.summary
-          ?? overlaps.find((overlap) => overlap?.summary)?.summary
+        const summary = overlaps.find((overlap) => overlap?.risk === "High" && overlap.summary.text)?.summary.text
+          ?? overlaps.find((overlap) => overlap?.summary.text)?.summary.text
           ?? null;
         return { ...group, risk, summary };
       })
@@ -74,7 +74,7 @@ export function buildWorkspaceRadar(
       id: view.lane.id,
       label: view.label,
       branch: view.lane.branch ?? view.lane.name,
-      isMain: view.lane.isMainWorktree,
+      isMain: view.lane.kind === "Main",
       agent: view.agent,
       fileCount: view.fileCount,
       overlapsWith: [...(partners.get(view.lane.id) ?? [])],

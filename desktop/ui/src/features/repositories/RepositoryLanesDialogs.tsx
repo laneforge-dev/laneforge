@@ -30,7 +30,7 @@ export function archivableLanes(group: RepositoryLanes): LaneEntry[] {
 }
 
 export function deletableLanes(group: RepositoryLanes): LaneEntry[] {
-  return group.lanes.filter((lane) => lane.status !== "deleting" && (!lane.isMain || lane.runs.length > 0));
+  return group.lanes.filter((lane) => lane.status !== "deleting" && !lane.isMain);
 }
 
 async function settle(lanes: LaneEntry[], work: (lane: LaneEntry) => Promise<unknown>): Promise<LaneFailure[]> {
@@ -95,9 +95,9 @@ export function RepositoryLanesDialog({ action: openAction, onClose }: Repositor
       () =>
         settle(lanes, (lane) =>
           deleteLane(action.group.repository.id, lane.id, {
-            removeWorktree: removeWorktrees && !lane.isMain && lane.radarLane !== null,
-            removeAgentFiles,
-            whenFinished: true
+            mode: "WhenIdle",
+            removeWorktree: removeWorktrees && lane.radarLane !== null,
+            removeAgentFiles
           })
         )
     );

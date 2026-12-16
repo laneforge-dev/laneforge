@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { useAutoGrowTextarea } from "../../lib/useAutoGrowTextarea";
 import { sendPrompt } from "../../state/actions";
 import { UsageLimitsIndicator } from "../usageLimits/UsageLimitsIndicator";
+import { agentEntry, agentLabel, useAgentCatalog } from "../agentCatalog/agentCatalogStore";
+import { agentBlockReason } from "../agentCatalog/agentActionGuard";
 import { QueuedMessageList } from "./QueuedMessageList";
 import { AttachButton } from "./attachments/AttachButton";
 import { pastedFiles } from "./attachments/attachmentFiles";
@@ -21,12 +23,16 @@ export function LiveMessageBox({ session, attachments }: LiveMessageBoxProps) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const input = useAutoGrowTextarea(text);
+  const catalog = useAgentCatalog();
+  const agent = agentEntry(session.agentId, catalog);
+  const shared = agent?.liveMode === "Shared";
+  const blocked = agentBlockReason(agent);
 
   const submit = async (event?: FormEvent) => {
     event?.preventDefault();
     const prompt = text.trim();
     const attachmentIds = attachments.readyIds;
-    if ((prompt === "" && attachmentIds.length === 0) || sending || attachments.uploading) {
+    if ((prompt === "" && attachmentIds.length === 0) || sending || attachments.uploading || blocked) {
       return;
     }
 
@@ -80,13 +86,13 @@ export function LiveMessageBox({ session, attachments }: LiveMessageBoxProps) {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <AttachButton onFiles={attachments.add} />
           <p className="min-w-[min(100%,220px)] flex-1 text-[11px] text-muted-foreground">
-            {session.vendor === "Codex"
-              ? "Codex receives queued messages after it finishes its current turn."
+            {shared
+              ? `${agentLabel(session.agentId, catalog)} receives queued messages after it finishes its current turn.`
               : "This session runs in a terminal. Laneforge hands your message over when the agent finishes its current turn."}
           </p>
           <div className="ml-auto flex flex-none items-center gap-2">
-            <UsageLimitsIndicator vendor={session.vendor} />
-            <Button type="submit" variant="default" size="sm" className="min-w-20" disabled={sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
+            <UsageLimitsIndicator agentId={session.agentId} />
+            <Button type="submit" variant="default" size="sm" className="min-w-20" title={blocked ?? undefined} disabled={Boolean(blocked) || sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
               <BusyLabel busy={sending} label="Send ↑" busyLabel="Sending…" />
             </Button>
           </div>

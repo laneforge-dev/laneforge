@@ -4,6 +4,7 @@ export class SseParser {
   private buffer = "";
   private type = "message";
   private data: string[] = [];
+  private lastId: string | null = null;
 
   feed(chunk: string): ServerSentEvent[] {
     this.buffer += chunk;
@@ -30,7 +31,7 @@ export class SseParser {
         return null;
       }
 
-      const event = { type: this.type, data: this.data.join("\n") };
+      const event = { id: this.lastId, type: this.type, data: this.data.join("\n") };
       this.type = "message";
       this.data = [];
       return event;
@@ -47,6 +48,8 @@ export class SseParser {
       this.type = value;
     } else if (field === "data") {
       this.data.push(value);
+    } else if (field === "id" && !value.includes("\0")) {
+      this.lastId = value;
     }
 
     return null;

@@ -1,13 +1,12 @@
+import { agentLabel } from "../agentCatalog/agentCatalogStore";
 import { Check, X } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { vendorLabel } from "../../lib/format";
-import type { AgentVendor } from "../../api/types/agents";
 import type { ChatEntry } from "./cockpitLanes";
 
 interface SessionChatProps {
   entries: ChatEntry[];
-  vendor: AgentVendor;
+  agentId: string;
   collapsed: boolean;
   scrollable: boolean;
   footer?: ReactNode;
@@ -17,7 +16,7 @@ function clock(iso: string): string {
   return iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
 }
 
-export function SessionChat({ entries, vendor, collapsed, scrollable, footer }: SessionChatProps) {
+export function SessionChat({ entries, agentId, collapsed, scrollable, footer }: SessionChatProps) {
   const container = useRef<HTMLDivElement>(null);
   const shown = collapsed ? entries.filter((entry) => entry.kind === "user" || entry.kind === "agent").slice(-1) : entries;
 
@@ -50,7 +49,7 @@ export function SessionChat({ entries, vendor, collapsed, scrollable, footer }: 
                 )}
               >
                 <small className="mb-[3px] block text-muted-foreground">
-                  {entry.kind === "user" ? "YOU" : vendorLabel(vendor).toUpperCase()}
+                  {entry.kind === "user" ? "YOU" : agentLabel(agentId).toUpperCase()}
                   {entry.at && ` · ${clock(entry.at)}`}
                 </small>
                 <p className="line-clamp-6 whitespace-pre-wrap [overflow-wrap:anywhere]">{entry.text}</p>

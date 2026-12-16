@@ -5,6 +5,7 @@ export function limitWindow(overrides: Partial<UsageLimitWindow> = {}): UsageLim
     id: "session",
     kind: "Session",
     label: "5-hour window",
+    scope: null,
     usedPercent: 36,
     resetsAt: "2026-12-07T12:10:00Z",
     windowMinutes: 300,
@@ -14,7 +15,7 @@ export function limitWindow(overrides: Partial<UsageLimitWindow> = {}): UsageLim
 
 export function limitsSnapshot(overrides: Partial<UsageLimitsSnapshot> = {}): UsageLimitsSnapshot {
   return {
-    provider: "ClaudeCode",
+    agentId: "claude-code",
     state: "Available",
     plan: null,
     windows: [

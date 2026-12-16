@@ -1,5 +1,7 @@
 import type { AgentEvent, AgentSession } from "../api/types/agents";
+import type { AgentCatalog, AgentCatalogEntry } from "../api/types/agentCatalog";
 import type { ChangedFile, Lane, RadarSnapshot } from "../api/types/radar";
+import type { Repository } from "../api/types/repositories";
 
 export function changedFile(path: string, changeKind: ChangedFile["changeKind"] = "Modified"): ChangedFile {
   return { path, changeKind, committed: true, uncommitted: false };
@@ -9,7 +11,7 @@ export function session(overrides: Partial<AgentSession> = {}): AgentSession {
   return {
     id: "agent-1",
     kind: "Managed",
-    vendor: "ClaudeCode",
+    agentId: "claude-code",
     repositoryId: "repo-1",
     laneId: "lane-1",
     externalSessionId: "external-1",
@@ -58,19 +60,81 @@ export function event(sequence: number, overrides: Partial<AgentEvent>): AgentEv
 
 export function lane(overrides: Partial<Lane> = {}): Lane {
   return {
-    id: "branch:lf/login",
-    name: "lf/login",
-    kind: "Worktree",
+    id: "lane-1",
+    repositoryId: "repo-1",
+    name: "login",
+    kind: "Branch",
     branch: "lf/login",
     worktreePath: "/lanes/repo/login",
-    isMainWorktree: false,
     headCommit: "a".repeat(40),
     aheadBy: 1,
     behindBy: 0,
     hasUncommittedChanges: false,
     changedFiles: [],
     error: null,
+    createdAt: "2026-11-23T09:00:00Z",
     archivedAt: null,
+    mergedAt: null,
+    deletionPending: false,
+    ...overrides
+  };
+}
+
+export function mainLane(overrides: Partial<Lane> = {}): Lane {
+  return lane({ id: "main-1", name: "main", kind: "Main", branch: "main", worktreePath: "/code/repo", aheadBy: 0, ...overrides });
+}
+
+export function repository(overrides: Partial<Repository> = {}): Repository {
+  return {
+    id: "repo-1",
+    name: "repo",
+    path: "/code/repo",
+    baseBranch: "main",
+    mainLaneId: "main-1",
+    registeredAt: "2026-11-20T10:00:00Z",
+    ...overrides
+  };
+}
+
+export function catalogAgent(overrides: Partial<AgentCatalogEntry> = {}): AgentCatalogEntry {
+  return {
+    agentId: "claude-code",
+    displayName: "Claude Code",
+    liveMode: "Exclusive",
+    canForkActiveSession: true,
+    hasUsageLimits: true,
+    readiness: {
+      state: "Ready",
+      failedStep: null,
+      message: { code: "Agent.Ready", text: "Ready", values: {} },
+      executablePath: "/usr/local/bin/claude",
+      version: "2.1.0",
+      warnings: [],
+      checkedAt: "2026-11-23T10:00:00Z"
+    },
+    hooks: { status: "Installed", message: null },
+    ...overrides
+  };
+}
+
+export function codexAgent(overrides: Partial<AgentCatalogEntry> = {}): AgentCatalogEntry {
+  return catalogAgent({
+    agentId: "codex",
+    displayName: "Codex",
+    liveMode: "Shared",
+    canForkActiveSession: false,
+    readiness: { ...catalogAgent().readiness, executablePath: "/usr/local/bin/codex", version: "0.178.0" },
+    ...overrides
+  });
+}
+
+export function agentCatalog(overrides: Partial<AgentCatalog> = {}): AgentCatalog {
+  return {
+    agents: [catalogAgent(), codexAgent()],
+    tools: {
+      git: { readiness: "Ready", executablePath: "/usr/bin/git", version: "2.50.0", minimumVersion: "2.40.0", message: { code: "Git.Ready", text: "Ready", values: {} } },
+      gitHub: { found: true, version: "2.80.0", signedIn: true, account: "octocat" }
+    },
     ...overrides
   };
 }

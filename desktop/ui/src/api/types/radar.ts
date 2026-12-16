@@ -1,6 +1,8 @@
+import type { DisplayText } from "./common";
+
 export type FileChangeKind = "Added" | "Modified" | "Deleted";
 
-export type LaneKind = "Branch" | "Worktree";
+export type LaneKind = "Branch" | "Main" | "Output";
 
 export interface ChangedFile {
   path: string;
@@ -18,18 +20,21 @@ export interface CreateLaneRequest {
 
 export interface Lane {
   id: string;
+  repositoryId: string;
   name: string;
   kind: LaneKind;
   branch: string | null;
   worktreePath: string | null;
-  isMainWorktree: boolean;
   headCommit: string;
   aheadBy: number;
   behindBy: number;
   hasUncommittedChanges: boolean;
   changedFiles: ChangedFile[];
-  error: string | null;
+  error: DisplayText | null;
+  createdAt: string;
   archivedAt: string | null;
+  mergedAt: string | null;
+  deletionPending: boolean;
 }
 
 export interface OverlapLane {
@@ -45,8 +50,8 @@ export type OverlapRisk = "Low" | "High";
 export interface Overlap {
   path: string;
   lanes: OverlapLane[];
-  risk?: OverlapRisk;
-  summary?: string;
+  risk: OverlapRisk;
+  summary: DisplayText;
 }
 
 export interface RadarSnapshot {
@@ -56,7 +61,16 @@ export interface RadarSnapshot {
   analyzedAt: string;
   lanes: Lane[];
   overlaps: Overlap[];
-  error: string | null;
+  error: DisplayText | null;
+}
+
+export interface RadarUpdated {
+  repositoryId: string;
+  snapshot: RadarSnapshot;
+}
+
+export interface RepositoryRemoved {
+  repositoryId: string;
 }
 
 export interface LaneDiff {

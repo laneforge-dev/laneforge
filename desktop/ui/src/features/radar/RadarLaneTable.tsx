@@ -1,6 +1,7 @@
+import { agentShortLabel } from "../agentCatalog/agentCatalogStore";
 import type { PendingInput } from "../../api/types/pendingInputs";
 import { RiskTag } from "../../components/RiskTag";
-import { shortAge, vendorLabel } from "../../lib/format";
+import { shortAge } from "../../lib/format";
 import { navigate } from "../../router/useRoute";
 import { sessionState } from "../agents/sessionState";
 import { DeleteLaneButton } from "./DeleteLaneButton";
@@ -43,7 +44,7 @@ export function RadarLaneTable({ repositoryId, lanes, pending, now }: RadarLaneT
                 <strong>{lane.label}</strong>
                 <small className="mt-[3px] block font-mono text-muted-foreground">{lane.branch}</small>
               </td>
-              <td className={cellClass}>{lane.agent ? vendorLabel(lane.agent.vendor).replace(" Code", "") : lane.isMain ? "You" : "—"}</td>
+              <td className={cellClass}>{lane.agent ? agentShortLabel(lane.agent.agentId) : lane.isMain ? "You" : "—"}</td>
               <td className={cellClass}>{lane.fileCount}</td>
               <td className={cellClass}>{lane.agent ? sessionState(lane.agent, pending.get(lane.agent.id)).label : lane.isMain ? "Local changes" : "No agent"}</td>
               <td className={`${cellClass} whitespace-normal`}>

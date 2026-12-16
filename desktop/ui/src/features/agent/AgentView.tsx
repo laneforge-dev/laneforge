@@ -1,10 +1,11 @@
+import { agentLabel } from "../agentCatalog/agentCatalogStore";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import type { AgentSession } from "../../api/types/agents";
 import { EmptyState } from "../../components/EmptyState";
 import { Topbar } from "@/components/shell/Topbar";
-import { estimatedCostHint, folderName, formatCost, vendorLabel } from "../../lib/format";
+import { estimatedCostHint, folderName, formatCost } from "../../lib/format";
 import { contextPercent } from "../cockpit/cockpitLanes";
 import { laneBranch } from "../agents/laneBranch";
 import { modeLabel } from "../agents/modeLabels";
@@ -133,7 +134,7 @@ export function AgentView({ id, focusRunId = null, focusSequence = null, earlier
   const repositoryName = repository?.name ?? (session.repositoryId ? "Removed repository" : folderName(session.cwd));
   const percent = contextPercent(events);
   const subtitle = [
-    vendorLabel(session.vendor),
+    agentLabel(session.agentId),
     repositoryName,
     session.kind === "Observed" ? "terminal session" : modeLabel(session.mode).toLowerCase(),
     laneBranch(session, radar)
@@ -169,7 +170,7 @@ export function AgentView({ id, focusRunId = null, focusSequence = null, earlier
       <AttachmentDropZone onFiles={canAttach ? attachments.add : undefined} className="flex min-h-0 flex-1 flex-col">
         <MediaViewerContext.Provider value={viewer}>
           <EventStream
-            vendor={session.vendor}
+            agentId={session.agentId}
             events={events}
             context={context}
             loading={loading}

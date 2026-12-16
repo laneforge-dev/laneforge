@@ -4,21 +4,22 @@ import type {
   AgentEvent,
   AgentMode,
   AgentSession,
-  AgentVendor,
+  AgentSessionPage,
+  AgentSessionQuery,
   ContinueAgentRequest,
   StartAgentRequest,
   UploadedAttachment
 } from "./types/agents";
-import type { BudgetConfiguration, BudgetStatus, CostQuery, CostSummary, UpdateBudgetsRequest } from "./types/costs";
+import type { BudgetSettings, BudgetStatus, CostQuery, CostSummary, UpdateBudgetsRequest } from "./types/costs";
 import type { AnswerPendingInputRequest, PendingInput, PendingInputQuery } from "./types/pendingInputs";
 import type { Health } from "./types/health";
 import type { AgentMediaPage, AgentMediaQuery } from "./types/media";
-import type { GetPluginsResponse } from "./types/plugins";
+import type { AgentCatalog, AgentCatalogEntry } from "./types/agentCatalog";
 import type { DeleteLaneRequest, LaneDeletionPreview, LaneDeletionResult } from "./types/laneDeletions";
 import type { CreateLaneRequest, Lane, LaneDiff, LaneFile, LaneHistory, LaneRevisionFile, RadarSnapshot, RevisionKind } from "./types/radar";
 import type { DiscoverRepositoriesResponse, RegisterRepositoryRequest, Repository, RepositoryBranches } from "./types/repositories";
 import type { ImportSessionsResponse, ScanSessionsResponse, SessionImportDetails, SessionImportKey } from "./types/sessionImports";
-import type { AgentTools, EditorsResponse, Settings, UpdateSettingsRequest } from "./types/settings";
+import type { EditorsResponse, Settings, UpdateSettingsRequest } from "./types/settings";
 import type { GetUsageLimitsResponse } from "./types/usageLimits";
 import type {
   CreatePullRequestRequest,
@@ -60,7 +61,7 @@ export class ApiClient {
   scanSessions = () => this.request<ScanSessionsResponse>("GET", "/api/session-imports");
 
   getSessionImportDetails = (key: SessionImportKey) =>
-    this.request<SessionImportDetails>("GET", `/api/session-imports/${key.vendor}/${encodeURIComponent(key.externalSessionId)}`);
+    this.request<SessionImportDetails>("GET", `/api/session-imports/${encodeURIComponent(key.agentId)}/${encodeURIComponent(key.externalSessionId)}`);
 
   importSessions = (sessions: SessionImportKey[]) =>
     this.request<ImportSessionsResponse>("POST", "/api/session-imports", { sessions });
@@ -119,14 +120,11 @@ export class ApiClient {
   pushLane = (repositoryId: string, laneId: string) =>
     this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/push`);
 
-  pullLane = (repositoryId: string, laneId: string, keepConflicts = false) =>
-    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/pull`, { keepConflicts });
+  pullLane = (repositoryId: string, laneId: string) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/pull`);
 
-  updateLaneFromBase = (repositoryId: string, laneId: string, keepConflicts = false) =>
-    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/update`, { keepConflicts });
-
-  continueLaneMerge = (repositoryId: string, laneId: string) =>
-    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/merge/continue`);
+  updateLaneFromBase = (repositoryId: string, laneId: string) =>
+    this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/update`);
 
   abortLaneMerge = (repositoryId: string, laneId: string) =>
     this.request<LaneGitResult>("POST", `${this.laneGitPath(repositoryId, laneId)}/merge/abort`);
@@ -146,7 +144,27 @@ export class ApiClient {
   openLaneInEditor = (repositoryId: string, laneId: string, path?: string) =>
     this.request<void>("POST", `${this.lanePath(repositoryId, laneId)}/open-in-editor`, { path: path ?? null });
 
-  getAgents = () => this.request<AgentSession[]>("GET", "/api/agents");
+  getAgents = (query: AgentSessionQuery = {}) => {
+    const params = new URLSearchParams();
+    if (query.after) {
+      params.set("after", query.after);
+    }
+
+    if (query.take !== undefined) {
+      params.set("take", String(query.take));
+    }
+
+    if (query.includeArchived) {
+      params.set("includeArchived", "true");
+    }
+
+    if (query.laneId) {
+      params.set("laneId", query.laneId);
+    }
+
+    const search = params.toString();
+    return this.request<AgentSessionPage>("GET", search ? `/api/agents?${search}` : "/api/agents");
+  };
 
   getAgent = (id: string) => this.request<AgentSession>("GET", `/api/agents/${id}`);
 
@@ -243,7 +261,8 @@ export class ApiClient {
   getAgentEvents = (id: string, after: number, limit: number) =>
     this.request<AgentEvent[]>("GET", `/api/agents/${id}/events?after=${after}&limit=${limit}`);
 
-  getAgentEventTail = (id: string, limit: number) => this.getAgentEventsBefore(id, 0, limit);
+  getAgentEventTail = (id: string, limit: number) =>
+    this.request<AgentEvent[]>("GET", `/api/agents/${id}/events?limit=${limit}`);
 
   getAgentEventsBefore = (id: string, before: number, limit: number) =>
     this.request<AgentEvent[]>("GET", `/api/agents/${id}/events?before=${before}&limit=${limit}`);
@@ -252,6 +271,10 @@ export class ApiClient {
     const params = new URLSearchParams();
     if (query.state) {
       params.set("state", query.state);
+    }
+
+    if (query.laneId) {
+      params.set("laneId", query.laneId);
     }
 
     if (query.limit !== undefined) {
@@ -272,8 +295,6 @@ export class ApiClient {
 
   updateSettings = (settings: UpdateSettingsRequest) => this.request<Settings>("PUT", "/api/settings", settings);
 
-  getAgentTools = () => this.request<AgentTools>("GET", "/api/settings/tools");
-
   getEditors = () => this.request<EditorsResponse>("GET", "/api/settings/editors");
 
   getCosts = (query: CostQuery) => {
@@ -282,8 +303,8 @@ export class ApiClient {
       params.set("repositoryId", query.repositoryId);
     }
 
-    if (query.vendor) {
-      params.set("vendor", query.vendor);
+    if (query.agent) {
+      params.set("agent", query.agent);
     }
 
     return this.request<CostSummary>("GET", `/api/costs?${params.toString()}`);
@@ -294,24 +315,25 @@ export class ApiClient {
   applyCostInsight = (kind: string) =>
     this.request<Settings>("POST", `/api/costs/insights/${encodeURIComponent(kind)}/apply`);
 
-  updateBudgets = (budgets: UpdateBudgetsRequest) => this.request<BudgetConfiguration>("PUT", "/api/costs/budgets", budgets);
+  updateBudgets = (budgets: UpdateBudgetsRequest) => this.request<BudgetSettings>("PUT", "/api/costs/budgets", budgets);
 
-  getPlugins = () => this.request<GetPluginsResponse>("GET", "/api/plugins");
+  getAgentCatalog = () => this.request<AgentCatalog>("GET", "/api/agent-catalog");
 
-  recheckPlugins = () => this.request<GetPluginsResponse>("POST", "/api/plugins/recheck");
+  checkAgent = (agentId: string) =>
+    this.request<AgentCatalogEntry>("POST", `/api/agent-catalog/${encodeURIComponent(agentId)}/check`);
 
-  installPlugin = (vendor: AgentVendor) =>
-    this.request<GetPluginsResponse>("POST", "/api/plugins/install", { vendor });
+  installAgentHooks = (agentId: string) =>
+    this.request<AgentCatalogEntry>("POST", `/api/agent-catalog/${encodeURIComponent(agentId)}/hooks`);
 
-  removePlugin = (vendor: AgentVendor) =>
-    this.request<GetPluginsResponse>("POST", "/api/plugins/remove", { vendor });
+  removeAgentHooks = (agentId: string) =>
+    this.request<AgentCatalogEntry>("DELETE", `/api/agent-catalog/${encodeURIComponent(agentId)}/hooks`);
 
   getUsageLimits = () => this.request<GetUsageLimitsResponse>("GET", "/api/usage-limits");
 
-  refreshUsageLimits = (provider?: AgentVendor) =>
+  refreshUsageLimits = (agentId?: string) =>
     this.request<GetUsageLimitsResponse>(
       "POST",
-      provider ? `/api/usage-limits/refresh?provider=${encodeURIComponent(provider)}` : "/api/usage-limits/refresh"
+      agentId ? `/api/usage-limits/refresh?agentId=${encodeURIComponent(agentId)}` : "/api/usage-limits/refresh"
     );
 
   private lanePath(repositoryId: string, laneId: string): string {

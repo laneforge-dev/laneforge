@@ -1,5 +1,5 @@
 import { FolderGit2, FolderSearch, Import, Plus } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { TreeRow } from "../../components/shell/TreeRow";
 import { TwoPanePage } from "../../components/shell/TwoPanePage";
 import { useCollapsedGroups } from "../../components/useCollapsedGroups";
 import { laneRoute, type RepositoriesRoute } from "../../router/route";
-import { navigate, replaceRoute } from "../../router/useRoute";
+import { navigate } from "../../router/useRoute";
 import { archiveAgent, cancelLaneDeletion, setEmptyLaneArchived, unarchiveAgent } from "../../state/actions";
 import { useStore } from "../../state/createStore";
 import { pendingInputsStore } from "../../state/pendingInputs";
@@ -30,7 +30,6 @@ import {
   laneStatusLabel,
   laneTone,
   matchesLane,
-  relocatedLane,
   type LaneEntry
 } from "./laneModel";
 import { LaneView } from "./LaneView";
@@ -93,15 +92,7 @@ export function RepositoriesPage({ route }: RepositoriesPageProps) {
   const routeRepositoryId = route.name === "session" ? null : route.repositoryId;
   const routeLaneId = route.name === "lane" || route.name === "revision" ? route.laneId : null;
   const routeGroup = groups.find((group) => group.repository.id === routeRepositoryId);
-  const routeSnapshot = routeRepositoryId ? radar[routeRepositoryId] : undefined;
-  const currentLane = routeLaneId ? findLane(routeGroup, routeLaneId, routeSnapshot) : undefined;
-  const relocated = routeLaneId && !currentLane ? relocatedLane(routeGroup, routeLaneId) : undefined;
-
-  useEffect(() => {
-    if (relocated && route.name === "lane") {
-      replaceRoute({ ...route, laneId: relocated.id });
-    }
-  }, [relocated?.id]);
+  const currentLane = routeLaneId ? findLane(routeGroup, routeLaneId) : undefined;
 
   useLayoutEffect(() => {
     if (routeRepositoryId && routeLaneId) {
@@ -119,10 +110,10 @@ export function RepositoriesPage({ route }: RepositoriesPageProps) {
       : canArchive(lane)
         ? [{ label: "Archive lane", onSelect: () => void setLaneArchived(lane, true) }]
         : []),
-    ...(lane.status !== "deleting" && (!lane.isMain || lane.runs.length > 0)
+    ...(lane.status !== "deleting" && !lane.isMain
       ? [
           {
-            label: lane.isMain ? "Delete chat…" : "Delete lane…",
+            label: "Delete lane…",
             destructive: true,
             onSelect: () => setDeletingLane({ repositoryId: lane.repositoryId, id: lane.id, label: lane.name })
           }
@@ -301,7 +292,7 @@ export function RepositoriesPage({ route }: RepositoriesPageProps) {
           route={route}
           repository={routeGroup?.repository}
           lane={currentLane}
-          loading={!routeGroup || routeGroup.loading || (isMainLane(route.laneId, routeSnapshot) && !currentLane)}
+          loading={!routeGroup || routeGroup.loading || (isMainLane(route.laneId, routeGroup.repository) && !currentLane)}
         />
       )}
       <DeleteLaneDialog lane={deletingLane} onClose={() => setDeletingLane(null)} />

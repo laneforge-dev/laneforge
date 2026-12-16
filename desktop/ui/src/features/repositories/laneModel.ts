@@ -3,7 +3,6 @@ import type { Lane, RadarSnapshot } from "../../api/types/radar";
 import type { Repository } from "../../api/types/repositories";
 import { isRunningAgent } from "../../components/recentAgents";
 import { folderName } from "../../lib/format";
-import { mainLaneId } from "../../router/route";
 import type { SessionTone } from "../agents/sessionState";
 import { findLaneContext, isUnderLane } from "../agent/timeline/laneFiles";
 import { hasUnreadResponse } from "../pendingInputs/unreadResponses";
@@ -68,34 +67,19 @@ export function isActiveStatus(status: LaneStatus): boolean {
   return status === "waiting" || status === "running" || status === "unread";
 }
 
-export function laneIdOfFolder(cwd: string, repository: Repository, snapshot: RadarSnapshot): string {
-  const context = findLaneContext(snapshot, cwd);
-  if (context && !context.lane.isMainWorktree) {
-    return context.lane.id;
-  }
+export const mainLaneName = "main";
 
-  return context || isUnderLane(cwd, repository.path) ? mainLaneId : `worktree:${cwd}`;
-}
-
-export function laneIdOf(session: AgentSession, repository: Repository, snapshot: RadarSnapshot): string {
-  return laneIdOfFolder(session.cwd, repository, snapshot);
+export function isMainLane(laneId: string, repository: Repository | undefined): boolean {
+  return repository?.mainLaneId === laneId;
 }
 
 export function laneNameOfFolder(cwd: string, repository: Repository, snapshot: RadarSnapshot | undefined): string {
-  if (!snapshot) {
-    return folderName(cwd);
+  const context = snapshot ? findLaneContext(snapshot, cwd) : null;
+  if (context) {
+    return context.lane.kind === "Main" ? mainLaneName : context.lane.name;
   }
 
-  const laneId = laneIdOfFolder(cwd, repository, snapshot);
-  if (laneId === mainLaneId) {
-    return mainLaneId;
-  }
-
-  return snapshot.lanes.find((candidate) => candidate.id === laneId)?.name ?? folderName(cwd);
-}
-
-export function isMainLane(laneId: string, snapshot: RadarSnapshot | undefined): boolean {
-  return laneId === mainLaneId || Boolean(snapshot?.lanes.some((lane) => lane.isMainWorktree && lane.id === laneId));
+  return isUnderLane(cwd, repository.path) ? mainLaneName : folderName(cwd);
 }
 
 function laneStatus(runs: AgentSession[], pending: ReadonlySet<string>): LaneStatus {
@@ -139,7 +123,7 @@ function entry(
     id,
     name,
     branch,
-    isMain: id === mainLaneId,
+    isMain: id === repository.mainLaneId,
     radarLane,
     runs: sorted,
     status: laneStatus(sorted, pending),
@@ -159,19 +143,19 @@ export function repositoryLanes(
 
   const runsByLane = new Map<string, AgentSession[]>();
   for (const session of sessions) {
-    const laneId = laneIdOf(session, repository, snapshot);
-    runsByLane.set(laneId, [...(runsByLane.get(laneId) ?? []), session]);
+    runsByLane.set(session.laneId, [...(runsByLane.get(session.laneId) ?? []), session]);
   }
 
-  const radarLanes = snapshot.lanes.filter((lane) => !lane.isMainWorktree);
+  const mainLaneId = repository.mainLaneId;
+  const radarLanes = snapshot.lanes.filter((lane) => lane.id !== mainLaneId && lane.kind !== "Main");
   const known = new Set(radarLanes.map((lane) => lane.id));
   const mainRuns = runsByLane.get(mainLaneId) ?? [];
-  const mainLane = entry(repository, mainLaneId, mainLaneId, repository.baseBranch, snapshot.lanes.find((lane) => lane.isMainWorktree) ?? null, mainRuns, pending);
+  const mainLane = entry(repository, mainLaneId, mainLaneName, repository.baseBranch, snapshot.lanes.find((lane) => lane.id === mainLaneId) ?? null, mainRuns, pending);
   const main = mainRuns.length > 0 ? [mainLane] : [];
   const fromRadar = radarLanes.map((lane) => entry(repository, lane.id, lane.name, lane.branch, lane, runsByLane.get(lane.id) ?? [], pending));
   const gone = [...runsByLane.entries()]
     .filter(([id]) => id !== mainLaneId && !known.has(id))
-    .map(([id, runs]) => entry(repository, id, folderName(id.slice("worktree:".length)), null, null, runs, pending))
+    .map(([id, runs]) => entry(repository, id, folderName(runs[0].cwd), null, null, runs, pending))
     .sort((left, right) => left.name.localeCompare(right.name));
 
   return { repository, loading: false, lanes: [...main, ...fromRadar, ...gone], mainLane };
@@ -261,21 +245,12 @@ export function matchesLane(lane: LaneEntry, query: string): boolean {
     .some((text) => text.toLowerCase().includes(needle));
 }
 
-export function findLane(group: RepositoryLanes | undefined, laneId: string, snapshot: RadarSnapshot | undefined): LaneEntry | undefined {
+export function findLane(group: RepositoryLanes | undefined, laneId: string): LaneEntry | undefined {
   if (!group) {
     return undefined;
   }
 
-  return isMainLane(laneId, snapshot) ? (group.mainLane ?? undefined) : group.lanes.find((lane) => lane.id === laneId);
-}
-
-export function relocatedLane(group: RepositoryLanes | undefined, laneId: string): LaneEntry | undefined {
-  if (!group || !laneId.startsWith("worktree:")) {
-    return undefined;
-  }
-
-  const folder = laneId.slice("worktree:".length);
-  return group.lanes.find((entry) => entry.id !== laneId && entry.radarLane?.worktreePath && isUnderLane(folder, entry.radarLane.worktreePath));
+  return isMainLane(laneId, group.repository) ? (group.mainLane ?? undefined) : group.lanes.find((lane) => lane.id === laneId);
 }
 
 export function sessionLane(
@@ -294,6 +269,6 @@ export function sessionLane(
     return { kind: "loading" };
   }
 
-  const laneId = laneIdOf(session, repository, snapshot);
-  return { kind: "lane", repositoryId: repository.id, laneId, known: laneId === mainLaneId || snapshot.lanes.some((lane) => lane.id === laneId) };
+  const laneId = session.laneId;
+  return { kind: "lane", repositoryId: repository.id, laneId, known: isMainLane(laneId, repository) || snapshot.lanes.some((lane) => lane.id === laneId) };
 }

@@ -1,5 +1,6 @@
+import { agentLabel } from "../agentCatalog/agentCatalogStore";
 import type { UsageLimitCredits, UsageLimitState, UsageLimitWindow, UsageLimitsSnapshot } from "../../api/types/usageLimits";
-import { shortAge, vendorLabel } from "../../lib/format";
+import { shortAge } from "../../lib/format";
 
 export type UsageLimitSeverity = "neutral" | "warning" | "danger";
 
@@ -42,7 +43,7 @@ export function stateLabel(state: UsageLimitState): string {
 }
 
 export function providerName(snapshot: UsageLimitsSnapshot): string {
-  return vendorLabel(snapshot.provider);
+  return agentLabel(snapshot.agentId);
 }
 
 export function planLabel(plan: string | null): string | null {
@@ -169,7 +170,7 @@ export function usageSummary(snapshot: UsageLimitsSnapshot | null, now: number):
 
   const summary = compactSummary(snapshot, now);
   if (!summary) {
-    return snapshot.message ?? `${providerName(snapshot)} limits are not available.`;
+    return snapshot.message?.text ?? `${providerName(snapshot)} limits are not available.`;
   }
 
   const tightest = tightestWindow(compactWindows(snapshot));

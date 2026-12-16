@@ -1,3 +1,4 @@
+import type { DisplayText } from "./common";
 import type { FileChangeKind } from "./radar";
 
 export type LaneGitOperation = "None" | "Merge" | "Rebase";
@@ -23,15 +24,15 @@ export interface LaneGitStatus {
   conflictedFiles: string[];
   conflictMarkersRemain: boolean;
   agentRunning: boolean;
-  localMergeBlocker: string | null;
+  localMergeBlocker: DisplayText | null;
   commitSubjects: string[];
 }
 
 export interface LaneGitResult {
   outcome: LaneGitOutcome;
-  output: string;
+  output: DisplayText;
   conflictedFiles: string[];
-  conflictsKept: boolean;
+  resolvePrompt: string | null;
 }
 
 export type GitHubAvailability = "Available" | "NoGitHubRemote" | "CliMissing" | "SignedOut";

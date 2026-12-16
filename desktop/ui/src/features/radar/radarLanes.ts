@@ -56,7 +56,7 @@ export function fileName(path: string): string {
 
 export function buildRadarLanes(snapshot: RadarSnapshot, sessions: AgentSession[], query = ""): RadarLanes {
   const needle = query.trim().toLowerCase();
-  const changed = snapshot.lanes.filter((lane) => !lane.isMainWorktree || lane.changedFiles.length > 0);
+  const changed = snapshot.lanes.filter((lane) => lane.kind !== "Main" || lane.changedFiles.length > 0);
   const labels = laneLabels(changed);
   const agents = new Map(changed.map((lane) => [lane.id, laneAgent(lane, sessions)]));
   const conflictsByPath = new Map(snapshot.overlaps.map((overlap) => [overlap.path, overlap.lanes.map((lane) => lane.laneId)]));
@@ -92,7 +92,7 @@ export function buildRadarLanes(snapshot: RadarSnapshot, sessions: AgentSession[
       };
     })
     .filter((view) => needle === "" || view.folders.length > 0)
-    .sort((left, right) => Number(right.lane.isMainWorktree === false) - Number(left.lane.isMainWorktree === false) || right.conflictCount - left.conflictCount);
+    .sort((left, right) => Number(right.lane.kind !== "Main") - Number(left.lane.kind !== "Main") || right.conflictCount - left.conflictCount);
 
   const conflicts = snapshot.overlaps
     .filter((overlap) => needle === "" || overlap.path.toLowerCase().includes(needle))
@@ -104,7 +104,7 @@ export function buildRadarLanes(snapshot: RadarSnapshot, sessions: AgentSession[
           laneId: entry.laneId,
           label: labels.get(entry.laneId) ?? entry.laneName,
           agent: agents.get(entry.laneId) ?? null,
-          isMain: lane?.isMainWorktree ?? false
+          isMain: lane?.kind === "Main"
         };
       })
     }));

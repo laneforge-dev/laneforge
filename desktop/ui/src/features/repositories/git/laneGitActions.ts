@@ -4,7 +4,7 @@ import type { LaneGitResult } from "../../../api/types/laneGit";
 import { refreshRadar, sendPrompt } from "../../../state/actions";
 import { requireClient } from "../../../state/stores";
 import type { LaneEntry } from "../laneModel";
-import { laneNameOfBranch, startAgentInLane } from "../newLane";
+import { canStartIn, startAgentInLane } from "../newLane";
 import { refreshLaneGit } from "./laneGitStore";
 
 export interface LaneGitFailure {
@@ -15,7 +15,7 @@ export interface LaneGitFailure {
 export interface LaneConflict {
   title: string;
   files: string[];
-  retry: (keepConflicts: boolean) => Promise<LaneGitResult>;
+  resolvePrompt: string | null;
 }
 
 export interface LaneGitHandlers {
@@ -35,11 +35,11 @@ export async function runLaneGit(
   repositoryId: string,
   laneId: string,
   labels: { title: string; success: string },
-  operation: (keepConflicts: boolean) => Promise<LaneGitResult>,
+  operation: () => Promise<LaneGitResult>,
   handlers: LaneGitHandlers
 ): Promise<LaneGitResult | null> {
   try {
-    const result = await operation(false);
+    const result = await operation();
     await afterLaneGit(repositoryId, laneId);
     if (result.outcome === "Succeeded") {
       toast.success(labels.success);
@@ -47,14 +47,10 @@ export async function runLaneGit(
       handlers.onConflict({
         title: labels.title,
         files: result.conflictedFiles,
-        retry: async (keepConflicts) => {
-          const retried = await operation(keepConflicts);
-          await afterLaneGit(repositoryId, laneId);
-          return retried;
-        }
+        resolvePrompt: result.resolvePrompt
       });
     } else {
-      handlers.onFailure({ title: labels.title, output: result.output });
+      handlers.onFailure({ title: labels.title, output: result.output.text });
     }
 
     return result;
@@ -83,12 +79,11 @@ export async function askAgentToResolve(lane: LaneEntry, prompt: string): Promis
     return;
   }
 
-  const name = laneNameOfBranch(lane.branch);
-  if (!name) {
+  if (!canStartIn(lane)) {
     throw new Error("Laneforge starts agents only in lanes it created.");
   }
 
-  await startAgentInLane(lane.repositoryId, name, prompt);
+  await startAgentInLane(lane.id, prompt);
 }
 
 export async function openInEditor(repositoryId: string, laneId: string, path?: string): Promise<void> {

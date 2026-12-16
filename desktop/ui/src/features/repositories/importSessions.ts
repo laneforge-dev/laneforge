@@ -11,7 +11,7 @@ import { uiStore } from "../../state/stores";
 export const notGitErrorCode = "Repository.NotGitRepository";
 
 export function sessionKey(candidate: SessionImportKey | SessionImportCandidate): string {
-  return `${candidate.vendor}:${candidate.externalSessionId}`;
+  return `${candidate.agentId}:${candidate.externalSessionId}`;
 }
 
 export function openImportSessions(repositoryId: string | null = null): void {

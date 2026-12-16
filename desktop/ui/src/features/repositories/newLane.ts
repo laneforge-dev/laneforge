@@ -1,7 +1,8 @@
 import { ApiError } from "../../api/apiError";
 import { laneRoute, parseRoute, type Route } from "../../router/route";
 import { navigate } from "../../router/useRoute";
-import { refreshRadar, startAgent } from "../../state/actions";
+import { createLane, refreshRadar, startAgent } from "../../state/actions";
+import type { LaneEntry } from "./laneModel";
 import { agentsStore, radarStore, uiStore } from "../../state/stores";
 import { suggestLaneName } from "../agents/laneName";
 
@@ -9,10 +10,6 @@ export const lanePrefix = "lf/";
 
 const maxNameLength = 64;
 const startAttempts = 5;
-
-export function laneIdForName(name: string): string {
-  return `branch:${lanePrefix}${name}`;
-}
 
 export function laneNameOfBranch(branch: string | null): string | null {
   return branch?.startsWith(lanePrefix) ? branch.slice(lanePrefix.length) : null;
@@ -70,22 +67,30 @@ export async function startLaneFromPrompt(repositoryId: string, prompt: string):
   const base = suggestLaneName(prompt);
   for (let attempt = 1; ; attempt++) {
     const name = uniqueLaneName(base, taken);
+    let laneId: string;
     try {
-      await startAgent({ repositoryId, laneName: name, prompt });
-      await openLane(repositoryId, laneIdForName(name));
-      return name;
+      laneId = (await createLane(repositoryId, { name })).id;
     } catch (error) {
       if (!(error instanceof ApiError && error.errorCode === "Lane.AlreadyExists") || attempt >= startAttempts) {
         throw error;
       }
 
       taken.add(name);
+      continue;
     }
+
+    await startAgent({ laneId, prompt });
+    await openLane(repositoryId, laneId);
+    return name;
   }
 }
 
-export async function startAgentInLane(repositoryId: string, laneName: string, prompt: string): Promise<void> {
-  await startAgent({ repositoryId, laneName, prompt, existingLane: true });
+export function canStartIn(lane: LaneEntry): boolean {
+  return !lane.isMain && lane.radarLane?.kind === "Branch";
+}
+
+export async function startAgentInLane(laneId: string, prompt: string): Promise<void> {
+  await startAgent({ laneId, prompt });
 }
 
 export function startErrorMessage(error: unknown): string {

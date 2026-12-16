@@ -30,13 +30,24 @@ export function costSummary(overrides: Partial<CostSummary> = {}): CostSummary {
         title: "Re-reads the same files",
         detail: "Read app.ts 7 times, 6 extra reads in total.",
         savingsUsd: 0.12,
-        measured: false
+        measured: false,
+        values: {}
       }
     ],
     budgets: [],
     optimizations: [],
     yield: { productiveUsd: 0, revertedUsd: 0, abandonedUsd: 0, ambiguousUsd: 4.5 },
-    budgetSettings: { dailyUsd: null, weeklyUsd: null, monthlyUsd: null, perAgentUsd: null },
+    budgetSettings: {
+      dailyUsd: null,
+      dailyAtLimit: "Warn",
+      weeklyUsd: null,
+      weeklyAtLimit: "Warn",
+      monthlyUsd: null,
+      monthlyAtLimit: "Warn",
+      perAgentUsd: null,
+      perAgentAtLimit: "Stop",
+      warnAtPercent: 80
+    },
     ...overrides
   };
 }

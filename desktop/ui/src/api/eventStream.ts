@@ -9,17 +9,26 @@ export interface EventStreamHandlers {
   onConnectionChange: (connected: boolean) => void;
 }
 
-export function connectEventStream(client: ApiClient, handlers: EventStreamHandlers): () => void {
+type EventStreamClient = Pick<ApiClient, "baseUrl" | "authorization">;
+
+export function connectEventStream(
+  client: EventStreamClient,
+  handlers: EventStreamHandlers,
+  fetcher: typeof fetch = (...args) => fetch(...args)
+): () => void {
   const controller = new AbortController();
   let attempt = 0;
+  let lastEventId: string | null = null;
 
   const run = async () => {
     while (!controller.signal.aborted) {
       try {
-        const response = await fetch(`${client.baseUrl}/api/events`, {
-          headers: { Authorization: client.authorization, Accept: "text/event-stream" },
-          signal: controller.signal
-        });
+        const headers: Record<string, string> = { Authorization: client.authorization, Accept: "text/event-stream" };
+        if (lastEventId !== null) {
+          headers["Last-Event-ID"] = lastEventId;
+        }
+
+        const response = await fetcher(`${client.baseUrl}/api/events`, { headers, signal: controller.signal });
         if (!response.ok || !response.body) {
           throw new Error(`Event stream failed with ${response.status}`);
         }
@@ -34,7 +43,13 @@ export function connectEventStream(client: ApiClient, handlers: EventStreamHandl
             break;
           }
 
-          parser.feed(value).forEach(handlers.onEvent);
+          for (const event of parser.feed(value)) {
+            if (event.id !== null) {
+              lastEventId = event.id;
+            }
+
+            handlers.onEvent(event);
+          }
         }
       } catch {
         if (controller.signal.aborted) {
@@ -55,9 +70,13 @@ export function connectEventStream(client: ApiClient, handlers: EventStreamHandl
 function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve) => {
     const timer = setTimeout(resolve, ms);
-    signal.addEventListener("abort", () => {
-      clearTimeout(timer);
-      resolve();
-    });
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(timer);
+        resolve();
+      },
+      { once: true }
+    );
   });
 }

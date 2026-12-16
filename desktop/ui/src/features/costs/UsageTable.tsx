@@ -1,7 +1,8 @@
+import { agentShortLabel } from "../agentCatalog/agentCatalogStore";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { RepoGroupToggle } from "../../components/RepoGroupToggle";
-import { estimatedCostHint, formatCost, formatTokens, vendorLabel } from "../../lib/format";
+import { estimatedCostHint, formatCost, formatTokens } from "../../lib/format";
 import { laneRoute } from "../../router/route";
 import { navigate } from "../../router/useRoute";
 import type { RepositoryCostGroup } from "./costView";
@@ -69,7 +70,7 @@ export function UsageTable({ groups, total }: UsageTableProps) {
                     </small>
                   </span>
                   <span className="truncate text-xs text-muted-foreground max-[780px]:hidden">
-                    {row.vendors.length > 0 ? row.vendors.map((vendor) => vendorLabel(vendor).replace(" Code", "")).join(", ") : "—"}
+                    {row.agents.length > 0 ? row.agents.map((agent) => agentShortLabel(agent)).join(", ") : "—"}
                   </span>
                   <span className="truncate font-mono text-xs text-muted-foreground max-[780px]:hidden">{row.model ?? "—"}</span>
                   <span className="text-right font-mono text-xs text-muted-foreground tabular-nums max-[780px]:hidden">{formatTokens(row.tokens)}</span>

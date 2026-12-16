@@ -1,12 +1,10 @@
-import type { AgentVendor } from "./agents";
-
 export type CostInsightSeverity = "Low" | "Medium" | "High";
 
 export type BudgetPeriod = "Day" | "Week" | "Month";
 
 export type BudgetState = "Under" | "Warn" | "Over";
 
-export type BudgetLimitAction = "WarnOnly" | "BlockNewAgents";
+export type BudgetLimitAction = "Warn" | "Block" | "Stop";
 
 export type CostInsightSetting = "ConciseResponses" | "CompactCommandOutput";
 
@@ -23,13 +21,14 @@ export interface CostYieldTotals {
 
 export interface CostBucket {
   key: string;
-  label: string;
+  label: string | null;
   costUsd: number;
   estimatedUsd: number;
   tokens: number;
   sessions: number;
   codexCredits: number | null;
   yield?: LaneYield | null;
+  removed?: boolean;
 }
 
 export interface CostInsight {
@@ -39,6 +38,7 @@ export interface CostInsight {
   agentTitle: string | null;
   title: string;
   detail: string;
+  values: Record<string, string>;
   savingsUsd: number | null;
   measured: boolean;
   setting?: CostInsightSetting | null;
@@ -47,6 +47,7 @@ export interface CostInsight {
 export interface BudgetStatus {
   period: BudgetPeriod;
   limitUsd: number;
+  atLimit: BudgetLimitAction;
   spentUsd: number;
   projectedUsd: number;
   state: BudgetState;
@@ -56,30 +57,43 @@ export interface BudgetStatus {
 
 export interface BudgetSettings {
   dailyUsd: number | null;
+  dailyAtLimit: BudgetLimitAction;
   weeklyUsd: number | null;
+  weeklyAtLimit: BudgetLimitAction;
   monthlyUsd: number | null;
+  monthlyAtLimit: BudgetLimitAction;
   perAgentUsd: number | null;
-}
-
-export interface BudgetConfiguration extends BudgetSettings {
-  warnAtPercent?: number;
-  atLimit?: BudgetLimitAction;
+  perAgentAtLimit: BudgetLimitAction;
+  warnAtPercent: number;
 }
 
 export interface UpdateBudgetsRequest {
   dailyUsd: number | null;
+  dailyAtLimit?: BudgetLimitAction | null;
   weeklyUsd: number | null;
+  weeklyAtLimit?: BudgetLimitAction | null;
   monthlyUsd: number | null;
+  monthlyAtLimit?: BudgetLimitAction | null;
   perAgentUsd: number | null;
+  perAgentAtLimit?: BudgetLimitAction | null;
   warnAtPercent?: number | null;
-  atLimit?: BudgetLimitAction | null;
+}
+
+export interface BudgetReached {
+  sessionId: string;
+  laneId: string;
+  period: BudgetPeriod | null;
+  limitUsd: number;
+  spentUsd: number;
+  state: BudgetState;
+  atLimit: BudgetLimitAction;
 }
 
 export interface CostSession {
   agentId: string;
-  title: string;
+  title: string | null;
   repositoryId: string | null;
-  vendor: AgentVendor;
+  agent: string;
   model: string | null;
   tokens: number;
   costUsd: number;
@@ -95,7 +109,7 @@ export interface CostPeriodTotals {
 }
 
 export interface OptimizationComparison {
-  vendor: AgentVendor;
+  agent: string;
   model: string;
   standardSamples: number;
   standardOutputTokens: number | null;
@@ -123,7 +137,7 @@ export interface CostSummary {
   agents: CostBucket[];
   insights: CostInsight[];
   budgets: BudgetStatus[];
-  budgetSettings: BudgetConfiguration;
+  budgetSettings: BudgetSettings;
   optimizations: OptimizationComparison[];
   yield: CostYieldTotals;
   hours?: CostBucket[];
@@ -138,5 +152,5 @@ export interface CostQuery {
   to: string;
   tzOffset: number;
   repositoryId?: string | null;
-  vendor?: AgentVendor | null;
+  agent?: string | null;
 }

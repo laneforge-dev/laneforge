@@ -13,7 +13,7 @@ import { RevisionDiffView } from "../diff/RevisionDiffView";
 import type { LaneEntry } from "./laneModel";
 import { LanePrompt } from "./LanePrompt";
 import { useLaneGitPanel, type LaneGitPanel } from "./git/LaneGitPanel";
-import { laneNameOfBranch, openNewLane, startAgentInLane } from "./newLane";
+import { canStartIn, openNewLane, startAgentInLane } from "./newLane";
 
 type LaneViewRoute = Extract<RepositoriesRoute, { name: "lane" | "revision" }>;
 
@@ -41,8 +41,7 @@ function CenteredPane({ children }: { children: ReactNode }) {
 }
 
 function StartInLane({ lane }: { lane: LaneEntry }) {
-  const laneName = lane.radarLane && !lane.isMain ? laneNameOfBranch(lane.branch) : null;
-  if (!laneName) {
+  if (!canStartIn(lane)) {
     return (
       <CenteredPane>
         <EmptyState
@@ -71,7 +70,7 @@ function StartInLane({ lane }: { lane: LaneEntry }) {
           placeholder="Describe the outcome you want, the constraints, and how to verify it"
           submitLabel="Start agent"
           busyLabel="Starting…"
-          onSubmit={(prompt) => startAgentInLane(lane.repositoryId, laneName, prompt)}
+          onSubmit={(prompt) => startAgentInLane(lane.id, prompt)}
         />
       </div>
     </CenteredPane>

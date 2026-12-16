@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 import { Topbar } from "@/components/shell/Topbar";
+import { AgentCatalogSettings } from "./AgentCatalogSettings";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { BudgetSettings } from "./BudgetSettings";
 import { ExecutableSettings } from "./ExecutableSettings";
 import { ModeSettings } from "./ModeSettings";
-import { PluginSettings } from "./PluginSettings";
 import { RepositorySettings } from "./RepositorySettings";
 import { useStore } from "../../state/createStore";
 import { requestedSettingsTabStore, type SettingsTab } from "./settingsNavigation";
@@ -16,7 +16,7 @@ const tabs: { id: SettingsTab; label: string }[] = [
   { id: "workspace", label: "Workspace" },
   { id: "agent-defaults", label: "Agent defaults" },
   { id: "tools", label: "Tools" },
-  { id: "plugins", label: "Plugins" },
+  { id: "agents", label: "Agents" },
   { id: "budgets", label: "Budgets" },
   { id: "appearance", label: "Appearance" }
 ];
@@ -37,8 +37,8 @@ function panel(tab: SettingsTab) {
       return <ModeSettings />;
     case "tools":
       return <ExecutableSettings />;
-    case "plugins":
-      return <PluginSettings />;
+    case "agents":
+      return <AgentCatalogSettings />;
     case "budgets":
       return <BudgetSettings />;
     case "appearance":

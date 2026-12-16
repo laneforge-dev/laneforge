@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { AgentEvent, AgentVendor } from "../../api/types/agents";
+import type { AgentEvent } from "../../api/types/agents";
 import { LoadingOverlay } from "../../components/LoadingOverlay";
 import { buildTimeline } from "./timeline/buildTimeline";
 import { itemKeyForSequence } from "./timeline/itemKeyForSequence";
@@ -10,7 +10,7 @@ interface EventStreamProps {
   events: AgentEvent[];
   context: LaneContext | null;
   loading: boolean;
-  vendor?: AgentVendor;
+  agentId?: string;
   footer?: ReactNode;
   earlier?: ReactNode;
   focusSequence?: number | null;
@@ -26,7 +26,7 @@ export function EventStream({
   events,
   context,
   loading,
-  vendor = "ClaudeCode",
+  agentId = "claude-code",
   footer,
   earlier,
   focusSequence = null,
@@ -147,7 +147,7 @@ export function EventStream({
         {showEarlier && earlier}
         {loading && items.length === 0 && <LoadingOverlay label="Loading the conversation…" />}
         {!loading && items.length === 0 && <p className="text-muted-foreground">No messages yet.</p>}
-        <TimelineList events={events} items={items} context={context} vendor={vendor} focusable />
+        <TimelineList events={events} items={items} context={context} agentId={agentId} focusable />
         {footer}
       </div>
     </div>

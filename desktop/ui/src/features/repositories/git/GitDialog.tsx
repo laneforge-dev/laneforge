@@ -120,7 +120,7 @@ function GitDialogBody({ mode, lane, status: liveStatus, pullRequest, initialMet
 
   const willCommit = committing && selected.size > 0;
   const blocker = mode === "mergeLocally" && status.localMergeBlocker && !(status.aheadOfBase === 0 && willCommit)
-    ? status.localMergeBlocker
+    ? status.localMergeBlocker.text
     : null;
   const nothingToShip = mode !== "mergePullRequest" && status.aheadOfBase === 0 && !willCommit;
   const invalid =
@@ -155,7 +155,7 @@ function GitDialogBody({ mode, lane, status: liveStatus, pullRequest, initialMet
     }
 
     try {
-      await deleteLane(repositoryId, lane.radarLaneId, { removeWorktree: true, removeAgentFiles: false, whenFinished: false });
+      await deleteLane(repositoryId, lane.radarLaneId, { mode: "Now", removeWorktree: true, removeAgentFiles: false });
       navigate({ name: "repositories", repositoryId });
       toast.success(`${lane.entry.name} deleted`);
     } catch (error) {
@@ -172,7 +172,7 @@ function GitDialogBody({ mode, lane, status: liveStatus, pullRequest, initialMet
       if (willCommit) {
         const commit = await client.commitLaneChanges(repositoryId, lane.radarLaneId, message.trim(), [...selected]);
         if (commit.outcome !== "Succeeded") {
-          setOutput(commit.output || "The commit failed. Nothing was committed.");
+          setOutput(commit.output.text || "The commit failed. Nothing was committed.");
           setSubmittedStatus(null);
           await afterLaneGit(repositoryId, lane.radarLaneId);
           return;
@@ -192,7 +192,7 @@ function GitDialogBody({ mode, lane, status: liveStatus, pullRequest, initialMet
         : await client.mergePullRequest(repositoryId, lane.radarLaneId, { method, deleteBranch });
       await afterLaneGit(repositoryId, lane.radarLaneId);
       if (result.outcome !== "Succeeded") {
-        setOutput(result.output || "The merge failed.");
+        setOutput(result.output.text || "The merge failed.");
         setSubmittedStatus(null);
         return;
       }

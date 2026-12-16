@@ -25,7 +25,7 @@ export function workspaceConflicts(radar: Record<string, RadarSnapshot>, reposit
       continue;
     }
 
-    const main = new Set(snapshot.lanes.filter((lane) => lane.isMainWorktree).map((lane) => lane.id));
+    const main = new Set(snapshot.lanes.filter((lane) => lane.kind === "Main").map((lane) => lane.id));
     for (const overlap of snapshot.overlaps) {
       const lanes = overlap.lanes.filter((lane) => !main.has(lane.laneId)).sort((left, right) => left.laneName.localeCompare(right.laneName));
       for (let first = 0; first < lanes.length; first++) {
@@ -47,7 +47,7 @@ export function workspaceConflicts(radar: Record<string, RadarSnapshot>, reposit
           };
           conflict.paths.push(overlap.path);
           conflict.highRisk ||= overlap.risk === "High";
-          conflict.summary ??= overlap.summary ?? null;
+          conflict.summary ??= overlap.summary.text || null;
           conflicts.set(key, conflict);
         }
       }

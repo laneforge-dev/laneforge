@@ -18,7 +18,7 @@ function selectionValue(selection: EditorSelection): string {
 export function EditorSettingsRow() {
   const settings = useStore(settingsStore);
   const [editors, setEditors] = useState<Editor[] | null>(null);
-  const configured = settings?.editor ?? null;
+  const configured = settings?.editor || null;
   const isDetected = configured !== null && (editors ?? []).some((editor) => editor.id === configured);
   const [choice, setChoice] = useState<EditorSelection>({ kind: "automatic" });
   const [command, setCommand] = useState("");

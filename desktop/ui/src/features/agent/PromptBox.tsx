@@ -29,6 +29,7 @@ import { pastedFiles } from "./attachments/attachmentFiles";
 import { AttachmentTray } from "./attachments/AttachmentTray";
 import type { AttachmentsController } from "./attachments/useAttachments";
 import { BusyLabel } from "../../components/BusyLabel";
+import { useAgentBlockReason } from "../agentCatalog/agentActionGuard";
 
 export interface PromptBoxProps {
   session: AgentSession;
@@ -48,6 +49,7 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
   const [helpOpen, setHelpOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [menuDismissed, setMenuDismissed] = useState(false);
+  const blocked = useAgentBlockReason(session.agentId);
   const input = useAutoGrowTextarea(text);
   const working = isWorking(session);
 
@@ -160,7 +162,7 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
         break;
       }
       case "usage":
-        void showUsageLimits(session.vendor);
+        void showUsageLimits(session.agentId);
         break;
       case "help":
         setHelpOpen(true);
@@ -172,7 +174,7 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
     event?.preventDefault();
     const prompt = text.trim();
     const attachmentIds = attachments.readyIds;
-    if ((prompt === "" && attachmentIds.length === 0) || sending || attachments.uploading) {
+    if ((prompt === "" && attachmentIds.length === 0) || sending || attachments.uploading || blocked) {
       input.current?.focus();
       return;
     }
@@ -361,14 +363,14 @@ export function PromptBox({ session, events, context, attachments }: PromptBoxPr
           </Button>
         </div>
         <div className="ml-auto flex flex-none items-center gap-2">
-          <UsageLimitsIndicator vendor={session.vendor} />
+          <UsageLimitsIndicator agentId={session.agentId} />
           {working ? (
             <Button type="button" variant="quietDanger" size="sm" className="min-w-20" onClick={() => void interrupt()} disabled={stopping}>
               <BusyLabel busy={stopping} label="Stop" busyLabel="Stopping…" />
               <Kbd>esc</Kbd>
             </Button>
           ) : (
-            <Button type="submit" variant="default" size="sm" className="min-w-20" disabled={sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
+            <Button type="submit" variant="default" size="sm" className="min-w-20" title={blocked ?? undefined} disabled={Boolean(blocked) || sending || attachments.uploading || (text.trim() === "" && attachments.readyIds.length === 0)}>
               <BusyLabel busy={sending} label="Send ↑" busyLabel="Sending…" />
             </Button>
           )}

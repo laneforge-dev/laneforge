@@ -1,24 +1,24 @@
 import { toast } from "sonner";
-import type { PluginState } from "../../api/types/plugins";
+import type { AgentCatalogEntry } from "../../api/types/agentCatalog";
 import { openSettings } from "../settings/settingsNavigation";
-import { pluginProblem } from "./pluginProblem";
+import { hooksProblem } from "./hooksProblem";
 
-export const pluginToastId = "plugin-status";
+export const hooksToastId = "plugin-status";
 
-export function dismissPluginToastIfHealthy(plugins: PluginState[]): void {
-  if (plugins.every((plugin) => pluginProblem(plugin) === null)) {
-    toast.dismiss(pluginToastId);
+export function dismissHooksToastIfHealthy(agents: AgentCatalogEntry[]): void {
+  if (agents.every((agent) => hooksProblem(agent) === null)) {
+    toast.dismiss(hooksToastId);
   }
 }
 
-export function showPluginToast(plugins: PluginState[]): void {
-  const problems = plugins.map(pluginProblem).filter((problem): problem is string => problem !== null);
+export function showHooksToast(agents: AgentCatalogEntry[]): void {
+  const problems = agents.map(hooksProblem).filter((problem): problem is string => problem !== null);
   if (problems.length === 0) {
     return;
   }
 
   toast.warning("Laneforge plugin needs attention", {
-    id: pluginToastId,
+    id: hooksToastId,
     duration: Infinity,
     description: [...problems, "Terminal sessions stay view only until fixed."].join("\n"),
     classNames: {
@@ -30,7 +30,7 @@ export function showPluginToast(plugins: PluginState[]): void {
       cancelButton: "ml-auto! h-7! px-3!",
       actionButton: "ml-0! h-7! px-3!"
     },
-    action: { label: "Open settings", onClick: () => openSettings("plugins") },
+    action: { label: "Open settings", onClick: () => openSettings("agents") },
     cancel: { label: "Dismiss", onClick: () => undefined }
   });
 }

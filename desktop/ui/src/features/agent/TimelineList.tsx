@@ -1,7 +1,7 @@
+import { agentShortLabel } from "../agentCatalog/agentCatalogStore";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
-import type { AgentEvent, AgentVendor } from "../../api/types/agents";
-import { vendorLabel } from "../../lib/format";
+import type { AgentEvent } from "../../api/types/agents";
 import { entrySide, type TimelineItem } from "./timeline/buildTimeline";
 import type { LaneContext } from "./timeline/laneFiles";
 import { TimelineEntry } from "./timeline/TimelineEntry";
@@ -10,7 +10,7 @@ interface TimelineListProps {
   events: AgentEvent[];
   items: TimelineItem[];
   context: LaneContext | null;
-  vendor: AgentVendor;
+  agentId: string;
   focusable?: boolean;
   label?: string;
 }
@@ -19,9 +19,9 @@ function clock(iso: string | undefined): string {
   return iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
 }
 
-export function TimelineList({ events, items, context, vendor, focusable = false, label = "Conversation" }: TimelineListProps) {
+export function TimelineList({ events, items, context, agentId, focusable = false, label = "Conversation" }: TimelineListProps) {
   const times = useMemo(() => new Map(events.map((event) => [String(event.sequence), event.createdAt])), [events]);
-  const agentName = vendorLabel(vendor).replace(" Code", "").toUpperCase();
+  const agentName = agentShortLabel(agentId).toUpperCase();
   return (
     <ol className="m-0 flex min-w-0 list-none flex-col gap-3 p-0" aria-label={label}>
       {items.map((item) => {

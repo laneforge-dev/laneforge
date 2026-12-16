@@ -45,3 +45,9 @@ export interface AgentMediaQuery {
   around?: string;
   limit?: number;
 }
+
+export interface AgentMediaUpdated {
+  sessionId: string;
+  laneId: string;
+  media: AgentMedia;
+}

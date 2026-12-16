@@ -1,7 +1,6 @@
-import type { AgentVendor } from "../../api/types/agents";
+import { agentLabel } from "../agentCatalog/agentCatalogStore";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { vendorLabel } from "../../lib/format";
 import { navigate } from "../../router/useRoute";
 import { compactWindows, severityTextClass, staleAge, updatedLabel, usageSummary } from "./usageLimitFormat";
 import { snapshotFor, useUsageLimits } from "./usageLimitsStore";
@@ -10,16 +9,16 @@ import { UsageLimitWindowRow } from "./UsageLimitWindowRow";
 import { useClock } from "./useClock";
 
 interface UsageLimitsIndicatorProps {
-  vendor: AgentVendor;
+  agentId: string;
 }
 
-export function UsageLimitsIndicator({ vendor }: UsageLimitsIndicatorProps) {
+export function UsageLimitsIndicator({ agentId }: UsageLimitsIndicatorProps) {
   const state = useUsageLimits();
   const now = useClock();
-  const snapshot = snapshotFor(state, vendor);
+  const snapshot = snapshotFor(state, agentId);
   const windows = snapshot ? compactWindows(snapshot) : [];
   const available = snapshot !== null && windows.length > 0;
-  const label = available ? usageSummary(snapshot, now) : `${vendorLabel(vendor)} limits not available`;
+  const label = available ? usageSummary(snapshot, now) : `${agentLabel(agentId)} limits not available`;
 
   return (
     <TooltipProvider>
@@ -52,7 +51,7 @@ export function UsageLimitsIndicator({ vendor }: UsageLimitsIndicatorProps) {
           className="grid w-72 max-w-none gap-2.5 border border-line-strong bg-surface p-3 text-left text-[12px] font-normal text-text"
         >
           <div className="grid gap-0.5">
-            <strong>{vendorLabel(vendor)} usage limits</strong>
+            <strong>{agentLabel(agentId)} usage limits</strong>
             <span className="text-[11px] text-muted-foreground">Account-wide, shared by all sessions</span>
           </div>
           {snapshot && snapshot.windows.length > 0 && (
@@ -62,7 +61,7 @@ export function UsageLimitsIndicator({ vendor }: UsageLimitsIndicatorProps) {
               ))}
             </div>
           )}
-          {snapshot?.message && <span className="text-muted-foreground">{snapshot.message}</span>}
+          {snapshot?.message && <span className="text-muted-foreground">{snapshot.message.text}</span>}
           {!snapshot && <span className="text-muted-foreground">{state.error ?? "Not read yet"}</span>}
           {snapshot && <span className="text-[11px] text-muted-foreground">{updatedLabel(snapshot, now)}</span>}
         </TooltipContent>

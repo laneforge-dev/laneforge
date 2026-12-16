@@ -1,19 +1,21 @@
-import type { AgentEvent, AgentSession } from "../api/types/agents";
-import type { AgentMedia } from "../api/types/media";
+import type { AgentAvailabilityChanged } from "../api/types/agentCatalog";
+import type { AgentEventAdded, AgentEventsAppended, AgentSession, AgentSessionChanged } from "../api/types/agents";
+import type { BudgetReached } from "../api/types/costs";
+import type { AgentMediaUpdated } from "../api/types/media";
 import type { AgentDeleted } from "../api/types/laneDeletions";
-import type { PendingInput } from "../api/types/pendingInputs";
-import type { GetPluginsResponse } from "../api/types/plugins";
+import type { PendingInputUpdated } from "../api/types/pendingInputs";
+import type { RadarSnapshot, RadarUpdated, RepositoryRemoved } from "../api/types/radar";
+import type { UsageLimitsUpdated } from "../api/types/usageLimits";
+import { ServerEventTypes, type ReadyEvent, type ServerSentEvent } from "../api/types/serverEvents";
+import { loadAgentCatalog, storeAgentEntry } from "../features/agentCatalog/agentCatalogStore";
 import { publishMediaUpdate } from "../features/agent/media/mediaUpdates";
-import type { RadarSnapshot } from "../api/types/radar";
-import type { UsageLimitsSnapshot } from "../api/types/usageLimits";
-import { ServerEventTypes, type ServerSentEvent } from "../api/types/serverEvents";
+import { showBudgetReached } from "../features/costs/budgetReachedToast";
 import { notifyPendingInput, notifyUnreadResponse } from "../features/pendingInputs/attentionNotifier";
 import { isNewUnreadResponse } from "../features/pendingInputs/unreadResponses";
 import { newOverlaps } from "../features/radar/overlapChanges";
 import { notifyOverlaps } from "../features/radar/overlapNotifier";
-import { loadPlugins, storePlugins } from "../features/plugins/pluginsStore";
 import { loadUsageLimits, storeUsageLimitsSnapshot, usageLimitsStore } from "../features/usageLimits/usageLimitsStore";
-import { forgetAgent, refreshAgents, refreshRepositories, storeAgent, storeRadar } from "./actions";
+import { forgetAgent, forgetRepository, openAgentEvents, refreshAgents, refreshRepositories, refreshSettings, storeAgent, storeRadar } from "./actions";
 import { refreshPendingInputs, storePendingInput } from "./pendingInputs";
 import { mergeEvents } from "./mergeEvents";
 import { loadResponseEvent } from "./responseEvent";
@@ -21,49 +23,125 @@ import { agentEventsStore, agentsStore, radarStore, repositoriesStore } from "./
 
 let connectedBefore = false;
 
+function parse<T>(event: ServerSentEvent): T | null {
+  try {
+    return JSON.parse(event.data) as T;
+  } catch {
+    return null;
+  }
+}
+
 export function handleServerEvent(event: ServerSentEvent): void {
   switch (event.type) {
-    case ServerEventTypes.ready:
-      void refreshPendingInputs().catch(() => undefined);
-      if (connectedBefore) {
-        void refreshAgents();
-        void refreshRepositories();
-        if (usageLimitsStore.get().loaded) {
-          void loadUsageLimits();
+    case ServerEventTypes.ready: {
+      const ready = parse<ReadyEvent>(event);
+      if (!ready?.resumed) {
+        void refreshPendingInputs().catch(() => undefined);
+        if (connectedBefore) {
+          resynchronize();
         }
-        void loadPlugins();
       }
 
       connectedBefore = true;
       break;
-    case ServerEventTypes.radarUpdated:
-      applyRadar(JSON.parse(event.data) as RadarSnapshot);
+    }
+    case ServerEventTypes.resync:
+      void refreshPendingInputs().catch(() => undefined);
+      resynchronize();
       break;
-    case ServerEventTypes.agentUpdated:
-      applyAgent(JSON.parse(event.data) as AgentSession);
-      break;
-    case ServerEventTypes.agentDeleted:
-      forgetAgent((JSON.parse(event.data) as AgentDeleted).id);
-      break;
-    case ServerEventTypes.agentEvent:
-      applyAgentEvent(JSON.parse(event.data) as AgentEvent);
-      break;
-    case ServerEventTypes.pendingInputUpdated: {
-      const input = JSON.parse(event.data) as PendingInput;
-      if (storePendingInput(input)) {
-        void notifyPendingInput(input).catch(() => undefined);
+    case ServerEventTypes.radarUpdated: {
+      const update = parse<RadarUpdated>(event);
+      if (update) {
+        applyRadar(update.snapshot);
       }
       break;
     }
-    case ServerEventTypes.usageLimitsUpdated:
-      storeUsageLimitsSnapshot(JSON.parse(event.data) as UsageLimitsSnapshot);
+    case ServerEventTypes.repositoryRemoved: {
+      const removed = parse<RepositoryRemoved>(event);
+      if (removed) {
+        forgetRepository(removed.repositoryId);
+      }
       break;
-    case ServerEventTypes.agentMediaUpdated:
-      publishMediaUpdate(JSON.parse(event.data) as AgentMedia);
+    }
+    case ServerEventTypes.agentUpdated: {
+      const changed = parse<AgentSessionChanged>(event);
+      if (changed) {
+        applyAgent(changed.session);
+      }
       break;
-    case ServerEventTypes.pluginsUpdated:
-      storePlugins((JSON.parse(event.data) as GetPluginsResponse).plugins);
+    }
+    case ServerEventTypes.agentDeleted: {
+      const deleted = parse<AgentDeleted>(event);
+      if (deleted) {
+        forgetAgent(deleted.sessionId);
+      }
       break;
+    }
+    case ServerEventTypes.agentEvent: {
+      const added = parse<AgentEventAdded>(event);
+      if (added) {
+        applyAgentEvent(added);
+      }
+      break;
+    }
+    case ServerEventTypes.agentEventsAppended: {
+      const appended = parse<AgentEventsAppended>(event);
+      if (appended && agentEventsStore.get()[appended.sessionId]) {
+        void openAgentEvents(appended.sessionId).catch(() => undefined);
+      }
+      break;
+    }
+    case ServerEventTypes.pendingInputUpdated: {
+      const update = parse<PendingInputUpdated>(event);
+      if (update && storePendingInput(update.input)) {
+        void notifyPendingInput(update.input).catch(() => undefined);
+      }
+      break;
+    }
+    case ServerEventTypes.usageLimitsUpdated: {
+      const update = parse<UsageLimitsUpdated>(event);
+      if (update) {
+        storeUsageLimitsSnapshot(update.snapshot);
+      }
+      break;
+    }
+    case ServerEventTypes.agentMediaUpdated: {
+      const update = parse<AgentMediaUpdated>(event);
+      if (update) {
+        publishMediaUpdate(update.media);
+      }
+      break;
+    }
+    case ServerEventTypes.agentAvailabilityChanged: {
+      const changed = parse<AgentAvailabilityChanged>(event);
+      if (changed) {
+        storeAgentEntry(changed.agent);
+      }
+      break;
+    }
+    case ServerEventTypes.settingsChanged:
+      void refreshSettings().catch(() => undefined);
+      break;
+    case ServerEventTypes.budgetReached: {
+      const reached = parse<BudgetReached>(event);
+      if (reached) {
+        showBudgetReached(reached);
+      }
+      break;
+    }
+  }
+}
+
+function resynchronize(): void {
+  void refreshAgents().catch(() => undefined);
+  void refreshRepositories().catch(() => undefined);
+  void refreshSettings().catch(() => undefined);
+  if (usageLimitsStore.get().loaded) {
+    void loadUsageLimits();
+  }
+  void loadAgentCatalog();
+  for (const sessionId of Object.keys(agentEventsStore.get())) {
+    void openAgentEvents(sessionId).catch(() => undefined);
   }
 }
 
@@ -87,8 +165,8 @@ function applyRadar(snapshot: RadarSnapshot): void {
   }
 }
 
-function applyAgentEvent(event: AgentEvent): void {
+function applyAgentEvent({ sessionId, event }: AgentEventAdded): void {
   agentEventsStore.set((current) =>
-    current[event.sessionId] ? { ...current, [event.sessionId]: mergeEvents(current[event.sessionId], [event]) } : current
+    current[sessionId] ? { ...current, [sessionId]: mergeEvents(current[sessionId], [event]) } : current
   );
 }

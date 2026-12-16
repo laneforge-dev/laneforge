@@ -1,10 +1,10 @@
+import { agentShortLabel } from "../agentCatalog/agentCatalogStore";
 import { Trash2 } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { PendingInput } from "../../api/types/pendingInputs";
 import { Hint } from "../../components/Hint";
-import { vendorLabel } from "../../lib/format";
 import { navigate } from "../../router/useRoute";
 import { sessionState } from "../agents/sessionState";
 import { RailItemMenu } from "../../components/shell/RailItemMenu";
@@ -28,7 +28,7 @@ export function laneDetail(lane: RadarLaneModel, pending: Map<string, PendingInp
     return files;
   }
 
-  return `${vendorLabel(lane.agent.vendor).replace(" Code", "")} · ${files} · ${sessionState(lane.agent, pending.get(lane.agent.id)).label.toLowerCase()}`;
+  return `${agentShortLabel(lane.agent.agentId)} · ${files} · ${sessionState(lane.agent, pending.get(lane.agent.id)).label.toLowerCase()}`;
 }
 
 export function RadarLaneMap({ repositoryId, baseBranch, lanes, pending }: RadarLaneMapProps) {
