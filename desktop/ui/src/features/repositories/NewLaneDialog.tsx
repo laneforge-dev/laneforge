@@ -259,30 +259,83 @@ export function NewLaneDialog() {
                     ))}
                   </Select>
                 </Field>
-                <Field
-                  id="new-lane-name"
-                  label="Lane name"
-                  error={errors.laneName ?? laneError ?? takenError}
-                  hint={
-                    <>
-                      Creates <code>{`${lanePrefix}${laneName || "<lane>"}`}</code> from <code>{baseBranch || repository?.baseBranch || "main"}</code>.
-                    </>
-                  }
-                >
-                  <Input
+                <div className="col-span-full">
+                  <Field
                     id="new-lane-name"
-                    className="font-mono"
-                    value={laneName}
-                    aria-invalid={errors.laneName || laneError || takenError ? true : undefined}
-                    onChange={(event) => {
-                      setLaneTouched(true);
-                      setLaneName(event.target.value);
-                      setErrors((current) => ({ ...current, laneName: undefined, form: undefined }));
-                    }}
-                  />
-                </Field>
+                    label="Lane name"
+                    error={errors.laneName ?? laneError ?? takenError}
+                    hint={
+                      <>
+                        Creates <code>{`${lanePrefix}${laneName || "<lane>"}`}</code> from <code>{baseBranch || repository?.baseBranch || "main"}</code>.
+                      </>
+                    }
+                  >
+                    <Input
+                      id="new-lane-name"
+                      className="font-mono"
+                      value={laneName}
+                      aria-invalid={errors.laneName || laneError || takenError ? true : undefined}
+                      onChange={(event) => {
+                        setLaneTouched(true);
+                        setLaneName(event.target.value);
+                        setErrors((current) => ({ ...current, laneName: undefined, form: undefined }));
+                      }}
+                    />
+                  </Field>
+                </div>
               </div>
+              <fieldset className="m-0 grid gap-3 border-0 p-0">
+                <legend className="sr-only">Agent</legend>
+                <div className="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1">
+                  <Field id="new-lane-agent" label="Agent" error={blocked ?? undefined}>
+                    <Select id="new-lane-agent" value={chosenAgent?.agentId ?? ""} onChange={(event) => setAgentId(event.target.value)}>
+                      {agents.map((agent) => (
+                        <option key={agent.agentId} value={agent.agentId}>
+                          {agent.displayName}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field id="new-lane-mode" label="Permission mode">
+                    <Select id="new-lane-mode" value={mode} onChange={(event) => setMode(event.target.value as AgentMode)}>
+                      {Object.entries(modeLabels).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={conciseResponses}
+                    onChange={(event) => setConciseResponses(event.target.checked)}
+                    className="mt-1 accent-[var(--accent)]"
+                  />
+                  <span>
+                    Concise responses <small className="text-muted-foreground">Cuts routine narration while keeping technical detail.</small>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={compactCommandOutput}
+                    onChange={(event) => setCompactCommandOutput(event.target.checked)}
+                    className="mt-1 accent-[var(--accent)]"
+                  />
+                  <span>
+                    Compact command output <small className="text-muted-foreground">Uses rtk when available; otherwise commands run normally.</small>
+                  </span>
+                </label>
+                {budget && budget.state !== "Under" && (
+                  <p role="status" className="text-muted-foreground">
+                    {`${budgetLabel(budget.period)}: ${formatCost(budget.spentUsd)} of your ${formatCost(budget.limitUsd)} budget is used.`}
+                  </p>
+                )}
+              </fieldset>
               <Field id="new-lane-prompt" label="First prompt (optional)" error={errors.prompt}>
+                <AttachmentTray items={attachments.items} onRemove={attachments.remove} />
                 <Textarea
                   id="new-lane-prompt"
                   value={prompt}
@@ -305,67 +358,14 @@ export function NewLaneDialog() {
                   }}
                 />
               </Field>
-              <div className="-mt-1 flex flex-wrap items-start gap-2">
+              <div className="-mt-1 flex items-center">
                 <AttachButton
                   onFiles={(files) => {
                     attachments.add(files);
                     setErrors((current) => ({ ...current, prompt: undefined }));
                   }}
                 />
-                <AttachmentTray items={attachments.items} onRemove={attachments.remove} />
               </div>
-              {hasPrompt && (
-                <fieldset className="m-0 grid gap-3 border-0 p-0">
-                  <legend className="mb-2 text-xs text-muted-foreground">Agent</legend>
-                  <div className="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1">
-                    <Field id="new-lane-agent" label="Agent" error={blocked ?? undefined}>
-                      <Select id="new-lane-agent" value={chosenAgent?.agentId ?? ""} onChange={(event) => setAgentId(event.target.value)}>
-                        {agents.map((agent) => (
-                          <option key={agent.agentId} value={agent.agentId}>
-                            {agent.displayName}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
-                    <Field id="new-lane-mode" label="Permission mode">
-                      <Select id="new-lane-mode" value={mode} onChange={(event) => setMode(event.target.value as AgentMode)}>
-                        {Object.entries(modeLabels).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
-                  </div>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={conciseResponses}
-                      onChange={(event) => setConciseResponses(event.target.checked)}
-                      className="mt-1 accent-[var(--accent)]"
-                    />
-                    <span>
-                      Concise responses <small className="text-muted-foreground">Cuts routine narration while keeping technical detail.</small>
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={compactCommandOutput}
-                      onChange={(event) => setCompactCommandOutput(event.target.checked)}
-                      className="mt-1 accent-[var(--accent)]"
-                    />
-                    <span>
-                      Compact command output <small className="text-muted-foreground">Uses rtk when available; otherwise commands run normally.</small>
-                    </span>
-                  </label>
-                  {budget && budget.state !== "Under" && (
-                    <p role="status" className="text-muted-foreground">
-                      {`${budgetLabel(budget.period)}: ${formatCost(budget.spentUsd)} of your ${formatCost(budget.limitUsd)} budget is used.`}
-                    </p>
-                  )}
-                </fieldset>
-              )}
               {errors.form && (
                 <p role="alert" className="text-warn">
                   {errors.form}

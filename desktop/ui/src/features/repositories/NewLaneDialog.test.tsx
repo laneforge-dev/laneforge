@@ -68,11 +68,15 @@ describe("NewLaneDialog", () => {
     expect(fetcher.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 
-  it("agent_options_should_appear_only_once_there_is_a_prompt", async () => {
+  it("agent_options_should_come_before_the_prompt", async () => {
     connectFakeHost({});
     render(<NewLaneDialog />);
 
-    expect(screen.queryByLabelText("Permission mode")).not.toBeInTheDocument();
+    const mode = screen.getByLabelText("Permission mode");
+    const firstPrompt = screen.getByLabelText("First prompt (optional)");
+    expect(mode.compareDocumentPosition(firstPrompt) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByText("Agent", { selector: "legend, label" })).toHaveLength(2);
+    expect(screen.getByText("Agent", { selector: "legend" })).toHaveClass("sr-only");
     await userEvent.type(screen.getByLabelText("First prompt (optional)"), "Fix the login bug");
 
     expect(screen.getByLabelText("Lane name")).toHaveValue("fix-the-login-bug");
