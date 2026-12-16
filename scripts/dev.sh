@@ -26,9 +26,10 @@ token="$(openssl rand -hex 32)"
 workdir="$(mktemp -d)"
 stdin_pipe="$workdir/stdin"
 log="$workdir/host.log"
+log_pipe="$workdir/log"
 host_pid=""
 tail_pid=""
-mkfifo "$stdin_pipe"
+mkfifo "$stdin_pipe" "$log_pipe"
 touch "$log"
 
 cleanup() {
@@ -57,7 +58,8 @@ LANEFORGE_DATA_DIR="$data_dir" LANEFORGE_TOKEN="$token" dotnet run --project "$r
 host_pid=$!
 exec 3>"$stdin_pipe"
 
-tail -n +1 -f "$log" | sed 's/^/[host] /' &
+sed 's/^/[host] /' <"$log_pipe" &
+tail -n +1 -f "$log" >"$log_pipe" &
 tail_pid=$!
 
 port=""
