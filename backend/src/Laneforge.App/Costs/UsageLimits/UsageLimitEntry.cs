@@ -35,10 +35,10 @@ internal sealed record UsageLimitEntry(
                 NextRefreshAt = now + options.Backoff(Failures + 1)
             };
 
-    public UsageLimitEntry Apply(UsageLimitReading update, DateTimeOffset now)
+    public UsageLimitEntry Apply(UsageLimitReading update, DateTimeOffset now, UsageLimitsOptions options)
     {
         var merged = LastGood?.MergeUpdate(update) ?? update;
-        return this with { LastGood = merged, FetchedAt = now, LastAttempt = merged, Failures = 0 };
+        return this with { LastGood = merged, FetchedAt = now, LastAttempt = merged, Failures = 0, NextRefreshAt = now + options.RefreshInterval };
     }
 
     public bool IsDue(DateTimeOffset now) => NextRefreshAt <= now;

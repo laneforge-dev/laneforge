@@ -13,11 +13,11 @@ internal sealed class ClaudeHarness : IDisposable
 {
     private readonly ServiceProvider _provider;
 
-    public ClaudeHarness()
+    public ClaudeHarness(IReadOnlyDictionary<string, string?>? configuration = null)
     {
         Directory.CreateDirectory(WorkingDirectory);
         _provider = new ServiceCollection()
-            .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
+            .AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(configuration ?? new Dictionary<string, string?>()).Build())
             .AddLogging()
             .AddCommon()
             .AddAgents()

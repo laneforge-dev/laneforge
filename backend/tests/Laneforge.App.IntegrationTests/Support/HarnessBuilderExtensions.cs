@@ -1,6 +1,9 @@
 using Laneforge.App.Abstraction.Blobs;
+using Laneforge.App.Abstraction.Events;
+using Laneforge.App.Events;
 using Laneforge.App.Abstraction.Media;
 using Laneforge.App.Attachments.Sweep;
+using Laneforge.App.Costs.UsageLimits;
 using Laneforge.Common.Abstraction.Memory;
 using Laneforge.Testing.Hosting;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +19,20 @@ internal static class HarnessBuilderExtensions
         {
             var job = services.Single(service => service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(AttachmentSweepJob));
             services.Remove(job);
+        });
+
+    public static AppHarnessBuilder WithoutUsageLimitsRefreshJob(this AppHarnessBuilder builder) =>
+        builder.WithServices(services =>
+        {
+            var job = services.Single(service => service.ServiceType == typeof(IHostedService) && service.ImplementationType == typeof(UsageLimitsRefreshJob));
+            services.Remove(job);
+        });
+
+    public static AppHarnessBuilder WithUiConnection(this AppHarnessBuilder builder, UiConnection connection) =>
+        builder.WithServices(services =>
+        {
+            services.RemoveAll<IClientEventStream>();
+            services.AddSingleton<IClientEventStream>(provider => new UiConnectedClientEventStream(provider.GetRequiredService<ClientEventStream>(), connection));
         });
 
     public static AppHarnessBuilder WithBufferPool(this AppHarnessBuilder builder, IBufferPool pool) =>

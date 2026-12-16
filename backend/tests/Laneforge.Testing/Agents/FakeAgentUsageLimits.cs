@@ -10,6 +10,9 @@ public sealed class FakeAgentUsageLimits(bool hasUsageLimits) : IAgentUsageLimit
 {
     private readonly List<UsageLimitReading> _updates = [];
     private UsageLimitReading _reading = new(UsageLimitState.Available, null, [], null, false, null);
+    private int _reads;
+
+    public int Reads => Volatile.Read(ref _reads);
 
     public FakeAgentUsageLimits Returns(UsageLimitReading reading)
     {
@@ -27,8 +30,11 @@ public sealed class FakeAgentUsageLimits(bool hasUsageLimits) : IAgentUsageLimit
         return this;
     }
 
-    public Task<UsageLimitReading> ReadAsync(AgentSettings settings, CancellationToken cancellationToken) =>
-        Task.FromResult(hasUsageLimits ? _reading : UsageLimitReading.Failed(UsageLimitState.Unsupported, TestText.Of("Usage limits are not supported.")));
+    public Task<UsageLimitReading> ReadAsync(AgentSettings settings, CancellationToken cancellationToken)
+    {
+        Interlocked.Increment(ref _reads);
+        return Task.FromResult(hasUsageLimits ? _reading : UsageLimitReading.Failed(UsageLimitState.Unsupported, TestText.Of("Usage limits are not supported.")));
+    }
 
     public async IAsyncEnumerable<UsageLimitReading> Updates(AgentSettings settings, [EnumeratorCancellation] CancellationToken cancellationToken)
     {

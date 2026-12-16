@@ -10,6 +10,7 @@ return Path.GetFileNameWithoutExtension(Environment.ProcessPath) switch
 {
     "fake-claude" or "claude" => FakeClaude.Run(args),
     "fake-claude-no-plugin" => FakeClaude.Run(args, pluginInstalled: false),
+    "fake-claude-usage-hang" => FakeClaude.Run(args, usageHangs: true),
     "fake-codex" => FakeCodex.Run(args, Environment.GetEnvironmentVariable("FAKE_CODEX_ACCOUNT")),
     "fake-codex-old" => FakeCodex.Run(args, null, version: "0.74.0"),
     "fake-codex-ready" => FakeCodex.Run(args, "chatgpt", "trusted"),

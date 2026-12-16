@@ -8,6 +8,8 @@ public static class FakeAgentExecutables
 
     public static string ClaudeWithoutPlugin => Path("fake-claude-no-plugin");
 
+    public static string ClaudeUsageHang => Path("fake-claude-usage-hang");
+
     public static string Codex => Path("fake-codex");
 
     public static string CodexOld => Path("fake-codex-old");

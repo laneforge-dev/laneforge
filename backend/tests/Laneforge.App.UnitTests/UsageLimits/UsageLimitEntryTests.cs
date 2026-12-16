@@ -77,18 +77,18 @@ public sealed class UsageLimitEntryTests
     }
 
     [Fact]
-    public void Push_merges_into_the_last_good_reading_and_keeps_the_next_refresh()
+    public void Push_merges_into_the_last_good_reading_and_postpones_the_next_refresh()
     {
-        var entry = UsageLimitEntry.Empty(Agent) with { LastGood = Good, Failures = 2, NextRefreshAt = Now.AddMinutes(7) };
+        var entry = UsageLimitEntry.Empty(Agent) with { LastGood = Good, Failures = 2, NextRefreshAt = Now.AddMinutes(1) };
         var update = Good with { Plan = null, Windows = [new UsageLimitWindow("w2", UsageLimitWindowKind.Weekly, null, 50, null, null)] };
 
-        var next = entry.Apply(update, Now);
+        var next = entry.Apply(update, Now, _options);
 
         next.LastGood!.Windows.Select(window => window.Id).Should().Equal("w1", "w2");
         next.LastGood.Plan.Should().Be("pro");
         next.FetchedAt.Should().Be(Now);
         next.Failures.Should().Be(0);
-        next.NextRefreshAt.Should().Be(Now.AddMinutes(7));
+        next.NextRefreshAt.Should().Be(Now + _options.RefreshInterval);
     }
 
     [Fact]

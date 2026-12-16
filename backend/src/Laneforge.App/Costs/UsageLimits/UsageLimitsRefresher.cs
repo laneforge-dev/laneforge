@@ -2,6 +2,7 @@ using System.Text.Json;
 using Laneforge.Agents.Abstraction;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.UsageLimits;
+using Laneforge.App.Abstraction.Events;
 using Laneforge.App.Abstraction.Jobs;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Costs.UsageLimits.Models;
@@ -22,6 +23,7 @@ internal sealed partial class UsageLimitsRefresher(
     IAgentFactory agents,
     ISettings<AgentsSettings> agentSettings,
     IUnitOfWorkFactory units,
+    IClientEventStream clientEvents,
     IOptions<UsageLimitsOptions> options,
     TimeProvider timeProvider,
     ILogger<UsageLimitsRefresher> logger) : IJobService
@@ -35,10 +37,11 @@ internal sealed partial class UsageLimitsRefresher(
             foreach (var push in state.TakePushes())
             {
                 using var lease = await locks.AcquireAsync(new UsageLimitsLock(push.AgentId), cancellationToken);
-                await StoreAsync(work, state.Get(push.AgentId).Apply(push.Update, timeProvider.GetUtcNow()), true, cancellationToken);
+                await StoreAsync(work, state.Get(push.AgentId).Apply(push.Update, timeProvider.GetUtcNow(), options.Value), true, cancellationToken);
             }
 
-            foreach (var agent in agents.All)
+            IReadOnlyList<IAgent> probed = requests.Count > 0 || clientEvents.SubscriberCount > 0 ? agents.All : [];
+            foreach (var agent in probed)
             {
                 if (!agent.Descriptor.HasUsageLimits)
                 {

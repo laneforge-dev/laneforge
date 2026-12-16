@@ -5,7 +5,7 @@ namespace Laneforge.FakeAgents;
 
 internal static class FakeClaude
 {
-    public static int Run(string[] args, bool pluginInstalled = true)
+    public static int Run(string[] args, bool pluginInstalled = true, bool usageHangs = false)
     {
         if (args is ["--version", ..])
         {
@@ -64,7 +64,7 @@ internal static class FakeClaude
 
         if (args is ["-p", "/usage", ..])
         {
-            return Usage();
+            return usageHangs ? UsageHang() : Usage();
         }
 
         Console.Error.WriteLine("fake claude started");
@@ -230,6 +230,12 @@ internal static class FakeClaude
                 break;
         }
 
+        return 0;
+    }
+
+    private static int UsageHang()
+    {
+        Thread.Sleep(Timeout.Infinite);
         return 0;
     }
 
