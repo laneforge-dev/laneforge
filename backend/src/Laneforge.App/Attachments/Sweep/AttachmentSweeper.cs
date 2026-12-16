@@ -12,6 +12,8 @@ internal sealed class AttachmentSweeper(IUnitOfWorkFactory units, ILaneforgeStor
     public static readonly TimeSpan Interval = TimeSpan.FromMinutes(30);
     public static readonly TimeSpan StagedRetention = TimeSpan.FromHours(24);
 
+    private const int FolderBatchSize = 500;
+
     public async Task RunAsync(CancellationToken cancellationToken)
     {
         var now = timeProvider.GetUtcNow();
@@ -45,19 +47,45 @@ internal sealed class AttachmentSweeper(IUnitOfWorkFactory units, ILaneforgeStor
             return;
         }
 
-        var active = new HashSet<Guid>();
-        foreach (var session in await store.AgentSessions.Active().ToListAsync(cancellationToken))
-        {
-            active.Add(session.Id);
-        }
-
+        var folders = new Dictionary<Guid, string>();
         foreach (var folder in Directory.EnumerateDirectories(paths.Root))
         {
-            if (Guid.TryParseExact(Path.GetFileName(folder), "N", out var sessionId) && !active.Contains(sessionId))
+            if (Guid.TryParseExact(Path.GetFileName(folder), "N", out var sessionId))
             {
-                BlobFiles.TryDeleteDirectory(folder);
+                folders[sessionId] = folder;
             }
         }
+
+        var batch = new List<Guid>(FolderBatchSize);
+        foreach (var sessionId in folders.Keys)
+        {
+            batch.Add(sessionId);
+            if (batch.Count == FolderBatchSize)
+            {
+                await KeepActiveAsync(folders, batch, cancellationToken);
+            }
+        }
+
+        await KeepActiveAsync(folders, batch, cancellationToken);
+        foreach (var folder in folders.Values)
+        {
+            BlobFiles.TryDeleteDirectory(folder);
+        }
+    }
+
+    private async Task KeepActiveAsync(Dictionary<Guid, string> folders, List<Guid> batch, CancellationToken cancellationToken)
+    {
+        if (batch.Count == 0)
+        {
+            return;
+        }
+
+        foreach (var session in await store.AgentSessions.Active().Where(session => batch.Contains(session.Id)).ToListAsync(cancellationToken))
+        {
+            folders.Remove(session.Id);
+        }
+
+        batch.Clear();
     }
 
     private void RemoveUploads(DateTime cutoff)

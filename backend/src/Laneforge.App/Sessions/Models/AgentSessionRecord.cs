@@ -12,6 +12,7 @@ namespace Laneforge.App.Sessions.Models;
 [StoreIndex(nameof(AgentId), nameof(ExternalSessionId), IsUnique = true, Filter = "external_session_id IS NOT NULL")]
 [StoreIndex(nameof(RepositoryId))]
 [StoreIndex(nameof(LaneId))]
+[StoreIndex(nameof(UpdatedAt), nameof(Id), Name = "ix_agent_sessions_updated_at", Filter = "deleted_at IS NULL")]
 internal sealed class AgentSessionRecord
 {
     [StoreKey]

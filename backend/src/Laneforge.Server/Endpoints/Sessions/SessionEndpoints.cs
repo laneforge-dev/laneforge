@@ -13,6 +13,7 @@ using Laneforge.App.Sessions.Stop;
 using Laneforge.App.Sessions.Unarchive;
 using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Sessions.Requests;
+using Laneforge.Contracts.Sessions.Responses;
 using Laneforge.Server.Security;
 using Mediator;
 using Microsoft.AspNetCore.Mvc;
@@ -25,9 +26,15 @@ internal static class SessionEndpoints
 
     public static IEndpointRouteBuilder MapSessionEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet(ApiRoutes.Agents.Collection, static async ([FromQuery] Guid? laneId, [FromServices] IMediator mediator, CancellationToken cancellationToken) =>
-                await mediator.Send(new GetSessionsQuery(laneId), cancellationToken))
-            .WithName("GetSessions").WithTags("Sessions").Produces<IReadOnlyList<AgentSessionContract>>().ProducesStandardErrors().RequireClient(ClientKind.Ui);
+        app.MapGet(ApiRoutes.Agents.Collection, static async (
+                    [FromQuery] Guid? laneId,
+                    [FromQuery] bool? includeArchived,
+                    [FromQuery] string? after,
+                    [FromQuery] int? take,
+                    [FromServices] IMediator mediator,
+                    CancellationToken cancellationToken) =>
+                await mediator.Send(new GetSessionsQuery(laneId, includeArchived ?? false, after, take ?? GetSessionsQuery.DefaultTake), cancellationToken))
+            .WithName("GetSessions").WithTags("Sessions").Produces<GetSessionsResponse>().ProducesStandardErrors().RequireClient(ClientKind.Ui);
 
         app.MapGet(ApiRoutes.Agents.ById, static async ([FromRoute] Guid agentId, [FromServices] IMediator mediator, CancellationToken cancellationToken) =>
                 await mediator.Send(new GetSessionQuery(agentId), cancellationToken))

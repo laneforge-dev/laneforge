@@ -1,4 +1,6 @@
+using System.Text;
 using Laneforge.Agents.Models.Identity;
+using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Persistence;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.Models;
@@ -29,9 +31,73 @@ internal static class AgentSessionQueries
     public static Task<IReadOnlyList<AgentSessionRecord>> ForLaneIncludingDeletingAsync(this IQueryable<AgentSessionRecord> sessions, Guid laneId, CancellationToken cancellationToken) =>
         sessions.Where(session => session.LaneId == laneId && session.DeletedAt == null).ToListAsync(cancellationToken);
 
+    public static async Task<AgentSessionPage> RecentAsync(
+        this IQueryable<AgentSessionRecord> sessions,
+        IStoreSqlReader sql,
+        Guid? laneId,
+        bool includeArchived,
+        AgentSessionListCursor? after,
+        int take,
+        CancellationToken cancellationToken)
+    {
+        var parameters = new List<StoreParameter>(4) { new("@take", (long)take + 1) };
+        var query = new StringBuilder("SELECT id, updated_at FROM agent_sessions WHERE deleted_at IS NULL");
+        if (!includeArchived)
+        {
+            query.Append(" AND archived_at IS NULL");
+        }
+
+        if (laneId is { } lane)
+        {
+            query.Append(" AND lane_id = @lane_id");
+            parameters.Add(new StoreParameter("@lane_id", lane));
+        }
+
+        if (after is { } cursor)
+        {
+            query.Append(" AND (updated_at, id) < (@after_updated_at, @after_id)");
+            parameters.Add(new StoreParameter("@after_updated_at", cursor.UpdatedAt));
+            parameters.Add(new StoreParameter("@after_id", cursor.Id));
+        }
+
+        query.Append(" ORDER BY updated_at DESC, id DESC LIMIT @take");
+        var keys = await sql.QueryAsync(query.ToString(), parameters, ReadCursor, cancellationToken);
+        var count = Math.Min(keys.Count, take);
+        if (count == 0)
+        {
+            return new AgentSessionPage([], null);
+        }
+
+        var ids = new List<Guid>(count);
+        for (var index = 0; index < count; index++)
+        {
+            ids.Add(keys[index].Id);
+        }
+
+        var rows = await sessions.Where(session => ids.Contains(session.Id)).ToListAsync(cancellationToken);
+        var byId = new Dictionary<Guid, AgentSessionRecord>(rows.Count);
+        foreach (var row in rows)
+        {
+            byId[row.Id] = row;
+        }
+
+        var page = new List<AgentSessionRecord>(count);
+        foreach (var id in ids)
+        {
+            if (byId.TryGetValue(id, out var row))
+            {
+                page.Add(row);
+            }
+        }
+
+        return new AgentSessionPage(page, keys.Count > take ? keys[count - 1] : null);
+    }
+
     public static Task<bool> AnyRunningOnLaneAsync(this IQueryable<AgentSessionRecord> sessions, Guid laneId, CancellationToken cancellationToken) =>
         sessions.Active().AnyAsync(
             session => session.LaneId == laneId
                        && (session.Status == AgentSessionStatusContract.Starting || session.Status == AgentSessionStatusContract.Running),
             cancellationToken);
+
+    private static AgentSessionListCursor ReadCursor(ref StoreRowReader row) => new(row.Get<DateTimeOffset>(1), row.Get<Guid>(0));
 }

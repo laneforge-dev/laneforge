@@ -4,6 +4,7 @@ using Laneforge.App.Abstraction;
 using Laneforge.App.Sessions.List;
 using Laneforge.App.Settings.Get;
 using Laneforge.Cli.Commands.Agents.Models;
+using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Settings.Models;
 using Mediator;
 
@@ -30,7 +31,19 @@ internal sealed class AgentsCommand(IAgentFactory agents, IStoreSchemaCheck sche
     {
         await schema.EnsureCurrentAsync(cancellationToken);
         await using var scope = scopes.CreateAsyncScope();
-        await writer.WriteAsync(await scope.ServiceProvider.GetRequiredService<IMediator>().Send(new GetSessionsQuery(null), cancellationToken), cancellationToken);
+        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var sessions = new List<AgentSessionContract>();
+        string? after = null;
+        do
+        {
+            var page = await mediator.Send(new GetSessionsQuery(null, true, after, GetSessionsQuery.MaximumTake), cancellationToken);
+            sessions.AddRange(page.Sessions);
+            after = page.Next;
+        }
+        while (after is not null);
+
+        IReadOnlyList<AgentSessionContract> output = sessions;
+        await writer.WriteAsync(output, cancellationToken);
     }
 
     private static async Task<AgentOutput> InspectAsync(IAgent agent, SettingsContract settings, CancellationToken cancellationToken)

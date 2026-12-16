@@ -5,6 +5,7 @@ using Laneforge.Agents.Models.Hooks;
 using Laneforge.Contracts.Json;
 using Laneforge.Contracts.Live.Models;
 using Laneforge.Contracts.Sessions.Models;
+using Laneforge.Contracts.Sessions.Responses;
 using Laneforge.Testing.Agents;
 using Laneforge.Testing.Assertions;
 using Laneforge.Testing.Hosting;
@@ -40,9 +41,21 @@ public sealed class SessionEndpointTests : IAsyncLifetime
     [Fact]
     public async Task Sessions_are_empty_at_first()
     {
-        var sessions = await _server.Ui.Http.GetFromJsonAsync<List<AgentSessionContract>>(ApiRoutes.Agents.Collection, TestContext.Current.CancellationToken);
+        var page = await _server.Ui.Http.GetFromJsonAsync<GetSessionsResponse>(ApiRoutes.Agents.Collection, TestContext.Current.CancellationToken);
 
-        sessions.Should().BeEmpty();
+        page!.Sessions.Should().BeEmpty();
+        page.Next.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData("?take=0")]
+    [InlineData("?take=501")]
+    [InlineData("?after=not-a-cursor")]
+    public async Task Session_list_rejects_invalid_paging(string query)
+    {
+        using var response = await _server.Ui.GetAsync(ApiRoutes.Agents.Collection + query, TestContext.Current.CancellationToken);
+
+        response.Should().HaveStatusCode(HttpStatusCode.BadRequest);
     }
 
     [Fact]

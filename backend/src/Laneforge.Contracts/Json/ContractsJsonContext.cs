@@ -34,6 +34,7 @@ namespace Laneforge.Contracts.Json;
 [JsonSerializable(typeof(Dictionary<string, string>))]
 [JsonSerializable(typeof(AgentSessionContract))]
 [JsonSerializable(typeof(IReadOnlyList<AgentSessionContract>))]
+[JsonSerializable(typeof(GetSessionsResponse))]
 [JsonSerializable(typeof(AgentEventContract))]
 [JsonSerializable(typeof(IReadOnlyList<AgentEventContract>))]
 [JsonSerializable(typeof(PendingInputContract))]

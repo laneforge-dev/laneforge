@@ -550,6 +550,9 @@ namespace Laneforge.Migrations.Migrations
 
                     b.HasIndex(new[] { "RepositoryId" }, "ix_agent_sessions_repository_id");
 
+                    b.HasIndex(new[] { "UpdatedAt", "Id" }, "ix_agent_sessions_updated_at")
+                        .HasFilter("deleted_at IS NULL");
+
                     b.HasIndex(new[] { "AgentId", "ExternalSessionId" }, "ux_agent_sessions_agent_id_external_session_id")
                         .IsUnique()
                         .HasFilter("external_session_id IS NOT NULL");

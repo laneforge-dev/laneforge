@@ -22,6 +22,7 @@ internal static class ValidationTexts
     public static readonly DisplayText NoSessionSelected = DisplayText.Plain(TextCodes.ValidationSelectionEmpty, "Select at least one session to import.");
     public static readonly DisplayText SessionIncomplete = DisplayText.Plain(TextCodes.ValidationSessionIncomplete, "Every session needs an agent id and an external session id.");
     public static readonly DisplayText InvalidCursor = DisplayText.Plain(TextCodes.ValidationInvalidCursor, "Before must be a cursor returned by a previous page.");
+    public static readonly DisplayText InvalidAfterCursor = DisplayText.Plain(TextCodes.ValidationInvalidCursor, "After must be a cursor returned by a previous page.");
     public static readonly DisplayText InvalidOrder = DisplayText.Plain(TextCodes.ValidationInvalidOrder, "From must be before to.");
 
     public static DisplayText Required(string text) => DisplayText.Plain(TextCodes.ValidationRequired, text);
