@@ -7,6 +7,14 @@ internal sealed class CodexRpcException(int? code, string message, Exception? in
 {
     public int? Code { get; } = code;
 
+    public bool IsNoActiveTurn => Code == CodexRpcErrors.InvalidRequest;
+
+    public bool IsActiveWriter => Message.Contains("active writer", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsNoRolloutFound => Message.Contains("no rollout found", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsTurnActive => Message.Contains("turn already", StringComparison.OrdinalIgnoreCase);
+
     public static CodexRpcException From(CodexEnvelope envelope, ReadOnlySpan<byte> message)
     {
         var body = envelope.Body.Equals(default(Range)) ? [] : message[envelope.Body];

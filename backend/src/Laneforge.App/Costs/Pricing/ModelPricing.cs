@@ -41,7 +41,7 @@ internal sealed class ModelPricing : IModelPricing
             : null;
 
     public double? EstimateAs(string? model, AgentUsage usage) =>
-        Lookup(model).Price is { } price ? ModelCost.Compute(ModelCost.RatesFor(price, usage), usage) : null;
+        Lookup(model).Price is { } price ? price.RatesFor(usage).CostOf(usage) : null;
 
     public double? EstimateStandardInput(string? model, double tokens) =>
         Lookup(model).Price is { } price ? ModelCost.PerToken(tokens * price.Input) : null;
@@ -59,7 +59,7 @@ internal sealed class ModelPricing : IModelPricing
             return null;
         }
 
-        return new LongContextPremium(longContext.Threshold, ModelCost.Compute(longContext, usage) - ModelCost.Compute(price, usage));
+        return new LongContextPremium(longContext.Threshold, longContext.CostOf(usage) - price.CostOf(usage));
     }
 
     internal ModelPriceLookup Lookup(string? model)

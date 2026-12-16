@@ -30,7 +30,7 @@ internal sealed class RadarState(IRuntimeFactory runtime)
     public bool TryReplace(RadarSnapshot snapshot)
     {
         var current = Find(snapshot.RepositoryId);
-        if (current is not null && RadarSnapshotEquality.Same(current, snapshot))
+        if (RadarSnapshotComparer.Instance.Equals(current, snapshot))
         {
             return false;
         }

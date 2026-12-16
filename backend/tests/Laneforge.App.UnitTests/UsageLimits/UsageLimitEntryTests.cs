@@ -5,7 +5,7 @@ using Laneforge.App.UnitTests.Sessions;
 
 namespace Laneforge.App.UnitTests.UsageLimits;
 
-public sealed class UsageLimitScheduleTests
+public sealed class UsageLimitEntryTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
     private static readonly AgentId Agent = new("codex");
@@ -19,14 +19,14 @@ public sealed class UsageLimitScheduleTests
     [InlineData(3, 30)]
     [InlineData(20, 30)]
     public void Backoff_doubles_and_is_capped(int failures, int minutes) =>
-        UsageLimitSchedule.Backoff(failures, _options).Should().Be(TimeSpan.FromMinutes(minutes));
+        _options.Backoff(failures).Should().Be(TimeSpan.FromMinutes(minutes));
 
     [Fact]
     public void Success_schedules_the_next_interval_and_resets_failures()
     {
         var entry = UsageLimitEntry.Empty(Agent) with { Failures = 3 };
 
-        var next = UsageLimitSchedule.Next(entry, Good, Now, _options);
+        var next = entry.Next(Good, Now, _options);
 
         next.LastGood.Should().Be(Good);
         next.FetchedAt.Should().Be(Now);
@@ -40,7 +40,7 @@ public sealed class UsageLimitScheduleTests
         var entry = UsageLimitEntry.Empty(Agent) with { LastGood = Good, FetchedAt = Now.AddHours(-1) };
         var failed = UsageLimitReading.Failed(UsageLimitState.Unavailable, "down");
 
-        var next = UsageLimitSchedule.Next(entry, failed, Now, _options);
+        var next = entry.Next(failed, Now, _options);
 
         next.LastGood.Should().Be(Good);
         next.LastAttempt.Should().Be(failed);
@@ -53,8 +53,8 @@ public sealed class UsageLimitScheduleTests
     {
         var entry = UsageLimitEntry.Empty(Agent) with { NextRefreshAt = Now };
 
-        UsageLimitSchedule.IsDue(entry, Now).Should().BeTrue();
-        UsageLimitSchedule.IsDue(entry, Now.AddSeconds(-1)).Should().BeFalse();
+        entry.IsDue(Now).Should().BeTrue();
+        entry.IsDue(Now.AddSeconds(-1)).Should().BeFalse();
     }
 
     [Theory]
@@ -66,13 +66,13 @@ public sealed class UsageLimitScheduleTests
     {
         var entry = UsageLimitEntry.Empty(Agent) with { RefreshedAt = Now.AddSeconds(-secondsAgo), LastAttempt = Good with { State = state } };
 
-        UsageLimitSchedule.IsThrottled(entry, Now, _options).Should().Be(throttled);
+        entry.IsThrottled(Now, _options).Should().Be(throttled);
     }
 
     [Fact]
     public void Never_refreshed_is_not_throttled()
     {
-        UsageLimitSchedule.IsThrottled(UsageLimitEntry.Empty(Agent), Now, _options).Should().BeFalse();
+        UsageLimitEntry.Empty(Agent).IsThrottled(Now, _options).Should().BeFalse();
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class UsageLimitScheduleTests
         var entry = UsageLimitEntry.Empty(Agent) with { LastGood = Good, Failures = 2, NextRefreshAt = Now.AddMinutes(7) };
         var update = Good with { Plan = null, Windows = [new UsageLimitWindow("w2", UsageLimitWindowKind.Weekly, "week", 50, null, null)] };
 
-        var next = UsageLimitSchedule.Apply(entry, update, Now);
+        var next = entry.Apply(update, Now);
 
         next.LastGood!.Windows.Select(window => window.Id).Should().Equal("w1", "w2");
         next.LastGood.Plan.Should().Be("pro");

@@ -27,7 +27,7 @@ internal sealed class CodexLiveSessions(CodexConnector connector, CodexSessions 
                 using var started = await client.RequestAsync(
                     CodexMethods.TurnStart, CodexMessages.TurnStart(externalSessionId, message.Text, plan), CodexJsonContext.Default.TurnStartParams, cancellationToken);
             }
-            catch (CodexRpcException exception) when (CodexRpcErrors.IsTurnActive(exception) || CodexRpcErrors.IsNoRolloutFound(exception))
+            catch (CodexRpcException exception) when (exception.IsTurnActive || exception.IsNoRolloutFound)
             {
                 await queueCommand.RunAsync(externalSessionId, message, settings, cancellationToken);
             }

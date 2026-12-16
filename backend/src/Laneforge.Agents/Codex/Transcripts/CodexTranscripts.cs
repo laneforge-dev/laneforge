@@ -49,7 +49,7 @@ internal sealed class CodexTranscripts(CodexLocations locations, CodexConnector 
 
             await client.CloseAsync(cancellationToken);
         }
-        catch (CodexRpcException exception) when (CodexRpcErrors.IsActiveWriter(exception))
+        catch (CodexRpcException exception) when (exception.IsActiveWriter)
         {
             throw new AgentTranscriptDeleteException(CodexAgent.Id, threadId, $"Codex still has the thread {threadId} open. Close it in Codex and try again.");
         }

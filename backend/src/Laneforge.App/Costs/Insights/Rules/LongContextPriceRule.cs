@@ -15,7 +15,7 @@ internal sealed class LongContextPriceRule : ICostInsightRule
             var calls = 0;
             var premium = 0d;
             long threshold = 0;
-            foreach (var usage in SessionActivity.Usages(input))
+            foreach (var usage in input.TokenUsages())
             {
                 if (context.Pricing.LongContextPremium(usage) is not { } longContext)
                 {

@@ -17,13 +17,13 @@ internal sealed class LowCacheRule : ICostInsightRule
     {
         foreach (var input in context.Sessions)
         {
-            var prompt = SessionActivity.Usages(input).Sum(ModelCost.PromptTokens);
+            var prompt = input.TokenUsages().Sum(ModelCost.PromptTokens);
             if (input.Usages.Count < MinimumCalls || prompt < MinimumInput)
             {
                 continue;
             }
 
-            var cached = SessionActivity.Usages(input).Sum(usage => usage.CachedInputTokens);
+            var cached = input.TokenUsages().Sum(usage => usage.CachedInputTokens);
             var hitRate = (double)cached / prompt;
             if (hitRate >= TargetHitRate)
             {

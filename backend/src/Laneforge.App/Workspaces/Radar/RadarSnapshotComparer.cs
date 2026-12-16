@@ -1,10 +1,18 @@
 namespace Laneforge.App.Workspaces.Radar;
 
-internal static class RadarSnapshotEquality
+internal sealed class RadarSnapshotComparer : IEqualityComparer<RadarSnapshot>
 {
-    public static bool Same(RadarSnapshot current, RadarSnapshot next)
+    public static RadarSnapshotComparer Instance { get; } = new();
+
+    public bool Equals(RadarSnapshot? current, RadarSnapshot? next)
     {
-        if (!string.Equals(current.BaseCommit, next.BaseCommit, StringComparison.Ordinal)
+        if (current is null || next is null)
+        {
+            return ReferenceEquals(current, next);
+        }
+
+        if (current.RepositoryId != next.RepositoryId
+            || !string.Equals(current.BaseCommit, next.BaseCommit, StringComparison.Ordinal)
             || !string.Equals(current.BaseBranch, next.BaseBranch, StringComparison.Ordinal)
             || !string.Equals(current.Error, next.Error, StringComparison.Ordinal)
             || current.Lanes.Count != next.Lanes.Count)
@@ -30,6 +38,9 @@ internal static class RadarSnapshotEquality
 
         return true;
     }
+
+    public int GetHashCode(RadarSnapshot snapshot) =>
+        HashCode.Combine(snapshot.RepositoryId, snapshot.BaseBranch, snapshot.BaseCommit, snapshot.Error, snapshot.Lanes.Count);
 
     private static bool SameChanges(RadarLane before, RadarLane after) =>
         ReferenceEquals(before.Changes, after.Changes)

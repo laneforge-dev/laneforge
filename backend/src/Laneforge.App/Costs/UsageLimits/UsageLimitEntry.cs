@@ -15,4 +15,36 @@ internal sealed record UsageLimitEntry(
     public const string NotReadYet = "Laneforge has not read usage limits yet.";
 
     public static UsageLimitEntry Empty(AgentId agentId) => new(agentId, null, null, null, null, 0, DateTimeOffset.MinValue);
+
+    public UsageLimitEntry Next(UsageLimitReading reading, DateTimeOffset now, UsageLimitsOptions options) =>
+        reading.State == UsageLimitState.Available
+            ? this with
+            {
+                LastGood = reading,
+                FetchedAt = now,
+                LastAttempt = reading,
+                RefreshedAt = now,
+                Failures = 0,
+                NextRefreshAt = now + options.RefreshInterval
+            }
+            : this with
+            {
+                LastAttempt = reading,
+                RefreshedAt = now,
+                Failures = Failures + 1,
+                NextRefreshAt = now + options.Backoff(Failures + 1)
+            };
+
+    public UsageLimitEntry Apply(UsageLimitReading update, DateTimeOffset now)
+    {
+        var merged = LastGood?.MergeUpdate(update) ?? update;
+        return this with { LastGood = merged, FetchedAt = now, LastAttempt = merged, Failures = 0 };
+    }
+
+    public bool IsDue(DateTimeOffset now) => NextRefreshAt <= now;
+
+    public bool IsThrottled(DateTimeOffset now, UsageLimitsOptions options) =>
+        RefreshedAt is { } refreshedAt
+        && now - refreshedAt < options.ManualRefreshThrottle
+        && LastAttempt?.State is null or UsageLimitState.Available or UsageLimitState.RateLimited;
 }

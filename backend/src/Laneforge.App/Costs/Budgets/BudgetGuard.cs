@@ -25,7 +25,7 @@ internal sealed class BudgetGuard(ISettings<BudgetSettings> settings, TimeProvid
 
         var now = timeProvider.GetUtcNow();
         Span<BudgetPeriodBounds> limits = stackalloc BudgetPeriodBounds[BudgetPeriods.MaximumPeriods];
-        var count = BudgetPeriods.Limits(current, now, LocalOffset(now), limits);
+        var count = current.Limits(now, LocalOffset(now), limits);
         if (count == 0)
         {
             return;
@@ -49,7 +49,7 @@ internal sealed class BudgetGuard(ISettings<BudgetSettings> settings, TimeProvid
         var now = timeProvider.GetUtcNow();
         var current = settings.Current;
         Span<BudgetPeriodBounds> limits = stackalloc BudgetPeriodBounds[BudgetPeriods.MaximumPeriods];
-        var count = BudgetPeriods.Limits(current, now, utcOffset, limits);
+        var count = current.Limits(now, utcOffset, limits);
         if (count == 0)
         {
             return [];
@@ -62,7 +62,7 @@ internal sealed class BudgetGuard(ISettings<BudgetSettings> settings, TimeProvid
             {
                 var bounds = limits[index];
                 var spent = _ledger.Sum(bounds.Start, bounds.End);
-                var projected = BudgetPeriods.Projected(bounds, spent, now);
+                var projected = bounds.Projected(spent, now);
                 statuses[index] = new BudgetStatusContract(
                     bounds.Period,
                     bounds.LimitUsd,
@@ -96,7 +96,7 @@ internal sealed class BudgetGuard(ISettings<BudgetSettings> settings, TimeProvid
         }
 
         Span<BudgetPeriodBounds> limits = stackalloc BudgetPeriodBounds[BudgetPeriods.MaximumPeriods];
-        var count = BudgetPeriods.Limits(current, now, LocalOffset(now), limits);
+        var count = current.Limits(now, LocalOffset(now), limits);
         Span<double> before = stackalloc double[BudgetPeriods.MaximumPeriods];
         Span<double> after = stackalloc double[BudgetPeriods.MaximumPeriods];
         lock (_lock)

@@ -14,7 +14,7 @@ public sealed class BudgetPeriodsTests
         var settings = new BudgetSettings { DailyUsd = 10, WeeklyUsd = 100, WeeklyAtLimit = BudgetLimitActionContract.Warn, MonthlyUsd = 8, MonthlyAtLimit = BudgetLimitActionContract.Stop };
         Span<BudgetPeriodBounds> limits = stackalloc BudgetPeriodBounds[BudgetPeriods.MaximumPeriods];
 
-        var count = BudgetPeriods.Limits(settings, Now, TimeSpan.Zero, limits);
+        var count = settings.Limits(Now, TimeSpan.Zero, limits);
 
         count.Should().Be(3);
         limits[0].Period.Should().Be(BudgetPeriodContract.Day);
@@ -29,7 +29,7 @@ public sealed class BudgetPeriodsTests
     {
         Span<BudgetPeriodBounds> limits = stackalloc BudgetPeriodBounds[BudgetPeriods.MaximumPeriods];
 
-        BudgetPeriods.Limits(new BudgetSettings(), Now, TimeSpan.Zero, limits).Should().Be(0);
+        new BudgetSettings().Limits(Now, TimeSpan.Zero, limits).Should().Be(0);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class BudgetPeriodsTests
     {
         var bounds = BudgetPeriods.Bounds(BudgetPeriodContract.Day, 10, BudgetLimitActionContract.Block, Now, TimeSpan.Zero);
 
-        BudgetPeriods.Projected(bounds, 4, Now).Should().Be(8);
+        bounds.Projected(4, Now).Should().Be(8);
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class BudgetPeriodsTests
     {
         var bounds = BudgetPeriods.Bounds(BudgetPeriodContract.Day, 10, BudgetLimitActionContract.Block, Now, TimeSpan.Zero);
 
-        BudgetPeriods.Projected(bounds, 4, bounds.Start.AddMinutes(30)).Should().Be(4);
+        bounds.Projected(4, bounds.Start.AddMinutes(30)).Should().Be(4);
     }
 
     [Theory]

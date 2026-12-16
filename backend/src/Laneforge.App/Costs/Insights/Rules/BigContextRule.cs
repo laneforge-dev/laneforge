@@ -38,8 +38,8 @@ internal sealed class BigContextRule : ICostInsightRule
                 continue;
             }
 
-            var prompt = SessionActivity.Usages(input).Sum(ModelCost.PromptTokens);
-            var output = Math.Max(1, SessionActivity.Usages(input).Sum(usage => usage.OutputTokens));
+            var prompt = input.TokenUsages().Sum(ModelCost.PromptTokens);
+            var output = Math.Max(1, input.TokenUsages().Sum(usage => usage.OutputTokens));
             var perCall = prompt / input.Usages.Count;
             var ratio = (double)prompt / output;
             if (perCall < MinimumPromptPerCall || ratio < MinimumInputOutputRatio)

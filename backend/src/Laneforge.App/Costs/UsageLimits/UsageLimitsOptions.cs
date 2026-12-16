@@ -2,6 +2,7 @@ namespace Laneforge.App.Costs.UsageLimits;
 
 internal sealed class UsageLimitsOptions
 {
+    public const int MaximumBackoffExponent = 16;
     public const string Section = "Laneforge:App:UsageLimits";
 
     public bool Enabled { get; set; } = true;
@@ -11,4 +12,12 @@ internal sealed class UsageLimitsOptions
     public TimeSpan StaleAfter { get; set; } = TimeSpan.FromMinutes(15);
     public TimeSpan CheckInterval { get; set; } = TimeSpan.FromMinutes(1);
     public TimeSpan ManualRefreshTimeout { get; set; } = TimeSpan.FromSeconds(30);
+
+    public TimeSpan Backoff(int failures)
+    {
+        var factor = Math.Pow(2, Math.Min(failures, MaximumBackoffExponent));
+        return RefreshInterval.TotalSeconds * factor >= MaximumBackoff.TotalSeconds
+            ? MaximumBackoff
+            : RefreshInterval * factor;
+    }
 }

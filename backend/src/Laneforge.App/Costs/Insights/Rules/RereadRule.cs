@@ -14,7 +14,7 @@ internal sealed class RereadRule : ICostInsightRule
         foreach (var input in context.Sessions)
         {
             var counts = new Dictionary<string, int>(StringComparer.Ordinal);
-            foreach (var path in SessionActivity.ReadFilePaths(input))
+            foreach (var path in input.ReadFilePaths())
             {
                 counts[path] = counts.GetValueOrDefault(path) + 1;
             }

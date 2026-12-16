@@ -28,13 +28,13 @@ internal sealed class SmallerModelRule : ICostInsightRule
             if (model is null
                 || !LargeModels.Any(prefix => model.StartsWith(prefix, StringComparison.Ordinal))
                 || input.Usages.Count < MinimumCalls
-                || SessionActivity.EditCount(input) > 0
-                || SessionActivity.Usages(input).Average(usage => usage.OutputTokens) > MaximumAverageOutput)
+                || input.EditCount() > 0
+                || input.TokenUsages().Average(usage => usage.OutputTokens) > MaximumAverageOutput)
             {
                 continue;
             }
 
-            var cheaper = SessionActivity.Usages(input).Sum(usage => context.Pricing.EstimateAs(ReferenceModel, usage) ?? 0);
+            var cheaper = input.TokenUsages().Sum(usage => context.Pricing.EstimateAs(ReferenceModel, usage) ?? 0);
             var savings = input.CostUsd - cheaper;
             if (savings < MinimumSavings)
             {

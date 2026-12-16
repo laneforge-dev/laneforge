@@ -32,7 +32,7 @@ internal sealed partial class UsageLimitsRefresher(
             foreach (var push in state.TakePushes())
             {
                 using var lease = await state.Locks.AcquireAsync(push.AgentId, cancellationToken);
-                await StoreAsync(work, UsageLimitSchedule.Apply(state.Get(push.AgentId), push.Update, timeProvider.GetUtcNow()), true, cancellationToken);
+                await StoreAsync(work, state.Get(push.AgentId).Apply(push.Update, timeProvider.GetUtcNow()), true, cancellationToken);
             }
 
             foreach (var agent in agents.All)
@@ -47,14 +47,14 @@ internal sealed partial class UsageLimitsRefresher(
                 using var lease = await state.Locks.AcquireAsync(id, cancellationToken);
                 var entry = state.Get(id);
                 var now = timeProvider.GetUtcNow();
-                var skip = manual ? UsageLimitSchedule.IsThrottled(entry, now, options.Value) : !UsageLimitSchedule.IsDue(entry, now);
+                var skip = manual ? entry.IsThrottled(now, options.Value) : !entry.IsDue(now);
                 if ((!options.Value.Enabled && !manual) || skip)
                 {
                     continue;
                 }
 
                 var reading = await ReadAsync(agent, cancellationToken);
-                await StoreAsync(work, UsageLimitSchedule.Next(entry, reading, timeProvider.GetUtcNow(), options.Value), reading.State == UsageLimitState.Available, cancellationToken);
+                await StoreAsync(work, entry.Next(reading, timeProvider.GetUtcNow(), options.Value), reading.State == UsageLimitState.Available, cancellationToken);
             }
 
             await work.CommitAsync(cancellationToken);

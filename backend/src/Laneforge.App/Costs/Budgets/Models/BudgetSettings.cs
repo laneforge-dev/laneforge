@@ -26,4 +26,25 @@ internal sealed record BudgetSettings
         BudgetPeriodContract.Month => MonthlyAtLimit,
         _ => throw new UnreachableException()
     };
+
+    public int Limits(DateTimeOffset now, TimeSpan utcOffset, Span<BudgetPeriodBounds> destination)
+    {
+        var count = 0;
+        if (DailyUsd is > 0 and var daily)
+        {
+            destination[count++] = BudgetPeriods.Bounds(BudgetPeriodContract.Day, daily, DailyAtLimit, now, utcOffset);
+        }
+
+        if (WeeklyUsd is > 0 and var weekly)
+        {
+            destination[count++] = BudgetPeriods.Bounds(BudgetPeriodContract.Week, weekly, WeeklyAtLimit, now, utcOffset);
+        }
+
+        if (MonthlyUsd is > 0 and var monthly)
+        {
+            destination[count++] = BudgetPeriods.Bounds(BudgetPeriodContract.Month, monthly, MonthlyAtLimit, now, utcOffset);
+        }
+
+        return count;
+    }
 }

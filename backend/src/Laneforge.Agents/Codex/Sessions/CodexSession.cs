@@ -92,7 +92,7 @@ internal sealed class CodexSession(
             using var response = await client.RequestAsync(
                 CodexMethods.TurnInterrupt, new TurnInterruptParams(thread, turn), CodexJsonContext.Default.TurnInterruptParams, cancellationToken);
         }
-        catch (CodexRpcException exception) when (CodexRpcErrors.IsNoActiveTurn(exception))
+        catch (CodexRpcException exception) when (exception.IsNoActiveTurn)
         {
         }
     }

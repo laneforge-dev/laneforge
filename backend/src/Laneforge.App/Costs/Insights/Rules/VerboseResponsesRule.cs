@@ -20,7 +20,7 @@ internal sealed class VerboseResponsesRule : ICostInsightRule
                 continue;
             }
 
-            foreach (var usage in SessionActivity.Usages(input))
+            foreach (var usage in input.TokenUsages())
             {
                 if (context.Pricing.Normalize(usage.Model) is not { } model)
                 {
@@ -49,7 +49,7 @@ internal sealed class VerboseResponsesRule : ICostInsightRule
                 continue;
             }
 
-            var usages = SessionActivity.Usages(input).Where(usage => context.Pricing.Normalize(usage.Model) == model).ToArray();
+            var usages = input.TokenUsages().Where(usage => context.Pricing.Normalize(usage.Model) == model).ToArray();
             if (usages.Length < MinimumSamples)
             {
                 continue;

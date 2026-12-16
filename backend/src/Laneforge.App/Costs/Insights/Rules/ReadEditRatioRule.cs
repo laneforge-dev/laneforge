@@ -13,13 +13,13 @@ internal sealed class ReadEditRatioRule : ICostInsightRule
     {
         foreach (var input in context.Sessions)
         {
-            var edits = SessionActivity.EditCount(input);
+            var edits = input.EditCount();
             if (edits < MinimumEdits)
             {
                 continue;
             }
 
-            var reads = SessionActivity.ReadCount(input);
+            var reads = input.ReadCount();
             var ratio = (double)reads / edits;
             if (ratio >= MinimumRatio)
             {

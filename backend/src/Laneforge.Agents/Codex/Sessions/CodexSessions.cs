@@ -69,7 +69,7 @@ internal sealed class CodexSessions(
             return await client.RequestAsync(
                 CodexMethods.ThreadResume, CodexMessages.ThreadResume(thread, options, instructions), CodexJsonContext.Default.ThreadParams, cancellationToken);
         }
-        catch (CodexRpcException exception) when (CodexRpcErrors.IsActiveWriter(exception))
+        catch (CodexRpcException exception) when (exception.IsActiveWriter)
         {
             return await client.RequestAsync(
                 CodexMethods.ThreadFork, CodexMessages.ThreadFork(thread, options, instructions), CodexJsonContext.Default.ThreadParams, cancellationToken);
