@@ -9,6 +9,7 @@ using Laneforge.App.Jobs;
 using Laneforge.App.Live;
 using Laneforge.App.Mediator;
 using Laneforge.App.Persistence.Connections;
+using Laneforge.App.Persistence.Maintenance;
 using Laneforge.App.Persistence.Operations;
 using Laneforge.App.Sessions.Observed;
 using Laneforge.App.Sessions.PendingInputs.Prune;
@@ -57,6 +58,7 @@ public static class AppServiceCollectionExtensions
         services.AddJob<AttachmentSweepJob, AttachmentSweeper>();
         services.AddSettingsGroup(BudgetSettingsGroup, BudgetSettingsJsonContext.Default.BudgetSettings, static () => new BudgetSettings());
         services.AddJob<OperationRecoveryJob, OperationRecovery>();
+        services.AddJob<StoreOptimizeJob, StoreOptimizer>();
         services.AddJob<ObservedIngestionJob, ObservedIngestion>();
         services.AddOptions<PendingInputPruneOptions>().BindConfiguration(PendingInputPruneOptions.Section).ValidateOnStart();
         services.AddJob<PruneResolvedPendingInputsJob, PruneResolvedPendingInputs>();

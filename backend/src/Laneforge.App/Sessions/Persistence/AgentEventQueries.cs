@@ -14,8 +14,9 @@ internal static class AgentEventQueries
     {
         var last = await store.AgentEvents.Where(agentEvent => agentEvent.SessionId == sessionId)
             .OrderByDescending(agentEvent => agentEvent.Sequence)
-            .FirstOrDefaultAsync(cancellationToken);
-        return (last?.Sequence ?? await store.CostRecords.LastSequenceAsync(sessionId, cancellationToken)) + 1;
+            .Select(agentEvent => agentEvent.Sequence)
+            .FirstValueOrDefaultAsync(cancellationToken);
+        return (last > 0 ? last : await store.CostRecords.LastSequenceAsync(sessionId, cancellationToken)) + 1;
     }
 
     public static AgentEventRecord Append(this IStoreSet<AgentEventRecord> events, Guid sessionId, long sequence, AgentEvent agentEvent, DateTimeOffset now)

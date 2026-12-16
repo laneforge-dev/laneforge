@@ -15,8 +15,11 @@ internal static class CostQueries
     public static async Task<DateTimeOffset?> LastBookedAsync(this IQueryable<CostRecord> records, Guid sessionId, CancellationToken cancellationToken) =>
         (await records.Where(record => record.SessionId == sessionId).OrderByDescending(record => record.OccurredAt).FirstOrDefaultAsync(cancellationToken))?.OccurredAt;
 
-    public static async Task<long> LastSequenceAsync(this IQueryable<CostRecord> records, Guid sessionId, CancellationToken cancellationToken) =>
-        (await records.Where(record => record.SessionId == sessionId).OrderByDescending(record => record.EventSequence).FirstOrDefaultAsync(cancellationToken))?.EventSequence ?? 0;
+    public static Task<long> LastSequenceAsync(this IQueryable<CostRecord> records, Guid sessionId, CancellationToken cancellationToken) =>
+        records.Where(record => record.SessionId == sessionId)
+            .OrderByDescending(record => record.EventSequence)
+            .Select(record => record.EventSequence)
+            .FirstValueOrDefaultAsync(cancellationToken);
 
     public static IQueryable<CostRecord> ForSessions(this IQueryable<CostRecord> records, IReadOnlyCollection<Guid> sessionIds, DateTimeOffset from, DateTimeOffset to) =>
         records.InRange(from, to).Where(record => sessionIds.Contains(record.SessionId));

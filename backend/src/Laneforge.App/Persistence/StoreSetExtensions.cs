@@ -27,6 +27,12 @@ internal static class StoreSetExtensions
         where TEntity : class =>
         AsyncQueryableExtensions.FirstOrDefaultAsync(Unwrap(source), cancellationToken).Guarded();
 
+    public static Task<TValue> FirstValueOrDefaultAsync<[DynamicallyAccessedMembers(StoreSetMembers.Entity)] TValue>(
+        this IQueryable<TValue> source,
+        CancellationToken cancellationToken)
+        where TValue : struct =>
+        AsyncQueryableExtensions.FirstOrDefaultAsync(source, cancellationToken).Guarded();
+
     public static Task<bool> AnyAsync<[DynamicallyAccessedMembers(StoreSetMembers.Entity)] TEntity>(
         this IQueryable<TEntity> source,
         Expression<Func<TEntity, bool>> predicate,

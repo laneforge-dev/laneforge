@@ -136,7 +136,7 @@ public sealed class UnitOfWorkTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task Agent_events_are_numbered_per_session()
+    public async Task Agent_events_keep_the_sequence_the_caller_gives()
     {
         var repository = Seed.Repository();
         var lane = Seed.Lane(repository.Id);
@@ -144,7 +144,7 @@ public sealed class UnitOfWorkTests : IAsyncLifetime
         var second = Seed.Session(repository.Id, lane.Id);
         var events = new List<AgentEventRecord>
         {
-            Seed.Event(first.Id), Seed.Event(first.Id), Seed.Event(second.Id), Seed.Event(first.Id)
+            Sequenced(first.Id, 5), Sequenced(first.Id, 6), Sequenced(second.Id, 1), Sequenced(first.Id, 9)
         };
 
         await _harness.CommitAsync(work =>
@@ -158,10 +158,41 @@ public sealed class UnitOfWorkTests : IAsyncLifetime
                 work.Store.AgentEvents.Add(agentEvent);
             }
         });
-        await _harness.CommitAsync(work => work.Store.AgentEvents.Add(Seed.Event(second.Id)));
 
-        events.Select(agentEvent => agentEvent.Sequence).Should().Equal(1, 2, 1, 3);
-        (await _harness.ReadAsync(store => store.AgentEvents.Where(e => e.SessionId == second.Id).Select(e => e.Sequence).ToList()))
-            .Should().BeEquivalentTo([1L, 2L]);
+        events.Should().OnlyContain(agentEvent => agentEvent.Id > 0);
+        (await _harness.ReadAsync(store => store.AgentEvents.Where(e => e.SessionId == first.Id).Select(e => e.Sequence).ToList()))
+            .Should().BeEquivalentTo([5L, 6L, 9L]);
+    }
+
+    [Fact]
+    public async Task An_existing_event_sequence_fails_the_whole_batch_with_a_conflict()
+    {
+        var repository = Seed.Repository();
+        var lane = Seed.Lane(repository.Id);
+        var session = Seed.Session(repository.Id, lane.Id);
+        await _harness.CommitAsync(work =>
+        {
+            work.Store.Repositories.Add(repository);
+            work.Store.Lanes.Add(lane);
+            work.Store.AgentSessions.Add(session);
+            work.Store.AgentEvents.Add(Sequenced(session.Id, 1));
+        });
+
+        var act = () => _harness.CommitAsync(work =>
+        {
+            work.Store.AgentEvents.Add(Sequenced(session.Id, 2));
+            work.Store.AgentEvents.Add(Sequenced(session.Id, 1));
+        });
+
+        (await act.Should().ThrowAsync<LaneforgeException>()).Which.Kind.Should().Be(LaneforgeErrorKind.Conflict);
+        (await _harness.ReadAsync(store => store.AgentEvents.Where(e => e.SessionId == session.Id).Select(e => e.Sequence).ToList()))
+            .Should().Equal(1L);
+    }
+
+    private static AgentEventRecord Sequenced(Guid sessionId, long sequence)
+    {
+        var agentEvent = Seed.Event(sessionId);
+        agentEvent.Sequence = sequence;
+        return agentEvent;
     }
 }
