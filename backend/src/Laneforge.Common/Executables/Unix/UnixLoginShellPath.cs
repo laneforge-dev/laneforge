@@ -1,34 +1,34 @@
-using System.Diagnostics;
 using System.Runtime.Versioning;
+using System.Text;
 using Laneforge.Common.Abstraction.Environment;
+using Laneforge.Common.Abstraction.Processes;
+using Laneforge.Common.Processes;
 
 namespace Laneforge.Common.Executables.Unix;
 
 [UnsupportedOSPlatform("windows")]
 [SingletonService]
-internal sealed class UnixLoginShellPath(IUserEnvironment environment, TimeProvider time)
+internal sealed class UnixLoginShellPath(IUserEnvironment environment, IProcessRunner processes)
 {
+    private static readonly string[] Arguments = ["-lc", "printf '\\n%s' \"$PATH\""];
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _path;
-    private bool _loaded;
 
     public async Task<string?> GetAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
-        if (_loaded)
+        if (Volatile.Read(ref _path) is { } known)
         {
-            return _path;
+            return known;
         }
 
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            if (_loaded)
+            if (_path is null && await ReadAsync(timeout, cancellationToken) is { } path)
             {
-                return _path;
+                Volatile.Write(ref _path, path);
             }
 
-            _path = await ReadAsync(timeout, cancellationToken);
-            _loaded = true;
             return _path;
         }
         finally
@@ -40,31 +40,21 @@ internal sealed class UnixLoginShellPath(IUserEnvironment environment, TimeProvi
     private async Task<string?> ReadAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
         var shell = environment.Variable("SHELL") is { Length: > 0 } configured ? configured : "/bin/sh";
-        var startInfo = new ProcessStartInfo(shell)
-        {
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false
-        };
-        startInfo.ArgumentList.Add("-lc");
-        startInfo.ArgumentList.Add("printf %s \"$PATH\"");
         try
         {
-            using var process = Process.Start(startInfo);
-            if (process is null)
-            {
-                return null;
-            }
-
-            using var timeoutSource = new CancellationTokenSource(timeout, time);
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutSource.Token);
-            var output = process.StandardOutput.ReadToEndAsync(linked.Token);
-            await process.WaitForExitAsync(linked.Token);
-            return process.ExitCode == 0 ? await output : null;
+            using var result = await processes.RunAsync(new ProcessRequest(shell, Arguments) { Timeout = timeout }, cancellationToken);
+            return result.Succeeded ? LastLine(Encoding.UTF8.GetString(result.Output.WrittenSpan)) : null;
         }
-        catch (Exception exception) when (exception is IOException or System.ComponentModel.Win32Exception or InvalidOperationException or OperationCanceledException)
+        catch (Exception exception) when (exception is ProcessStartException or ProcessLineTooLongException or IOException)
         {
             return null;
         }
+    }
+
+    private static string? LastLine(string output)
+    {
+        var text = output.AsSpan().TrimEnd('\n');
+        var line = text[(text.LastIndexOf('\n') + 1)..];
+        return line.IsEmpty ? null : line.ToString();
     }
 }
