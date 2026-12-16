@@ -40,3 +40,18 @@ One target per scenario, in user-facing terms, chosen by the rules in [Choosing 
 | AttachmentUploadBenchmarks | 50MB | 3 s | the largest allowed file is ready within a few seconds of the user picking it |
 | MediaRegistrationBenchmarks | 1 | 500 µs | media registration runs inside the applier batch; for one event it may take at most half of the applier's 1 ms target |
 | MediaRegistrationBenchmarks | 64 | 8 ms | a 64-event burst with media stays within half a frame, so streaming never stutters |
+
+## Script measurements
+
+Measured by `scripts/measure-sidecar.*` and `scripts/measure-cli-hook.*` on the whole process, not by BenchmarkDotNet. The case is the name the script reports.
+
+| Case | Target | Reason |
+|---|---|---|
+| `Start to port, fresh data, median` | 500 ms | the app window waits for the sidecar; a first start still feels immediate |
+| `Start to port, fresh data, p90` | 1,000 ms | a slow first start stays below the second after which the user notices waiting |
+| `Start to port, populated database, median` | 500 ms | every daily start of the app waits for the sidecar |
+| `Start to port, populated database, p90` | 1,000 ms | a slow daily start stays below one second |
+| `RSS idle` | 150 MB | the sidecar runs all day next to the agents; it should cost less than one browser tab |
+| `RSS after a 20 MB import` | 300 MB | importing a long session must not push an 8 GB machine into swapping |
+| `Hook command, median` | 100 ms | Claude Code and Codex wait for each hook; it must stay below what the user perceives as a delay |
+| `Hook command, p90` | 200 ms | a slow hook stays a barely visible pause |

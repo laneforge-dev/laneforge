@@ -18,6 +18,7 @@ try
             options.Contains("--skip-idle-check", StringComparer.Ordinal),
             CancellationToken.None),
         ["report", var className] => ReportCommand.Run(paths, className),
+        ["script-report", var measurement, var side, var output] => ScriptReportCommand.Run(paths, measurement, side, output),
         _ => Usage()
     };
 }
@@ -35,6 +36,6 @@ static string? OptionValue(string[] options, string name)
 
 static int Usage()
 {
-    Console.Error.WriteLine("Usage: benchmark fixtures [--seed <n>] | run <Class> [--baseline-ref bench/baseline] [--skip-idle-check] | report <Class>");
+    Console.Error.WriteLine("Usage: benchmark fixtures [--seed <n>] | run <Class> [--baseline-ref bench/baseline] [--skip-idle-check] | report <Class> | script-report <measurement file> before|after <result file>");
     return 64;
 }
