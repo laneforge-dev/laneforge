@@ -10,7 +10,7 @@ import { agentsStore, hostStore, radarStore, repositoriesStore } from "../../sta
 import { session, snapshot } from "../../test/fixtures";
 import { AppRail } from "./AppRail";
 
-const repository = { id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", registeredAt: "2026-11-01T00:00:00Z" };
+const repository = { id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", mainLaneId: "main-repo-1", registeredAt: "2026-11-01T00:00:00Z" };
 
 function pendingInput(sessionId: string): PendingInput {
   return {
@@ -26,6 +26,9 @@ function pendingInput(sessionId: string): PendingInput {
     toolUseId: null,
     toolInput: null,
     questions: [],
+    laneId: "lane-1",
+    action: "RunCommand",
+    workingDirectory: null,
     canAllowForSession: true,
     isSubagent: false,
     createdAt: "2026-11-23T10:00:00Z",
@@ -52,8 +55,8 @@ describe("AppRail", () => {
     repositoriesStore.set([repository]);
     radarStore.set({ "repo-1": snapshot({ repositoryId: "repo-1" }) });
     agentsStore.set({
-      "agent-1": session({ id: "agent-1", title: "Refactor login", cwd: "/code/api" }),
-      "agent-2": session({ id: "agent-2", title: "Fix retries", cwd: "/code/api", status: "Running" })
+      "agent-1": session({ id: "agent-1", title: "Refactor login", cwd: "/code/api", laneId: "main-repo-1" }),
+      "agent-2": session({ id: "agent-2", title: "Fix retries", cwd: "/code/api", laneId: "main-repo-1", status: "Running" })
     });
     pendingInputsStore.set([pendingInput("agent-1")]);
   });
@@ -96,10 +99,10 @@ describe("AppRail", () => {
 
   it("counts_unread_responses_in_needs_you_badge", () => {
     agentsStore.set({
-      "agent-1": session({ id: "agent-1", title: "Refactor login", cwd: "/code/api" }),
-      "agent-2": session({ id: "agent-2", title: "Fix retries", cwd: "/code/api", lastResponseSequence: 5 }),
-      "agent-3": session({ id: "agent-3", title: "Docs", cwd: "/code/api", lastResponseSequence: 5, reviewedSequence: 5 }),
-      "agent-4": session({ id: "agent-4", title: "Elsewhere", cwd: "/elsewhere", repositoryId: null, lastResponseSequence: 5 })
+      "agent-1": session({ id: "agent-1", title: "Refactor login", cwd: "/code/api", laneId: "main-repo-1" }),
+      "agent-2": session({ id: "agent-2", title: "Fix retries", cwd: "/code/api", laneId: "main-repo-1", lastResponseSequence: 5 }),
+      "agent-3": session({ id: "agent-3", title: "Docs", cwd: "/code/api", laneId: "main-repo-1", lastResponseSequence: 5, reviewedSequence: 5 }),
+      "agent-4": session({ id: "agent-4", title: "Elsewhere", cwd: "/elsewhere", repositoryId: "repo-gone", laneId: "lane-gone", lastResponseSequence: 5 })
     });
 
     renderRail();

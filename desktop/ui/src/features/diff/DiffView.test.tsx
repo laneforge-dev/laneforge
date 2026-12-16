@@ -138,14 +138,18 @@ describe("DiffView", () => {
             lanes: [
               { laneId: "lane-1", laneName: "lf/login", changeKind: "Added", committed: true, uncommitted: false },
               { laneId: "lane-2", laneName: "lf/other", changeKind: "Added", committed: true, uncommitted: false }
-            ]
+            ],
+            risk: "Low",
+            summary: { code: "Radar.Overlap", text: "", values: {} }
           },
           {
             path: "src/app.ts",
             lanes: [
               { laneId: "lane-2", laneName: "lf/other", changeKind: "Modified", committed: true, uncommitted: false },
               { laneId: "lane-3", laneName: "lf/third", changeKind: "Modified", committed: true, uncommitted: false }
-            ]
+            ],
+            risk: "Low",
+            summary: { code: "Radar.Overlap", text: "", values: {} }
           }
         ]
       })

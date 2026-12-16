@@ -2,11 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { LaneGitStatus, LanePullRequest } from "../../../api/types/laneGit";
 import { connectFakeHost } from "../../../test/fakeHost";
-import { lane as radarLane, session } from "../../../test/fixtures";
+import { displayText, lane as radarLane, session } from "../../../test/fixtures";
 import type { LaneEntry } from "../laneModel";
 import { GitDialog, type GitDialogMode } from "./GitDialog";
 
-const laneId = "branch:lf/login";
+const laneId = "lane-login";
 const base = `/api/repos/repo-1/lanes/${encodeURIComponent(laneId)}`;
 
 function status(overrides: Partial<LaneGitStatus> = {}): LaneGitStatus {
@@ -65,7 +65,7 @@ function renderDialog(mode: GitDialogMode, gitStatus: LaneGitStatus, pullRequest
   );
 }
 
-const succeeded = { body: { outcome: "Succeeded", output: "", conflictedFiles: [], conflictsKept: false } };
+const succeeded = { body: { outcome: "Succeeded", output: displayText(""), conflictedFiles: [], resolvePrompt: null } };
 
 describe("GitDialog", () => {
   it("create_pull_request_should_commit_every_ticked_file_then_open_a_draft", async () => {
@@ -99,7 +99,7 @@ describe("GitDialog", () => {
   it("commit_should_show_hook_output_and_stop_when_the_hook_fails", async () => {
     let pullRequests = 0;
     connectFakeHost({
-      [`POST ${base}/git/commit`]: { body: { outcome: "Failed", output: "lint failed: missing semicolon", conflictedFiles: [], conflictsKept: false } },
+      [`POST ${base}/git/commit`]: { body: { outcome: "Failed", output: displayText("lint failed: missing semicolon"), conflictedFiles: [], resolvePrompt: null } },
       [`POST ${base}/pull-request`]: () => {
         pullRequests++;
         return { body: { url: "x" } };
@@ -123,7 +123,7 @@ describe("GitDialog", () => {
 
   it("merge_locally_should_show_the_blocker_and_stay_disabled", () => {
     connectFakeHost({});
-    renderDialog("mergeLocally", status({ uncommittedFiles: [], localMergeBlocker: "The lane is behind 'main'. Update it from 'main' first." }));
+    renderDialog("mergeLocally", status({ uncommittedFiles: [], localMergeBlocker: displayText("The lane is behind 'main'. Update it from 'main' first.") }));
 
     expect(screen.getByText("The lane is behind 'main'. Update it from 'main' first.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Merge locally" })).toBeDisabled();
@@ -154,7 +154,7 @@ describe("GitDialog", () => {
         deleted.push(JSON.parse(String(init?.body)));
         return { body: { deletedRuns: 1, pendingRuns: 0, worktreeRemoved: true } };
       },
-      "GET /api/agents": { body: [] },
+      "GET /api/agents": { body: { sessions: [], next: null } },
       "GET /api/repos/repo-1/radar": { body: { repositoryId: "repo-1", lanes: [] } }
     });
 
@@ -162,11 +162,11 @@ describe("GitDialog", () => {
     fireEvent.click(screen.getByRole("checkbox", { name: /Delete the lane afterwards/ }));
     fireEvent.click(screen.getByRole("button", { name: "Merge locally" }));
 
-    await waitFor(() => expect(deleted).toEqual([{ removeWorktree: true, removeAgentFiles: false, whenFinished: false }]));
+    await waitFor(() => expect(deleted).toEqual([{ mode: "Now", removeWorktree: true, removeAgentFiles: false }]));
   });
 
   it("merge_locally_should_keep_the_submitted_status_when_the_lane_refreshes_after_the_merge", async () => {
-    const behindAfterMerge = status({ uncommittedFiles: [], aheadOfBase: 0, behindBase: 1, localMergeBlocker: "The lane is behind 'main'. Update it from 'main' first." });
+    const behindAfterMerge = status({ uncommittedFiles: [], aheadOfBase: 0, behindBase: 1, localMergeBlocker: displayText("The lane is behind 'main'. Update it from 'main' first.") });
     let merged = false;
     const view = renderDialog("mergeLocally", status());
     connectFakeHost({

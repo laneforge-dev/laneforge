@@ -9,7 +9,7 @@ import { snapshot } from "../../test/fixtures";
 import { ScanFolderDialog } from "./ScanFolderDialog";
 
 const recent = new Date().toISOString();
-const registered = { id: "repo-1", name: "chatly", path: "/code/chatly", baseBranch: "main", registeredAt: "" };
+const registered = { id: "repo-1", name: "chatly", path: "/code/chatly", baseBranch: "main", mainLaneId: "main-repo-1", registeredAt: "" };
 
 const discovered: DiscoverRepositoriesResponse = {
   path: "/code",

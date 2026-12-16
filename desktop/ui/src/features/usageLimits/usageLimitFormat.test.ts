@@ -12,6 +12,7 @@ import {
   usageSummary,
   usedPercent
 } from "./usageLimitFormat";
+import { displayText } from "../../test/fixtures";
 import { limitWindow, limitsSnapshot } from "./usageLimitFixtures";
 
 const now = Date.parse("2026-12-07T10:00:00Z");
@@ -87,7 +88,7 @@ describe("usageLimitFormat", () => {
   it("usageSummary_should_describe_limits_or_fall_back_to_the_message", () => {
     expect(usageSummary(limitsSnapshot(), now)).toBe("Claude Code limits: 5h 36% used · Week 40% used · Week resets in 2 d 22 h");
     expect(usageSummary(limitsSnapshot({ limitReached: true }), now)).toContain("Limit reached · ");
-    expect(usageSummary(limitsSnapshot({ state: "SignedOut", windows: [], message: "Sign in to Claude Code." }), now)).toBe(
+    expect(usageSummary(limitsSnapshot({ state: "SignedOut", windows: [], message: displayText("Sign in to Claude Code.") }), now)).toBe(
       "Sign in to Claude Code."
     );
     expect(usageSummary(null, now)).toBe("Usage limits are not available yet.");

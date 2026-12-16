@@ -1,7 +1,9 @@
 import type { AgentEvent, AgentSession } from "../api/types/agents";
 import type { AgentCatalog, AgentCatalogEntry } from "../api/types/agentCatalog";
+import type { DisplayText } from "../api/types/common";
 import type { ChangedFile, Lane, RadarSnapshot } from "../api/types/radar";
 import type { Repository } from "../api/types/repositories";
+import type { Settings } from "../api/types/settings";
 
 export function changedFile(path: string, changeKind: ChangedFile["changeKind"] = "Modified"): ChangedFile {
   return { path, changeKind, committed: true, uncommitted: false };
@@ -106,7 +108,7 @@ export function catalogAgent(overrides: Partial<AgentCatalogEntry> = {}): AgentC
     readiness: {
       state: "Ready",
       failedStep: null,
-      message: { code: "Agent.Ready", text: "Ready", values: {} },
+      message: { code: "Agent.Ready", text: "Signed in and ready to start.", values: {} },
       executablePath: "/usr/local/bin/claude",
       version: "2.1.0",
       warnings: [],
@@ -148,6 +150,24 @@ export function snapshot(overrides: Partial<RadarSnapshot> = {}): RadarSnapshot 
     lanes: [],
     overlaps: [],
     error: null,
+    ...overrides
+  };
+}
+
+export function displayText(text: string, code = "Test.Text"): DisplayText {
+  return { code, text, values: {} };
+}
+
+export function settings(overrides: Partial<Settings> = {}): Settings {
+  return {
+    defaultMode: "acceptEdits",
+    preferredAgent: "claude-code",
+    missingPreferredAgent: null,
+    conciseResponses: false,
+    compactCommandOutput: false,
+    editor: null,
+    discoverSessions: true,
+    agents: [],
     ...overrides
   };
 }

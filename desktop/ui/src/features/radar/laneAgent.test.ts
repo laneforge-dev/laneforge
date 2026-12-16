@@ -1,21 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { lane, session } from "../../test/fixtures";
+import { lane, mainLane, session } from "../../test/fixtures";
 import { laneAgent } from "./laneAgent";
 
 describe("laneAgent", () => {
-  it("laneAgent_should_find_the_agent_inside_a_windows_worktree", () => {
-    const windowsLane = lane({ worktreePath: "C:\\Users\\me\\.laneforge\\worktrees\\repo\\login\\" });
-    const inside = session({ id: "inside", cwd: "C:\\Users\\me\\.laneforge\\worktrees\\repo\\login\\src" });
-    const sibling = session({ id: "sibling", cwd: "C:\\Users\\me\\.laneforge\\worktrees\\repo\\login-2" });
+  it("laneAgent_should_pick_the_latest_session_of_the_lane", () => {
+    const older = session({ id: "older", laneId: "lane-1", updatedAt: "2026-11-23T10:00:00Z" });
+    const newer = session({ id: "newer", laneId: "lane-1", updatedAt: "2026-11-23T11:00:00Z" });
+    const other = session({ id: "other", laneId: "lane-2", updatedAt: "2026-11-23T12:00:00Z" });
 
-    expect(laneAgent(windowsLane, [sibling, inside])?.id).toBe("inside");
-    expect(laneAgent(windowsLane, [sibling])).toBeNull();
+    expect(laneAgent(lane(), [older, other, newer])?.id).toBe("newer");
+    expect(laneAgent(lane(), [other])).toBeNull();
   });
 
-  it("laneAgent_should_ignore_case_in_windows_worktree_paths", () => {
-    const windowsLane = lane({ worktreePath: "C:\\Users\\Me\\.laneforge\\worktrees\\Repo\\Login" });
-    const inside = session({ id: "inside", cwd: "c:\\users\\me\\.laneforge\\worktrees\\repo\\login\\src" });
-
-    expect(laneAgent(windowsLane, [inside])?.id).toBe("inside");
+  it("laneAgent_should_not_name_an_agent_for_the_main_lane", () => {
+    expect(laneAgent(mainLane(), [session({ laneId: "main-1" })])).toBeNull();
   });
 });

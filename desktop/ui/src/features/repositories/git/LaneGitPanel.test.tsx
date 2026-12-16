@@ -7,7 +7,13 @@ import type { LaneEntry } from "../laneModel";
 import { useLaneGitPanel } from "./LaneGitPanel";
 import { laneGitStore } from "./laneGitStore";
 
-const laneId = "branch:lf/login";
+const laneId = "lane-1";
+const conflict = {
+  outcome: "Conflict",
+  output: { code: "LaneGit.MergeWouldConflict", text: "The merge has conflicts.", values: {} },
+  conflictedFiles: ["src/app.ts"],
+  resolvePrompt: "Merge main into this branch and resolve the merge conflicts in these files:\n- src/app.ts\n"
+};
 const base = `/api/repos/repo-1/lanes/${encodeURIComponent(laneId)}`;
 
 function status(overrides: Partial<LaneGitStatus> = {}): LaneGitStatus {
@@ -108,7 +114,7 @@ describe("lane Git panel", () => {
     expect(screen.getByText(/#7 · open · checks failing · review required/)).toBeInTheDocument();
   });
 
-  it("update_from_base_conflict_should_list_files_and_open_them_in_the_editor", async () => {
+  it("update_from_base_conflict_should_list_files_and_resolve_them_in_the_editor", async () => {
     const updates: unknown[] = [];
     let opened: unknown = null;
     connectFakeHost({
@@ -116,11 +122,8 @@ describe("lane Git panel", () => {
       [`GET ${base}/pull-request`]: pullRequestStatus(),
       [`GET /api/repos/repo-1/radar`]: { status: 404, body: {} },
       [`POST ${base}/git/update`]: (init) => {
-        const body = JSON.parse(String(init?.body));
-        updates.push(body);
-        return {
-          body: { outcome: "Conflict", output: "CONFLICT", conflictedFiles: ["src/app.ts"], conflictsKept: body.keepConflicts }
-        };
+        updates.push(init?.body ?? null);
+        return { body: conflict };
       },
       [`POST ${base}/open-in-editor`]: (init) => {
         opened = JSON.parse(String(init?.body));
@@ -132,25 +135,20 @@ describe("lane Git panel", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Update from main" }));
 
     expect(await screen.findByText("src/app.ts")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Ask the agent" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open in editor" }));
+    expect(screen.getByRole("button", { name: "Resolve with agent" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Resolve yourself" }));
 
     await waitFor(() => expect(opened).toEqual({ path: "src/app.ts" }));
-    expect(updates).toEqual([{ keepConflicts: false }, { keepConflicts: true }]);
+    expect(updates).toEqual([null]);
   });
 
-  it("ask_agent_should_restart_the_merge_with_conflicts_kept_before_sending_the_prompt", async () => {
-    const updates: unknown[] = [];
+  it("resolve_with_agent_should_send_the_backend_prompt_to_the_latest_session", async () => {
     let prompt: unknown = null;
     connectFakeHost({
       [`GET ${base}/git`]: { body: status({ behindBase: 1 }) },
       [`GET ${base}/pull-request`]: pullRequestStatus(),
       [`GET /api/repos/repo-1/radar`]: { status: 404, body: {} },
-      [`POST ${base}/git/update`]: (init) => {
-        const body = JSON.parse(String(init?.body));
-        updates.push(body);
-        return { body: { outcome: "Conflict", output: "CONFLICT", conflictedFiles: ["src/app.ts"], conflictsKept: body.keepConflicts } };
-      },
+      [`POST ${base}/git/update`]: { body: conflict },
       "POST /api/agents/agent-1/messages": (init) => {
         prompt = JSON.parse(String(init?.body));
         return { body: session({ id: "agent-1" }) };
@@ -165,14 +163,32 @@ describe("lane Git panel", () => {
 
     render(<ManagedHarness />);
     fireEvent.click(await screen.findByRole("button", { name: "Update from main" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Ask the agent" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Resolve with agent" }));
 
-    await waitFor(() => expect(prompt).not.toBeNull());
-    expect(updates).toEqual([{ keepConflicts: false }, { keepConflicts: true }]);
-    expect(prompt).toMatchObject({ prompt: expect.stringContaining("src/app.ts") });
+    await waitFor(() => expect(prompt).toMatchObject({ prompt: conflict.resolvePrompt }));
   });
 
-  it("merge_banner_should_block_other_actions_and_enable_finish_once_markers_are_gone", async () => {
+  it("resolve_with_agent_should_start_a_new_session_in_the_lane_without_a_managed_one", async () => {
+    let started: unknown = null;
+    connectFakeHost({
+      [`GET ${base}/git`]: { body: status({ behindBase: 1 }) },
+      [`GET ${base}/pull-request`]: pullRequestStatus(),
+      [`GET /api/repos/repo-1/radar`]: { status: 404, body: {} },
+      [`POST ${base}/git/update`]: { body: conflict },
+      "POST /api/agents": (init) => {
+        started = JSON.parse(String(init?.body));
+        return { status: 201, body: session({ id: "agent-2", laneId }) };
+      }
+    });
+
+    render(<Harness />);
+    fireEvent.click(await screen.findByRole("button", { name: "Update from main" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Resolve with agent" }));
+
+    await waitFor(() => expect(started).toEqual({ laneId, prompt: conflict.resolvePrompt }));
+  });
+
+  it("merge_banner_should_block_other_actions_and_offer_editor_and_abort", async () => {
     connectFakeHost({
       [`GET ${base}/git`]: {
         body: status({ behindBase: 1, operation: "Merge", conflictedFiles: ["src/app.ts"], conflictMarkersRemain: false })
@@ -182,20 +198,10 @@ describe("lane Git panel", () => {
 
     render(<Harness />);
 
-    expect(await screen.findByRole("button", { name: "Finish merge" })).toBeEnabled();
-    expect(screen.getByRole("button", { name: "Abort merge" })).toBeEnabled();
+    expect(await screen.findByRole("button", { name: "Abort merge" })).toBeEnabled();
+    expect(screen.getByText(/Commit the merge in your editor or terminal/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Finish merge" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Update from main" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Create pull request" })).toBeDisabled();
-  });
-
-  it("merge_banner_should_keep_finish_disabled_while_conflict_markers_remain", async () => {
-    connectFakeHost({
-      [`GET ${base}/git`]: { body: status({ operation: "Merge", conflictedFiles: ["src/app.ts"], conflictMarkersRemain: true }) },
-      [`GET ${base}/pull-request`]: pullRequestStatus()
-    });
-
-    render(<Harness />);
-
-    expect(await screen.findByRole("button", { name: "Finish merge" })).toBeDisabled();
   });
 });

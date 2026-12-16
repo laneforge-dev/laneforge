@@ -158,7 +158,7 @@ describe("PromptBox", () => {
   });
 
   it("usage_command_should_read_limits_and_not_send_message", async () => {
-    const idle = session({ status: "Idle", vendor: "Codex" });
+    const idle = session({ status: "Idle", agentId: "codex" });
     const fetcher = connectFakeHost({ "GET /api/usage-limits": { body: { providers: [] } } });
     render(<Composer session={idle} events={[]} context={null} />);
 

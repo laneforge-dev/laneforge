@@ -8,7 +8,7 @@ import { lane, session, snapshot } from "../../test/fixtures";
 import { ImportSessionsDialog } from "./ImportSessionsDialog";
 import { InitializeGitDialog } from "./InitializeGitDialog";
 
-const repository = { id: "repo-1", name: "chatly", path: "/code/chatly", baseBranch: "main", registeredAt: "" };
+const repository = { id: "repo-1", name: "chatly", path: "/code/chatly", baseBranch: "main", mainLaneId: "main-repo-1", registeredAt: "" };
 const recent = new Date().toISOString();
 
 const scan: ScanSessionsResponse = {
@@ -17,26 +17,29 @@ const scan: ScanSessionsResponse = {
       path: "/code/chatly",
       state: "Registered",
       repositoryId: "repo-1",
+      laneId: "main-repo-1",
       repositoryPath: "/code/chatly",
       sessions: [
-        { vendor: "ClaudeCode", externalSessionId: "fresh", title: "Fix login", lastActivityAt: recent, imported: false, sessionId: null, branch: "main", firstPrompt: "Fix the login redirect loop" },
-        { vendor: "ClaudeCode", externalSessionId: "second", title: "Tidy styles", lastActivityAt: recent, imported: false, sessionId: null, branch: "main", firstPrompt: "Tidy the CSS" },
-        { vendor: "Codex", externalSessionId: "done", title: "Add tests", lastActivityAt: recent, imported: true, sessionId: "agent-9" }
+        { agentId: "claude-code", externalSessionId: "fresh", title: "Fix login", lastActivityAt: recent, imported: false, sessionId: null, branch: "main", firstPrompt: "Fix the login redirect loop" },
+        { agentId: "claude-code", externalSessionId: "second", title: "Tidy styles", lastActivityAt: recent, imported: false, sessionId: null, branch: "main", firstPrompt: "Tidy the CSS" },
+        { agentId: "codex", externalSessionId: "done", title: "Add tests", lastActivityAt: recent, imported: true, sessionId: "agent-9" }
       ]
     },
     {
       path: "/code/other",
       state: "GitRepository",
       repositoryId: null,
+      laneId: null,
       repositoryPath: "/code/other",
-      sessions: [{ vendor: "ClaudeCode", externalSessionId: "other", title: "Refactor", lastActivityAt: recent, imported: false, sessionId: null }]
+      sessions: [{ agentId: "claude-code", externalSessionId: "other", title: "Refactor", lastActivityAt: recent, imported: false, sessionId: null }]
     },
     {
       path: "/scratch",
       state: "NotGit",
       repositoryId: null,
+      laneId: null,
       repositoryPath: null,
-      sessions: [{ vendor: "Codex", externalSessionId: "scratch", title: null, lastActivityAt: recent, imported: false, sessionId: null }]
+      sessions: [{ agentId: "codex", externalSessionId: "scratch", title: null, lastActivityAt: recent, imported: false, sessionId: null }]
     }
   ]
 };
@@ -53,7 +56,7 @@ function folder(name: string): HTMLElement {
 describe("ImportSessionsDialog", () => {
   beforeEach(() => {
     repositoriesStore.set([repository]);
-    radarStore.set({ "repo-1": snapshot({ repositoryId: "repo-1", lanes: [lane({ id: "main", name: "main", isMainWorktree: true, worktreePath: "/code/chatly" })] }) });
+    radarStore.set({ "repo-1": snapshot({ repositoryId: "repo-1", lanes: [lane({ id: "main", name: "main", kind: "Main", worktreePath: "/code/chatly" })] }) });
     agentsStore.set({});
     uiStore.set({ newLane: null, importSessions: { repositoryId: null }, scanFolder: null, initializeGit: null, commandMenuOpen: false, sidebarHidden: false });
     window.location.hash = "";
@@ -74,7 +77,7 @@ describe("ImportSessionsDialog", () => {
   });
 
   it("imports_the_selected_sessions_and_opens_the_first", async () => {
-    const imported = session({ id: "agent-1", kind: "Observed", repositoryId: "repo-1", cwd: "/code/chatly", externalSessionId: "fresh" });
+    const imported = session({ id: "agent-1", kind: "Observed", repositoryId: "repo-1", cwd: "/code/chatly", laneId: "main", externalSessionId: "fresh" });
     const fetcher = connectFakeHost({
       "GET /api/session-imports": { body: scan },
       "POST /api/session-imports": { body: { imported: [imported], skipped: [] } },
@@ -86,7 +89,7 @@ describe("ImportSessionsDialog", () => {
     await userEvent.click(screen.getByRole("button", { name: "Import 1 session" }));
 
     await waitFor(() => expect(window.location.hash).toBe("#/sessions/agent-1"));
-    expect(postedBody(fetcher, "/api/session-imports")).toEqual({ sessions: [{ vendor: "ClaudeCode", externalSessionId: "fresh" }] });
+    expect(postedBody(fetcher, "/api/session-imports")).toEqual({ sessions: [{ agentId: "claude-code", externalSessionId: "fresh" }] });
     expect(agentsStore.get()["agent-1"]).toBeDefined();
     expect(uiStore.get().importSessions).toBeNull();
   });
@@ -104,7 +107,7 @@ describe("ImportSessionsDialog", () => {
     await userEvent.click(await screen.findByRole("checkbox", { name: /Refactor/ }));
     await userEvent.click(within(folder("other")).getByRole("button", { name: "Add repository and import" }));
 
-    await waitFor(() => expect(postedBody(fetcher, "/api/session-imports")).toEqual({ sessions: [{ vendor: "ClaudeCode", externalSessionId: "other" }] }));
+    await waitFor(() => expect(postedBody(fetcher, "/api/session-imports")).toEqual({ sessions: [{ agentId: "claude-code", externalSessionId: "other" }] }));
     expect(postedBody(fetcher, "/api/repos")).toEqual({ path: "/code/other", baseBranch: null });
     expect(repositoriesStore.get().map((candidate) => candidate.id)).toContain("repo-2");
   });
@@ -131,7 +134,7 @@ describe("ImportSessionsDialog", () => {
 
     await waitFor(() => expect(window.location.hash).toBe("#/sessions/agent-3"));
     expect(postedBody(fetcher, "/api/repos/initialize")).toEqual({ path: "/scratch" });
-    expect(postedBody(fetcher, "/api/session-imports")).toEqual({ sessions: [{ vendor: "Codex", externalSessionId: "scratch" }] });
+    expect(postedBody(fetcher, "/api/session-imports")).toEqual({ sessions: [{ agentId: "codex", externalSessionId: "scratch" }] });
   });
 
   it("searches_by_title_prompt_folder_and_branch", async () => {
@@ -158,9 +161,9 @@ describe("ImportSessionsDialog", () => {
   it("expands_a_row_to_show_the_transcript_details", async () => {
     const fetcher = connectFakeHost({
       "GET /api/session-imports": { body: scan },
-      "GET /api/session-imports/ClaudeCode/fresh": {
+      "GET /api/session-imports/claude-code/fresh": {
         body: {
-          vendor: "ClaudeCode",
+          agentId: "claude-code",
           externalSessionId: "fresh",
           title: "Fix login",
           firstPrompt: "Fix the login redirect loop after the OAuth callback",
@@ -187,7 +190,7 @@ describe("ImportSessionsDialog", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Hide details for Fix login" }));
     await userEvent.click(screen.getByRole("button", { name: "Show details for Fix login" }));
-    expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/ClaudeCode/fresh"))).toHaveLength(1);
+    expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/claude-code/fresh"))).toHaveLength(1);
   });
 
   it("selects_every_importable_session_of_a_folder_and_collapses_it", async () => {

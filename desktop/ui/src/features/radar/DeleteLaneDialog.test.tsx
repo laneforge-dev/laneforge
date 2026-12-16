@@ -1,19 +1,19 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { LaneDeletionPreview, LaneDeletionRun } from "../../api/types/laneDeletions";
+import type { LaneDeletionPreview, LaneDeletionResult, LaneDeletionRun } from "../../api/types/laneDeletions";
 import { connectFakeHost, type FakeRoutes } from "../../test/fakeHost";
 import { DeleteLaneDialog } from "./DeleteLaneDialog";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
-const route = "/api/repos/repo-1/lanes/branch%3Alf%2Foauth/deletion";
+const route = "/api/repos/repo-1/lanes/lane-oauth/deletion";
 
 function run(overrides: Partial<LaneDeletionRun> = {}): LaneDeletionRun {
   return {
     id: "run-1",
-    vendor: "ClaudeCode",
+    agentId: "claude-code",
     title: "Fix login",
     running: false,
     transcripts: ["/home/.claude/projects/x/run-1.jsonl"],
@@ -25,18 +25,17 @@ function run(overrides: Partial<LaneDeletionRun> = {}): LaneDeletionRun {
 
 function preview(overrides: Partial<LaneDeletionPreview> = {}): LaneDeletionPreview {
   return {
-    laneId: "branch:lf/oauth",
-    isMain: false,
+    laneId: "lane-oauth",
     worktreePath: "/lanes/api/oauth",
     branch: "lf/oauth",
     canRemoveWorktree: true,
-    pending: false,
+    pending: null,
     runs: [run()],
     ...overrides
   };
 }
 
-function open(body: LaneDeletionPreview, result = { deletedRuns: 1, pendingRuns: 0, worktreeRemoved: true }, extra: FakeRoutes = {}) {
+function open(body: LaneDeletionPreview, result: LaneDeletionResult = { deletionId: "deletion-1", status: "Deleting" }, extra: FakeRoutes = {}) {
   const posted: unknown[] = [];
   connectFakeHost({
     [`GET ${route}`]: { body },
@@ -44,11 +43,11 @@ function open(body: LaneDeletionPreview, result = { deletedRuns: 1, pendingRuns:
       posted.push(JSON.parse(String(init?.body)));
       return { body: result };
     },
-    "GET /api/agents": { body: [] },
+    "GET /api/agents": { body: { sessions: [], next: null } },
     "GET /api/repos/repo-1/radar": { body: { repositoryId: "repo-1", lanes: [] } },
     ...extra
   });
-  render(<DeleteLaneDialog lane={{ repositoryId: "repo-1", id: "branch:lf/oauth", label: "lf/oauth" }} onClose={vi.fn()} />);
+  render(<DeleteLaneDialog lane={{ repositoryId: "repo-1", id: "lane-oauth", label: "lf/oauth" }} onClose={vi.fn()} />);
   return posted;
 }
 
@@ -69,22 +68,22 @@ describe("DeleteLaneDialog", () => {
     expect(within(dialog).getByText("/home/.claude/file-history/run-1")).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete lane" }));
 
-    await waitFor(() => expect(posted).toEqual([{ removeWorktree: true, removeAgentFiles: true, whenFinished: false }]));
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("lf/oauth deleted"));
+    await waitFor(() => expect(posted).toEqual([{ mode: "Now", removeWorktree: true, removeAgentFiles: true }]));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("lf/oauth is being deleted"));
   });
 
-  it("deletes_only_the_chat_of_the_main_lane", async () => {
-    const posted = open(preview({ isMain: true, canRemoveWorktree: false, worktreePath: "/code/api", branch: "main" }));
+  it("keeps_git_unchanged_when_the_worktree_cannot_be_removed", async () => {
+    const posted = open(preview({ canRemoveWorktree: false, worktreePath: null }));
 
     await screen.findByText("Nothing in Git changes.");
     expect(screen.queryByRole("checkbox", { name: /worktree/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Delete chat" }));
+    await userEvent.click(screen.getByRole("button", { name: "Delete lane" }));
 
-    await waitFor(() => expect(posted).toEqual([{ removeWorktree: false, removeAgentFiles: false, whenFinished: false }]));
+    await waitFor(() => expect(posted).toEqual([{ mode: "Now", removeWorktree: false, removeAgentFiles: false }]));
   });
 
   it("deletes_running_lanes_when_their_agents_finish", async () => {
-    const posted = open(preview({ runs: [run({ running: true })] }), { deletedRuns: 0, pendingRuns: 1, worktreeRemoved: false });
+    const posted = open(preview({ runs: [run({ running: true })] }), { deletionId: "deletion-1", status: "Waiting" });
     const whenFinished = await screen.findByRole("checkbox", { name: /Delete when finished/ });
     expect(whenFinished).toBeChecked();
 
@@ -93,7 +92,7 @@ describe("DeleteLaneDialog", () => {
     await userEvent.click(whenFinished);
     await userEvent.click(screen.getByRole("button", { name: "Delete lane when finished" }));
 
-    await waitFor(() => expect(posted).toEqual([{ removeWorktree: true, removeAgentFiles: false, whenFinished: true }]));
+    await waitFor(() => expect(posted).toEqual([{ mode: "WhenIdle", removeWorktree: true, removeAgentFiles: false }]));
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith("lf/oauth is deleted when 1 agent finishes"));
   });
 

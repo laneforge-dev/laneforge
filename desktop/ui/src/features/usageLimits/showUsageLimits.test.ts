@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { connectFakeHost } from "../../test/fakeHost";
+import { displayText } from "../../test/fixtures";
 import { showUsageLimits } from "./showUsageLimits";
 import { limitsSnapshot } from "./usageLimitFixtures";
 import { initialUsageLimitsState, usageLimitsStore } from "./usageLimitsStore";
@@ -23,12 +24,12 @@ describe("showUsageLimits", () => {
   it("loads_limits_and_toasts_the_session_provider_summary", async () => {
     connectFakeHost({
       "GET /api/usage-limits": {
-        body: { providers: [limitsSnapshot(), limitsSnapshot({ provider: "Codex", state: "SignedOut", windows: [], message: "Run codex login." })] }
+        body: { agents: [limitsSnapshot(), limitsSnapshot({ agentId: "codex", state: "SignedOut", windows: [], message: displayText("Run codex login.") })] }
       }
     });
 
-    await showUsageLimits("ClaudeCode");
-    await showUsageLimits("Codex");
+    await showUsageLimits("claude-code");
+    await showUsageLimits("codex");
 
     expect(toast).toHaveBeenNthCalledWith(1, "Claude Code limits: 5h 36% used · Week 40% used · Week resets in 2 d 22 h");
     expect(toast).toHaveBeenNthCalledWith(2, "Run codex login.");
@@ -37,7 +38,7 @@ describe("showUsageLimits", () => {
   it("shows_the_load_error", async () => {
     connectFakeHost({ "GET /api/usage-limits": { status: 503, body: { title: "Host unavailable" } } });
 
-    await showUsageLimits("ClaudeCode");
+    await showUsageLimits("claude-code");
 
     expect(toast.error).toHaveBeenCalledWith("Host unavailable");
   });

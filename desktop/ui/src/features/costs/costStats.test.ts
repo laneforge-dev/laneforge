@@ -41,7 +41,8 @@ describe("costStats", () => {
       spentUsd: 5,
       projectedUsd: 8,
       periodStart: "",
-      periodEnd: ""
+      periodEnd: "",
+      atLimit: "Warn" as const
     });
 
     expect(worstBudget([status("Day", "Warn"), status("Month", "Over"), status("Week", "Under")])?.period).toBe("Month");

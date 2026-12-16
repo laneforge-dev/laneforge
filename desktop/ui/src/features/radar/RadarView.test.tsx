@@ -3,12 +3,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { agentsStore, radarStore, repositoriesStore, uiStore } from "../../state/stores";
 import { connectFakeHost } from "../../test/fakeHost";
-import { changedFile, lane, session, snapshot } from "../../test/fixtures";
+import { changedFile, displayText, lane, session, snapshot } from "../../test/fixtures";
 import { RadarView } from "./RadarView";
 
 const repositories = [
-  { id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", registeredAt: "" },
-  { id: "repo-2", name: "web", path: "/code/web", baseBranch: "main", registeredAt: "" }
+  { id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", mainLaneId: "main-repo-1", registeredAt: "" },
+  { id: "repo-2", name: "web", path: "/code/web", baseBranch: "main", mainLaneId: "main-repo-2", registeredAt: "" }
 ];
 
 function overlapLane(laneId: string, laneName: string) {
@@ -18,7 +18,7 @@ function overlapLane(laneId: string, laneName: string) {
 describe("RadarView", () => {
   beforeEach(() => {
     repositoriesStore.set(repositories);
-    agentsStore.set({ "agent-1": session({ id: "agent-1", cwd: "/lanes/api/oauth", vendor: "Codex" }) });
+    agentsStore.set({ "agent-1": session({ id: "agent-1", cwd: "/lanes/api/oauth", agentId: "codex", laneId: "a" }) });
     radarStore.set({
       "repo-1": snapshot({
         repositoryId: "repo-1",
@@ -31,7 +31,7 @@ describe("RadarView", () => {
             path: "api/token.ts",
             lanes: [overlapLane("a", "lf/oauth"), overlapLane("b", "lf/retry")],
             risk: "High",
-            summary: "Both lanes edit lines 36–48 of api/token.ts."
+            summary: displayText("Both lanes edit lines 36–48 of api/token.ts.")
           }
         ]
       }),
@@ -76,7 +76,7 @@ describe("RadarView", () => {
         lanes: names.map((name, index) =>
           lane({ id: `l${index}`, name, branch: name, worktreePath: `/lanes/api/${index}`, changedFiles: [changedFile("api/token.ts")] })
         ),
-        overlaps: [{ path: "api/token.ts", lanes: names.map((name, index) => overlapLane(`l${index}`, name)), risk: "High" }]
+        overlaps: [{ path: "api/token.ts", lanes: names.map((name, index) => overlapLane(`l${index}`, name)), risk: "High", summary: displayText("") }]
       })
     });
 
@@ -152,7 +152,7 @@ describe("RadarView", () => {
       "repo-2": snapshot({
         repositoryId: "repo-2",
         lanes: [
-          lane({ id: "main", name: "main", branch: "main", isMainWorktree: true, worktreePath: "/code/web" }),
+          lane({ id: "main", name: "main", branch: "main", kind: "Main", worktreePath: "/code/web" }),
           lane({ id: "e", name: "lf/empty", branch: "lf/empty", worktreePath: "/lanes/web/empty" })
         ]
       })
@@ -179,7 +179,8 @@ describe("RadarView", () => {
       "repo-2": snapshot({ repositoryId: "repo-2", lanes: [lane({ id: "c", name: "lf/fix-login", branch: "lf/fix-login", worktreePath: "/lanes/web/fix-login" })] })
     });
     const fetcher = connectFakeHost({
-      "POST /api/agents": { status: 201, body: session({ id: "started", cwd: "/lanes/web/fix-login-2" }) },
+      "POST /api/repos/repo-2/lanes": { status: 201, body: lane({ id: "lane-new", name: "fix-login-2", branch: "lf/fix-login-2" }) },
+      "POST /api/agents": { status: 201, body: session({ id: "started", cwd: "/lanes/web/fix-login-2", laneId: "lane-new" }) },
       "GET /api/repos/repo-2/radar": { body: snapshot({ repositoryId: "repo-2" }) }
     });
     render(<RadarView repositoryId="repo-2" />);
@@ -187,9 +188,9 @@ describe("RadarView", () => {
     await userEvent.type(screen.getByLabelText("Start a lane…"), "Fix login");
     await userEvent.click(screen.getByRole("button", { name: "Start lane" }));
 
-    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-2/lanes/branch%3Alf%2Ffix-login-2"));
+    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-2/lanes/lane-new"));
     const request = fetcher.mock.calls.find(([url, init]) => String(url).endsWith("/api/agents") && init?.method === "POST");
-    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ repositoryId: "repo-2", laneName: "fix-login-2", prompt: "Fix login" });
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ laneId: "lane-new", prompt: "Fix login" });
   });
 
   it("asks_for_a_prompt_before_starting_a_lane", async () => {

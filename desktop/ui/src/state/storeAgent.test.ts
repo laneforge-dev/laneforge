@@ -50,11 +50,11 @@ describe("refreshAgents", () => {
     const fetcher = connectFakeHost({});
     fetcher.mockImplementationOnce(async () => {
       await gate;
-      return new Response(JSON.stringify([stale]), { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ sessions: [stale], next: null }), { status: 200, headers: { "Content-Type": "application/json" } });
     });
 
     const pending = refreshAgents();
-    handleServerEvent({ type: "agent.updated", data: JSON.stringify(session({ status: "Idle", revision: 4 })) });
+    handleServerEvent({ id: null, type: "agent.updated", data: JSON.stringify({ sessionId: "agent-1", session: session({ status: "Idle", revision: 4 }) }) });
     release();
     await pending;
 
@@ -65,7 +65,7 @@ describe("refreshAgents", () => {
   it("refresh_should_replace_state_when_snapshot_has_higher_revision", async () => {
     storeAgent(session({ status: "Running", revision: 3 }));
     connectFakeHost({
-      "GET /api/agents": { body: [session({ status: "Idle", revision: 4 })] }
+      "GET /api/agents": { body: { sessions: [session({ status: "Idle", revision: 4 })], next: null } }
     });
 
     await refreshAgents();
@@ -77,7 +77,7 @@ describe("refreshAgents", () => {
     storeAgent(session({ id: "gone", revision: 2 }));
     storeAgent(session({ id: "kept", revision: 1 }));
     connectFakeHost({
-      "GET /api/agents": { body: [session({ id: "kept", revision: 1 })] }
+      "GET /api/agents": { body: { sessions: [session({ id: "kept", revision: 1 })], next: null } }
     });
 
     await refreshAgents();
@@ -94,7 +94,7 @@ describe("refreshAgents", () => {
     const fetcher = connectFakeHost({});
     fetcher.mockImplementationOnce(async () => {
       await gate;
-      return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ sessions: [], next: null }), { status: 200, headers: { "Content-Type": "application/json" } });
     });
 
     const pending = refreshAgents();
@@ -113,7 +113,7 @@ describe("refreshAgents", () => {
     const fetcher = connectFakeHost({});
     fetcher.mockImplementationOnce(async () => {
       await gate;
-      return new Response("[]", { status: 200, headers: { "Content-Type": "application/json" } });
+      return new Response(JSON.stringify({ sessions: [], next: null }), { status: 200, headers: { "Content-Type": "application/json" } });
     });
 
     const pending = refreshAgents();
@@ -122,5 +122,23 @@ describe("refreshAgents", () => {
     await pending;
 
     expect(agentsStore.get().fresh.status).toBe("Starting");
+  });
+
+  it("refresh_should_load_every_page_including_archived_sessions", async () => {
+    const urls: URL[] = [];
+    connectFakeHost({
+      "GET /api/agents": (_init, url) => {
+        urls.push(url);
+        return url.searchParams.get("after")
+          ? { body: { sessions: [session({ id: "second" })], next: null } }
+          : { body: { sessions: [session({ id: "first" })], next: "first" } };
+      }
+    });
+
+    await refreshAgents();
+
+    expect(Object.keys(agentsStore.get()).sort()).toEqual(["first", "second"]);
+    expect(urls.map((url) => url.searchParams.get("after"))).toEqual([null, "first"]);
+    expect(urls.every((url) => url.searchParams.get("includeArchived") === "true")).toBe(true);
   });
 });

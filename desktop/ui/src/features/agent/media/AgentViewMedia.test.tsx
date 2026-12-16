@@ -49,7 +49,7 @@ describe("AgentView media", () => {
 
     expect(await screen.findByRole("button", { name: "Outputs (2)" })).toBeInTheDocument();
     host.setTotal(3);
-    act(() => handleServerEvent({ type: "agent.media-updated", data: JSON.stringify(agentMedia({ id: "n", sources: ["Generated"] })) }));
+    act(() => handleServerEvent({ id: null, type: "agent.media-updated", data: JSON.stringify({ sessionId: "agent-1", laneId: "lane-1", media: agentMedia({ id: "n", sources: ["Generated"] }) }) }));
 
     expect(await screen.findByRole("button", { name: "Outputs (3)" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Outputs (3)" }));

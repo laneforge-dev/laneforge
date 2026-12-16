@@ -20,7 +20,7 @@ describe("agent.deleted", () => {
     agentHistoryStore.set({ gone: { hasOlder: true } });
     pendingInputsStore.set([{ id: "input-1", sessionId: "gone", kind: "Approval", status: "Open", createdAt: "2026-11-23T10:00:00Z" } as PendingInput]);
 
-    handleServerEvent({ type: ServerEventTypes.agentDeleted, data: JSON.stringify({ id: "gone" }) });
+    handleServerEvent({ id: null, type: ServerEventTypes.agentDeleted, data: JSON.stringify({ sessionId: "gone", laneId: "lane-1" }) });
 
     expect(Object.keys(agentsStore.get())).toEqual(["kept"]);
     expect(agentEventsStore.get()).toEqual({});
