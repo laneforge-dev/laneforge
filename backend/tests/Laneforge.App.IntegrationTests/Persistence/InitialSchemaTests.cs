@@ -26,6 +26,15 @@ public sealed class InitialSchemaTests : IAsyncLifetime
                 "schema_history", "session_media", "usage_limit_snapshots");
     }
 
+    [Fact]
+    public void No_table_uses_autoincrement()
+    {
+        using var connection = Database.Open(_store.DataRoot);
+
+        connection.ReadStrings("SELECT name FROM sqlite_schema WHERE type = 'table' AND sql LIKE '%AUTOINCREMENT%' ORDER BY name;")
+            .Should().BeEmpty();
+    }
+
     [Theory]
     [InlineData("installation", "singleton,instance_id")]
     [InlineData("repositories", "id,path,name,base_branch,registered_at,deleted_at")]

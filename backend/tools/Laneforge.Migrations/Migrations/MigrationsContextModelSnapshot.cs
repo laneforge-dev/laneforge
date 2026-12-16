@@ -344,7 +344,6 @@ namespace Laneforge.Migrations.Migrations
             modelBuilder.Entity("Laneforge.App.Persistence.Operations.OperationStepRecord", b =>
                 {
                     b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
 
@@ -386,7 +385,6 @@ namespace Laneforge.Migrations.Migrations
             modelBuilder.Entity("Laneforge.App.Sessions.Models.AgentEventRecord", b =>
                 {
                     b.Property<long>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasColumnName("id");
 

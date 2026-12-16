@@ -34,11 +34,7 @@ internal static class StoreModelBuilder
                 var property = entity.Property(column.Property)
                     .HasColumnName(column.Column)
                     .IsRequired(!column.IsNullable);
-                if (column.IsAutoIncrement)
-                {
-                    property.ValueGeneratedOnAdd();
-                }
-                else if (table.Key.Contains(column.Property))
+                if (table.Key.Contains(column.Property))
                 {
                     property.ValueGeneratedNever();
                 }
