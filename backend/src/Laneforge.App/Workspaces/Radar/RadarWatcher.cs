@@ -1,3 +1,4 @@
+using Laneforge.App.Metrics;
 using Laneforge.Common.Abstraction.Paths;
 
 namespace Laneforge.App.Workspaces.Radar;
@@ -141,9 +142,11 @@ internal sealed class RadarWatcher(RadarSignals signals, IOptions<RadarOptions> 
         var relative = paths.RelativeChildPath(fullPath, lane.Path);
         if (relative is null || IsIgnored(relative) || IsInOtherLane(lane, fullPath))
         {
+            AppMetrics.RecordWatcherEvent(kept: false);
             return;
         }
 
+        AppMetrics.RecordWatcherEvent(kept: true);
         signals.Bump(lane.LaneId);
         Schedule(lane.RepositoryId);
     }
