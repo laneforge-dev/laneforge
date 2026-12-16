@@ -13,7 +13,7 @@ internal static class FileMoves
         TimeSpan.FromMilliseconds(800)
     ];
 
-    public static async Task MoveAsync(string source, string destination, bool overwrite, CancellationToken cancellationToken)
+    public static async Task MoveAsync(string source, string destination, bool overwrite, TimeProvider time, CancellationToken cancellationToken)
     {
         foreach (var delay in RetryDelays)
         {
@@ -24,7 +24,7 @@ internal static class FileMoves
             }
             catch (Exception exception) when (IsHeldByAnotherHandle(exception))
             {
-                await Task.Delay(delay, TimeProvider.System, cancellationToken);
+                await Task.Delay(delay, time, cancellationToken);
             }
         }
 

@@ -13,6 +13,7 @@ public sealed class FakeAgentHooks(AgentId agent) : IAgentHooks
     private readonly List<AgentHookResult> _formatted = [];
 
     public AgentHookInstallState InstallState { get; private set; } = new(AgentHookInstallStatus.Installed, null);
+    public bool Trusted { get; private set; }
     public IReadOnlyList<AgentHookResult> Formatted => _formatted;
 
     public FakeAgentHooks OnParse(AgentHookKind kind, AgentHookRequest request)
@@ -75,6 +76,12 @@ public sealed class FakeAgentHooks(AgentId agent) : IAgentHooks
     public Task InstallAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
         InstallState = new AgentHookInstallState(AgentHookInstallStatus.Installed, null);
+        return Task.CompletedTask;
+    }
+
+    public Task TrustAsync(AgentSettings settings, CancellationToken cancellationToken)
+    {
+        Trusted = true;
         return Task.CompletedTask;
     }
 

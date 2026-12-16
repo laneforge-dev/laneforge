@@ -16,6 +16,7 @@
         <ProjectReference Include="../../src/Laneforge.Agents/Laneforge.Agents.csproj" />
         <ProjectReference Include="../../src/Laneforge.App/Laneforge.App.csproj" />
         <ProjectReference Include="../../src/Laneforge.Server/Laneforge.Server.csproj" PrivateAssets="all" />
+        <ProjectReference Include="../../src/Laneforge.Cli/Laneforge.Cli.csproj" PrivateAssets="all" />
         <ProjectReference Include="../../src/Laneforge.Contracts/Laneforge.Contracts.csproj" />
     </ItemGroup>
     <ItemGroup>
@@ -25,6 +26,7 @@
         <InternalsVisibleTo Include="Laneforge.App.UnitTests" />
         <InternalsVisibleTo Include="Laneforge.App.IntegrationTests" />
         <InternalsVisibleTo Include="Laneforge.Server.IntegrationTests" />
+        <InternalsVisibleTo Include="Laneforge.Cli.IntegrationTests" />
         <InternalsVisibleTo Include="Laneforge.Benchmarks" />
     </ItemGroup>
     <ItemGroup>

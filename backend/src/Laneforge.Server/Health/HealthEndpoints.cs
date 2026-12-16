@@ -1,4 +1,4 @@
-using Laneforge.Contracts.Features.Health.Endpoints.GetHealth;
+using Laneforge.Contracts.Health.Responses;
 using Laneforge.Server.Endpoints;
 using Laneforge.Server.Security;
 using Microsoft.AspNetCore.Mvc;

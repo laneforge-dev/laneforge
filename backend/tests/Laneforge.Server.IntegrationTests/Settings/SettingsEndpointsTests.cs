@@ -97,7 +97,7 @@ public sealed class SettingsEndpointsTests : IAsyncLifetime
     [Fact]
     public async Task Tools_route_is_gone()
     {
-        using var response = await _server.Ui.GetAsync(ApiRoutes.Settings.Tools, Token);
+        using var response = await _server.Ui.GetAsync("/api/settings/tools", Token);
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }

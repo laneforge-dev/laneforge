@@ -6,9 +6,9 @@ internal static class SharedFileReader
 {
     private const int SignatureLength = 12;
 
-    public static async Task<AgentMediaCapture> ReadAsync(string path, string? caption, IReadOnlyList<string?> baseDirectories, CancellationToken cancellationToken)
+    public static async Task<AgentMediaCapture> ReadAsync(string path, string? caption, string home, IReadOnlyList<string?> baseDirectories, CancellationToken cancellationToken)
     {
-        var fullPath = Resolve(path.Trim(), baseDirectories);
+        var fullPath = Resolve(path.Trim(), home, baseDirectories);
         if (Directory.Exists(fullPath))
         {
             throw new SharedFileNotRegularException(fullPath);
@@ -32,11 +32,11 @@ internal static class SharedFileReader
         }
     }
 
-    private static string Resolve(string path, IReadOnlyList<string?> baseDirectories)
+    private static string Resolve(string path, string home, IReadOnlyList<string?> baseDirectories)
     {
         if (path == "~" || path.StartsWith("~/", StringComparison.Ordinal) || path.StartsWith("~\\", StringComparison.Ordinal))
         {
-            path = Path.Join(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[1..].TrimStart('/', '\\'));
+            path = Path.Join(home, path[1..].TrimStart('/', '\\'));
         }
 
         if (Path.IsPathFullyQualified(path))

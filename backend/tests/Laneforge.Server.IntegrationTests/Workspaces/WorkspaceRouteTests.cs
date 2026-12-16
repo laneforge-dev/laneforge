@@ -122,7 +122,7 @@ public sealed class WorkspaceRouteTests : IAsyncLifetime
     [Fact]
     public async Task The_removed_merge_continue_route_is_gone()
     {
-        var path = Route(ApiRoutes.Repositories.LaneGitMergeContinue, Guid.NewGuid(), Guid.NewGuid());
+        var path = Route($"{ApiRoutes.Repositories.LaneGit}/merge/continue", Guid.NewGuid(), Guid.NewGuid());
 
         using var response = await _server.Ui.SendAsync(new HttpRequestMessage(HttpMethod.Post, path), Token);
 

@@ -6,18 +6,19 @@ using Laneforge.App.Media;
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Sessions.Persistence;
 using Laneforge.App.Sessions.Runtime;
+using Laneforge.Common.Abstraction.Environment;
 
 namespace Laneforge.App.Sessions.Share;
 
 [ScopedService]
-internal sealed class ShareFile(IUnitOfWorkFactory unitOfWork, SessionMediaRegistry media, SessionLocks locks)
+internal sealed class ShareFile(IUnitOfWorkFactory unitOfWork, SessionMediaRegistry media, SessionLocks locks, IUserEnvironment environment)
 {
     public async Task<AgentHookResult> HandleAsync(IAgent agent, AgentSessionRecord session, ShareFileHookRequest request, CancellationToken cancellationToken)
     {
         AgentMediaCapture capture;
         try
         {
-            capture = await SharedFileReader.ReadAsync(request.Path, request.Caption, [session.Cwd, request.Cwd], cancellationToken);
+            capture = await SharedFileReader.ReadAsync(request.Path, request.Caption, environment.Home, [session.Cwd, request.Cwd], cancellationToken);
         }
         catch (LaneforgeException exception) when (exception is ShareFileNotFoundException or SharedFileNotRegularException)
         {

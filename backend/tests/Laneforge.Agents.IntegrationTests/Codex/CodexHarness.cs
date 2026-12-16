@@ -2,6 +2,8 @@ using Laneforge.Agents.Abstraction;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.Sessions;
 using Laneforge.Common;
+using Laneforge.Common.Abstraction.Environment;
+using Laneforge.Testing.Environment;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -23,6 +25,7 @@ internal sealed class CodexHarness : IDisposable
             .AddLogging()
             .AddCommon()
             .AddAgents()
+            .AddSingleton<IUserEnvironment>(new TestUserEnvironment(Path.Combine(Root, "user")))
             .BuildServiceProvider();
         Agent = _provider.GetRequiredService<IAgentFactory>().Get(new AgentId("codex"));
     }

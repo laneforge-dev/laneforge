@@ -1,16 +1,17 @@
 using System.Runtime.Versioning;
+using Laneforge.Common.Abstraction.Environment;
 
 namespace Laneforge.Common.Executables.Windows;
 
 [SingletonService(typeof(IExecutableSearch))]
 [SupportedOSPlatform("windows")]
-internal sealed class WindowsExecutableSearch : IExecutableSearch
+internal sealed class WindowsExecutableSearch(IUserEnvironment environment) : IExecutableSearch
 {
     private const string DefaultExtensions = ".COM;.EXE;.BAT;.CMD";
     private static readonly string[] LaunchableExtensions = [".EXE", ".COM", ".CMD", ".BAT"];
 
     public ExecutableLookup FindProcessPath(ExecutableQuery query) =>
-        Find(query.Name, Environment.GetEnvironmentVariable("PATH"), ExecutableSource.Path);
+        Find(query.Name, environment.Variable("PATH"), ExecutableSource.Path);
 
     public ExecutableLookup FindKnown(ExecutableQuery query)
     {
@@ -38,9 +39,9 @@ internal sealed class WindowsExecutableSearch : IExecutableSearch
     }
 
     public Task<ExecutableLookup> FindFreshPathAsync(ExecutableQuery query, TimeSpan timeout, CancellationToken cancellationToken) =>
-        Task.FromResult(Find(query.Name, WindowsEnvironmentPath.Read(), ExecutableSource.RegistryPath));
+        Task.FromResult(Find(query.Name, environment.FreshPath(), ExecutableSource.RegistryPath));
 
-    private static ExecutableLookup Find(string name, string? path, ExecutableSource source)
+    private ExecutableLookup Find(string name, string? path, ExecutableSource source)
     {
         foreach (var extension in Extensions(name))
         {
@@ -57,14 +58,14 @@ internal sealed class WindowsExecutableSearch : IExecutableSearch
         return default;
     }
 
-    private static IEnumerable<string> Extensions(string name)
+    private IEnumerable<string> Extensions(string name)
     {
         if (LaunchableExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase))
         {
             return [string.Empty];
         }
 
-        return (Environment.GetEnvironmentVariable("PATHEXT") is { Length: > 0 } value ? value : DefaultExtensions)
+        return (environment.Variable("PATHEXT") is { Length: > 0 } value ? value : DefaultExtensions)
             .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Where(extension => LaunchableExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)

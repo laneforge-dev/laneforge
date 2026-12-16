@@ -149,10 +149,10 @@ public sealed class ProcessRunnerTests
     public async Task RunAsync_removes_environment_prefixes()
     {
         const string name = "LANEFORGE_PROCESS_PREFIX_TEST";
-        var previous = Environment.GetEnvironmentVariable(name);
+        var previous = System.Environment.GetEnvironmentVariable(name);
         try
         {
-            Environment.SetEnvironmentVariable(name, "inherited");
+            System.Environment.SetEnvironmentVariable(name, "inherited");
             using var provider = CreateProvider();
             var runner = provider.GetRequiredService<IProcessRunner>();
 
@@ -167,7 +167,7 @@ public sealed class ProcessRunnerTests
         }
         finally
         {
-            Environment.SetEnvironmentVariable(name, previous);
+            System.Environment.SetEnvironmentVariable(name, previous);
         }
     }
 

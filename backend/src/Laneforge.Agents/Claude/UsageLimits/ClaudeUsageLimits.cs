@@ -8,6 +8,8 @@ namespace Laneforge.Agents.Claude.UsageLimits;
 
 [SingletonService]
 internal sealed class ClaudeUsageLimits(
+    ClaudeLocations locations,
+    ClaudeProcessEnvironment environment,
     AgentExecutables executables,
     AgentCli cli,
     IOptions<ClaudeOptions> options,
@@ -38,14 +40,14 @@ internal sealed class ClaudeUsageLimits(
             return Disabled;
         }
 
-        var lookup = await executables.FindAsync(ClaudeInstallLocations.Query(settings), cancellationToken);
+        var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
         if (!lookup.Found)
         {
             return UsageLimitReading.Failed(UsageLimitState.Unavailable, "Claude Code could not be started.");
         }
 
         var result = await cli.RunAsync(
-            new AgentProcessStart(lookup.Path!, Arguments, WorkingDirectory(), ClaudeEnvironment.Probe()),
+            new AgentProcessStart(lookup.Path!, Arguments, WorkingDirectory(), environment.Probe()),
             options.Value.UsageTimeout,
             cancellationToken);
         if (!result.Started)

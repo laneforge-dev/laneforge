@@ -7,7 +7,6 @@
         <PublishAot>true</PublishAot>
         <InvariantGlobalization>true</InvariantGlobalization>
         <IsAotCompatible>true</IsAotCompatible>
-        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <GenerateDocumentationFile>true</GenerateDocumentationFile>
         <NoWarn>$(NoWarn);CS1591</NoWarn>
     </PropertyGroup>
@@ -17,12 +16,11 @@
         <PackageReference Include="Microsoft.Extensions.Configuration" />
         <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
         <PackageReference Include="Microsoft.Extensions.Logging" />
-        <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
-        <PackageReference Include="Microsoft.Extensions.Options.DataAnnotations" />
     </ItemGroup>
 
     <ItemGroup>
         <InternalsVisibleTo Include="Laneforge.Cli.IntegrationTests" />
+        <InternalsVisibleTo Include="Laneforge.Testing" />
     </ItemGroup>
 
     <ItemGroup>
@@ -31,7 +29,6 @@
         <ProjectReference Include="../Laneforge.Agents/Laneforge.Agents.csproj" />
         <ProjectReference Include="../Laneforge.App/Laneforge.App.csproj" />
         <ProjectReference Include="../Laneforge.Contracts/Laneforge.Contracts.csproj" />
-        <ProjectReference Include="../Laneforge.Core/Laneforge.Core.csproj" />
         <ProjectReference Include="../Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj"
                           OutputItemType="Analyzer"
                           ReferenceOutputAssembly="false" />
@@ -39,16 +36,9 @@
 
     <ItemGroup>
         <Using Include="Laneforge.Cli.Abstraction.Output" />
-        <Using Include="Laneforge.Cli.Common.Errors" />
-        <Using Include="Laneforge.Cli.Common.Host" />
-        <Using Include="Laneforge.Cli.Common.Json" />
-        <Using Include="Laneforge.Cli.Common.Output" />
-        <Using Include="Laneforge.Cli.Features.Radar.Models" />
-        <Using Include="Laneforge.Contracts.Features.Agents.Models" />
-        <Using Include="Laneforge.Core.Abstraction.Git" />
-        <Using Include="Laneforge.Core.Git" />
-        <Using Include="Laneforge.Core.Radar" />
-        <Using Include="Laneforge.Core.Radar.Models" />
+        <Using Include="Laneforge.Cli.Errors" />
+        <Using Include="Laneforge.Cli.Output" />
+        <Using Include="Laneforge.Common.Errors" />
         <Using Include="Laneforge.DependencyInjection" />
         <Using Include="Laneforge.Generators" />
         <Using Include="Microsoft.Extensions.DependencyInjection" />

@@ -27,8 +27,8 @@ public sealed class FakeAgentLauncher(AgentId agent) : IAgentLauncher
         }
 
         var launchId = Guid.NewGuid();
-        var running = await host.ReportAsync(new AgentLaunchReport(agent, null, launchId, Environment.ProcessId, AgentLaunchPhase.Running), cancellationToken);
-        var exited = await host.ReportAsync(new AgentLaunchReport(agent, null, launchId, Environment.ProcessId, AgentLaunchPhase.Exited), cancellationToken);
+        var running = await host.ReportAsync(new AgentLaunchReport(agent, null, launchId, System.Environment.ProcessId, AgentLaunchPhase.Running), cancellationToken);
+        var exited = await host.ReportAsync(new AgentLaunchReport(agent, null, launchId, System.Environment.ProcessId, AgentLaunchPhase.Exited), cancellationToken);
         lock (_requests)
         {
             _decisions.Add(running);

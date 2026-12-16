@@ -1,3 +1,4 @@
+using Laneforge.Server.Diagnostics;
 using Laneforge.Server.Endpoints.Attachments;
 using Laneforge.Server.Endpoints.Costs;
 using Laneforge.Server.Endpoints.Live;
@@ -17,6 +18,7 @@ internal static class EndpointMapping
     {
         app.MapHealthEndpoints();
         app.MapEventEndpoints();
+        app.MapDiagnosticsEndpoints();
         app.MapSessionEndpoints();
         app.MapLiveEndpoints();
         app.MapRepositoryEndpoints();

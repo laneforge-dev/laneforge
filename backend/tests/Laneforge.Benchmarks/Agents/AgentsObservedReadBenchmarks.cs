@@ -1,11 +1,14 @@
 using BenchmarkDotNet.Attributes;
 using Laneforge.Agents.Abstraction.Parts;
+using Laneforge.Agents.Claude;
 using Laneforge.Agents.Claude.Observed;
+using Laneforge.Agents.Codex;
 using Laneforge.Agents.Codex.Observed;
 using Laneforge.Agents.Common.Observed;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.Observed;
 using Laneforge.Common.Memory;
+using Laneforge.Testing.Environment;
 using Microsoft.Extensions.Options;
 
 namespace Laneforge.Benchmarks.Agents;
@@ -30,8 +33,9 @@ public class AgentsObservedReadBenchmarks : BenchmarkBase
         _codexSource = ObservedLogFiles.Describe(BenchmarkFixtures.PathOf("observed/codex-20mb.jsonl"))!;
         var options = Options.Create(new ObservedOptions());
         var files = new ObservedLogFiles(new BufferPool(), options);
-        _claude = new ClaudeObservedSessions(files, new ObservedCatalog(files, options));
-        _codex = new CodexObservedSessions(files, new ObservedCatalog(files, options));
+        var environment = new TestUserEnvironment(Path.GetDirectoryName(BenchmarkFixtures.PathOf("observed/claude-20mb.jsonl"))!);
+        _claude = new ClaudeObservedSessions(new ClaudeLocations(environment), files, new ObservedCatalog(files, options));
+        _codex = new CodexObservedSessions(new CodexLocations(environment), files, new ObservedCatalog(files, options));
     }
 
     [Benchmark]

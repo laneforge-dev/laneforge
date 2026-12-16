@@ -1,45 +1,51 @@
+using System.Globalization;
 using System.Reflection;
+using Laneforge.Cli.Commands.Hooks;
 using Laneforge.Cli.Commands.Launch;
-using Laneforge.Cli.Features.Claude;
-using Laneforge.Core.Common.Composition;
-using Microsoft.Extensions.Configuration;
+using Laneforge.Cli.Commands.Usage;
+using Laneforge.Common.Processes;
 
 namespace Laneforge.Cli;
 
 internal static class CliApp
 {
-    internal const int UsageErrorExitCode = 64;
-
-    public static async Task<int> RunAsync(string[] args)
+    public static Task<int> RunAsync(string[] args, TerminalStreams streams, Action<IServiceCollection>? configureServices = null)
     {
-        if (args is ["claude", .. var claudeArguments])
+        if (args is [ProcessInterruptHelper.Command, var processId])
         {
-            await using var services = new ServiceCollection()
-                .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
-                .AddLaneforgeCoreServices()
-                .AddCoreOptions()
-                .AddCli()
-                .BuildServiceProvider();
-            return await services.GetRequiredService<ClaudeLauncher>().RunAsync(claudeArguments);
+            return Task.FromResult(int.TryParse(processId, CultureInfo.InvariantCulture, out var id) ? ProcessInterruptHelper.Run(id) : CliExitCodes.Failed);
         }
 
-        if (args is [LaunchCommand.Name, var agentId, .. var launchArguments])
+        if (HookStart.Matches(args))
         {
-            await using var services = new ServiceCollection()
-                .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
-                .AddLaneforgeCoreServices()
-                .AddCoreOptions()
-                .AddCli()
-                .BuildServiceProvider();
-            return await services.GetRequiredService<LaunchCommand>().RunAsync(agentId, launchArguments, CancellationToken.None);
+            return HookStart.RunAsync(args, streams, configureServices);
         }
 
-        if (OperatingSystem.IsWindows() && args is [WindowsConsole.InterruptCommand, var pid])
-        {
-            return int.TryParse(pid, out var id) && WindowsConsole.SendInterrupt(id) ? 0 : 1;
-        }
+        return args is [LaunchCommand.Name, var agentId, .. var arguments] && !IsHelp(agentId)
+            ? LaunchAsync(agentId, arguments, streams, configureServices)
+            : RunCommandAsync(args, streams, configureServices);
+    }
 
-        ConsoleApp.LogError = message => Console.Error.WriteLine(message);
+    private static async Task<int> LaunchAsync(string agentId, string[] arguments, TerminalStreams streams, Action<IServiceCollection>? configureServices)
+    {
+        var services = new ServiceCollection().AddHookServices(streams);
+        configureServices?.Invoke(services);
+        await using var provider = services.BuildServiceProvider();
+        try
+        {
+            return await provider.GetRequiredService<LaunchCommand>().RunAsync(agentId, arguments, CancellationToken.None);
+        }
+        catch (LaneforgeException exception)
+        {
+            await streams.Error.WriteLineAsync(exception.Message);
+            return CliExitCodes.Of(exception.Kind);
+        }
+    }
+
+    private static async Task<int> RunCommandAsync(string[] args, TerminalStreams streams, Action<IServiceCollection>? configureServices)
+    {
+        ConsoleApp.Log = streams.Output.WriteLine;
+        ConsoleApp.LogError = streams.Error.WriteLine;
         ConsoleApp.Version = typeof(CliApp).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
             .InformationalVersion;
@@ -47,24 +53,24 @@ internal static class CliApp
         var app = ConsoleApp.Create();
         app.ConfigureGlobalOptions((ref builder) =>
             new CliGlobalOptions(builder.AddGlobalOption<bool>("--json", "Print JSON")));
-        app.ConfigureServices((context, _, services) => services
-            .AddSingleton((CliGlobalOptions)context.GlobalOptions!)
-            .AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())
-            .AddSingleton(TerminalStreams.Console)
-            .AddLaneforgeCoreServices()
-            .AddCoreOptions()
-            .AddCli());
+        app.ConfigureServices((context, _, services) =>
+        {
+            services.AddSingleton((CliGlobalOptions)context.GlobalOptions!).AddCommandServices(streams);
+            configureServices?.Invoke(services);
+        });
         app.UseFilter<CliErrorFilter>();
         await app.RunAsync(args);
-        if (Environment.ExitCode != UsageErrorExitCode)
+        if (Environment.ExitCode != UsageCommand.NoCommand)
         {
             return Environment.ExitCode;
         }
 
-        await Console.Error.WriteLineAsync(args.Length == 0
+        await streams.Error.WriteLineAsync(args.Length == 0
             ? "Required command was not provided."
             : $"Unrecognized command or argument '{args[0]}'.");
         await app.RunAsync(["--help"]);
-        return 1;
+        return CliExitCodes.Usage;
     }
+
+    private static bool IsHelp(string argument) => argument is "--help" or "-h";
 }

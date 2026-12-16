@@ -9,5 +9,6 @@ public interface IAgentHooks
     void Format(AgentHookRequest request, AgentHookResult result, IBufferWriter<byte> output);
     Task<AgentHookInstallState> InspectAsync(AgentSettings settings, CancellationToken cancellationToken);
     Task InstallAsync(AgentSettings settings, CancellationToken cancellationToken);
+    Task TrustAsync(AgentSettings settings, CancellationToken cancellationToken);
     Task RemoveAsync(AgentSettings settings, CancellationToken cancellationToken);
 }

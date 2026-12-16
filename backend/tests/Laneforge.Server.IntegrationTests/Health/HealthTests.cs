@@ -1,6 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
-using Laneforge.Contracts.Features.Health.Endpoints.GetHealth;
+using Laneforge.Contracts.Health.Responses;
 using Laneforge.Testing.Hosting;
 
 namespace Laneforge.Server.IntegrationTests.Health;

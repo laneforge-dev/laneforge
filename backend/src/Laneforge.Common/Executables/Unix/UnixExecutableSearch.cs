@@ -1,13 +1,14 @@
 using System.Runtime.Versioning;
+using Laneforge.Common.Abstraction.Environment;
 
 namespace Laneforge.Common.Executables.Unix;
 
 [SingletonService(typeof(IExecutableSearch))]
 [UnsupportedOSPlatform("windows")]
-internal sealed class UnixExecutableSearch(UnixLoginShellPath loginShell) : IExecutableSearch
+internal sealed class UnixExecutableSearch(UnixLoginShellPath loginShell, IUserEnvironment environment) : IExecutableSearch
 {
     public ExecutableLookup FindProcessPath(ExecutableQuery query) =>
-        Find(query.Name, Environment.GetEnvironmentVariable("PATH"), ExecutableSource.Path);
+        Find(query.Name, environment.Variable("PATH"), ExecutableSource.Path);
 
     public ExecutableLookup FindKnown(ExecutableQuery query)
     {

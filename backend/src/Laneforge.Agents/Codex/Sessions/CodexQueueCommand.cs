@@ -5,14 +5,14 @@ using Laneforge.Agents.Common.Processes;
 namespace Laneforge.Agents.Codex.Sessions;
 
 [SingletonService]
-internal sealed class CodexQueueCommand(AgentExecutables executables, AgentCli cli, IOptions<CodexOptions> options)
+internal sealed class CodexQueueCommand(CodexLocations locations, AgentExecutables executables, AgentCli cli, IOptions<CodexOptions> options)
 {
     public async Task RunAsync(string threadId, QueuedMessage message, AgentSettings settings, CancellationToken cancellationToken)
     {
-        var executable = await executables.ResolveAsync(CodexAgent.Definition, CodexInstallLocations.Query(settings), cancellationToken);
+        var executable = await executables.ResolveAsync(CodexAgent.Definition, locations.InstallQuery(settings), cancellationToken);
         var text = AttachmentPromptText.Compose(message.Text, message.Attachments);
         var result = await cli.RunAsync(
-            new AgentProcessStart(executable, ["queue", "--thread", threadId, "--message", text], null, CodexPaths.Environment(settings)),
+            new AgentProcessStart(executable, ["queue", "--thread", threadId, "--message", text], null, locations.Environment(settings)),
             options.Value.RequestTimeout,
             cancellationToken);
         if (!result.Succeeded)

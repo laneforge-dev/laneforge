@@ -7,6 +7,7 @@ namespace Laneforge.Agents.Claude.Launcher;
 
 [SingletonService]
 internal sealed class ClaudeLauncher(
+    ClaudeLocations locations,
     AgentExecutables executables,
     ClaudeTerminalProcess terminal,
     IProcessControl processControl,
@@ -18,7 +19,7 @@ internal sealed class ClaudeLauncher(
 
     public async Task<int> LaunchAsync(AgentLaunchRequest request, IAgentLaunchHost host, CancellationToken cancellationToken)
     {
-        var executable = await executables.ResolveAsync(ClaudeAgent.Definition, ClaudeInstallLocations.Query(request.Settings), cancellationToken);
+        var executable = await executables.ResolveAsync(ClaudeAgent.Definition, locations.InstallQuery(request.Settings), cancellationToken);
         var plugin = plugins.Installed(ClaudeAgent.Id);
         if (!plugins.IsComplete(plugin))
         {
@@ -27,6 +28,7 @@ internal sealed class ClaudeLauncher(
         }
 
         var run = new ClaudeLaunch(Guid.NewGuid(), executable, plugin, request.Settings);
+        ClaudeConsoleModes.EnableInterrupts();
         using var signals = run.RegisterSignals(processControl);
         var directory = Directory.CreateTempSubdirectory("laneforge-claude-");
         try

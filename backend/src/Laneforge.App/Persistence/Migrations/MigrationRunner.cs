@@ -40,10 +40,15 @@ internal sealed partial class MigrationRunner(
 
     public void EnsureCurrent()
     {
+        if (!File.Exists(connections.DatabasePath))
+        {
+            throw Pending();
+        }
+
         using var connection = connections.Open();
         if (!HasHistory(connection))
         {
-            throw StoreSchemaException.Pending(scripts.All.Count > 0 ? scripts.All[0].File : "schema_history");
+            throw Pending();
         }
 
         var applied = ReadApplied(connection);
@@ -56,6 +61,9 @@ internal sealed partial class MigrationRunner(
             }
         }
     }
+
+    private StoreSchemaException Pending() =>
+        StoreSchemaException.Pending(scripts.All.Count > 0 ? scripts.All[0].File : "schema_history");
 
     private void Apply(LaneforgeConnection connection, MigrationScript script)
     {

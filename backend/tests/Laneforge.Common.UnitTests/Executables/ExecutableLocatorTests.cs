@@ -1,12 +1,13 @@
+using Laneforge.Common.Abstraction.Environment;
 using Laneforge.Common.Abstraction.Executables;
 using Laneforge.Common.Executables;
+using Laneforge.Testing.Environment;
 using Laneforge.Testing.Files;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Common.UnitTests.Executables;
 
-[Collection("Environment variables")]
 public sealed class ExecutableLocatorTests : IDisposable
 {
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "laneforge-tests", Guid.NewGuid().ToString("N"));
@@ -101,22 +102,13 @@ public sealed class ExecutableLocatorTests : IDisposable
         var name = "laneforge-test-" + Guid.NewGuid().ToString("N");
         await File.WriteAllTextAsync(Path.Combine(_directory, name + ".cmd"), "", TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(Path.Combine(_directory, name + ".exe"), "", TestContext.Current.CancellationToken);
-        var previous = Environment.GetEnvironmentVariable("PATHEXT");
-        try
-        {
-            Environment.SetEnvironmentVariable("PATHEXT", ".CMD;.EXE");
-            using var provider = CreateProvider();
+        using var provider = CreateProvider(environment: new TestUserEnvironment(_directory).With("PATHEXT", ".CMD;.EXE"));
 
-            var result = await provider.GetRequiredService<IExecutableLocator>().FindAsync(
-                new ExecutableQuery(name) { KnownDirectories = [_directory] },
-                TestContext.Current.CancellationToken);
+        var result = await provider.GetRequiredService<IExecutableLocator>().FindAsync(
+            new ExecutableQuery(name) { KnownDirectories = [_directory] },
+            TestContext.Current.CancellationToken);
 
-            result.Path.Should().EndWith(".exe");
-        }
-        finally
-        {
-            Environment.SetEnvironmentVariable("PATHEXT", previous);
-        }
+        result.Path.Should().EndWith(".exe");
     }
 
     [Fact]
@@ -133,7 +125,7 @@ public sealed class ExecutableLocatorTests : IDisposable
 
     public void Dispose() => TestDirectory.Delete(_directory);
 
-    private static ServiceProvider CreateProvider(TimeProvider? time = null)
+    private static ServiceProvider CreateProvider(TimeProvider? time = null, TestUserEnvironment? environment = null)
     {
         var services = new ServiceCollection()
             .AddSingleton<IConfiguration>(new ConfigurationManager());
@@ -142,6 +134,12 @@ public sealed class ExecutableLocatorTests : IDisposable
             services.AddSingleton<TimeProvider>(time);
         }
 
-        return services.AddCommon().BuildServiceProvider();
+        services.AddCommon();
+        if (environment is not null)
+        {
+            services.AddSingleton<IUserEnvironment>(environment);
+        }
+
+        return services.BuildServiceProvider();
     }
 }

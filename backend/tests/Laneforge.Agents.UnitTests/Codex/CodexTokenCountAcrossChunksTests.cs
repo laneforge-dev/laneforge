@@ -1,5 +1,7 @@
+using Laneforge.Agents.Codex;
 using Laneforge.Agents.Codex.Observed;
 using Laneforge.Agents.Common.Observed;
+using Laneforge.Testing.Environment;
 
 namespace Laneforge.Agents.UnitTests.Codex;
 
@@ -17,7 +19,7 @@ public sealed class CodexTokenCountAcrossChunksTests : IDisposable
         var count = CodexObservedParserTests.TokenCount(1000, 600, 100, 20, 1100, 1000, 600, 100, 20);
         await File.WriteAllTextAsync(path, meta + "\n" + count + "\n", TestContext.Current.CancellationToken);
         var files = new ObservedLogFiles(_pool, Options.Create(new ObservedOptions()));
-        var sessions = new CodexObservedSessions(files, new ObservedCatalog(files, Options.Create(new ObservedOptions())));
+        var sessions = new CodexObservedSessions(new CodexLocations(new TestUserEnvironment(_directory)), files, new ObservedCatalog(files, Options.Create(new ObservedOptions())));
 
         var first = await sessions.ReadAsync(ObservedLogFiles.Describe(path)!, null, AgentSettings.Default, TestContext.Current.CancellationToken);
         await File.AppendAllTextAsync(path, count + "\n", TestContext.Current.CancellationToken);

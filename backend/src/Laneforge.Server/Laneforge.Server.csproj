@@ -1,9 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <IsAotCompatible>true</IsAotCompatible>
+        <AssemblyName>Laneforge.Server</AssemblyName>
+        <PublishAot>true</PublishAot>
         <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
         <InvariantGlobalization>true</InvariantGlobalization>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <Version>0.1.0</Version>
         <RootNamespace>Laneforge.Server</RootNamespace>
     </PropertyGroup>
     <ItemGroup>

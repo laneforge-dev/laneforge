@@ -3,9 +3,10 @@ using System.Text.Json.Serialization;
 using Laneforge.Contracts.Costs.Models;
 using Laneforge.Contracts.Costs.Requests;
 using Laneforge.Contracts.Costs.Responses;
+using Laneforge.Contracts.Diagnostics.Responses;
 using Laneforge.Contracts.Discovery;
 using Laneforge.Contracts.Events;
-using Laneforge.Contracts.Features.Health.Endpoints.GetHealth;
+using Laneforge.Contracts.Health.Responses;
 using Laneforge.Contracts.Attachments.Responses;
 using Laneforge.Contracts.Live.Models;
 using Laneforge.Contracts.Media.Responses;
@@ -25,6 +26,7 @@ namespace Laneforge.Contracts.Json;
 [JsonSerializable(typeof(ResyncEvent))]
 [JsonSerializable(typeof(DiscoveryFileContents))]
 [JsonSerializable(typeof(GetHealthResponse))]
+[JsonSerializable(typeof(GetMetricsResponse))]
 [JsonSerializable(typeof(IReadOnlyDictionary<string, string[]>))]
 [JsonSerializable(typeof(Dictionary<string, string[]>))]
 [JsonSerializable(typeof(AgentSessionContract))]

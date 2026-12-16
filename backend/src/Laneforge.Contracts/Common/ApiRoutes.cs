@@ -9,6 +9,11 @@ public static class ApiRoutes
         public const string Status = $"{Base}/health";
     }
 
+    public static class Diagnostics
+    {
+        public const string Metrics = $"{Base}/diagnostics/metrics";
+    }
+
     public static class Repositories
     {
         private const string Root = $"{Base}/repos";
@@ -34,7 +39,6 @@ public static class ApiRoutes
         public const string LaneGitPush = $"{LaneGit}/push";
         public const string LaneGitPull = $"{LaneGit}/pull";
         public const string LaneGitUpdate = $"{LaneGit}/update";
-        public const string LaneGitMergeContinue = $"{LaneGit}/merge/continue";
         public const string LaneGitMergeAbort = $"{LaneGit}/merge/abort";
         public const string LaneGitMergeLocally = $"{LaneGit}/merge-locally";
         public const string LanePullRequest = $"{Root}/{{repositoryId}}/lanes/{{laneId}}/pull-request";
@@ -70,7 +74,6 @@ public static class ApiRoutes
     public static class SessionImports
     {
         public const string Collection = $"{Base}/session-imports";
-        public const string Details = $"{Collection}/{{vendor}}/{{externalSessionId}}";
         public const string DetailsByAgent = $"{Collection}/{{agentId}}/{{externalSessionId}}";
     }
 
@@ -95,14 +98,6 @@ public static class ApiRoutes
         public const string Refresh = $"{Base}/usage-limits/refresh";
     }
 
-    public static class Plugins
-    {
-        public const string Collection = $"{Base}/plugins";
-        public const string Recheck = $"{Base}/plugins/recheck";
-        public const string Install = $"{Base}/plugins/install";
-        public const string Remove = $"{Base}/plugins/remove";
-    }
-
     public static class PendingInputs
     {
         private const string Root = $"{Base}/pending-inputs";
@@ -115,29 +110,12 @@ public static class ApiRoutes
     public static class Settings
     {
         public const string Root = $"{Base}/settings";
-        public const string Tools = $"{Root}/tools";
         public const string Editors = $"{Root}/editors";
     }
 
     public static class Hooks
     {
-        public const string Root = $"{Base}/hooks";
-        public const string CliAgents = $"{Root}/cli/agents";
-
-        private const string ClaudeCode = $"{Root}/claude-code";
-        private const string Codex = $"{Root}/codex";
-
-        public const string ClaudeCodeSessionStart = $"{ClaudeCode}/session-start";
-        public const string ClaudeCodeStop = $"{ClaudeCode}/stop";
-        public const string ClaudeCodeWait = $"{ClaudeCode}/wait";
-        public const string ClaudeCodeLauncher = $"{ClaudeCode}/launcher";
-        public const string ClaudeCodePendingInput = $"{ClaudeCode}/pending-input";
-        public const string ClaudeCodePreToolUse = $"{ClaudeCode}/pre-tool-use";
-        public const string ClaudeCodeSessionEnd = $"{ClaudeCode}/session-end";
-        public const string CodexSessionStart = $"{Codex}/session-start";
-        public const string CodexStop = $"{Codex}/stop";
-        public const string CodexSessionEnd = $"{Codex}/session-end";
-        public const string ShareFile = $"{Root}/share";
+        private const string Root = $"{Base}/hooks";
         public const string ByAgent = $"{Root}/{{agentId}}/{{hookKind}}";
 
         public static string For(string agentId, string hookKind) => $"{Root}/{agentId}/{hookKind}";

@@ -18,9 +18,9 @@ internal sealed partial class DiscoveryFileWriter(
 
     public void Write()
     {
-        var path = Path();
+        var path = directories.DiscoveryFile;
         var temporary = $"{path}.{Environment.ProcessId}.tmp";
-        Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows())
         {
@@ -39,14 +39,9 @@ internal sealed partial class DiscoveryFileWriter(
         lifetime.ApplicationStopping.Register(Delete);
     }
 
-    private string Path() =>
-        Environment.GetEnvironmentVariable(DiscoveryFile.PathVariable) is { Length: > 0 } overridden
-            ? overridden
-            : directories.DiscoveryFile;
-
     private void Delete()
     {
-        var path = Path();
+        var path = directories.DiscoveryFile;
         try
         {
             if (!File.Exists(path))

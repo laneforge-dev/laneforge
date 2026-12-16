@@ -1,12 +1,15 @@
+using Laneforge.Common.Abstraction.Environment;
+
 namespace Laneforge.Cli.Commands.Hooks;
 
-internal static class SessionFileWriter
+[SingletonService]
+internal sealed class SessionFileWriter(IUserEnvironment environment, TerminalStreams streams)
 {
     public const string Variable = "LANEFORGE_SESSION_FILE";
 
-    public static async Task WriteAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
+    public async Task WriteAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
     {
-        if (Environment.GetEnvironmentVariable(Variable) is not { Length: > 0 } path)
+        if (environment.Variable(Variable) is not { Length: > 0 } path)
         {
             return;
         }
@@ -24,7 +27,7 @@ internal static class SessionFileWriter
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            await Console.Error.WriteLineAsync($"Laneforge could not write the session file: {exception.Message}");
+            await streams.Error.WriteLineAsync($"Laneforge could not write the session file: {exception.Message}");
         }
     }
 }

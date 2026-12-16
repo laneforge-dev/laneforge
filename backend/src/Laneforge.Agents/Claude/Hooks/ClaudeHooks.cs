@@ -76,6 +76,8 @@ internal sealed class ClaudeHooks(ClaudePluginInstaller installer, ClaudePluginS
 
     public Task InstallAsync(AgentSettings settings, CancellationToken cancellationToken) => installer.InstallAsync(settings, cancellationToken);
 
+    public Task TrustAsync(AgentSettings settings, CancellationToken cancellationToken) => Task.CompletedTask;
+
     public Task RemoveAsync(AgentSettings settings, CancellationToken cancellationToken) => installer.RemoveAsync(settings, cancellationToken);
 
     private static AgentHookRequest ParsePermission(string sessionId, Protocol.Hooks.ClaudeHookPayloadJson hook, ReadOnlyMemory<byte> payload)

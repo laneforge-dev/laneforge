@@ -7,6 +7,8 @@ namespace Laneforge.Agents.Claude.Sessions;
 
 [SingletonService]
 internal sealed class ClaudeSessions(
+    ClaudeLocations locations,
+    ClaudeProcessEnvironment environment,
     AgentExecutables executables,
     IAgentProcessStarter starter,
     IBufferPool pool,
@@ -24,13 +26,13 @@ internal sealed class ClaudeSessions(
     private async Task<IAgentSession> OpenAsync(
         AgentSessionOptions sessionOptions, string? externalSessionId, ClaudeOpenMode mode, CancellationToken cancellationToken)
     {
-        var executable = await executables.ResolveAsync(ClaudeAgent.Definition, ClaudeInstallLocations.Query(sessionOptions.Settings), cancellationToken);
+        var executable = await executables.ResolveAsync(ClaudeAgent.Definition, locations.InstallQuery(sessionOptions.Settings), cancellationToken);
         var rtk = sessionOptions.CompactCommandOutput && await executables.HasRtkAsync(cancellationToken);
         var start = new AgentProcessStart(
             executable,
             ClaudeArguments.Managed(sessionOptions, rtk, externalSessionId, mode),
             sessionOptions.WorkingDirectory,
-            ClaudeEnvironment.Clean());
+            environment.Clean());
         AgentProcess process;
         try
         {

@@ -12,7 +12,7 @@ internal sealed class RemoteLauncherHost(ILiveApp live) : IAgentLaunchHost
         {
             return await live.ReportLauncherAsync(report, cancellationToken);
         }
-        catch (HostNotRunningException)
+        catch (CliException)
         {
             return AgentLaunchDecision.Run;
         }

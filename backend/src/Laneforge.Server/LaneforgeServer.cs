@@ -4,6 +4,7 @@ using Laneforge.App;
 using Laneforge.Common;
 using Laneforge.Contracts.Json;
 using Laneforge.Git;
+using Laneforge.Server.Diagnostics;
 using Laneforge.Server.Endpoints;
 using Laneforge.Server.Security;
 
@@ -48,6 +49,7 @@ internal static class LaneforgeServer
         configureServices?.Invoke(builder.Services);
 
         var app = builder.Build();
+        app.Services.GetRequiredService<MetricsCollector>();
         app.UseExceptionHandler();
         app.UseLaneforgeCors();
         app.UseMiddleware<HostHeaderMiddleware>();

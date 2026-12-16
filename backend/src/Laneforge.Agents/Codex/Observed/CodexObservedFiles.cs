@@ -8,11 +8,8 @@ internal static class CodexObservedFiles
 {
     public const string FilePattern = "rollout-*.jsonl";
 
-    public static ObservedSearch Search(AgentSettings settings)
-    {
-        var root = CodexPaths.Sessions(settings);
-        return new ObservedSearch(root, FilePattern, 3, (path, since) => ShouldRecurse(root, path, since));
-    }
+    public static ObservedSearch Search(string root) =>
+        new(root, FilePattern, 3, (path, since) => ShouldRecurse(root, path, since));
 
     public static bool ShouldRecurse(string root, string path, DateTimeOffset since)
     {
@@ -57,9 +54,8 @@ internal static class CodexObservedFiles
         };
     }
 
-    public static ObservedSource? Find(AgentSettings settings, string externalSessionId)
+    public static ObservedSource? Find(string root, string externalSessionId)
     {
-        var root = CodexPaths.Sessions(settings);
         if (!TranscriptPaths.IsSafeId(externalSessionId) || !Directory.Exists(root))
         {
             return null;

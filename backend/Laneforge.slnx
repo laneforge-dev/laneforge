@@ -6,9 +6,7 @@
         <Project Path="src/Laneforge.App/Laneforge.App.csproj" />
         <Project Path="src/Laneforge.Server/Laneforge.Server.csproj" />
         <Project Path="src/Laneforge.Contracts/Laneforge.Contracts.csproj" />
-        <Project Path="src/Laneforge.Core/Laneforge.Core.csproj" />
         <Project Path="src/Laneforge.Cli/Laneforge.Cli.csproj" />
-        <Project Path="src/Laneforge.Host/Laneforge.Host.csproj" />
         <Project Path="src/Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj" />
     </Folder>
     <Folder Name="/tests/">
@@ -22,10 +20,8 @@
         <Project Path="tests/Laneforge.Server.IntegrationTests/Laneforge.Server.IntegrationTests.csproj" />
         <Project Path="tests/Laneforge.Benchmarks/Laneforge.Benchmarks.csproj" />
         <Project Path="tests/Laneforge.BenchmarkReport.UnitTests/Laneforge.BenchmarkReport.UnitTests.csproj" />
-        <Project Path="tests/Laneforge.Core.UnitTests/Laneforge.Core.UnitTests.csproj" />
         <Project Path="tests/Laneforge.FakeAgents/Laneforge.FakeAgents.csproj" />
         <Project Path="tests/Laneforge.Cli.IntegrationTests/Laneforge.Cli.IntegrationTests.csproj" />
-        <Project Path="tests/Laneforge.Host.IntegrationTests/Laneforge.Host.IntegrationTests.csproj" />
         <Project Path="tests/Laneforge.SourceGenerators.UnitTests/Laneforge.SourceGenerators.UnitTests.csproj" />
     </Folder>
     <Folder Name="/tools/">

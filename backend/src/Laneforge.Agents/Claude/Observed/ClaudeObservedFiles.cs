@@ -5,11 +5,10 @@ namespace Laneforge.Agents.Claude.Observed;
 
 internal static class ClaudeObservedFiles
 {
-    public static ObservedSearch Search(AgentSettings settings) => new(ClaudePaths.Projects(settings), "*.jsonl", 1, null);
+    public static ObservedSearch Search(string projects) => new(projects, "*.jsonl", 1, null);
 
-    public static ObservedSource? Find(AgentSettings settings, string externalSessionId)
+    public static ObservedSource? Find(string projects, string externalSessionId)
     {
-        var projects = ClaudePaths.Projects(settings);
         if (!TranscriptPaths.IsSafeId(externalSessionId) || !Directory.Exists(projects))
         {
             return null;

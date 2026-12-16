@@ -70,7 +70,7 @@ internal sealed class ClaudeLaunch(Guid launchId, string executable, string plug
 
     public static async Task<bool> StopAsync(IProcessControl processControl, int processId)
     {
-        await processControl.InterruptAsync(processId, CancellationToken.None);
-        return await processControl.StopAsync(processId, StopGrace, CancellationToken.None);
+        var interrupted = await processControl.InterruptAsync(processId, CancellationToken.None);
+        return await processControl.StopAsync(processId, StopGrace, CancellationToken.None) || interrupted;
     }
 }

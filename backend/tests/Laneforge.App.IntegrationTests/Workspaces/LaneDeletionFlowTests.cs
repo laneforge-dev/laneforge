@@ -102,6 +102,23 @@ public sealed class LaneDeletionFlowTests
     }
 
     [Fact]
+    public async Task Deleting_keeps_the_worktree_and_the_transcripts_when_asked()
+    {
+        var agent = FakeAgent.Exclusive();
+        await using var world = await WorkspaceWorld.CreateAsync(builder => Configure(builder.WithFakeAgent(agent)));
+        var target = await LaneAsync(world);
+        agent.Transcripts.WithFiles("ext-1", new AgentTranscriptFiles(["/agent/ext-1.jsonl"], []));
+        await AddObservedAsync(world, agent, target, "ext-1");
+
+        await world.Harness.SendAsync(new RequestLaneDeletionCommand(target.Repository.Id, target.Lane.Id, LaneDeletionMode.Now, false, false));
+        await world.Harness.ProcessDeletionsAsync();
+
+        (await LaneRowAsync(world, target.Lane.Id)).Status.Should().Be(LaneStatus.Deleted);
+        Directory.Exists(target.Lane.WorktreePath).Should().BeTrue();
+        agent.Transcripts.Deleted.Should().BeEmpty();
+    }
+
+    [Fact]
     public async Task A_failed_delete_records_the_attempt_and_is_retried()
     {
         var agent = FakeAgent.Exclusive();

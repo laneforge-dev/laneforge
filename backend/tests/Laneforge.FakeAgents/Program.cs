@@ -8,7 +8,7 @@ Console.Error.NewLine = "\n";
 
 return Path.GetFileNameWithoutExtension(Environment.ProcessPath) switch
 {
-    "fake-claude" => FakeClaude.Run(args),
+    "fake-claude" or "claude" => FakeClaude.Run(args),
     "fake-claude-no-plugin" => FakeClaude.Run(args, pluginInstalled: false),
     "fake-codex" => FakeCodex.Run(args, Environment.GetEnvironmentVariable("FAKE_CODEX_ACCOUNT")),
     "fake-codex-old" => FakeCodex.Run(args, null, version: "0.74.0"),

@@ -3,7 +3,7 @@ using Laneforge.Agents.Common.Transcripts;
 namespace Laneforge.Agents.Claude.Transcripts;
 
 [SingletonService]
-internal sealed class ClaudeTranscripts : IAgentTranscripts
+internal sealed class ClaudeTranscripts(ClaudeLocations locations) : IAgentTranscripts
 {
     public Task<AgentTranscriptFiles> FindAsync(string? externalSessionId, IReadOnlyList<string> knownTranscripts, AgentSettings settings, CancellationToken cancellationToken)
     {
@@ -14,9 +14,9 @@ internal sealed class ClaudeTranscripts : IAgentTranscripts
         }
 
         var id = externalSessionId!;
-        var home = ClaudePaths.Home(settings);
+        var home = locations.Home(settings);
         var transcripts = new List<string>(knownTranscripts);
-        foreach (var folder in TranscriptPaths.FoldersIn(ClaudePaths.Projects(settings), "*"))
+        foreach (var folder in TranscriptPaths.FoldersIn(locations.Projects(settings), "*"))
         {
             transcripts.AddRange(TranscriptPaths.FilesIn(folder, $"{id}.jsonl"));
             transcripts.AddRange(TranscriptPaths.FoldersIn(folder, id));

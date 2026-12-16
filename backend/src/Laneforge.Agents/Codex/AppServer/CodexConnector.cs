@@ -9,6 +9,7 @@ namespace Laneforge.Agents.Codex.AppServer;
 
 [SingletonService]
 internal sealed class CodexConnector(
+    CodexLocations locations,
     AgentExecutables executables,
     IAgentProcessStarter starter,
     CodexDaemon daemon,
@@ -52,11 +53,11 @@ internal sealed class CodexConnector(
 
     public async Task<CodexAppServerClient> StdioAsync(CodexConnectRequest request, CancellationToken cancellationToken)
     {
-        var executable = await executables.ResolveAsync(CodexAgent.Definition, CodexInstallLocations.Query(request.Settings), cancellationToken);
+        var executable = await executables.ResolveAsync(CodexAgent.Definition, locations.InstallQuery(request.Settings), cancellationToken);
         AgentProcess process;
         try
         {
-            process = AgentProcess.Start(starter, new AgentProcessStart(executable, ["app-server"], request.WorkingDirectory, CodexPaths.Environment(request.Settings)));
+            process = AgentProcess.Start(starter, new AgentProcessStart(executable, ["app-server"], request.WorkingDirectory, locations.Environment(request.Settings)));
         }
         catch (ProcessStartException exception)
         {

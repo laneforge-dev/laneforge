@@ -14,7 +14,7 @@ public sealed class AtomicFileTests : IDisposable
         var path = Path.Combine(_directory, "settings.json");
         await File.WriteAllTextAsync(path, "old", TestContext.Current.CancellationToken);
 
-        await AtomicFile.WriteAsync(path, "new"u8.ToArray(), AtomicFileOptions.Default, TestContext.Current.CancellationToken);
+        await AtomicFile.WriteAsync(path, "new"u8.ToArray(), AtomicFileOptions.Default, TimeProvider.System, TestContext.Current.CancellationToken);
 
         (await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken)).Should().Be("new");
         Directory.EnumerateFiles(_directory, "*.tmp").Should().BeEmpty();
@@ -30,7 +30,7 @@ public sealed class AtomicFileTests : IDisposable
 
         var path = Path.Combine(_directory, "secret.json");
 
-        await AtomicFile.WriteAsync(path, "secret"u8.ToArray(), AtomicFileOptions.OwnerOnly, TestContext.Current.CancellationToken);
+        await AtomicFile.WriteAsync(path, "secret"u8.ToArray(), AtomicFileOptions.OwnerOnly, TimeProvider.System, TestContext.Current.CancellationToken);
 
         File.GetUnixFileMode(path).Should().Be(UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
@@ -49,7 +49,7 @@ public sealed class AtomicFileTests : IDisposable
         await File.WriteAllTextAsync(source, "new", TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(destination, "old", TestContext.Current.CancellationToken);
         var locked = new FileStream(destination, FileMode.Open, FileAccess.Read, FileShare.None);
-        var move = FileMoves.MoveAsync(source, destination, overwrite: true, TestContext.Current.CancellationToken);
+        var move = FileMoves.MoveAsync(source, destination, overwrite: true, TimeProvider.System, TestContext.Current.CancellationToken);
 
         await Task.Delay(TimeSpan.FromMilliseconds(150), TestContext.Current.CancellationToken);
         await locked.DisposeAsync();

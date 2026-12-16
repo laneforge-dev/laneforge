@@ -15,6 +15,7 @@ using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Testing.Agents;
 using Laneforge.Testing.Assertions;
 using Laneforge.Testing.Async;
+using Laneforge.Testing.Events;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
@@ -147,6 +148,9 @@ public sealed class BudgetEnforcementTests
         var started = await world.Harness.SendAsync(Start(world));
         await Eventually.UntilAsync(async _ => (await world.Harness.SessionAsync(started.Id)).Status == AgentSessionStatusContract.Idle, cancellationToken: TestContext.Current.CancellationToken);
 
+        await Eventually.UntilAsync(
+            () => world.Harness.ClientEvents.Published<BudgetReachedEvent>().Any(),
+            cancellationToken: TestContext.Current.CancellationToken);
         world.Harness.ClientEvents.Should().HavePublished<BudgetReachedEvent>(reached => reached.State == BudgetStateContract.Over)
             .Should().ContainSingle().Which.Period.Should().Be(BudgetPeriodContract.Day);
     }

@@ -6,7 +6,7 @@ using Laneforge.Agents.Common.Processes;
 namespace Laneforge.Agents.Codex.Hooks;
 
 [SingletonService]
-internal sealed class CodexPluginInstaller(AgentExecutables executables, AgentCli cli, PluginFiles plugins, CodexHookTrust trust)
+internal sealed class CodexPluginInstaller(CodexLocations locations, AgentExecutables executables, AgentCli cli, PluginFiles plugins, CodexHookTrust trust)
 {
     private const string MissingCli = "The codex command was not found. Install Codex first.";
     private static readonly TimeSpan StepTimeout = TimeSpan.FromMinutes(2);
@@ -24,8 +24,11 @@ internal sealed class CodexPluginInstaller(AgentExecutables executables, AgentCl
         await TryRunAsync(executable, settings, ["plugin", "marketplace", "remove", LaneforgePlugin.Marketplace], cancellationToken);
         await RunAsync(executable, settings, ["plugin", "marketplace", "add", source], cancellationToken);
         await RunAsync(executable, settings, ["plugin", "add", LaneforgePlugin.Id], cancellationToken);
-        await ChangeTrustAsync(() => trust.TrustAsync(settings, cancellationToken));
+        await TrustAsync(settings, cancellationToken);
     }
+
+    public Task TrustAsync(AgentSettings settings, CancellationToken cancellationToken) =>
+        ChangeTrustAsync(() => trust.TrustAsync(settings, cancellationToken));
 
     public async Task RemoveAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
@@ -49,7 +52,7 @@ internal sealed class CodexPluginInstaller(AgentExecutables executables, AgentCl
 
     private async Task<string> ExecutableAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
-        var lookup = await executables.FindAsync(CodexInstallLocations.Query(settings), cancellationToken);
+        var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
         return lookup.Found ? lookup.Path! : throw new AgentHookInstallException(CodexAgent.Id, MissingCli, null);
     }
 
@@ -63,5 +66,5 @@ internal sealed class CodexPluginInstaller(AgentExecutables executables, AgentCl
     }
 
     private Task<AgentCliResult> TryRunAsync(string executable, AgentSettings settings, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
-        cli.RunAsync(new AgentProcessStart(executable, arguments, null, CodexPaths.Environment(settings)), StepTimeout, cancellationToken);
+        cli.RunAsync(new AgentProcessStart(executable, arguments, null, locations.Environment(settings)), StepTimeout, cancellationToken);
 }

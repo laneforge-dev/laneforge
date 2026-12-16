@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
+using Laneforge.Common.Abstraction.Environment;
 using Laneforge.Common.Abstraction.Processes;
 using Laneforge.Common.Metrics;
 using Laneforge.Common.Processes.Windows;
@@ -8,7 +9,7 @@ using Laneforge.Common.Processes.Windows;
 namespace Laneforge.Common.Processes;
 
 [SingletonService]
-internal sealed class ProcessStarter(IProcessControl control)
+internal sealed class ProcessStarter(IProcessControl control, IUserEnvironment environment)
 {
     private readonly Lazy<WindowsJobObject?> _job = new(WindowsJobObject.TryCreate);
 
@@ -33,14 +34,14 @@ internal sealed class ProcessStarter(IProcessControl control)
         }
     }
 
-    private static ProcessStartInfo CreateStartInfo(ProcessRequest request)
+    private ProcessStartInfo CreateStartInfo(ProcessRequest request)
     {
         var redirect = request.Launch is ProcessLaunch.Attached;
         var executable = request.Executable;
         IReadOnlyList<string> arguments = request.Arguments;
         if (OperatingSystem.IsWindows() && WindowsCommandLine.RequiresCommandShell(executable))
         {
-            var commandShell = Environment.GetEnvironmentVariable("ComSpec") is { Length: > 0 } value ? value : "cmd.exe";
+            var commandShell = environment.Variable("ComSpec") is { Length: > 0 } value ? value : "cmd.exe";
             arguments = [WindowsCommandLine.BuildCommandShellArguments(executable, arguments)];
             executable = commandShell;
         }

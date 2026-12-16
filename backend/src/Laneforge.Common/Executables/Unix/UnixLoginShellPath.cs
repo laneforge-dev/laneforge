@@ -1,11 +1,12 @@
 using System.Diagnostics;
 using System.Runtime.Versioning;
+using Laneforge.Common.Abstraction.Environment;
 
 namespace Laneforge.Common.Executables.Unix;
 
 [UnsupportedOSPlatform("windows")]
 [SingletonService]
-internal sealed class UnixLoginShellPath
+internal sealed class UnixLoginShellPath(IUserEnvironment environment, TimeProvider time)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private string? _path;
@@ -36,9 +37,9 @@ internal sealed class UnixLoginShellPath
         }
     }
 
-    private static async Task<string?> ReadAsync(TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<string?> ReadAsync(TimeSpan timeout, CancellationToken cancellationToken)
     {
-        var shell = Environment.GetEnvironmentVariable("SHELL") is { Length: > 0 } configured ? configured : "/bin/sh";
+        var shell = environment.Variable("SHELL") is { Length: > 0 } configured ? configured : "/bin/sh";
         var startInfo = new ProcessStartInfo(shell)
         {
             RedirectStandardOutput = true,
@@ -55,7 +56,7 @@ internal sealed class UnixLoginShellPath
                 return null;
             }
 
-            using var timeoutSource = new CancellationTokenSource(timeout, TimeProvider.System);
+            using var timeoutSource = new CancellationTokenSource(timeout, time);
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutSource.Token);
             var output = process.StandardOutput.ReadToEndAsync(linked.Token);
             await process.WaitForExitAsync(linked.Token);

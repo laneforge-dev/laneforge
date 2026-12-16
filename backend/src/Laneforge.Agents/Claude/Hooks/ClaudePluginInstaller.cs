@@ -5,7 +5,7 @@ using Laneforge.Agents.Common.Processes;
 namespace Laneforge.Agents.Claude.Hooks;
 
 [SingletonService]
-internal sealed class ClaudePluginInstaller(AgentExecutables executables, AgentCli cli, PluginFiles plugins)
+internal sealed class ClaudePluginInstaller(ClaudeLocations locations, ClaudeProcessEnvironment environment, AgentExecutables executables, AgentCli cli, PluginFiles plugins)
 {
     private const string MissingCli = "The claude command was not found. Install Claude Code first.";
     private static readonly TimeSpan StepTimeout = TimeSpan.FromMinutes(2);
@@ -33,7 +33,7 @@ internal sealed class ClaudePluginInstaller(AgentExecutables executables, AgentC
 
     private async Task<string> ExecutableAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
-        var lookup = await executables.FindAsync(ClaudeInstallLocations.Query(settings), cancellationToken);
+        var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
         return lookup.Found ? lookup.Path! : throw new AgentHookInstallException(ClaudeAgent.Id, MissingCli, null);
     }
 
@@ -47,5 +47,5 @@ internal sealed class ClaudePluginInstaller(AgentExecutables executables, AgentC
     }
 
     private Task<AgentCliResult> TryRunAsync(string executable, IReadOnlyList<string> arguments, CancellationToken cancellationToken) =>
-        cli.RunAsync(new AgentProcessStart(executable, arguments, null, ClaudeEnvironment.Probe()), StepTimeout, cancellationToken);
+        cli.RunAsync(new AgentProcessStart(executable, arguments, null, environment.Probe()), StepTimeout, cancellationToken);
 }

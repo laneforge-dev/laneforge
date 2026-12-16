@@ -5,18 +5,18 @@ using Laneforge.Agents.Common.Processes;
 namespace Laneforge.Agents.Claude.LiveSessions;
 
 [SingletonService]
-internal sealed class ClaudeAgentsProbe(AgentExecutables executables, AgentCli cli, IOptions<ClaudeOptions> options)
+internal sealed class ClaudeAgentsProbe(ClaudeLocations locations, ClaudeProcessEnvironment environment, AgentExecutables executables, AgentCli cli, IOptions<ClaudeOptions> options)
 {
     public async Task<IReadOnlyList<ClaudeRunningAgent>> ListAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
-        var executable = await executables.ResolveAsync(ClaudeAgent.Definition, ClaudeInstallLocations.Query(settings), cancellationToken);
+        var executable = await executables.ResolveAsync(ClaudeAgent.Definition, locations.InstallQuery(settings), cancellationToken);
         return await ListAsync(executable, cancellationToken);
     }
 
     public async Task<IReadOnlyList<ClaudeRunningAgent>> ListAsync(string executable, CancellationToken cancellationToken)
     {
         var result = await cli.RunAsync(
-            new AgentProcessStart(executable, ["agents", "--json"], null, ClaudeEnvironment.Probe()),
+            new AgentProcessStart(executable, ["agents", "--json"], null, environment.Probe()),
             options.Value.ProbeTimeout,
             cancellationToken);
         if (!result.Succeeded)

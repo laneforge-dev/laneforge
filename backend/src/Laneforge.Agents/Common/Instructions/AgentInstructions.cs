@@ -17,12 +17,12 @@ internal static class AgentInstructions
         "Keep command output bounded: filter, limit or summarize long output instead of printing it in full. "
         + "Do not install rtk or change repository files to reduce output.";
 
-    public static ExecutableQuery RtkQuery { get; } = new("rtk")
+    public static ExecutableQuery RtkQuery(string home) => new("rtk")
     {
         KnownDirectories =
         [
-            Home(".local", "bin"),
-            Home(".cargo", "bin"),
+            Path.Combine(home, ".local", "bin"),
+            Path.Combine(home, ".cargo", "bin"),
             "/opt/homebrew/bin",
             "/usr/local/bin"
         ]
@@ -43,7 +43,4 @@ internal static class AgentInstructions
 
         return conciseResponses ? ConciseResponses + "\n\n" + compact : compact;
     }
-
-    private static string Home(string first, string second) =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), first, second);
 }

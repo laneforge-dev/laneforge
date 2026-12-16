@@ -9,6 +9,7 @@ namespace Laneforge.Common.Settings;
 internal sealed class JsonSettings<T>(
     SettingsGroup<T> group,
     ILaneforgeDirectories directories,
+    TimeProvider time,
     ILogger<JsonSettings<T>> logger) : ISettings<T> where T : class
 {
     private readonly SemaphoreSlim _saveGate = new(1, 1);
@@ -24,7 +25,7 @@ internal sealed class JsonSettings<T>(
         try
         {
             var bytes = JsonSerializer.SerializeToUtf8Bytes(value, group.TypeInfo);
-            await AtomicFile.WriteAsync(FilePath, bytes, AtomicFileOptions.Default, cancellationToken);
+            await AtomicFile.WriteAsync(FilePath, bytes, AtomicFileOptions.Default, time, cancellationToken);
             Volatile.Write(ref _current, value);
         }
         finally

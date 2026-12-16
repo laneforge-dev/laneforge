@@ -10,8 +10,8 @@
     <ItemGroup>
         <PackageReference Include="AwesomeAssertions"/>
         <PackageReference Include="Microsoft.NET.Test.Sdk"/>
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection" Condition="'$(MSBuildProjectName)' != 'Laneforge.Host.IntegrationTests' and '$(MSBuildProjectName)' != 'Laneforge.Server.IntegrationTests'"/>
-        <PackageReference Include="Microsoft.Extensions.Logging" Condition="'$(MSBuildProjectName)' != 'Laneforge.Host.IntegrationTests' and '$(MSBuildProjectName)' != 'Laneforge.Server.IntegrationTests'"/>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" Condition="'$(MSBuildProjectName)' != 'Laneforge.Server.IntegrationTests' and '$(MSBuildProjectName)' != 'Laneforge.Cli.IntegrationTests'"/>
+        <PackageReference Include="Microsoft.Extensions.Logging" Condition="'$(MSBuildProjectName)' != 'Laneforge.Server.IntegrationTests' and '$(MSBuildProjectName)' != 'Laneforge.Cli.IntegrationTests'"/>
         <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing"/>
         <PackageReference Include="xunit.v3"/>
         <PackageReference Include="xunit.runner.visualstudio">
@@ -21,7 +21,6 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Compile Include="$(MSBuildThisFileDirectory)Shared/Core/**/*.cs" Link="Shared/Core/%(RecursiveDir)%(Filename)%(Extension)" Condition="'$(MSBuildProjectName)' == 'Laneforge.Core.UnitTests' or '$(MSBuildProjectName)' == 'Laneforge.Host.IntegrationTests'"/>
         <ProjectReference Include="$(MSBuildThisFileDirectory)Laneforge.FakeAgents/Laneforge.FakeAgents.csproj" ReferenceOutputAssembly="false"/>
         <ProjectReference Include="$(MSBuildThisFileDirectory)Laneforge.Testing/Laneforge.Testing.csproj" Condition="'$(MSBuildProjectName)' != 'Laneforge.SourceGenerators.UnitTests'"/>
     </ItemGroup>

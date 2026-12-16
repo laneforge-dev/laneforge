@@ -67,6 +67,7 @@ public sealed class JsonSettingsTests : IDisposable
         var directories = new FakeLaneforgeDirectories(_directory);
         var services = new ServiceCollection()
             .AddLogging()
+            .AddSingleton(TimeProvider.System)
             .AddSingleton<ILaneforgeDirectories>(directories)
             .AddSettingsGroup(
                 "test-settings",

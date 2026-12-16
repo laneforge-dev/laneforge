@@ -1,12 +1,13 @@
 using Laneforge.Agents.Common.Installation;
 using Laneforge.Agents.Common.Instructions;
+using Laneforge.Common.Abstraction.Environment;
 using Laneforge.Common.Abstraction.Executables;
 using Laneforge.Common.Executables;
 
 namespace Laneforge.Agents.Common.Executables;
 
 [SingletonService]
-internal sealed class AgentExecutables(IExecutableLocator locator, TimeProvider time)
+internal sealed class AgentExecutables(IExecutableLocator locator, IUserEnvironment environment, TimeProvider time)
 {
     public Task<ExecutableLookup> FindAsync(ExecutableQuery query, CancellationToken cancellationToken) =>
         locator.FindAsync(query, cancellationToken);
@@ -25,5 +26,5 @@ internal sealed class AgentExecutables(IExecutableLocator locator, TimeProvider 
     }
 
     public async Task<bool> HasRtkAsync(CancellationToken cancellationToken) =>
-        (await locator.FindAsync(AgentInstructions.RtkQuery, cancellationToken)).Found;
+        (await locator.FindAsync(AgentInstructions.RtkQuery(environment.Home), cancellationToken)).Found;
 }

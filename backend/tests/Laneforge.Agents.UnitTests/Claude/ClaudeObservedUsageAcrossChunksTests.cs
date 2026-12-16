@@ -1,5 +1,7 @@
+using Laneforge.Agents.Claude;
 using Laneforge.Agents.Claude.Observed;
 using Laneforge.Agents.Common.Observed;
+using Laneforge.Testing.Environment;
 
 namespace Laneforge.Agents.UnitTests.Claude;
 
@@ -15,7 +17,7 @@ public sealed class ClaudeObservedUsageAcrossChunksTests : IDisposable
         var path = Path.Combine(_directory, "session.jsonl");
         await File.WriteAllTextAsync(path, Assistant("msg_1", "2026-11-24T10:00:00Z", 10, 5) + "\n", TestContext.Current.CancellationToken);
         var files = new ObservedLogFiles(_pool, Options.Create(new ObservedOptions()));
-        var sessions = new ClaudeObservedSessions(files, new ObservedCatalog(files, Options.Create(new ObservedOptions())));
+        var sessions = new ClaudeObservedSessions(new ClaudeLocations(new TestUserEnvironment(_directory)), files, new ObservedCatalog(files, Options.Create(new ObservedOptions())));
 
         var first = await sessions.ReadAsync(ObservedLogFiles.Describe(path)!, null, AgentSettings.Default, TestContext.Current.CancellationToken);
         await File.AppendAllTextAsync(path, Assistant("msg_1", "2026-11-24T10:00:02Z", 10, 40) + "\n", TestContext.Current.CancellationToken);

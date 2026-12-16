@@ -1,48 +1,70 @@
+using System.Globalization;
 using Laneforge.Agents.Abstraction;
 using Laneforge.Agents.Exceptions;
 using Laneforge.Agents.Models.Hooks;
 using Laneforge.Agents.Models.Identity;
 using Laneforge.App.Abstraction.Live;
+using Laneforge.Cli.Live;
+using Laneforge.Common.Abstraction.Environment;
 using Laneforge.Common.Abstraction.Memory;
 
 namespace Laneforge.Cli.Commands.Hooks;
 
 [RegisterCommands]
-internal sealed class HookCommand(IAgentFactory agents, ILiveApp live, IBufferPool pool, TimeProvider time)
+[SingletonService]
+internal sealed class HookCommand(
+    IAgentFactory agents,
+    ILiveApp live,
+    IBufferPool pool,
+    SessionFileWriter sessionFile,
+    IUserEnvironment environment,
+    TerminalStreams streams,
+    TimeProvider time)
 {
-    private const int WokenExitCode = 2;
-    private const string WaitSecondsVariable = "LANEFORGE_HOOK_WAIT_SECONDS";
-    private const int DefaultWaitSeconds = 3300;
-    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
+    public const string Name = "hook";
+    public const int WokenExitCode = 2;
+    public const string WaitSecondsVariable = "LANEFORGE_HOOK_WAIT_SECONDS";
 
-    [Command("hook")]
+    private const int DefaultWaitSeconds = 3300;
+    private const int ReadSize = 4096;
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
+    private static readonly byte[] NewLine = "\n"u8.ToArray();
+
+    /// <summary>Report an agent hook event from standard input to the running Laneforge app</summary>
+    /// <param name="agentId">Agent id, for example claude-code or codex</param>
+    /// <param name="hookKind">session-start, session-end, stop, wait, permission-request, activity or share-file</param>
+    /// <param name="cancellationToken">Cancels the request</param>
+    [Command(Name)]
     public async Task<int> RunAsync([Argument] string agentId, [Argument] string hookKind, CancellationToken cancellationToken = default)
     {
         if (!AgentHookKindText.TryParse(hookKind, out var kind) || Find(agentId) is not { } agent)
         {
-            return 0;
+            return CliExitCodes.Success;
         }
 
         var spec = agent.Hooks.Describe(kind);
         if (!spec.Supported)
         {
-            return 0;
+            return CliExitCodes.Success;
         }
 
         using var payload = await ReadInputAsync(cancellationToken);
         if (spec.WritesSessionFile)
         {
-            await SessionFileWriter.WriteAsync(payload.Written, cancellationToken);
+            await sessionFile.WriteAsync(payload.Written, cancellationToken);
         }
 
-        if (live is Live.RemoteLiveApp remote)
+        try
         {
-            remote.HookTimeout = spec.Timeout;
+            return spec.IsWait
+                ? await WaitAsync(agent.Descriptor.Id, kind, payload.Written, cancellationToken)
+                : await PostAsync(agent.Descriptor.Id, kind, payload.Written, cancellationToken);
         }
-
-        return spec.IsWait
-            ? await WaitAsync(agent.Descriptor.Id, kind, payload.Written, cancellationToken)
-            : await PostAsync(agent.Descriptor.Id, kind, payload.Written, cancellationToken);
+        catch (CliException exception)
+        {
+            await streams.Error.WriteLineAsync(exception.Message);
+            return exception.Kind == LaneforgeErrorKind.Unavailable ? CliExitCodes.Unavailable : CliExitCodes.Failed;
+        }
     }
 
     private IAgent? Find(string agentId)
@@ -59,27 +81,20 @@ internal sealed class HookCommand(IAgentFactory agents, ILiveApp live, IBufferPo
 
     private async Task<int> PostAsync(AgentId agentId, AgentHookKind kind, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
     {
-        try
+        var reply = await live.HookAsync(agentId, kind, payload, cancellationToken);
+        using var body = reply.Body;
+        if (reply.Status == HookReplyStatus.Answered && body is not null)
         {
-            var reply = await live.HookAsync(agentId, kind, payload, cancellationToken);
-            using var body = reply.Body;
-            if (reply.Status == HookReplyStatus.Answered && body is not null)
-            {
-                await using var output = Console.OpenStandardOutput();
-                await output.WriteAsync(body.Written, cancellationToken);
-            }
-        }
-        catch (HostNotRunningException)
-        {
+            await streams.RawOutput.WriteAsync(body.Written, cancellationToken);
+            await streams.RawOutput.FlushAsync(cancellationToken);
         }
 
-        return 0;
+        return CliExitCodes.Success;
     }
 
     private async Task<int> WaitAsync(AgentId agentId, AgentHookKind kind, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
     {
-        var limit = TimeSpan.FromSeconds(
-            int.TryParse(Environment.GetEnvironmentVariable(WaitSecondsVariable), out var seconds) ? seconds : DefaultWaitSeconds);
+        var limit = WaitLimit();
         var started = time.GetTimestamp();
         while (time.GetElapsedTime(started) < limit)
         {
@@ -88,7 +103,7 @@ internal sealed class HookCommand(IAgentFactory agents, ILiveApp live, IBufferPo
             {
                 reply = await live.HookAsync(agentId, kind, payload, cancellationToken);
             }
-            catch (HostNotRunningException)
+            catch (CliException exception) when (exception.Kind == LaneforgeErrorKind.Unavailable)
             {
                 await Task.Delay(RetryDelay, time, cancellationToken);
                 continue;
@@ -98,38 +113,32 @@ internal sealed class HookCommand(IAgentFactory agents, ILiveApp live, IBufferPo
             switch (reply.Status)
             {
                 case HookReplyStatus.Answered when body is not null:
-                    await using (var error = Console.OpenStandardError())
-                    {
-                        await error.WriteAsync(body.Written, cancellationToken);
-                        await error.WriteAsync("\n"u8.ToArray(), cancellationToken);
-                    }
-
+                    await streams.RawError.WriteAsync(body.Written, cancellationToken);
+                    await streams.RawError.WriteAsync(NewLine, cancellationToken);
+                    await streams.RawError.FlushAsync(cancellationToken);
                     return WokenExitCode;
                 case HookReplyStatus.Default:
-                    return 0;
+                    return CliExitCodes.Success;
             }
         }
 
-        return 0;
+        return CliExitCodes.Success;
     }
+
+    private TimeSpan WaitLimit() =>
+        TimeSpan.FromSeconds(int.TryParse(environment.Variable(WaitSecondsVariable), CultureInfo.InvariantCulture, out var seconds) ? seconds : DefaultWaitSeconds);
 
     private async Task<IPooledBuffer<byte>> ReadInputAsync(CancellationToken cancellationToken)
     {
-        var buffer = pool.Rent<byte>(4096);
+        var buffer = pool.Rent<byte>(ReadSize);
         try
         {
-            await using var input = Console.OpenStandardInput();
-            while (true)
+            while (await streams.Input.ReadAsync(buffer.GetMemory(ReadSize), cancellationToken) is var read and > 0)
             {
-                var memory = buffer.GetMemory(4096);
-                var read = await input.ReadAsync(memory, cancellationToken);
-                if (read == 0)
-                {
-                    return buffer;
-                }
-
                 buffer.Advance(read);
             }
+
+            return buffer;
         }
         catch
         {

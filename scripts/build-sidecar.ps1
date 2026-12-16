@@ -28,7 +28,7 @@ else {
 $out = Join-Path $root "artifacts\sidecar\$Rid"
 Push-Location (Join-Path $root 'backend')
 try {
-  & dotnet publish (Join-Path $root 'backend\src\Laneforge.Host\Laneforge.Host.csproj') -c Release -r $Rid -o $out
+  & dotnet publish (Join-Path $root 'backend\src\Laneforge.Server\Laneforge.Server.csproj') -c Release -r $Rid -o $out
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally {
@@ -38,6 +38,6 @@ finally {
 $binaries = Join-Path $root 'desktop\shell\binaries'
 New-Item -ItemType Directory -Force -Path $binaries | Out-Null
 $sidecar = Join-Path $binaries "laneforge-host-$triple.exe"
-Copy-Item -Force (Join-Path $out 'Laneforge.Host.exe') $sidecar
+Copy-Item -Force (Join-Path $out 'Laneforge.Server.exe') $sidecar
 Copy-Item -Force (Join-Path $out 'e_sqlite3.dll') (Join-Path $binaries 'e_sqlite3.dll')
 Write-Output "Sidecar ready: $sidecar"

@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Laneforge.Agents.Common.Hooks;
 
-internal static class ShareFileTool
+public static class ShareFileTool
 {
     public const string Name = "share_file";
 
@@ -61,7 +61,7 @@ internal static class ShareFileTool
         writer.WriteEndObject();
     }
 
-    public static void WriteResult(IBufferWriter<byte> output, string text, Guid? mediaId)
+    internal static void WriteResult(IBufferWriter<byte> output, string text, Guid? mediaId)
     {
         using var writer = new Utf8JsonWriter(output);
         writer.WriteStartObject();

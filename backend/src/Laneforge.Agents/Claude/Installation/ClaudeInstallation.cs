@@ -6,6 +6,8 @@ namespace Laneforge.Agents.Claude.Installation;
 
 [SingletonService]
 internal sealed class ClaudeInstallation(
+    ClaudeLocations locations,
+    ClaudeProcessEnvironment environment,
     AgentExecutables executables,
     AgentVersionReader versions,
     ClaudeAuthReader auth,
@@ -17,7 +19,7 @@ internal sealed class ClaudeInstallation(
     public async Task<AgentReadiness> InspectAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
         var builder = new AgentReadinessBuilder(ClaudeAgent.Definition, time.GetUtcNow());
-        var query = ClaudeInstallLocations.Query(settings);
+        var query = locations.InstallQuery(settings);
         var lookup = await executables.FindAsync(query, cancellationToken);
         if (!lookup.Found)
         {
@@ -26,7 +28,7 @@ internal sealed class ClaudeInstallation(
 
         var executable = lookup.Path!;
         builder.Executable(executable);
-        if (await versions.ReadAsync(executable, ClaudeEnvironment.Probe(), cancellationToken) is not { } version)
+        if (await versions.ReadAsync(executable, environment.Probe(), cancellationToken) is not { } version)
         {
             return builder.CheckFailed(AgentReadinessMessages.VersionUnreadable(ClaudeAgent.Definition));
         }

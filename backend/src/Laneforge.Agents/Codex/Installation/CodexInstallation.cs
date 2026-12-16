@@ -7,6 +7,7 @@ namespace Laneforge.Agents.Codex.Installation;
 
 [SingletonService]
 internal sealed class CodexInstallation(
+    CodexLocations locations,
     AgentExecutables executables,
     AgentVersionReader versions,
     CodexAccount account,
@@ -20,7 +21,7 @@ internal sealed class CodexInstallation(
     public async Task<AgentReadiness> InspectAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
         var builder = new AgentReadinessBuilder(CodexAgent.Definition, time.GetUtcNow());
-        var query = CodexInstallLocations.Query(settings);
+        var query = locations.InstallQuery(settings);
         var lookup = await executables.FindAsync(query, cancellationToken);
         if (!lookup.Found)
         {
@@ -29,7 +30,7 @@ internal sealed class CodexInstallation(
 
         var executable = lookup.Path!;
         builder.Executable(executable);
-        if (await versions.ReadAsync(executable, CodexPaths.Environment(settings), cancellationToken) is not { } version)
+        if (await versions.ReadAsync(executable, locations.Environment(settings), cancellationToken) is not { } version)
         {
             return builder.CheckFailed(AgentReadinessMessages.VersionUnreadable(CodexAgent.Definition));
         }

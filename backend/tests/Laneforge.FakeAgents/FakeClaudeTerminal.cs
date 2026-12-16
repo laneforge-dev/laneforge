@@ -6,7 +6,7 @@ namespace Laneforge.FakeAgents;
 
 internal static class FakeClaudeTerminal
 {
-    public const string SessionFileVariable = "LANEFORGE_CLAUDE_SESSION_FILE";
+    public const string SessionFileVariable = "LANEFORGE_SESSION_FILE";
     private const string IgnoreInterruptVariable = "FAKE_CLAUDE_IGNORE_INTERRUPT";
 
     private static readonly string AgentsDirectory = Path.Combine(Path.GetTempPath(), "laneforge-fake-claude-agents");

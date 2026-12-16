@@ -33,10 +33,10 @@ if [ ! -f "$root/desktop/shell/binaries/laneforge-host-$triple" ]; then
   sh "$root/scripts/build-sidecar.sh"
 fi
 
-echo "Starting Laneforge.Host..."
+echo "Starting Laneforge server..."
 cd "$root/backend"
 # Development data is disposable: a fresh database in the temp workdir, wiped with it on exit.
-StoreOptions__DatabasePath="$workdir/laneforge-dev.db" LANEFORGE_TOKEN="$token" dotnet run --project "$root/backend/src/Laneforge.Host/Laneforge.Host.csproj" <"$stdin_pipe" >"$log" 2>&1 &
+LANEFORGE_DATA_DIR="$workdir/data" LANEFORGE_TOKEN="$token" dotnet run --project "$root/backend/src/Laneforge.Server/Laneforge.Server.csproj" <"$stdin_pipe" >"$log" 2>&1 &
 host_pid=$!
 exec 3>"$stdin_pipe"
 
@@ -47,11 +47,11 @@ port=""
 elapsed=0
 while [ -z "$port" ]; do
   if ! kill -0 "$host_pid" 2>/dev/null; then
-    echo "Laneforge.Host exited before it was ready." >&2
+    echo "Laneforge server exited before it was ready." >&2
     exit 1
   fi
   if [ "$elapsed" -ge "$timeout_seconds" ]; then
-    echo "Laneforge.Host was not ready after ${timeout_seconds}s." >&2
+    echo "Laneforge server was not ready after ${timeout_seconds}s." >&2
     exit 1
   fi
   port="$(sed -n 's/^{"port":\([0-9][0-9]*\)}.*$/\1/p' "$log" | head -n 1)"
@@ -61,6 +61,6 @@ while [ -z "$port" ]; do
   fi
 done
 
-echo "Laneforge.Host ready on 127.0.0.1:$port, starting the Tauri app..."
+echo "Laneforge server ready on 127.0.0.1:$port, starting the Tauri app..."
 cd "$root/desktop/ui"
 LANEFORGE_DEV_HOST_PORT="$port" LANEFORGE_TOKEN="$token" pnpm tauri dev

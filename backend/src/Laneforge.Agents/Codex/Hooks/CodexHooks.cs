@@ -61,5 +61,7 @@ internal sealed class CodexHooks(CodexPluginInstaller installer, CodexPluginStat
 
     public Task InstallAsync(AgentSettings settings, CancellationToken cancellationToken) => installer.InstallAsync(settings, cancellationToken);
 
+    public Task TrustAsync(AgentSettings settings, CancellationToken cancellationToken) => installer.TrustAsync(settings, cancellationToken);
+
     public Task RemoveAsync(AgentSettings settings, CancellationToken cancellationToken) => installer.RemoveAsync(settings, cancellationToken);
 }

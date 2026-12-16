@@ -14,7 +14,6 @@ public static class ClientEventTypes
     public const string AgentMessageUpdated = "agent.message-updated";
     public const string PendingInputUpdated = "pending-input.updated";
     public const string UsageLimitsUpdated = "usage-limits.updated";
-    public const string PluginsUpdated = "plugins.updated";
     public const string AgentAvailabilityChanged = "agent.availability-changed";
     public const string SettingsChanged = "settings.changed";
     public const string BudgetReached = "budget.reached";

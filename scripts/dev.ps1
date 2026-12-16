@@ -77,30 +77,30 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Sidecar build failed.' }
   }
 
-  Write-Output 'Starting Laneforge.Host...'
+  Write-Output 'Starting Laneforge server...'
   $info = New-Object System.Diagnostics.ProcessStartInfo
   $info.FileName = 'dotnet'
-  $info.Arguments = 'run --project "' + (Join-Path $root 'backend\src\Laneforge.Host\Laneforge.Host.csproj') + '"'
+  $info.Arguments = 'run --project "' + (Join-Path $root 'backend\src\Laneforge.Server\Laneforge.Server.csproj') + '"'
   $info.WorkingDirectory = Join-Path $root 'backend'
   $info.UseShellExecute = $false
   $info.CreateNoWindow = $true
   $info.RedirectStandardInput = $true
   $info.RedirectStandardOutput = $true
   $info.RedirectStandardError = $true
-  $info.EnvironmentVariables['StoreOptions__DatabasePath'] = Join-Path $workdir 'laneforge-dev.db'
+  $info.EnvironmentVariables['LANEFORGE_DATA_DIR'] = Join-Path $workdir 'data'
   $info.EnvironmentVariables['LANEFORGE_TOKEN'] = $token
   $devHost = New-Object LaneforgeDevHost -ArgumentList $info
 
   $elapsed = 0
   while ($devHost.Port -eq 0) {
-    if ($devHost.HasExited) { throw 'Laneforge.Host exited before it was ready.' }
-    if ($elapsed -ge $timeoutSeconds) { throw "Laneforge.Host was not ready after ${timeoutSeconds}s." }
+    if ($devHost.HasExited) { throw 'Laneforge server exited before it was ready.' }
+    if ($elapsed -ge $timeoutSeconds) { throw "Laneforge server was not ready after ${timeoutSeconds}s." }
     Start-Sleep -Seconds 1
     $elapsed++
   }
   $port = $devHost.Port
 
-  Write-Output "Laneforge.Host ready on 127.0.0.1:$port, starting the Tauri app..."
+  Write-Output "Laneforge server ready on 127.0.0.1:$port, starting the Tauri app..."
   $env:LANEFORGE_DEV_HOST_PORT = "$port"
   $env:LANEFORGE_TOKEN = $token
   Push-Location (Join-Path $root 'desktop\ui')

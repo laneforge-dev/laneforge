@@ -13,7 +13,7 @@ internal sealed class WindowsProcessControl(IOptions<ProcessOptions> options) : 
 {
     public async Task<bool> InterruptAsync(int processId, CancellationToken cancellationToken)
     {
-        var executable = options.Value.InterruptHelperPath ?? Environment.ProcessPath;
+        var executable = options.Value.InterruptHelperPath ?? System.Environment.ProcessPath;
         if (executable is null)
         {
             return false;

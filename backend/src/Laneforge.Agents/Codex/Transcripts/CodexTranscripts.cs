@@ -6,7 +6,7 @@ using Laneforge.Agents.Common.Transcripts;
 namespace Laneforge.Agents.Codex.Transcripts;
 
 [SingletonService]
-internal sealed class CodexTranscripts(CodexConnector connector) : IAgentTranscripts
+internal sealed class CodexTranscripts(CodexLocations locations, CodexConnector connector) : IAgentTranscripts
 {
     public Task<AgentTranscriptFiles> FindAsync(string? externalSessionId, IReadOnlyList<string> knownTranscripts, AgentSettings settings, CancellationToken cancellationToken)
     {
@@ -18,9 +18,9 @@ internal sealed class CodexTranscripts(CodexConnector connector) : IAgentTranscr
 
         var pattern = $"rollout-*-{externalSessionId}.jsonl";
         var rollouts = new List<string>(knownTranscripts);
-        rollouts.AddRange(TranscriptPaths.FilesIn(CodexPaths.Sessions(settings), pattern, SearchOption.AllDirectories));
-        rollouts.AddRange(TranscriptPaths.FilesIn(CodexPaths.ArchivedSessions(settings), pattern, SearchOption.AllDirectories));
-        var leftovers = TranscriptPaths.FilesIn(CodexPaths.ShellSnapshots(settings), $"{externalSessionId}*");
+        rollouts.AddRange(TranscriptPaths.FilesIn(locations.Sessions(settings), pattern, SearchOption.AllDirectories));
+        rollouts.AddRange(TranscriptPaths.FilesIn(locations.ArchivedSessions(settings), pattern, SearchOption.AllDirectories));
+        var leftovers = TranscriptPaths.FilesIn(locations.ShellSnapshots(settings), $"{externalSessionId}*");
         return Task.FromResult(new AgentTranscriptFiles(TranscriptPaths.Existing(rollouts), TranscriptPaths.Existing(leftovers)));
     }
 

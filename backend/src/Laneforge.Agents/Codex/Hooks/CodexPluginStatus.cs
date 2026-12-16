@@ -8,18 +8,18 @@ using Laneforge.Agents.Common.Processes;
 namespace Laneforge.Agents.Codex.Hooks;
 
 [SingletonService]
-internal sealed class CodexPluginStatus(AgentExecutables executables, AgentCli cli, PluginFiles plugins, CodexHookTrust trust, IOptions<CodexOptions> options)
+internal sealed class CodexPluginStatus(CodexLocations locations, AgentExecutables executables, AgentCli cli, PluginFiles plugins, CodexHookTrust trust, IOptions<CodexOptions> options)
 {
     public async Task<AgentHookInstallState> InspectAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
-        var lookup = await executables.FindAsync(CodexInstallLocations.Query(settings), cancellationToken);
+        var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
         if (!lookup.Found)
         {
             return new AgentHookInstallState(AgentHookInstallStatus.CliMissing, "The codex command was not found.");
         }
 
         var result = await cli.RunAsync(
-            new AgentProcessStart(lookup.Path!, ["plugin", "list", "--json", "--marketplace", LaneforgePlugin.Marketplace], null, CodexPaths.Environment(settings)),
+            new AgentProcessStart(lookup.Path!, ["plugin", "list", "--json", "--marketplace", LaneforgePlugin.Marketplace], null, locations.Environment(settings)),
             options.Value.RequestTimeout,
             cancellationToken);
         if (!result.Succeeded || Read(result.Output) is not { } state)

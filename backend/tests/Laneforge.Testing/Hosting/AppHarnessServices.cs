@@ -1,9 +1,11 @@
 using Laneforge.Agents.Abstraction;
+using Laneforge.Common.Abstraction.Environment;
 using Laneforge.Common.Abstraction.Paths;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Abstraction.GitHub;
 using Laneforge.Git.Abstraction.Overlaps;
 using Laneforge.Testing.Agents;
+using Laneforge.Testing.Environment;
 using Laneforge.Testing.Fakes;
 using Laneforge.Testing.Git;
 using Microsoft.Extensions.DependencyInjection;
@@ -17,6 +19,8 @@ internal static class AppHarnessServices
     {
         services.RemoveAll<ILaneforgeDirectories>();
         services.AddSingleton<ILaneforgeDirectories>(new FakeLaneforgeDirectories(dataRoot));
+        services.RemoveAll<IUserEnvironment>();
+        services.AddSingleton<IUserEnvironment>(new TestUserEnvironment(Path.Combine(dataRoot, "user")));
         services.RemoveAll<TimeProvider>();
         services.AddSingleton<TimeProvider>(time);
         services.AddSingleton(time);

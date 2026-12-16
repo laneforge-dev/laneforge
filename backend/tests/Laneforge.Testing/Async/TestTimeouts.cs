@@ -3,7 +3,7 @@ namespace Laneforge.Testing.Async;
 public static class TestTimeouts
 {
     private static readonly double Multiplier =
-        string.Equals(Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
+        string.Equals(System.Environment.GetEnvironmentVariable("CI"), "true", StringComparison.OrdinalIgnoreCase) ? 2 : 1;
 
     public static TimeSpan Short { get; } = TimeSpan.FromSeconds(2 * Multiplier);
 

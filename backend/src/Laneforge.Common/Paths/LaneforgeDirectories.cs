@@ -1,22 +1,24 @@
+using Laneforge.Common.Abstraction.Environment;
 using Laneforge.Common.Abstraction.Paths;
 
 namespace Laneforge.Common.Paths;
 
-internal abstract class LaneforgeDirectories : ILaneforgeDirectories
+[SingletonService(typeof(ILaneforgeDirectories))]
+internal sealed class LaneforgeDirectories : ILaneforgeDirectories
 {
-    protected LaneforgeDirectories(string userHome)
+    public LaneforgeDirectories(IUserEnvironment environment)
     {
-        UserHome = userHome;
-        Root = Environment.GetEnvironmentVariable(LaneforgeEnvironment.DataDirectory) is { Length: > 0 } configured
+        UserHome = environment.Home;
+        Root = environment.Variable(LaneforgeEnvironment.DataDirectory) is { Length: > 0 } configured
             ? Path.GetFullPath(configured)
-            : Path.Combine(userHome, ".laneforge");
+            : Path.Combine(UserHome, ".laneforge");
         Database = Path.Combine(Root, "laneforge.db");
         Settings = Path.Combine(Root, "settings");
         Attachments = Path.Combine(Root, "attachments");
         Blobs = Path.Combine(Root, "blobs");
         Worktrees = Path.Combine(Root, "worktrees");
         Plugins = Path.Combine(Root, "plugins");
-        DiscoveryFile = Environment.GetEnvironmentVariable(LaneforgeEnvironment.DiscoveryFile) is { Length: > 0 } discovery
+        DiscoveryFile = environment.Variable(LaneforgeEnvironment.DiscoveryFile) is { Length: > 0 } discovery
             ? Path.GetFullPath(discovery)
             : Path.Combine(Root, "hook.json");
     }

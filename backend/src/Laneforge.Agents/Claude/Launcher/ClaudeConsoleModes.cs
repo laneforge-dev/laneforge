@@ -23,6 +23,14 @@ internal sealed partial class ClaudeConsoleModes
     public static ClaudeConsoleModes Capture() =>
         OperatingSystem.IsWindows() ? new ClaudeConsoleModes(ReadMode("CONIN$"), ReadMode("CONOUT$")) : new ClaudeConsoleModes(null, null);
 
+    public static void EnableInterrupts()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            SetConsoleCtrlHandler(0, false);
+        }
+    }
+
     public void Restore()
     {
         if (!OperatingSystem.IsWindows())
@@ -72,4 +80,9 @@ internal sealed partial class ClaudeConsoleModes
     [SupportedOSPlatform("windows")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetConsoleMode(SafeFileHandle handle, uint mode);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [SupportedOSPlatform("windows")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetConsoleCtrlHandler(nint handler, [MarshalAs(UnmanagedType.Bool)] bool add);
 }

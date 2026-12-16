@@ -17,6 +17,7 @@ namespace Laneforge.Agents.Codex.Daemon;
 
 [SingletonService]
 internal sealed class CodexDaemon(
+    CodexLocations locations,
     AgentExecutables executables,
     AgentCli cli,
     IRuntimeFactory runtime,
@@ -31,13 +32,13 @@ internal sealed class CodexDaemon(
     private readonly ConcurrentDictionary<string, bool> _reportedFallback = new(StringComparer.Ordinal);
 
     public async Task<CodexDaemonStatus> StatusAsync(AgentSettings settings, CancellationToken cancellationToken) =>
-        await _status.GetOrCreateAsync(CodexPaths.Home(settings), settings, (_, state, token) => ReadAsync(state, token), cancellationToken);
+        await _status.GetOrCreateAsync(locations.Home(settings), settings, (_, state, token) => ReadAsync(state, token), cancellationToken);
 
-    public void MarkUnavailable(AgentSettings settings) => _status.Invalidate(CodexPaths.Home(settings));
+    public void MarkUnavailable(AgentSettings settings) => _status.Invalidate(locations.Home(settings));
 
     public void ReportFallback(AgentSettings settings, CodexDaemonStatus status)
     {
-        var home = CodexPaths.Home(settings);
+        var home = locations.Home(settings);
         if (_reportedFallback.TryAdd(home, true))
         {
             AgentsLog.DaemonFallback(logger, home, Reason(status));
@@ -62,14 +63,14 @@ internal sealed class CodexDaemon(
 
     private async Task<CodexDaemonStatus> ReadAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
-        var lookup = await executables.FindAsync(CodexInstallLocations.Query(settings), cancellationToken);
+        var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
         if (!lookup.Found)
         {
             return CodexDaemonStatus.NotRunning;
         }
 
         var result = await cli.RunAsync(
-            new AgentProcessStart(lookup.Path!, ["app-server", "daemon", "version"], null, CodexPaths.Environment(settings)),
+            new AgentProcessStart(lookup.Path!, ["app-server", "daemon", "version"], null, locations.Environment(settings)),
             options.Value.RequestTimeout,
             cancellationToken);
         var status = result.Succeeded ? Parse(result.Output) : CodexDaemonStatus.NotRunning;
@@ -79,7 +80,7 @@ internal sealed class CodexDaemon(
         }
 
         var signedIn = await IsSignedInAsync(status.SocketPath, cancellationToken);
-        var hooksExecutable = signedIn && await HooksExecutableAsync(status.SocketPath, CodexPaths.Home(settings), cancellationToken);
+        var hooksExecutable = signedIn && await HooksExecutableAsync(status.SocketPath, locations.Home(settings), cancellationToken);
         return status with { SignedIn = signedIn, HooksExecutable = hooksExecutable };
     }
 

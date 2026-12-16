@@ -5,12 +5,12 @@ using Laneforge.Agents.Common.Processes;
 namespace Laneforge.Agents.Claude.Installation;
 
 [SingletonService]
-internal sealed class ClaudeAuthReader(AgentCli cli, IOptions<ClaudeOptions> options)
+internal sealed class ClaudeAuthReader(ClaudeProcessEnvironment environment, AgentCli cli, IOptions<ClaudeOptions> options)
 {
     public async Task<ClaudeAuthStatus?> ReadAsync(string executable, CancellationToken cancellationToken)
     {
         var result = await cli.RunAsync(
-            new AgentProcessStart(executable, ["auth", "status", "--json"], null, ClaudeEnvironment.Probe()),
+            new AgentProcessStart(executable, ["auth", "status", "--json"], null, environment.Probe()),
             options.Value.ProbeTimeout,
             cancellationToken);
         return result.Started && !result.TimedOut ? Parse(result.Output) : null;

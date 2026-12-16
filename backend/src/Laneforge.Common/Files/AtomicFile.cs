@@ -6,12 +6,13 @@ public static class AtomicFile
         string path,
         ReadOnlyMemory<byte> content,
         AtomicFileOptions options,
+        TimeProvider time,
         CancellationToken cancellationToken)
     {
         var fullPath = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(fullPath)!;
         Directory.CreateDirectory(directory);
-        var temporary = $"{fullPath}.{Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
+        var temporary = $"{fullPath}.{System.Environment.ProcessId}.{Guid.NewGuid():N}.tmp";
         try
         {
             await using (var stream = new FileStream(
@@ -32,7 +33,7 @@ public static class AtomicFile
                 File.SetUnixFileMode(temporary, mode);
             }
 
-            await FileMoves.MoveAsync(temporary, fullPath, overwrite: true, cancellationToken);
+            await FileMoves.MoveAsync(temporary, fullPath, overwrite: true, time, cancellationToken);
         }
         finally
         {

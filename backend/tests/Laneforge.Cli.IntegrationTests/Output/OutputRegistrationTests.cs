@@ -1,5 +1,7 @@
 using Laneforge.Cli.Abstraction.Output;
-using Laneforge.Cli.Common.Json;
+using Laneforge.Cli.Output;
+using Laneforge.Contracts.Json;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Cli.IntegrationTests.Output;
 
@@ -21,9 +23,9 @@ public sealed class OutputRegistrationTests
     [MemberData(nameof(OutputTypes))]
     public void OutputType_Should_HaveJsonTypeInfoAndPrinter(Type outputType)
     {
-        using var services = CliServices.Build(false, TextWriter.Null, TextWriter.Null);
+        using var services = OutputServices.Build(false, TextWriter.Null, TextWriter.Null);
 
-        CliJsonContext.Default.GetTypeInfo(outputType).Should().NotBeNull();
+        (CliJsonContext.Default.GetTypeInfo(outputType) ?? ContractsJsonContext.Default.GetTypeInfo(outputType)).Should().NotBeNull();
         services.GetService(typeof(IOutputPrinter<>).MakeGenericType(outputType)).Should().NotBeNull();
     }
 }

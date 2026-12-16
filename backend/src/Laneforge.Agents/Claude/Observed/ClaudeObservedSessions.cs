@@ -3,13 +3,13 @@ using Laneforge.Agents.Common.Observed;
 namespace Laneforge.Agents.Claude.Observed;
 
 [SingletonService]
-internal sealed class ClaudeObservedSessions(ObservedLogFiles files, ObservedCatalog catalog) : IAgentObservedSessions
+internal sealed class ClaudeObservedSessions(ClaudeLocations locations, ObservedLogFiles files, ObservedCatalog catalog) : IAgentObservedSessions
 {
     public Task<IReadOnlyList<ObservedSource>> FindChangedAsync(ObservedScan scan, CancellationToken cancellationToken) =>
-        Task.FromResult(files.FindChanged(ClaudeObservedFiles.Search(scan.Settings), scan.ModifiedAfter));
+        Task.FromResult(files.FindChanged(ClaudeObservedFiles.Search(locations.Projects(scan.Settings)), scan.ModifiedAfter));
 
     public Task<ObservedSource?> FindAsync(string externalSessionId, AgentSettings settings, CancellationToken cancellationToken) =>
-        Task.FromResult(ClaudeObservedFiles.Find(settings, externalSessionId));
+        Task.FromResult(ClaudeObservedFiles.Find(locations.Projects(settings), externalSessionId));
 
     public async Task<ObservedChunk> ReadAsync(ObservedSource source, ObservedCursor? cursor, AgentSettings settings, CancellationToken cancellationToken)
     {
@@ -36,7 +36,7 @@ internal sealed class ClaudeObservedSessions(ObservedLogFiles files, ObservedCat
     }
 
     public Task<IReadOnlyList<ObservedSessionHead>> ListAsync(DateTimeOffset since, AgentSettings settings, CancellationToken cancellationToken) =>
-        catalog.ListAsync<ClaudeObservedLineParser, ClaudeObservedState>(files.FindChanged(ClaudeObservedFiles.Search(settings), since), cancellationToken);
+        catalog.ListAsync<ClaudeObservedLineParser, ClaudeObservedState>(files.FindChanged(ClaudeObservedFiles.Search(locations.Projects(settings)), since), cancellationToken);
 
     public Task<ObservedSessionDetails> ReadDetailsAsync(ObservedSource source, AgentSettings settings, CancellationToken cancellationToken) =>
         catalog.ReadDetailsAsync<ClaudeObservedLineParser, ClaudeObservedState>(source, cancellationToken);
