@@ -6,6 +6,7 @@ using Laneforge.App.Workspaces.Radar.Get;
 using Laneforge.App.Workspaces.Repositories.Register;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Exceptions;
+using Laneforge.Testing.Async;
 using Laneforge.Testing.Git;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -14,7 +15,7 @@ namespace Laneforge.App.IntegrationTests.Workspaces;
 public sealed class RadarLoadingTests
 {
     [Fact]
-    public async Task The_loader_refreshes_every_repository_before_the_gate_opens()
+    public async Task Every_repository_is_refreshed_in_the_background_after_start()
     {
         await using var world = await WorkspaceWorld.CreateAsync();
         var first = await world.RegisterAsync();
@@ -26,8 +27,9 @@ public sealed class RadarLoadingTests
         await world.RestartAsync();
 
         var state = world.Harness.Services.GetRequiredService<RadarState>();
-        state.Find(first.Id).Should().NotBeNull();
-        state.Find(second.Id).Should().NotBeNull();
+        await Eventually.UntilAsync(
+            () => state.Find(first.Id) is not null && state.Find(second.Id) is not null,
+            cancellationToken: TestContext.Current.CancellationToken);
     }
 
     [Fact]

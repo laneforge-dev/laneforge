@@ -13,6 +13,4 @@ internal sealed class RadarRefreshJob(
     : PeriodicJob<RadarRefresher>(scopes, trigger, gate, time, logger)
 {
     protected override TimeSpan Interval => options.Value.FallbackInterval;
-
-    protected override bool RunOnStart => false;
 }
