@@ -6,6 +6,7 @@ internal sealed class AgentReadinessBuilder(AgentDescriptor agent, DateTimeOffse
     private string? _executablePath;
     private string? _version;
     private AgentLogin? _login;
+    private AgentHookInstallState? _hooks;
 
     public DateTimeOffset CheckedAt => checkedAt;
 
@@ -15,16 +16,18 @@ internal sealed class AgentReadinessBuilder(AgentDescriptor agent, DateTimeOffse
 
     public void Login(AgentLogin login) => _login = login;
 
-    public void Warn(AgentReadinessWarningKind kind, string message) => _warnings.Add(new AgentReadinessWarning(kind, message));
+    public void Hooks(AgentHookInstallState hooks) => _hooks = hooks;
 
-    public AgentReadiness Fail(AgentReadinessStep step, string message) => Build(AgentReadinessState.NotReady, step, message);
+    public void Warn(AgentReadinessWarningKind kind, DisplayText message) => _warnings.Add(new AgentReadinessWarning(kind, message));
 
-    public AgentReadiness CheckFailed(string message) => Build(AgentReadinessState.CheckFailed, null, message);
+    public AgentReadiness Fail(AgentReadinessStep step, DisplayText message) => Build(AgentReadinessState.NotReady, step, message);
+
+    public AgentReadiness CheckFailed(DisplayText message) => Build(AgentReadinessState.CheckFailed, null, message);
 
     public AgentReadiness Ready() => _warnings.Count == 0
         ? Build(AgentReadinessState.Ready, null, AgentReadinessMessages.Ready(agent))
         : Build(AgentReadinessState.Warning, null, _warnings[0].Message);
 
-    private AgentReadiness Build(AgentReadinessState state, AgentReadinessStep? step, string message) =>
-        new(agent.Id, state, step, message, _executablePath, _version, _login, _warnings.ToArray(), checkedAt);
+    private AgentReadiness Build(AgentReadinessState state, AgentReadinessStep? step, DisplayText message) =>
+        new(agent.Id, state, step, message, _executablePath, _version, _login, _warnings.ToArray(), checkedAt) { Hooks = _hooks };
 }

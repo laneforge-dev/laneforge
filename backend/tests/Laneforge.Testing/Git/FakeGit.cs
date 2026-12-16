@@ -10,6 +10,7 @@ using Laneforge.Git.Models.Installation;
 using Laneforge.Git.Models.Repositories;
 using Laneforge.Git.Models.Status;
 using Laneforge.Git.Models.Transactions;
+using Laneforge.Testing.Texts;
 
 namespace Laneforge.Testing.Git;
 
@@ -70,7 +71,7 @@ public sealed class FakeGit : IGit
     }
 
     public Task<GitInstallation> InspectAsync(CancellationToken cancellationToken) =>
-        Task.FromResult(new GitInstallation(GitReadiness.Ready, "git", new Version(2, 45), new Version(2, 38), "Git 2.45 is ready."));
+        Task.FromResult(new GitInstallation(GitReadiness.Ready, "git", new Version(2, 45), new Version(2, 38), TestText.Of("Git 2.45 is ready.")));
 
     public Task<GitRepositoryLocation> LocateAsync(string path, string? baseBranch, CancellationToken cancellationToken)
     {

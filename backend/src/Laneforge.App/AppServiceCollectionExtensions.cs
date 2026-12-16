@@ -1,4 +1,5 @@
 using Laneforge.App.Abstraction.Events;
+using Laneforge.App.AgentCatalog;
 using Laneforge.App.Attachments.Sweep;
 using Laneforge.App.Costs.Budgets;
 using Laneforge.App.Costs.Budgets.Models;
@@ -51,6 +52,7 @@ public static class AppServiceCollectionExtensions
         services.AddOptions<ObservedOptions>().BindConfiguration(ObservedOptions.Section);
         services.AddSettingsGroups();
         services.AddHostedService<SettingsChangeReactions>();
+        services.AddJob<AgentReadinessJob, AgentReadinessRefresher>();
         services.AddJob<AttachmentSweepJob, AttachmentSweeper>();
         services.AddSettingsGroup(BudgetSettingsGroup, BudgetSettingsJsonContext.Default.BudgetSettings, static () => new BudgetSettings());
         services.AddJob<OperationRecoveryJob, OperationRecovery>();

@@ -14,6 +14,7 @@ public sealed class FakeAgentHooks(AgentId agent) : IAgentHooks
 
     public AgentHookInstallState InstallState { get; private set; } = new(AgentHookInstallStatus.Installed, null);
     public bool Trusted { get; private set; }
+    public Exception? ChangeFailure { get; set; }
     public IReadOnlyList<AgentHookResult> Formatted => _formatted;
 
     public FakeAgentHooks OnParse(AgentHookKind kind, AgentHookRequest request)
@@ -75,6 +76,11 @@ public sealed class FakeAgentHooks(AgentId agent) : IAgentHooks
 
     public Task InstallAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
+        if (ChangeFailure is { } failure)
+        {
+            return Task.FromException(failure);
+        }
+
         InstallState = new AgentHookInstallState(AgentHookInstallStatus.Installed, null);
         return Task.CompletedTask;
     }

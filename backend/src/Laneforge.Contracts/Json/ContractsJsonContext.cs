@@ -1,5 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Laneforge.Contracts.AgentCatalog.Responses;
+using Laneforge.Contracts.Attachments.Responses;
 using Laneforge.Contracts.Common;
 using Laneforge.Contracts.Costs.Models;
 using Laneforge.Contracts.Costs.Requests;
@@ -8,7 +10,6 @@ using Laneforge.Contracts.Diagnostics.Responses;
 using Laneforge.Contracts.Discovery;
 using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Health.Responses;
-using Laneforge.Contracts.Attachments.Responses;
 using Laneforge.Contracts.Live.Models;
 using Laneforge.Contracts.Media.Responses;
 using Laneforge.Contracts.Sessions.Models;
@@ -92,6 +93,8 @@ namespace Laneforge.Contracts.Json;
 [JsonSerializable(typeof(SettingsContract))]
 [JsonSerializable(typeof(GetUsageLimitsResponse))]
 [JsonSerializable(typeof(UsageLimitsUpdatedEvent))]
+[JsonSerializable(typeof(AgentAvailabilityChangedEvent))]
+[JsonSerializable(typeof(GetAgentCatalogResponse))]
 [JsonSerializable(typeof(UpdateSettingsRequest))]
 [JsonSerializable(typeof(SettingsChangedEvent))]
 [JsonSerializable(typeof(AgentMediaUpdatedEvent))]

@@ -44,12 +44,12 @@ internal sealed class CodexInstallation(
         var login = await account.ReadAsync(settings, cancellationToken);
         if (login == CodexLoginState.Unknown)
         {
-            return builder.CheckFailed("Laneforge could not read the Codex sign-in. Check again.");
+            return builder.CheckFailed(AgentReadinessMessages.SignInUnreadable(CodexAgent.Definition));
         }
 
         if (login == CodexLoginState.SignedOut)
         {
-            return builder.Fail(AgentReadinessStep.SignIn, CodexReadinessMessages.NotSignedIn);
+            return builder.Fail(AgentReadinessStep.SignIn, AgentReadinessMessages.NotSignedIn(CodexAgent.Definition, CodexReadinessMessages.LoginCommand));
         }
 
         if (options.Value.UseDaemon)
@@ -74,11 +74,12 @@ internal sealed class CodexInstallation(
         }
 
         var plugin = await hooks.InspectAsync(settings, cancellationToken);
+        builder.Hooks(plugin);
         return plugin.Status switch
         {
             AgentHookInstallStatus.Installed => builder.Ready(),
-            AgentHookInstallStatus.CheckFailed => builder.CheckFailed("Laneforge could not read the Codex plugins. Check again."),
-            AgentHookInstallStatus.Untrusted => builder.Fail(AgentReadinessStep.Hooks, CodexReadinessMessages.HooksUntrusted),
+            AgentHookInstallStatus.CheckFailed => builder.CheckFailed(AgentReadinessMessages.HooksUnreadable(CodexAgent.Definition)),
+            AgentHookInstallStatus.Untrusted => builder.Fail(AgentReadinessStep.Hooks, AgentReadinessMessages.HooksUntrusted(CodexAgent.Definition)),
             AgentHookInstallStatus.Outdated => builder.Fail(AgentReadinessStep.Hooks, AgentReadinessMessages.HooksOutdated(CodexAgent.Definition)),
             _ => builder.Fail(AgentReadinessStep.Hooks, AgentReadinessMessages.HooksMissing(CodexAgent.Definition))
         };

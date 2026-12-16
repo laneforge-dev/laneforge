@@ -29,7 +29,7 @@ public sealed class GitReadinessTests : GitTestBase
 
         installation.Readiness.Should().Be(GitReadiness.TooOld);
         installation.Version.Should().Be(new Version(2, 37, 0));
-        installation.Message.Should().Contain("2.38");
+        installation.Message.Text.Should().Contain("2.38");
     }
 
     [Fact]

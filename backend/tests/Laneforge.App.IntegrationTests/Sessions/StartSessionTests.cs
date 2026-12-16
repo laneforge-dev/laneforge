@@ -3,13 +3,14 @@ using Laneforge.Agents.Models.Events;
 using Laneforge.Agents.Models.Installation;
 using Laneforge.App.IntegrationTests.Sessions.Support;
 using Laneforge.App.IntegrationTests.Support;
-using Laneforge.App.Sessions.Start;
 using Laneforge.App.Sessions.Exceptions;
+using Laneforge.App.Sessions.Start;
 using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Testing.Agents;
 using Laneforge.Testing.Assertions;
 using Laneforge.Testing.Async;
+using Laneforge.Testing.Texts;
 
 namespace Laneforge.App.IntegrationTests.Sessions;
 
@@ -58,7 +59,7 @@ public sealed class StartSessionTests
     public async Task Start_with_an_agent_that_is_not_ready_is_rejected()
     {
         var agent = FakeAgent.Exclusive();
-        agent.Installation.Returns(new AgentReadiness(agent.Id(), AgentReadinessState.NotReady, AgentReadinessStep.Executable, "Missing.", null, null, null, [], DateTimeOffset.UnixEpoch));
+        agent.Installation.Returns(new AgentReadiness(agent.Id(), AgentReadinessState.NotReady, AgentReadinessStep.Executable, TestText.Of("Missing."), null, null, null, [], DateTimeOffset.UnixEpoch));
         await using var world = await SessionWorld.CreateAsync(agent);
 
         var act = () => world.Harness.SendAsync(Start(world, agent, "hi"));

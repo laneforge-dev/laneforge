@@ -1,18 +1,29 @@
 using Laneforge.Agents.Models.Events;
+using Laneforge.Agents.Models.Hooks;
+using Laneforge.Agents.Models.Identity;
+using Laneforge.Agents.Models.Installation;
 using Laneforge.Agents.Models.PendingInputs;
 using Laneforge.Agents.Models.Sessions;
 using Laneforge.Agents.Models.UsageLimits;
 using Laneforge.App.Live.Models;
 using Laneforge.App.Sessions.Observed;
+using Laneforge.Contracts.AgentCatalog.Models;
 using Laneforge.Contracts.Costs.Models;
 using Laneforge.Contracts.Media.Models;
 using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Models.GitHub;
+using Laneforge.Git.Models.Installation;
 using Laneforge.Git.Models.Status;
 
 namespace Laneforge.App.Mappers;
 
+[EnumMap<AgentLiveMode, AgentLiveModeContract>]
+[EnumMap<AgentReadinessState, AgentReadinessStateContract>]
+[EnumMap<AgentReadinessStep, AgentReadinessStepContract>]
+[EnumMap<AgentReadinessWarningKind, AgentReadinessWarningKindContract>]
+[EnumMap<AgentHookInstallStatus, AgentHookInstallStatusContract>]
+[EnumMap<GitReadiness, GitReadinessContract>]
 [EnumMap<AgentStatus, AgentSessionStatusContract>]
 [EnumMap<AgentMediaKind, AgentMediaKindContract>]
 [EnumMap<AgentMediaSourceContract, AgentMediaSources>]

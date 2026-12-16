@@ -3,12 +3,11 @@ namespace Laneforge.Git.Process;
 [SingletonService]
 internal sealed class GitReadinessCheck(GitExecutable executable, IProcessRunner runner, GitEnvironment environment, GitVersionParser versionParser, IOptions<GitOptions> options)
 {
-    public const string NotFoundMessage = "Git was not found. Install Git, then check again.";
 
     public static readonly Version MinimumVersion = new(2, 38);
 
     public static GitInstallation NotFound(string? path) =>
-        new(GitReadiness.NotFound, path, null, MinimumVersion, NotFoundMessage);
+        new(GitReadiness.NotFound, path, null, MinimumVersion, GitReadinessMessages.NotFound);
 
     public async Task<GitInstallation> InspectAsync(CancellationToken cancellationToken)
     {
@@ -37,7 +36,7 @@ internal sealed class GitReadinessCheck(GitExecutable executable, IProcessRunner
         }
 
         return version < MinimumVersion
-            ? new GitInstallation(GitReadiness.TooOld, path, version, MinimumVersion, $"Git {version} is too old. Laneforge needs Git 2.38 or newer.")
-            : new GitInstallation(GitReadiness.Ready, path, version, MinimumVersion, $"Git {version} is ready.");
+            ? new GitInstallation(GitReadiness.TooOld, path, version, MinimumVersion, GitReadinessMessages.TooOld(version, MinimumVersion))
+            : new GitInstallation(GitReadiness.Ready, path, version, MinimumVersion, GitReadinessMessages.Ready(version));
     }
 }

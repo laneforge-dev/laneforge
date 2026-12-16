@@ -38,14 +38,14 @@ internal sealed class CodexConnector(
 
             if (request.Preference == CodexTransportPreference.DaemonOnly)
             {
-                throw new AgentLiveUnavailableException(CodexAgent.Id, CodexReadinessMessages.DaemonProblem, new AgentFailure(AgentFailureReason.DaemonUnavailable));
+                throw new AgentLiveUnavailableException(CodexAgent.Id, CodexReadinessMessages.DaemonProblem.Text, new AgentFailure(AgentFailureReason.DaemonUnavailable));
             }
 
             daemon.ReportFallback(request.Settings, status);
         }
         else if (request.Preference == CodexTransportPreference.DaemonOnly)
         {
-            throw new AgentLiveUnavailableException(CodexAgent.Id, CodexReadinessMessages.DaemonProblem, new AgentFailure(AgentFailureReason.DaemonUnavailable));
+            throw new AgentLiveUnavailableException(CodexAgent.Id, CodexReadinessMessages.DaemonProblem.Text, new AgentFailure(AgentFailureReason.DaemonUnavailable));
         }
 
         return await StdioAsync(request, cancellationToken);

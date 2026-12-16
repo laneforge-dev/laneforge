@@ -92,6 +92,19 @@ public static class ApiRoutes
         public const string ApplyInsight = $"{Base}/costs/insights/{{kind}}/apply";
     }
 
+    public static class AgentCatalog
+    {
+        private const string Root = $"{Base}/agent-catalog";
+
+        public const string Collection = Root;
+        public const string Check = $"{Root}/{{agentId}}/check";
+        public const string Hooks = $"{Root}/{{agentId}}/hooks";
+
+        public static string CheckFor(string agentId) => $"{Root}/{agentId}/check";
+
+        public static string HooksFor(string agentId) => $"{Root}/{agentId}/hooks";
+    }
+
     public static class UsageLimits
     {
         public const string Collection = $"{Base}/usage-limits";

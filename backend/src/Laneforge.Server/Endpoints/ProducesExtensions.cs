@@ -11,12 +11,7 @@ internal static class ProducesExtensions
 
     extension(RouteHandlerBuilder builder)
     {
-        public RouteHandlerBuilder ProducesStandardErrors() => AddStandardErrors(builder, []);
-
-        public RouteHandlerBuilder ProducesStandardErrors(int statusCode) => AddStandardErrors(builder, [statusCode]);
-
-        public RouteHandlerBuilder ProducesStandardErrors(int firstStatusCode, int secondStatusCode) =>
-            AddStandardErrors(builder, [firstStatusCode, secondStatusCode]);
+        public RouteHandlerBuilder ProducesStandardErrors(params int[] statusCodes) => AddStandardErrors(builder, statusCodes);
     }
 
     private static RouteHandlerBuilder AddStandardErrors(RouteHandlerBuilder builder, int[] additionalStatusCodes)

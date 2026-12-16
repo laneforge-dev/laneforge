@@ -23,7 +23,7 @@ internal sealed class PreferredAgentResolver(IAgentFactory agents, IAgentAvailab
 
         for (var index = 0; index < all.Count; index++)
         {
-            var readiness = await availability.GetAsync(all[index].Descriptor.Id, cancellationToken);
+            var readiness = (await availability.GetAsync(all[index].Descriptor.Id, cancellationToken)).Readiness;
             if (readiness.IsUsable)
             {
                 return new PreferredAgentChoice(all[index].Descriptor.Id, settings.PreferredAgent);

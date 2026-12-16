@@ -1,5 +1,6 @@
 using System.Text;
 using Laneforge.Agents.Common.Executables;
+using Laneforge.Agents.Common.Hooks;
 using Laneforge.Agents.Common.Plugins;
 using Laneforge.Agents.Common.Processes;
 
@@ -15,7 +16,7 @@ internal sealed class ClaudePluginStatus(ClaudeLocations locations, ClaudeProces
         var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
         if (!lookup.Found)
         {
-            return new AgentHookInstallState(AgentHookInstallStatus.CliMissing, "The claude command was not found.");
+            return new AgentHookInstallState(AgentHookInstallStatus.CliMissing, AgentHookMessages.CliMissing(ClaudeAgent.Definition));
         }
 
         var result = await cli.RunAsync(
@@ -24,7 +25,7 @@ internal sealed class ClaudePluginStatus(ClaudeLocations locations, ClaudeProces
             cancellationToken);
         if (!result.Succeeded || Read(result.Output) is not { } state)
         {
-            return new AgentHookInstallState(AgentHookInstallStatus.CheckFailed, "Laneforge could not read the Claude Code plugins.");
+            return new AgentHookInstallState(AgentHookInstallStatus.CheckFailed, AgentHookMessages.PluginsUnreadable(ClaudeAgent.Definition));
         }
 
         if (!state.Listed)
@@ -33,7 +34,7 @@ internal sealed class ClaudePluginStatus(ClaudeLocations locations, ClaudeProces
         }
 
         return plugins.Version(ClaudeAgent.Id) is { } expected && state.Version is { } installed && !string.Equals(expected, installed, StringComparison.Ordinal)
-            ? new AgentHookInstallState(AgentHookInstallStatus.Outdated, $"Installed {installed}, expected {expected}.")
+            ? new AgentHookInstallState(AgentHookInstallStatus.Outdated, AgentHookMessages.VersionMismatch(installed, expected))
             : new AgentHookInstallState(AgentHookInstallStatus.Installed, null);
     }
 

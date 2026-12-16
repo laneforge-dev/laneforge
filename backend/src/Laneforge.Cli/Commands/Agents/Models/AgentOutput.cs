@@ -20,6 +20,6 @@ internal sealed record AgentOutput(
         readiness.Version,
         readiness.Login?.Account,
         readiness.ExecutablePath,
-        readiness.Message,
-        [.. readiness.Warnings.Select(warning => warning.Message)]);
+        readiness.Message.Text,
+        [.. readiness.Warnings.Select(warning => warning.Message.Text)]);
 }

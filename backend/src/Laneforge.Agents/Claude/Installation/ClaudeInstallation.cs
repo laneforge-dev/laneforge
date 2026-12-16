@@ -42,25 +42,26 @@ internal sealed class ClaudeInstallation(
         var status = await auth.ReadAsync(executable, cancellationToken);
         if (status is not { LoggedIn: true })
         {
-            return builder.Fail(AgentReadinessStep.SignIn, "Claude Code is not signed in. Run `claude auth login`, then check again.");
+            return builder.Fail(AgentReadinessStep.SignIn, AgentReadinessMessages.NotSignedIn(ClaudeAgent.Definition, "claude auth login"));
         }
 
         builder.Login(status.ToLogin());
         if (status.ExpiresAt is { } expires && expires - builder.CheckedAt < TimeSpan.FromDays(3))
         {
-            builder.Warn(AgentReadinessWarningKind.SignInExpiresSoon, $"Your Claude Code sign-in expires on {expires:yyyy-MM-dd}. Sign in again soon.");
+            builder.Warn(AgentReadinessWarningKind.SignInExpiresSoon, AgentReadinessMessages.SignInExpiresSoon(ClaudeAgent.Definition, expires));
         }
 
         if (status.UsesApiKey)
         {
-            builder.Warn(AgentReadinessWarningKind.ApiKeyBilling, "Claude Code uses an API key. Usage is billed to that key.");
+            builder.Warn(AgentReadinessWarningKind.ApiKeyBilling, AgentReadinessMessages.ApiKeyBilling(ClaudeAgent.Definition));
         }
 
         var plugin = await hooks.InspectAsync(settings, cancellationToken);
+        builder.Hooks(plugin);
         return plugin.Status switch
         {
             AgentHookInstallStatus.Installed => builder.Ready(),
-            AgentHookInstallStatus.CheckFailed => builder.CheckFailed("Laneforge could not read the Claude Code plugins. Check again."),
+            AgentHookInstallStatus.CheckFailed => builder.CheckFailed(AgentReadinessMessages.HooksUnreadable(ClaudeAgent.Definition)),
             AgentHookInstallStatus.Outdated => builder.Fail(AgentReadinessStep.Hooks, AgentReadinessMessages.HooksOutdated(ClaudeAgent.Definition)),
             _ => builder.Fail(AgentReadinessStep.Hooks, AgentReadinessMessages.HooksMissing(ClaudeAgent.Definition))
         };

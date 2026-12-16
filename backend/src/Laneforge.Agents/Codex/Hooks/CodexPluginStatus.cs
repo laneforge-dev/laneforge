@@ -2,6 +2,7 @@ using System.Text;
 using Laneforge.Agents.Codex.AppServer;
 using Laneforge.Agents.Codex.Parsing;
 using Laneforge.Agents.Common.Executables;
+using Laneforge.Agents.Common.Hooks;
 using Laneforge.Agents.Common.Plugins;
 using Laneforge.Agents.Common.Processes;
 
@@ -15,7 +16,7 @@ internal sealed class CodexPluginStatus(CodexLocations locations, AgentExecutabl
         var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
         if (!lookup.Found)
         {
-            return new AgentHookInstallState(AgentHookInstallStatus.CliMissing, "The codex command was not found.");
+            return new AgentHookInstallState(AgentHookInstallStatus.CliMissing, AgentHookMessages.CliMissing(CodexAgent.Definition));
         }
 
         var result = await cli.RunAsync(
@@ -24,7 +25,7 @@ internal sealed class CodexPluginStatus(CodexLocations locations, AgentExecutabl
             cancellationToken);
         if (!result.Succeeded || Read(result.Output) is not { } state)
         {
-            return new AgentHookInstallState(AgentHookInstallStatus.CheckFailed, "Laneforge could not read the Codex plugins.");
+            return new AgentHookInstallState(AgentHookInstallStatus.CheckFailed, AgentHookMessages.PluginsUnreadable(CodexAgent.Definition));
         }
 
         if (!state.Listed)
@@ -34,7 +35,7 @@ internal sealed class CodexPluginStatus(CodexLocations locations, AgentExecutabl
 
         if (plugins.Version(CodexAgent.Id) is { } expected && state.Version is { } installed && !string.Equals(expected, installed, StringComparison.Ordinal))
         {
-            return new AgentHookInstallState(AgentHookInstallStatus.Outdated, $"Installed {installed}, expected {expected}.");
+            return new AgentHookInstallState(AgentHookInstallStatus.Outdated, AgentHookMessages.VersionMismatch(installed, expected));
         }
 
         IReadOnlyList<CodexPluginHook> hooks;
@@ -44,7 +45,7 @@ internal sealed class CodexPluginStatus(CodexLocations locations, AgentExecutabl
         }
         catch (Exception exception) when (exception is CodexRpcException or AgentStartFailedException or AgentUnavailableException or IOException)
         {
-            return new AgentHookInstallState(AgentHookInstallStatus.CheckFailed, "Laneforge could not read the Codex hook trust state.");
+            return new AgentHookInstallState(AgentHookInstallStatus.CheckFailed, AgentHookMessages.TrustUnreadable(CodexAgent.Definition));
         }
 
         foreach (var hook in hooks)

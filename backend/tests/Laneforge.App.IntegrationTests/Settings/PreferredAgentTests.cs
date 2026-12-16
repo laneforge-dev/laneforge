@@ -1,11 +1,13 @@
 using Laneforge.Agents.Models.Identity;
 using Laneforge.Agents.Models.Installation;
+using Laneforge.App.Abstraction.AgentCatalog;
 using Laneforge.App.IntegrationTests.Sessions.Support;
 using Laneforge.App.Settings.Get;
 using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Testing.Agents;
 using Laneforge.Testing.Hosting;
+using Laneforge.Testing.Texts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.App.IntegrationTests.Settings;
@@ -28,7 +30,7 @@ public sealed class PreferredAgentTests : IAsyncLifetime
     [Fact]
     public async Task Known_stored_agent_is_returned_without_a_hint()
     {
-        NotReady(_second);
+        await ReportAsync(_second, AgentReadinessState.NotReady);
         await StoreAsync("second");
 
         var settings = await _harness.QueryAsync(new GetSettingsQuery());
@@ -40,8 +42,8 @@ public sealed class PreferredAgentTests : IAsyncLifetime
     [Fact]
     public async Task Unknown_stored_agent_falls_back_to_the_first_usable_agent_with_a_hint()
     {
-        NotReady(_first);
-        _second.Installation.Returns(Readiness(_second, AgentReadinessState.Warning));
+        await ReportAsync(_first, AgentReadinessState.NotReady);
+        await ReportAsync(_second, AgentReadinessState.Warning);
         await StoreAsync("gone");
 
         var settings = await _harness.QueryAsync(new GetSettingsQuery());
@@ -53,8 +55,8 @@ public sealed class PreferredAgentTests : IAsyncLifetime
     [Fact]
     public async Task Without_a_usable_agent_the_first_agent_is_returned_with_a_hint()
     {
-        NotReady(_first);
-        NotReady(_second);
+        await ReportAsync(_first, AgentReadinessState.NotReady);
+        await ReportAsync(_second, AgentReadinessState.NotReady);
         await StoreAsync("gone");
 
         var settings = await _harness.QueryAsync(new GetSettingsQuery());
@@ -66,7 +68,7 @@ public sealed class PreferredAgentTests : IAsyncLifetime
     [Fact]
     public async Task Without_a_stored_agent_the_first_ready_agent_is_returned_without_a_hint()
     {
-        NotReady(_first);
+        await ReportAsync(_first, AgentReadinessState.NotReady);
 
         var settings = await _harness.QueryAsync(new GetSettingsQuery());
 
@@ -78,8 +80,12 @@ public sealed class PreferredAgentTests : IAsyncLifetime
         _harness.Services.GetRequiredService<ISettings<GeneralSettings>>()
             .SaveAsync(new GeneralSettings { PreferredAgent = agentId }, TestContext.Current.CancellationToken);
 
-    private static void NotReady(FakeAgent agent) => agent.Installation.Returns(Readiness(agent, AgentReadinessState.NotReady));
+    private async Task ReportAsync(FakeAgent agent, AgentReadinessState state)
+    {
+        agent.Installation.Returns(Readiness(agent, state));
+        await _harness.Services.GetRequiredService<IAgentAvailability>().RecheckAsync(agent.Descriptor.Id, TestContext.Current.CancellationToken);
+    }
 
     private static AgentReadiness Readiness(FakeAgent agent, AgentReadinessState state) =>
-        new(agent.Descriptor.Id, state, null, state.ToString(), null, null, null, [], DateTimeOffset.UnixEpoch);
+        new(agent.Descriptor.Id, state, null, TestText.Of(state.ToString()), null, null, null, [], DateTimeOffset.UnixEpoch);
 }

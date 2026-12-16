@@ -1,3 +1,3 @@
 namespace Laneforge.Agents.Models.Installation;
 
-public sealed record AgentReadinessWarning(AgentReadinessWarningKind Kind, string Message);
+public sealed record AgentReadinessWarning(AgentReadinessWarningKind Kind, DisplayText Message);

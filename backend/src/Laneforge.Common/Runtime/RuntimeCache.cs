@@ -84,7 +84,14 @@ internal sealed class RuntimeCache<TKey, TValue> : IRuntimeCache<TKey, TValue> w
         try
         {
             var value = await create(key, state, CancellationToken.None);
-            Set(key, value);
+            lock (_gate)
+            {
+                if (IsPending(key, completion.Task))
+                {
+                    Store(key, value);
+                }
+            }
+
             completion.TrySetResult(value);
         }
         catch (Exception exception)
@@ -95,7 +102,7 @@ internal sealed class RuntimeCache<TKey, TValue> : IRuntimeCache<TKey, TValue> w
         {
             lock (_gate)
             {
-                if (_pending.TryGetValue(key, out var current) && ReferenceEquals(current, completion.Task))
+                if (IsPending(key, completion.Task))
                 {
                     _pending.Remove(key);
                 }
@@ -127,23 +134,32 @@ internal sealed class RuntimeCache<TKey, TValue> : IRuntimeCache<TKey, TValue> w
 
     public void Set(TKey key, TValue value)
     {
+        lock (_gate)
+        {
+            _pending.Remove(key);
+            Store(key, value);
+        }
+    }
+
+    private bool IsPending(TKey key, Task<TValue> task) => _pending.TryGetValue(key, out var current) && ReferenceEquals(current, task);
+
+    private void Store(TKey key, TValue value)
+    {
         var size = _sizeOf?.Invoke(value) ?? 0;
         if (_options.MaxBytes is { } maximum && size > maximum)
         {
             return;
         }
 
-        lock (_gate)
-        {
-            _entries[key] = new RuntimeCacheEntry<TValue>(value, _time.GetUtcNow(), size);
-            Trim();
-        }
+        _entries[key] = new RuntimeCacheEntry<TValue>(value, _time.GetUtcNow(), size);
+        Trim();
     }
 
     public bool Invalidate(TKey key)
     {
         lock (_gate)
         {
+            _pending.Remove(key);
             return _entries.Remove(key);
         }
     }
@@ -152,6 +168,7 @@ internal sealed class RuntimeCache<TKey, TValue> : IRuntimeCache<TKey, TValue> w
     {
         lock (_gate)
         {
+            _pending.Clear();
             _entries.Clear();
         }
     }

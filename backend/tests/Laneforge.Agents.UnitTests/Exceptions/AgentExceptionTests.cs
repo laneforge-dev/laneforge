@@ -1,5 +1,4 @@
 using Laneforge.Agents.Exceptions;
-using Laneforge.Common.Errors;
 using Laneforge.Agents.Models.Events;
 using Laneforge.Agents.Models.Hooks;
 using Laneforge.Agents.Models.Identity;
@@ -8,6 +7,8 @@ using Laneforge.Agents.Models.Launcher;
 using Laneforge.Agents.Models.PendingInputs;
 using Laneforge.Agents.Models.Sessions;
 using Laneforge.Agents.Models.UsageLimits;
+using Laneforge.Common.Errors;
+using Laneforge.Testing.Texts;
 
 namespace Laneforge.Agents.UnitTests.Exceptions;
 
@@ -18,7 +19,7 @@ public sealed class AgentExceptionTests
     public static TheoryData<LaneforgeException, LaneforgeErrorKind, string> Exceptions() => new()
     {
         { new AgentNotFoundException(Agent), LaneforgeErrorKind.NotFound, "Agent.Unknown" },
-        { new AgentUnavailableException(new AgentReadiness(Agent, AgentReadinessState.NotReady, AgentReadinessStep.Executable, "Missing.", null, null, null, [], DateTimeOffset.UnixEpoch)), LaneforgeErrorKind.Unavailable, "Agent.Unavailable" },
+        { new AgentUnavailableException(new AgentReadiness(Agent, AgentReadinessState.NotReady, AgentReadinessStep.Executable, TestText.Of("Missing."), null, null, null, [], DateTimeOffset.UnixEpoch)), LaneforgeErrorKind.Unavailable, "Agent.Unavailable" },
         { new AgentLiveUnavailableException(Agent, "Busy.", new AgentFailure(AgentFailureReason.Rejected)), LaneforgeErrorKind.Unavailable, "Agent.LiveUnavailable" },
         { new AgentStartFailedException(Agent, "Failed.", new AgentFailure(AgentFailureReason.Rejected)), LaneforgeErrorKind.Failed, "Agent.StartFailed" },
         { new AgentSendFailedException(Agent, "Failed.", new AgentFailure(AgentFailureReason.Rejected)), LaneforgeErrorKind.Failed, "Agent.SendFailed" },

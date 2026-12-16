@@ -1,4 +1,5 @@
 using Laneforge.Server.Diagnostics;
+using Laneforge.Server.Endpoints.AgentCatalog;
 using Laneforge.Server.Endpoints.Attachments;
 using Laneforge.Server.Endpoints.Costs;
 using Laneforge.Server.Endpoints.Live;
@@ -26,6 +27,7 @@ internal static class EndpointMapping
         app.MapLaneGitEndpoints();
         app.MapRadarEndpoints();
         app.MapEditorEndpoints();
+        app.MapAgentCatalogEndpoints();
         app.MapCostEndpoints();
         app.MapSettingsEndpoints();
         app.MapAttachmentEndpoints();

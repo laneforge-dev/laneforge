@@ -56,4 +56,25 @@ public static class TextCodes
     public const string ValidationPathNotRelative = "Validation.PathNotRelative";
     public const string ValidationCommitInvalid = "Validation.CommitInvalid";
     public const string ValidationLaneNameInvalid = "Validation.LaneNameInvalid";
+    public const string ReadinessReady = "Readiness.Ready";
+    public const string ReadinessNotFound = "Readiness.NotFound";
+    public const string ReadinessConfiguredPathMissing = "Readiness.ConfiguredPathMissing";
+    public const string ReadinessVersionUnreadable = "Readiness.VersionUnreadable";
+    public const string ReadinessTooOld = "Readiness.TooOld";
+    public const string ReadinessNotSignedIn = "Readiness.NotSignedIn";
+    public const string ReadinessSignInUnreadable = "Readiness.SignInUnreadable";
+    public const string ReadinessSignInExpiresSoon = "Readiness.SignInExpiresSoon";
+    public const string ReadinessApiKeyBilling = "Readiness.ApiKeyBilling";
+    public const string ReadinessDaemonProblem = "Readiness.DaemonProblem";
+    public const string ReadinessHooksMissing = "Readiness.HooksMissing";
+    public const string ReadinessHooksOutdated = "Readiness.HooksOutdated";
+    public const string ReadinessHooksUntrusted = "Readiness.HooksUntrusted";
+    public const string ReadinessHooksUnreadable = "Readiness.HooksUnreadable";
+    public const string HooksCliMissing = "Hooks.CliMissing";
+    public const string HooksPluginsUnreadable = "Hooks.PluginsUnreadable";
+    public const string HooksTrustUnreadable = "Hooks.TrustUnreadable";
+    public const string HooksVersionMismatch = "Hooks.VersionMismatch";
+    public const string GitReady = "GitTool.Ready";
+    public const string GitNotFound = "GitTool.NotFound";
+    public const string GitTooOld = "GitTool.TooOld";
 }

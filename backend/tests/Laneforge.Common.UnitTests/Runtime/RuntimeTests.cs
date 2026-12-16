@@ -93,6 +93,24 @@ public sealed class RuntimeTests
     }
 
     [Fact]
+    public async Task Invalidation_detaches_a_running_creation()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var cache = CreateFactory(new FakeTimeProvider()).CreateCache<string, int>(new RuntimeCacheOptions("test"));
+        var source = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var outdated = cache.GetOrCreateAsync("key", (_, _) => source.Task, token).AsTask();
+
+        cache.Invalidate("key");
+        var current = await cache.GetOrCreateAsync("key", (_, _) => Task.FromResult(2), token);
+        source.SetResult(1);
+
+        (await outdated).Should().Be(1);
+        current.Should().Be(2);
+        cache.TryGet("key", out var stored).Should().BeTrue();
+        stored.Should().Be(2);
+    }
+
+    [Fact]
     public void Cache_expires_and_enforces_entry_and_byte_limits()
     {
         var time = new FakeTimeProvider();

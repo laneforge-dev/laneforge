@@ -1,4 +1,6 @@
 using Laneforge.App.Abstraction.Events;
+using Laneforge.App.AgentCatalog;
+using Laneforge.App.Jobs;
 using Laneforge.App.Settings.Models;
 using Laneforge.Common.Abstraction.Settings;
 using Laneforge.Contracts.Events;
@@ -9,7 +11,8 @@ namespace Laneforge.App.Settings;
 internal sealed class SettingsChangeReactions(
     ISettings<GeneralSettings> general,
     ISettings<AgentsSettings> agents,
-    IClientEventPublisher events) : IHostedService
+    IClientEventPublisher events,
+    JobTrigger<AgentReadinessRefresher> readiness) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -28,6 +31,9 @@ internal sealed class SettingsChangeReactions(
     private void OnGeneralChanged(GeneralSettings settings) =>
         events.Publish(new SettingsChangedEvent(SettingsGroups.General));
 
-    private void OnAgentsChanged(AgentsSettings settings) =>
+    private void OnAgentsChanged(AgentsSettings settings)
+    {
         events.Publish(new SettingsChangedEvent(SettingsGroups.Agents));
+        readiness.Request();
+    }
 }

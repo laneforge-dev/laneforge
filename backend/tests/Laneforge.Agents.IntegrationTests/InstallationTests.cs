@@ -54,7 +54,7 @@ public sealed class InstallationTests : IDisposable
         readiness.State.Should().Be(AgentReadinessState.Warning);
         readiness.IsUsable.Should().BeTrue();
         readiness.Warnings.Should().ContainSingle().Which.Kind.Should().Be(AgentReadinessWarningKind.HooksNotExecutable);
-        readiness.Message.Should().Contain("codex app-server daemon restart");
+        readiness.Message.Text.Should().Contain("codex app-server daemon restart");
     }
 
     [Fact]
@@ -112,6 +112,6 @@ public sealed class InstallationTests : IDisposable
         readiness.State.Should().Be(AgentReadinessState.Warning);
         readiness.IsUsable.Should().BeTrue();
         readiness.Warnings.Should().ContainSingle().Which.Kind.Should().Be(kind);
-        readiness.Message.Should().Contain("codex app-server daemon restart");
+        readiness.Message.Text.Should().Contain("codex app-server daemon restart");
     }
 }
