@@ -31,12 +31,14 @@ On Windows, use the PowerShell twins:
 .\scripts\dev.ps1
 ```
 
+The development app keeps its data in `~/.laneforge-dev/data`, apart from the installed app's data, so lanes and sessions survive restarts. Run `./scripts/dev.sh --clear` (Windows: `.\scripts\dev.ps1 -Clear`) to start with an empty database.
+
 Every script has a `.sh` version for macOS and a `.ps1` version for Windows with the same behavior:
 
 | Script | Purpose |
 |---|---|
 | `install.sh` / `install.ps1` | Build and install the app, `laneforge-cli`, and the agent plugins (`--uninstall` / `-Uninstall` removes them) |
-| `scripts/dev.sh` / `scripts/dev.ps1` | Start the full development app with a throwaway database |
+| `scripts/dev.sh` / `scripts/dev.ps1` | Start the full development app on a persistent dev database in `~/.laneforge-dev/data` (`--clear` / `-Clear` starts with an empty one) |
 | `scripts/build-cli.sh` / `scripts/build-cli.ps1` | Publish `laneforge-cli` for a runtime identifier |
 | `scripts/build-sidecar.sh` / `scripts/build-sidecar.ps1` | Publish the Native AOT host sidecar for the Tauri bundle |
 | `scripts/sync-design.sh` / `scripts/sync-design.ps1` | Update the `laneforge-design` snapshot to a tag |

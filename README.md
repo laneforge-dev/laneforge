@@ -204,7 +204,7 @@ Start the full development app:
 ./scripts/dev.sh
 ```
 
-On Windows, run `.\scripts\dev.ps1` in PowerShell.
+On Windows, run `.\scripts\dev.ps1` in PowerShell. Development data lives in `~/.laneforge-dev/data` and survives restarts; add `--clear` (Windows: `-Clear`) to start with an empty database.
 
 Run the main checks:
 

@@ -1,7 +1,17 @@
+[CmdletBinding()]
+param([switch]$Clear)
+
 $ErrorActionPreference = 'Stop'
 
 $root = Split-Path -Parent $PSScriptRoot
 $timeoutSeconds = 180
+$dataDir = Join-Path $HOME '.laneforge-dev\data'
+
+if ($Clear -and (Test-Path $dataDir)) {
+  Write-Output "Clearing the development data in $dataDir..."
+  Remove-Item -Recurse -Force $dataDir
+}
+New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 
 if (-not ('LaneforgeDevHost' -as [type])) {
   Add-Type -TypeDefinition @'
@@ -87,7 +97,7 @@ try {
   $info.RedirectStandardInput = $true
   $info.RedirectStandardOutput = $true
   $info.RedirectStandardError = $true
-  $info.EnvironmentVariables['LANEFORGE_DATA_DIR'] = Join-Path $workdir 'data'
+  $info.EnvironmentVariables['LANEFORGE_DATA_DIR'] = $dataDir
   $info.EnvironmentVariables['LANEFORGE_TOKEN'] = $token
   $devHost = New-Object LaneforgeDevHost -ArgumentList $info
 

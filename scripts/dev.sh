@@ -3,6 +3,24 @@ set -eu
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 timeout_seconds=180
+data_dir="$HOME/.laneforge-dev/data"
+clear_data=0
+
+for argument in "$@"; do
+  case "$argument" in
+    --clear) clear_data=1 ;;
+    *)
+      echo "Usage: $0 [--clear]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [ "$clear_data" -eq 1 ]; then
+  echo "Clearing the development data in $data_dir..."
+  rm -rf "$data_dir"
+fi
+mkdir -p "$data_dir"
 
 token="$(openssl rand -hex 32)"
 workdir="$(mktemp -d)"
@@ -35,8 +53,7 @@ fi
 
 echo "Starting Laneforge server..."
 cd "$root/backend"
-# Development data is disposable: a fresh database in the temp workdir, wiped with it on exit.
-LANEFORGE_DATA_DIR="$workdir/data" LANEFORGE_TOKEN="$token" dotnet run --project "$root/backend/src/Laneforge.Server/Laneforge.Server.csproj" <"$stdin_pipe" >"$log" 2>&1 &
+LANEFORGE_DATA_DIR="$data_dir" LANEFORGE_TOKEN="$token" dotnet run --project "$root/backend/src/Laneforge.Server/Laneforge.Server.csproj" <"$stdin_pipe" >"$log" 2>&1 &
 host_pid=$!
 exec 3>"$stdin_pipe"
 
