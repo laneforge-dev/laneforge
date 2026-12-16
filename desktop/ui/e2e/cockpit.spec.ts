@@ -1,8 +1,9 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { agentCatalog, settings } from "../src/test/fixtures";
 
 const apiBase = "http://127.0.0.1:4174";
-const repository = { id: "repo-1", name: "laneforge", path: "/Users/test/laneforge", baseBranch: "main", registeredAt: "2026-11-27T10:00:00Z" };
+const repository = { id: "repo-1", name: "laneforge", path: "/Users/test/laneforge", baseBranch: "main", mainLaneId: "lane-main", registeredAt: "2026-11-27T10:00:00Z" };
 
 type Agent = Record<string, unknown> & { id: string; title: string };
 type Reply = { status?: number; body?: unknown; delayMs?: number };
@@ -11,7 +12,7 @@ function agent(id: string, title: string, overrides: Record<string, unknown>, mi
   return {
     id,
     kind: "Managed",
-    vendor: "ClaudeCode",
+    agentId: "claude-code",
     repositoryId: repository.id,
     laneId: `lane-${id}`,
     externalSessionId: `external-${id}`,
@@ -57,7 +58,8 @@ function textEvent(sessionId: string, sequence: number, text: string) {
     outputTokens: null,
     isError: false,
     usage: null,
-    costSource: null
+    costSource: null,
+    toolResultData: null
   };
 }
 
@@ -80,6 +82,9 @@ const approval = {
   toolUseId: "tool-1",
   toolInput: JSON.stringify({ command: "pnpm test" }),
   questions: [],
+  laneId: managed.laneId,
+  action: "RunCommand",
+  workingDirectory: null,
   canAllowForSession: false,
   isSubagent: false,
   createdAt: "2026-11-27T10:06:00Z",
@@ -129,25 +134,28 @@ async function mockHost(page: Page, options: HostOptions = {}): Promise<HostStat
     }
     if (path === `/api/repos/${repository.id}/radar`) {
       const lanes = [...state.agents.values()].map((candidate) => ({
-        id: `branch:lf/${candidate.id}`,
+        id: String(candidate.laneId),
+        repositoryId: repository.id,
         name: candidate.title,
-        kind: "Worktree",
+        kind: "Branch",
         branch: `lf/${candidate.id}`,
         worktreePath: String(candidate.cwd),
-        isMainWorktree: false,
         headCommit: "c".repeat(40),
         aheadBy: 1,
         behindBy: 0,
         hasUncommittedChanges: false,
         changedFiles: [],
         error: null,
-        archivedAt: null
+        createdAt: "2026-11-27T09:00:00Z",
+        archivedAt: null,
+        mergedAt: null,
+        deletionPending: false
       }));
       await fulfillJson(route, { repositoryId: repository.id, baseBranch: "main", baseCommit: "b".repeat(40), analyzedAt: "2026-11-27T10:05:00Z", lanes, overlaps: [], error: null });
       return;
     }
     if (path === "/api/agents") {
-      await fulfillJson(route, [...state.agents.values()]);
+      await fulfillJson(route, { sessions: [...state.agents.values()], next: null });
       return;
     }
     const match = /^\/api\/agents\/([^/]+)(\/[a-z-]+)?$/.exec(path);
@@ -193,15 +201,15 @@ async function mockHost(page: Page, options: HostOptions = {}): Promise<HostStat
       }
     }
     if (path === "/api/settings" && request.method() === "GET") {
-      await fulfillJson(route, { defaultMode: "acceptEdits", claudePath: null, codexPath: null });
+      await fulfillJson(route, settings());
       return;
     }
-    if (path === "/api/settings/tools") {
-      await fulfillJson(route, { claudePath: "/usr/local/bin/claude", codexPath: "/usr/local/bin/codex", codexLogin: "LoggedIn" });
+    if (path === "/api/agent-catalog") {
+      await fulfillJson(route, agentCatalog());
       return;
     }
     if (path === "/api/usage-limits") {
-      await fulfillJson(route, { providers: [] });
+      await fulfillJson(route, { agents: [] });
       return;
     }
     if (path === "/api/pending-inputs") {

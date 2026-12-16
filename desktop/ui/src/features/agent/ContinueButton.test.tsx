@@ -88,7 +88,7 @@ describe("ContinueButton", () => {
     render(<ContinueButton session={session({ kind: "Observed", status: "Running", isConnected: true })} />);
     fireEvent.click(screen.getByRole("button", { name: "Continue in Laneforge" }));
 
-    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Waiting for Claude Code to finish its terminal turn."));
+    await waitFor(() => expect(toast.info).toHaveBeenCalledWith("Waiting for Claude to finish its terminal turn."));
   });
 
   it("click_should_show_an_error_and_enable_the_button_again_when_take_over_fails", async () => {

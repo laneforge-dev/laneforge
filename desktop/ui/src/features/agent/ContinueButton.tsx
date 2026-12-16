@@ -7,7 +7,7 @@ import { Button } from "../../components/ui/button";
 import { relativeTime } from "../../lib/format";
 import { continueAgent } from "../../state/actions";
 import { BusyLabel } from "../../components/BusyLabel";
-import { agentLabel } from "../agentCatalog/agentCatalogStore";
+import { agentShortLabel } from "../agentCatalog/agentCatalogStore";
 import { useAgentBlockReason } from "../agentCatalog/agentActionGuard";
 
 const SESSION_ACTIVE = "Agent.SessionActive";
@@ -30,7 +30,7 @@ export function ContinueButton({ session, onContinued }: ContinueButtonProps) {
       if (updated.kind === "Managed") {
         toast.success("Laneforge now manages this session.");
       } else {
-        toast.info(`Waiting for ${agentLabel(session.agentId)} to finish its terminal turn.`);
+        toast.info(`Waiting for ${agentShortLabel(session.agentId)} to finish its terminal turn.`);
       }
       onContinued?.(updated);
     } catch (error) {
