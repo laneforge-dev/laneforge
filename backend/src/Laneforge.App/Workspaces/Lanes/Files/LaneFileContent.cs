@@ -7,7 +7,7 @@ internal sealed record LaneFileContent(string? Text, bool IsBinary, bool IsTooLa
 {
     public const int MaximumLength = 2 * 1024 * 1024;
 
-    private const int BinaryProbeLength = 8000;
+    public const int BinaryProbeLength = 8000;
 
     public long SizeInBytes => (Text?.Length ?? 0) * 2L + 64;
 
