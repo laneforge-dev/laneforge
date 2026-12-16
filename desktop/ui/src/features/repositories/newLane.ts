@@ -2,6 +2,7 @@ import { ApiError } from "../../api/apiError";
 import { laneRoute, parseRoute, type Route } from "../../router/route";
 import { navigate } from "../../router/useRoute";
 import { createLane, refreshRadar, startAgent } from "../../state/actions";
+import type { AgentMode } from "../../api/types/agents";
 import type { LaneEntry } from "./laneModel";
 import { agentsStore, radarStore, uiStore } from "../../state/stores";
 import { suggestLaneName } from "../agents/laneName";
@@ -89,8 +90,17 @@ export function canStartIn(lane: LaneEntry): boolean {
   return !lane.isMain && lane.radarLane?.kind === "Branch";
 }
 
-export async function startAgentInLane(laneId: string, prompt: string): Promise<void> {
-  await startAgent({ laneId, prompt });
+export async function startAgentInLane(
+  laneId: string,
+  prompt: string,
+  options: { mode?: AgentMode; attachmentIds?: string[] } = {}
+): Promise<void> {
+  await startAgent({
+    laneId,
+    prompt,
+    ...(options.mode && { mode: options.mode }),
+    ...(options.attachmentIds && options.attachmentIds.length > 0 && { attachmentIds: options.attachmentIds })
+  });
 }
 
 export function startErrorMessage(error: unknown): string {

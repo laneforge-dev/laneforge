@@ -152,6 +152,21 @@ describe("RepositoriesPage", () => {
     expect(screen.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true");
   });
 
+  it("places_the_start_box_at_the_bottom_like_the_chat_composer", async () => {
+    renderAt("#/repositories/repo-1");
+
+    await userEvent.click(tree().getByRole("button", { name: /^lf\/oauth/ }));
+
+    const composer = screen.getByLabelText("Start an agent in this lane").closest("form")!;
+    const heading = screen.getByRole("heading", { name: "No agent in this lane yet" });
+    expect(composer).toHaveClass("mx-[clamp(16px,2.5vw,32px)]", "mb-4", "flex-none");
+    expect(composer).not.toContainElement(heading);
+    expect(composer.previousElementSibling).toContainElement(heading);
+    expect(within(composer).getByRole("button", { name: /^Start agent/ })).toBeDisabled();
+    expect(within(composer).getByRole("button", { name: "Attach files" })).toBeInTheDocument();
+    expect(within(composer).getByLabelText("Permission mode")).toBeInTheDocument();
+  });
+
   it("switches_between_chat_and_diff", async () => {
     renderAt("#/repositories/repo-1/lanes/lane-1");
 
@@ -490,11 +505,26 @@ describe("RepositoriesPage", () => {
     renderAt("#/repositories/repo-1/lanes/lane-1");
 
     await userEvent.type(screen.getByLabelText("Start an agent in this lane"), "Finish the OAuth flow");
-    await userEvent.click(screen.getByRole("button", { name: "Start agent" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start agent/ }));
 
     const request = fetcher.mock.calls.find(([url, init]) => String(url).endsWith("/api/agents") && init?.method === "POST");
-    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ laneId: "lane-1", prompt: "Finish the OAuth flow" });
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ laneId: "lane-1", prompt: "Finish the OAuth flow", mode: "acceptEdits" });
     expect(await screen.findByText("Prompt of fresh")).toBeInTheDocument();
+  });
+
+  it("starts_an_agent_in_an_empty_lane_with_enter_like_the_chat", async () => {
+    const fresh = session({ id: "fresh", cwd: "/lanes/api/oauth", laneId: "lane-1" });
+    const fetcher = connectFakeHost({ ...agentRoutes([fresh]), "POST /api/agents": { status: 201, body: fresh } });
+    renderAt("#/repositories/repo-1/lanes/lane-1");
+    const box = screen.getByLabelText("Start an agent in this lane");
+
+    await userEvent.type(box, "First line{Shift>}{Enter}{/Shift}second line");
+    expect(box).toHaveValue("First line\nsecond line");
+    await userEvent.selectOptions(screen.getByLabelText("Permission mode"), "plan");
+    await userEvent.type(box, "{Enter}");
+
+    const request = fetcher.mock.calls.find(([url, init]) => String(url).endsWith("/api/agents") && init?.method === "POST");
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ laneId: "lane-1", prompt: "First line\nsecond line", mode: "plan" });
   });
 
   it("shows_why_an_agent_could_not_start_in_a_lane", async () => {
@@ -504,7 +534,7 @@ describe("RepositoriesPage", () => {
     renderAt("#/repositories/repo-1/lanes/lane-1");
 
     await userEvent.type(screen.getByLabelText("Start an agent in this lane"), "Again");
-    await userEvent.click(screen.getByRole("button", { name: "Start agent" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start agent/ }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("An agent is still running in lane 'oauth'.");
   });

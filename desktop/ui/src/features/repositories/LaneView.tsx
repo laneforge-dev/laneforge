@@ -11,9 +11,11 @@ import { AgentView } from "../agent/AgentView";
 import { DiffView } from "../diff/DiffView";
 import { RevisionDiffView } from "../diff/RevisionDiffView";
 import type { LaneEntry } from "./laneModel";
-import { LanePrompt } from "./LanePrompt";
+import { LaneStartBox } from "./LaneStartBox";
+import { AttachmentDropZone } from "../agent/attachments/AttachmentDropZone";
+import { useAttachments } from "../agent/attachments/useAttachments";
 import { useLaneGitPanel, type LaneGitPanel } from "./git/LaneGitPanel";
-import { canStartIn, openNewLane, startAgentInLane } from "./newLane";
+import { canStartIn, openNewLane } from "./newLane";
 
 type LaneViewRoute = Extract<RepositoriesRoute, { name: "lane" | "revision" }>;
 
@@ -57,23 +59,22 @@ function StartInLane({ lane }: { lane: LaneEntry }) {
     );
   }
 
+  return <StartableLane laneId={lane.id} />;
+}
+
+function StartableLane({ laneId }: { laneId: string }) {
+  const attachments = useAttachments(laneId);
+
   return (
-    <CenteredPane>
-      <div className="m-auto grid w-full max-w-[640px] gap-4 px-6 py-8">
-        <div className="grid gap-2 text-center">
+    <AttachmentDropZone onFiles={attachments.add} className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="m-auto grid w-full max-w-[640px] gap-2 px-6 py-8 text-center">
           <h2 className="text-sm">No agent in this lane yet</h2>
           <p className="text-balance text-muted-foreground">The agent works in this lane's worktree. Every run shows up here as one chat.</p>
         </div>
-        <LanePrompt
-          id="lane-start-prompt"
-          label="Start an agent in this lane"
-          placeholder="Describe the outcome you want, the constraints, and how to verify it"
-          submitLabel="Start agent"
-          busyLabel="Starting…"
-          onSubmit={(prompt) => startAgentInLane(lane.id, prompt)}
-        />
       </div>
-    </CenteredPane>
+      <LaneStartBox laneId={laneId} attachments={attachments} />
+    </AttachmentDropZone>
   );
 }
 
