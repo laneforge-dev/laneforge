@@ -14,6 +14,7 @@ public sealed class FakeAgentSession : IAgentSession
     private readonly List<AgentPrompt> _sent = [];
     private readonly List<PendingInputAnswer> _responses = [];
     private readonly HashSet<string> _closedRequests = new(StringComparer.Ordinal);
+    private Exception? _sendFailure;
     private int _completed;
 
     public FakeAgentSession(string? externalSessionId)
@@ -32,6 +33,12 @@ public sealed class FakeAgentSession : IAgentSession
     public bool Interrupted { get; private set; }
     public bool Stopped { get; private set; }
     public string? ExternalSessionId { get; }
+
+    public FakeAgentSession FailNextSend(Exception exception)
+    {
+        _sendFailure = exception;
+        return this;
+    }
 
     public ValueTask EmitAsync(AgentEvent agentEvent) => _events.Writer.WriteAsync(agentEvent);
 
@@ -53,6 +60,11 @@ public sealed class FakeAgentSession : IAgentSession
         lock (_sent)
         {
             _sent.Add(prompt);
+        }
+
+        if (Interlocked.Exchange(ref _sendFailure, null) is { } failure)
+        {
+            throw failure;
         }
 
         List<DeliveredAttachment> delivered = [.. prompt.Attachments.Select(attachment =>

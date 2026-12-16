@@ -2,6 +2,8 @@ using Laneforge.Agents.Models.Launcher;
 using Laneforge.App.IntegrationTests.Sessions.Support;
 using Laneforge.App.IntegrationTests.Support;
 using Laneforge.App.Sessions.Continue;
+using Laneforge.App.Sessions.Exceptions;
+using Laneforge.App.Sessions.Send;
 using Laneforge.Common.Abstraction.Processes;
 using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Testing.Agents;
@@ -45,6 +47,48 @@ public sealed class HandoffTests
         var returned = await world.Harness.SessionAsync(session.Id);
         returned.Kind.Should().Be(AgentSessionKindContract.Observed);
         returned.Status.Should().Be(AgentSessionStatusContract.Stopped);
+    }
+
+    [Fact]
+    public async Task Continue_needs_a_confirmation_while_the_terminal_may_be_open()
+    {
+        var agent = FakeAgent.Exclusive();
+        await using var world = await CreateAsync(agent);
+        var session = await world.AddObservedAsync("ext-1");
+        session.UpdatedAt = world.Harness.Time.GetUtcNow();
+        await world.Harness.CommitAsync(work => work.Store.AgentSessions.Update(session));
+
+        await ((Func<Task>)(() => world.Harness.SendAsync(new ContinueSessionCommand(session.Id, false)))).Should().ThrowAsync<SessionActiveException>();
+        var continued = await world.Harness.SendAsync(new ContinueSessionCommand(session.Id, true));
+
+        continued.Kind.Should().Be(AgentSessionKindContract.Managed);
+        continued.Status.Should().Be(AgentSessionStatusContract.Resumable);
+        await ((Func<Task>)(() => world.Harness.SendAsync(new ContinueSessionCommand(session.Id, true)))).Should().ThrowAsync<SessionAlreadyManagedException>();
+        await world.Harness.SendAsync(new SendMessageCommand(session.Id, "next", []));
+        agent.Sessions.Resumed.Should().Equal("ext-1");
+    }
+
+    [Fact]
+    public async Task Continue_never_takes_a_session_held_by_its_agent()
+    {
+        var agent = FakeAgent.Exclusive();
+        agent.LiveSessions.Held("ext-1");
+        await using var world = await CreateAsync(agent);
+        var session = await world.AddObservedAsync("ext-1");
+
+        await ((Func<Task>)(() => world.Harness.SendAsync(new ContinueSessionCommand(session.Id, true)))).Should().ThrowAsync<SessionActiveException>();
+    }
+
+    [Fact]
+    public async Task Shared_session_continues_without_a_confirmation()
+    {
+        var agent = FakeAgent.Shared();
+        await using var world = await CreateAsync(agent);
+        var session = await world.AddObservedAsync("ext-1");
+        session.UpdatedAt = world.Harness.Time.GetUtcNow();
+        await world.Harness.CommitAsync(work => work.Store.AgentSessions.Update(session));
+
+        (await world.Harness.SendAsync(new ContinueSessionCommand(session.Id, false))).Kind.Should().Be(AgentSessionKindContract.Managed);
     }
 
     [Fact]

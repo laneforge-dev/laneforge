@@ -1,5 +1,6 @@
 using System.Text;
 using Laneforge.Agents.Claude.Observed;
+using Laneforge.Agents.Common.Messages;
 
 namespace Laneforge.Agents.UnitTests.Claude;
 
@@ -62,6 +63,18 @@ public sealed class ClaudeObservedParserTests
         Parse(state, Prompt, Answer, line);
 
         state.Turn.Should().Be(ObservedTurn.Completed);
+    }
+
+    [Fact]
+    public void Queued_messages_from_a_hook_become_prompts()
+    {
+        var state = new ClaudeObservedState();
+        var content = System.Text.Json.JsonEncodedText.Encode("Stop hook feedback:\n" + LiveMessageMarker.Format(["one", "two"]));
+
+        var events = Parse(state, Prompt, Answer, $$$"""{"type":"user","sessionId":"s","isMeta":true,"message":{"role":"user","content":"{{{content}}}"}}""");
+
+        events.OfType<PromptSent>().Select(prompt => prompt.Text).Should().Equal("fix the bug", "one", "two");
+        state.Turn.Should().Be(ObservedTurn.Open);
     }
 
     private static List<AgentEvent> Parse(ClaudeObservedState state, params string[] lines)
