@@ -179,7 +179,7 @@ internal sealed partial class ObservedIngestion(
         }
 
         var agent = agents.Get(agentId);
-        await IngestAsync(agent, head.Source, session.Id, now, cancellationToken);
+        await IngestAsync(agent, head.Source, session.Id, now, true, cancellationToken);
         return SessionImportOutcome.Imported(session.Id);
     }
 
@@ -194,7 +194,7 @@ internal sealed partial class ObservedIngestion(
         var settings = agentSettings.Current.For(session.AgentId);
         if (await agent.ObservedSessions.FindAsync(externalId, settings, cancellationToken) is { } source)
         {
-            await IngestAsync(agent, source, session.Id, time.GetUtcNow(), cancellationToken);
+            await IngestAsync(agent, source, session.Id, time.GetUtcNow(), false, cancellationToken);
         }
     }
 
@@ -271,7 +271,7 @@ internal sealed partial class ObservedIngestion(
                 {
                     if (existing is { DeletedAt: null, Kind: AgentSessionKindContract.Observed })
                     {
-                        await IngestAsync(agent, head.Source, existing.Id, now, cancellationToken);
+                        await IngestAsync(agent, head.Source, existing.Id, now, false, cancellationToken);
                     }
 
                     continue;
@@ -294,7 +294,7 @@ internal sealed partial class ObservedIngestion(
     {
         try
         {
-            await IngestAsync(agent, source, sessionId, now, cancellationToken);
+            await IngestAsync(agent, source, sessionId, now, false, cancellationToken);
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -302,15 +302,15 @@ internal sealed partial class ObservedIngestion(
         }
     }
 
-    private async Task IngestAsync(IAgent agent, ObservedSource source, Guid sessionId, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task IngestAsync(IAgent agent, ObservedSource source, Guid sessionId, DateTimeOffset now, bool importing, CancellationToken cancellationToken)
     {
         var settings = agentSettings.Current.For(agent.Descriptor.Id);
-        while (await IngestNextAsync(agent, source, sessionId, settings, now, cancellationToken))
+        while (await IngestNextAsync(agent, source, sessionId, settings, now, importing, cancellationToken))
         {
         }
     }
 
-    private async Task<bool> IngestNextAsync(IAgent agent, ObservedSource source, Guid sessionId, AgentSettings settings, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<bool> IngestNextAsync(IAgent agent, ObservedSource source, Guid sessionId, AgentSettings settings, DateTimeOffset now, bool importing, CancellationToken cancellationToken)
     {
         ObservedChunk chunk;
         AppliedEffects? applied;
@@ -325,7 +325,7 @@ internal sealed partial class ObservedIngestion(
                 return false;
             }
 
-            applied = await ApplyChunkAsync(source, sessionId, chunk, now, cancellationToken);
+            applied = await ApplyChunkAsync(source, sessionId, chunk, now, importing, cancellationToken);
         }
 
         if (applied is not null)
@@ -336,7 +336,7 @@ internal sealed partial class ObservedIngestion(
         return chunk.HasMore;
     }
 
-    private async Task<AppliedEffects?> ApplyChunkAsync(ObservedSource source, Guid sessionId, ObservedChunk chunk, DateTimeOffset now, CancellationToken cancellationToken)
+    private async Task<AppliedEffects?> ApplyChunkAsync(ObservedSource source, Guid sessionId, ObservedChunk chunk, DateTimeOffset now, bool importing, CancellationToken cancellationToken)
     {
         using var writeLease = await locks.AcquireAsync(new SessionWriteLock(sessionId), cancellationToken);
         await using var work = unitOfWork.Begin();
@@ -357,7 +357,7 @@ internal sealed partial class ObservedIngestion(
                 work.Events.Publish(new AgentEventsAppended(session.Id, session.LaneId, from, from + chunk.Events.Count - 1));
             }
 
-            UpdateFromChunk(session, chunk, source, now);
+            UpdateFromChunk(session, chunk, source, now, importing);
             session.Revision++;
             work.Store.AgentSessions.Update(session);
             work.Events.Publish(new AgentSessionChanged(session.Id, await views.ToContractAsync(session, cancellationToken)));
@@ -372,7 +372,7 @@ internal sealed partial class ObservedIngestion(
         return applied;
     }
 
-    private void UpdateFromChunk(AgentSessionRecord session, ObservedChunk chunk, ObservedSource source, DateTimeOffset now)
+    private void UpdateFromChunk(AgentSessionRecord session, ObservedChunk chunk, ObservedSource source, DateTimeOffset now, bool importing)
     {
         session.Cwd = chunk.Cwd ?? session.Cwd;
         session.Title = chunk.Title ?? session.Title ?? FirstPrompt(chunk.Events);
@@ -387,6 +387,10 @@ internal sealed partial class ObservedIngestion(
         if (chunk.Turn == ObservedTurn.Completed)
         {
             SessionStateReducer.EndTurn(session);
+            if (importing && (chunk.HasMore || session.Status == AgentSessionStatusContract.Stopped))
+            {
+                session.ReviewedSequence = session.LastResponseSequence;
+            }
         }
     }
 

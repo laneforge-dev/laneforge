@@ -122,13 +122,13 @@ public sealed class ObservedTests
     }
 
     [Theory]
-    [InlineData(ObservedTurn.Open, 1, AgentSessionStatusContract.Running, false)]
-    [InlineData(ObservedTurn.Open, 3, AgentSessionStatusContract.Stopped, false)]
-    [InlineData(ObservedTurn.Completed, 3, AgentSessionStatusContract.Idle, true)]
-    [InlineData(ObservedTurn.Completed, 31, AgentSessionStatusContract.Stopped, true)]
-    [InlineData(ObservedTurn.Aborted, 3, AgentSessionStatusContract.Idle, false)]
-    [InlineData(ObservedTurn.Aborted, 31, AgentSessionStatusContract.Stopped, false)]
-    public async Task The_turn_and_its_age_decide_status_and_response(ObservedTurn turn, int ageMinutes, AgentSessionStatusContract status, bool hasResponse)
+    [InlineData(ObservedTurn.Open, 1, AgentSessionStatusContract.Running, false, false)]
+    [InlineData(ObservedTurn.Open, 3, AgentSessionStatusContract.Stopped, false, false)]
+    [InlineData(ObservedTurn.Completed, 3, AgentSessionStatusContract.Idle, true, true)]
+    [InlineData(ObservedTurn.Completed, 31, AgentSessionStatusContract.Stopped, true, false)]
+    [InlineData(ObservedTurn.Aborted, 3, AgentSessionStatusContract.Idle, false, false)]
+    [InlineData(ObservedTurn.Aborted, 31, AgentSessionStatusContract.Stopped, false, false)]
+    public async Task The_turn_and_its_age_decide_status_and_response(ObservedTurn turn, int ageMinutes, AgentSessionStatusContract status, bool hasResponse, bool unread)
     {
         var agent = FakeAgent.Exclusive();
         var source = new ObservedSource("/logs/a.jsonl", 10, Seed.Now.AddMinutes(-ageMinutes));
@@ -142,6 +142,85 @@ public sealed class ObservedTests
         var session = await world.Harness.LoadAsync((store, token) => store.AgentSessions.FirstOrDefaultAsync(row => row.Id == sessionId, token));
         session!.Status.Should().Be(status);
         session.LastResponseSequence.HasValue.Should().Be(hasResponse);
+        (session.LastResponseSequence != session.ReviewedSequence).Should().Be(unread);
+    }
+
+    [Fact]
+    public async Task Terminal_answer_is_unread_until_the_next_terminal_prompt()
+    {
+        var agent = FakeAgent.Exclusive();
+        var source = new ObservedSource("/logs/a.jsonl", 10, Recent);
+        await using var world = await SessionWorld.CreateAsync(agent);
+        var session = await world.AddObservedAsync("ext-1");
+        await FollowAsync(world, source, session.Id);
+
+        agent.ObservedSessions.AddChunk(source, Chunk("ext-1", "c1", new PromptSent("fix", []), AgentEvents.Text("fixed")) with { Turn = ObservedTurn.Completed });
+        await RunScanAsync(world);
+        var unread = await world.Harness.SessionAsync(session.Id);
+        agent.ObservedSessions.ChangeSource(source with { ChangedAt = Recent.AddSeconds(1) });
+        agent.ObservedSessions.AddChunk(source, Chunk("ext-1", "c2", new PromptSent("thanks", [])));
+        await RunScanAsync(world);
+        var read = await world.Harness.SessionAsync(session.Id);
+
+        unread.Status.Should().Be(AgentSessionStatusContract.Idle);
+        unread.LastResponseSequence.Should().NotBeNull().And.NotBe(unread.ReviewedSequence);
+        read.Status.Should().Be(AgentSessionStatusContract.Running);
+        read.ReviewedSequence.Should().Be(unread.LastResponseSequence);
+    }
+
+    [Fact]
+    public async Task Turn_without_an_answer_does_not_report_the_text_of_an_aborted_turn()
+    {
+        var agent = FakeAgent.Exclusive();
+        var source = new ObservedSource("/logs/a.jsonl", 10, Recent);
+        agent.ObservedSessions.AddChunk(source, Chunk("ext-1", "c1", AgentEvents.Text("partial"), new PromptSent("stop", [])) with { Turn = ObservedTurn.Completed });
+        await using var world = await SessionWorld.CreateAsync(agent);
+        var session = await world.AddObservedAsync("ext-1");
+        await FollowAsync(world, source, session.Id);
+
+        await RunScanAsync(world);
+
+        (await world.Harness.SessionAsync(session.Id)).LastResponseSequence.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(ObservedTurn.Open, 3)]
+    [InlineData(ObservedTurn.Completed, 31)]
+    public async Task Quiet_terminal_sessions_stop_without_a_new_log_line(ObservedTurn turn, int quietMinutes)
+    {
+        var agent = FakeAgent.Exclusive();
+        var source = new ObservedSource("/logs/a.jsonl", 10, Recent);
+        agent.ObservedSessions.AddChunk(source, Chunk("ext-1", "c1", AgentEvents.Text("hello")) with { Turn = turn });
+        await using var world = await SessionWorld.CreateAsync(agent);
+        var session = await world.AddObservedAsync("ext-1");
+        await FollowAsync(world, source, session.Id);
+        await RunScanAsync(world);
+        var active = await world.Harness.SessionAsync(session.Id);
+
+        world.Harness.Time.Advance(TimeSpan.FromMinutes(quietMinutes));
+        await RunScanAsync(world);
+        var settled = await world.Harness.SessionAsync(session.Id);
+        await RunScanAsync(world);
+
+        active.Status.Should().NotBe(AgentSessionStatusContract.Stopped);
+        settled.Status.Should().Be(AgentSessionStatusContract.Stopped);
+        (await world.Harness.SessionAsync(session.Id)).Revision.Should().Be(settled.Revision);
+    }
+
+    [Fact]
+    public async Task Replaced_log_adds_no_events_again()
+    {
+        var agent = FakeAgent.Exclusive();
+        var source = new ObservedSource("/logs/a.jsonl", 10, Recent);
+        agent.ObservedSessions.AddChunk(source, Chunk("ext-1", "c9", AgentEvents.Text("again")) with { Restarted = true });
+        await using var world = await SessionWorld.CreateAsync(agent);
+        var session = await world.AddObservedAsync("ext-1");
+        await FollowAsync(world, source, session.Id);
+
+        await RunScanAsync(world);
+
+        (await world.Harness.EventsAsync(session.Id)).Should().BeEmpty();
+        (await world.Harness.LoadAsync((store, token) => store.ObservedCursors.FirstOrDefaultAsync(row => row.Path == source.Key, token)))!.Cursor.Should().Be("c9");
     }
 
     [Fact]
@@ -184,6 +263,16 @@ public sealed class ObservedTests
         await using var scope = world.Harness.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<ObservedIngestion>().RunAsync(TestContext.Current.CancellationToken);
     }
+
+    private static Task FollowAsync(SessionWorld world, ObservedSource source, Guid sessionId) =>
+        world.Harness.CommitAsync(work => work.Store.ObservedCursors.Add(new App.Sessions.Models.ObservedCursorRecord
+        {
+            Path = source.Key,
+            SessionId = sessionId,
+            Cursor = "c0",
+            LastWriteTime = Seed.Now.AddHours(-1),
+            UpdatedAt = Seed.Now
+        }));
 
     private static ObservedChunk Chunk(string externalSessionId, string next, params AgentEvent[] events) =>
         new(externalSessionId, null, null, null, null, events, ObservedTurn.Open, false, false, new ObservedCursor(next));

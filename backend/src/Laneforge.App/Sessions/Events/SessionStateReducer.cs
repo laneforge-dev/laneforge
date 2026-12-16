@@ -15,6 +15,7 @@ internal static class SessionStateReducer
             case PromptSent:
                 session.Status = AgentSessionStatusContract.Running;
                 session.ReviewedSequence = session.LastResponseSequence;
+                session.LastTextSequence = null;
                 break;
             case StatusChanged changed:
                 session.Status = Mapper.Map(changed.Status);

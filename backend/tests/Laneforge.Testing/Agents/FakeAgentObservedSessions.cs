@@ -39,6 +39,16 @@ public sealed class FakeAgentObservedSessions : IAgentObservedSessions
         return this;
     }
 
+    public FakeAgentObservedSessions ChangeSource(ObservedSource source)
+    {
+        lock (_chunks)
+        {
+            _sources[_sources.FindIndex(candidate => candidate.Key == source.Key)] = source;
+        }
+
+        return this;
+    }
+
     public FakeAgentObservedSessions BeforeRead(Func<Task> action)
     {
         _beforeRead = action;
