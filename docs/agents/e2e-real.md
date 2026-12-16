@@ -1,11 +1,11 @@
 # Real end-to-end tests
 
-`desktop/ui/e2e-real/` drives the real UI against a real `Laneforge.Host`, with no mocked API. The mocked suite in `desktop/ui/e2e/` stays as is.
+`desktop/ui/e2e-real/` drives the real UI against a real `Laneforge.Server`, with no mocked API. The mocked suite in `desktop/ui/e2e/` stays as is.
 
 Run it:
 
-- `cd desktop/ui && rtk pnpm test:e2e:real` builds the host (Debug) once, then runs the suite.
-- `LANEFORGE_E2E_SKIP_BUILD=1` skips the host build.
+- `cd desktop/ui && rtk pnpm test:e2e:real` builds `Laneforge.Server` (Debug) once, then runs the suite.
+- `LANEFORGE_E2E_SKIP_BUILD=1` skips the server build.
 - `LANEFORGE_E2E_KEEP=1` keeps the temporary sandbox and prints its path.
 - Run `cd desktop/ui && rtk pnpm test:e2e:install` once first.
 
@@ -13,10 +13,11 @@ Run it:
 
 Each Playwright worker gets its own sandbox (`support/laneforgeEnvironment.ts`):
 
-- A temporary `HOME`, so `~/.laneforge` (SQLite DB, worktrees), `~/.claude/projects` and `~/.codex` are isolated.
+- A temporary `HOME`, so `~/.claude/projects` and `~/.codex` are isolated. `LANEFORGE_DATA_DIR` points at `<home>/.laneforge` (SQLite DB, worktrees, `settings/*.json`).
+- `settings/agents.json` is seeded with agent paths that don't exist, so the server never falls back to a real `claude` or `codex` on the machine; the Settings step sets the fake paths.
 - A Git repository `demo-app` whose `origin` is `https://github.com/laneforge-e2e/demo-app.git`, rewritten by `url.<bare remote>.insteadOf` to a local bare repository that `main` is pushed to. Laneforge therefore sees a GitHub remote while every push stays local.
-- `Laneforge.Host` is started with `dotnet <dll>`, a random token and a minimal `PATH`. The port comes from the stdout handshake.
-- Vite is started with `VITE_HOST_PORT` and `VITE_HOST_TOKEN`. Its origin is added through `SidecarOptions__AllowedOrigins__0`.
+- `Laneforge.Server` is started with `dotnet <dll>`, a random `LANEFORGE_TOKEN` and a minimal `PATH`. The port comes from the stdout handshake. Short intervals come from `Laneforge__App__*` keys (observed scan, lane deletion, radar); `Laneforge__Agents__Codex__UseDaemon=false` keeps Codex on stdio.
+- Vite is started with `VITE_HOST_PORT` and `VITE_HOST_TOKEN`. Its origin is added through `Laneforge__Server__Sidecar__AllowedOrigins__0`.
 
 Agents are deterministic fakes in `e2e-real/fixtures/bin/`. They speak the same protocols as the backend fakes in `backend/tests/Laneforge.Testing/Fixtures`:
 
@@ -25,8 +26,9 @@ Agents are deterministic fakes in `e2e-real/fixtures/bin/`. They speak the same 
   - `ASK <command>` requests approval to run a Bash command.
   - `VERIFY` runs `pnpm test` three times, with output over 4 KB each.
   - Any other prompt gets a plain streamed reply.
-- `codex` speaks the app-server JSON-RPC and supports `EDIT` too.
-- `gh` answers `--version`, `auth status`, `pr create` and the pull request `api graphql` query (no pull request until `pr create` ran), and logs each call to the file in `LANEFORGE_E2E_GH_LOG`.
+- `claude` also answers `auth status --json` and the `plugin` commands.
+- `codex` (0.178.0) speaks the app-server JSON-RPC (`thread/start`, `thread/resume`, `thread/fork`, `turn/start`, `config/batchWrite`) and supports `EDIT` too; `plugin` and `queue` calls exit 0.
+- `gh` answers `--version`, `auth status`, `pr create`, `pr view`, `pr list` and `pr merge` (no pull request until `pr create` ran), and logs each call to the file in `LANEFORGE_E2E_GH_LOG`.
 
 Hooks of the fake agents post to the generic route `/api/hooks/{agentId}/{hookKind}` (for example `/api/hooks/claude-code/stop`) and the launcher reports to `/api/live/{agentId}/launcher`, both with the CLI token from the **Discovery file**.
 
@@ -48,10 +50,10 @@ Backend agent integration tests additionally use `Laneforge.Testing.Agents.FakeC
 10. Check a terminal session stays hidden until it is imported through Import sessions…, then lands view-only in the "main" lane.
 11. A finished terminal response shows in Needs you under the "main" lane until it is opened.
 12. Check theme and fonts persist across a reload.
-13. Archive the sessions, then delete both lanes with their worktrees and branches, and delete the imported chat of the "main" lane.
+13. Archive the sessions, then delete the lanes with their worktrees and branches. The "main" lane offers no delete; its transcripts stay.
 
 Assertions cover the UI plus real side effects: Git branches, worktrees and the remote, the `gh` call log, and SQLite rows (read with `node:sqlite`).
 
-Deleting runs against the sandbox only: the host gets `ObservedSessionsOptions__ClaudeHomePath` and `ObservedSessionsOptions__CodexHomePath` under the sandbox home, so no real transcript is touched. The test checks the worktrees, branches, transcript file, `agent_sessions` and `deleted_sessions` rows afterwards.
+Deleting runs against the sandbox only: the server finds `~/.claude` and `~/.codex` through the sandbox `HOME`, so no real transcript is touched. The test checks the worktrees, branches, transcript files and `agent_sessions` rows afterwards.
 
 Lane ids are Guids. Real E2E scripts read them from the lane list or the `Location` header of a created lane; they never build them from names.

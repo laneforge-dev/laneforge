@@ -2,7 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { fakeTool, paths } from "./paths";
+import { paths } from "./paths";
 import type { Sandbox } from "./sandbox";
 
 const readyTimeoutMs = 60_000;
@@ -41,21 +41,14 @@ export class HostProcess {
         DOTNET_CLI_TELEMETRY_OPTOUT: "1",
         LANEFORGE_TOKEN: token,
         LANEFORGE_E2E_GH_LOG: sandbox.ghLog,
-        SidecarOptions__AllowedOrigins__0: uiOrigin,
-        GitHubCliOptions__ExecutablePath: fakeTool("gh"),
-        LANEFORGE_DATA_DIR: path.dirname(sandbox.databasePath),
-        LANEFORGE_HOOK_FILE: path.join(path.dirname(sandbox.databasePath), "hook.json"),
-        StoreOptions__DatabasePath: sandbox.databasePath,
-        LaneOptions__WorktreeRoot: sandbox.worktreeRoot,
-        ObservedSessionsOptions__ClaudeHomePath: path.join(sandbox.home, ".claude"),
-        ObservedSessionsOptions__ClaudeProjectsPath: sandbox.claudeProjects,
-        ObservedSessionsOptions__CodexHomePath: path.join(sandbox.home, ".codex"),
-        ObservedSessionsOptions__CodexSessionsPath: sandbox.codexSessions,
-        ObservedSessionsOptions__ScanInterval: "00:00:00.500",
-        LaneDeletionOptions__QuietWindow: "00:00:02",
-        LaneDeletionOptions__CheckInterval: "00:00:00.500",
-        RadarOptions__PollInterval: "00:00:02",
-        RadarOptions__WatchDebounce: "00:00:00.200",
+        LANEFORGE_DATA_DIR: sandbox.dataDir,
+        Laneforge__Server__Sidecar__AllowedOrigins__0: uiOrigin,
+        Laneforge__Agents__Codex__UseDaemon: "false",
+        Laneforge__App__Observed__ScanInterval: "00:00:00.500",
+        Laneforge__App__LaneDeletions__QuietWindow: "00:00:02",
+        Laneforge__App__LaneDeletions__CheckInterval: "00:00:00.500",
+        Laneforge__App__Radar__FallbackInterval: "00:00:02",
+        Laneforge__App__Radar__WatchDebounce: "00:00:00.200",
         Logging__LogLevel__Default: "Warning"
       }
     });
@@ -101,11 +94,11 @@ function readHandshake(child: ChildProcess, log: string[]): Promise<number> {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
-      reject(new Error(`Laneforge.Host was not ready after ${readyTimeoutMs} ms.\n${log.join("")}`));
+      reject(new Error(`Laneforge.Server was not ready after ${readyTimeoutMs} ms.\n${log.join("")}`));
     }, readyTimeoutMs);
     child.once("exit", (code) => {
       clearTimeout(timer);
-      reject(new Error(`Laneforge.Host exited with ${code} before it was ready.\n${log.join("")}`));
+      reject(new Error(`Laneforge.Server exited with ${code} before it was ready.\n${log.join("")}`));
     });
     const lines = createInterface({ input: child.stdout! });
     lines.on("line", (line) => {

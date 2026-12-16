@@ -11,6 +11,6 @@ export const paths = {
   uiRoot,
   repoRoot: path.resolve(uiRoot, "..", ".."),
   fakeBin,
-  hostProject: path.resolve(uiRoot, "..", "..", "backend", "src", "Laneforge.Host", "Laneforge.Host.csproj"),
-  hostAssembly: path.resolve(uiRoot, "..", "..", "backend", "src", "Laneforge.Host", "bin", "Debug", "net10.0", "Laneforge.Host.dll")
+  hostProject: path.resolve(uiRoot, "..", "..", "backend", "src", "Laneforge.Server", "Laneforge.Server.csproj"),
+  hostAssembly: path.resolve(uiRoot, "..", "..", "backend", "src", "Laneforge.Server", "bin", "Debug", "net10.0", "Laneforge.Server.dll")
 };
