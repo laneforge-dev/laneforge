@@ -7,6 +7,7 @@ internal static class AttributeNames
     internal const string TransientService = "Laneforge.DependencyInjection.TransientServiceAttribute";
     internal const string RegisterImplementations = "Laneforge.DependencyInjection.RegisterImplementationsAttribute";
     internal const string EnumText = "Laneforge.Generators.EnumTextAttribute";
+    internal const string EnumMap = "Laneforge.Generators.EnumMapAttribute`2";
     internal const string Text = "Laneforge.Generators.TextAttribute";
     internal const string TextValue = "Laneforge.Generators.TextValueAttribute";
     internal const string GitCommands = "Laneforge.Generators.GitCommandsAttribute";

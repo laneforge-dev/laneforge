@@ -183,6 +183,11 @@ internal static class GeneratorDiagnostics
         "Entity '{0}' must be a non-generic class with a public parameterless constructor",
         DiagnosticCategory.StoreMapping, DiagnosticSeverity.Error, true);
 
+    private static readonly DiagnosticDescriptor EnumMapMemberMissing = new(
+        "LFEM001", "Enum map has no target member",
+        "'{0}.{1}' has no member with the same name in '{2}'; add it or give [EnumMap] a fallback",
+        DiagnosticCategory.EnumMap, DiagnosticSeverity.Error, true);
+
     internal static DiagnosticDescriptor GetDescriptor(GeneratorDiagnosticKind kind) => kind switch
     {
         GeneratorDiagnosticKind.AbstractImplementation => AbstractImplementation,
@@ -197,6 +202,7 @@ internal static class GeneratorDiagnostics
         GeneratorDiagnosticKind.EnumTextDuplicate => EnumTextDuplicate,
         GeneratorDiagnosticKind.TextOnNonEnumTextMember => TextOnNonEnumTextMember,
         GeneratorDiagnosticKind.EnumTextNotKebabCase => EnumTextNotKebabCase,
+        GeneratorDiagnosticKind.EnumMapMemberMissing => EnumMapMemberMissing,
         GeneratorDiagnosticKind.CommandMemberWithoutAttribute => CommandMemberWithoutAttribute,
         GeneratorDiagnosticKind.CommandWordsEmpty => CommandWordsEmpty,
         GeneratorDiagnosticKind.GhCommandUndoSupported => GhCommandUndoSupported,

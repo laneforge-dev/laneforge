@@ -14,6 +14,7 @@ internal enum GeneratorDiagnosticKind
     EnumTextDuplicate,
     TextOnNonEnumTextMember,
     EnumTextNotKebabCase,
+    EnumMapMemberMissing,
     CommandMemberWithoutAttribute,
     CommandWordsEmpty,
     GhCommandUndoSupported,

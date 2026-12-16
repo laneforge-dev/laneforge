@@ -10,6 +10,7 @@ internal static class TrackingNames
     internal const string ServiceInput = nameof(ServiceInput);
     internal const string DependencyInjectionAvailable = nameof(DependencyInjectionAvailable);
     internal const string EnumTextModels = nameof(EnumTextModels);
+    internal const string EnumMapSets = nameof(EnumMapSets);
     internal const string GitCommandSets = nameof(GitCommandSets);
     internal const string GhCommandSets = nameof(GhCommandSets);
     internal const string StoreTables = nameof(StoreTables);
