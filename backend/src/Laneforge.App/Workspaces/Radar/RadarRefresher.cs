@@ -14,6 +14,7 @@ using Laneforge.Contracts.Events;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction;
 using Laneforge.Git.Abstraction.Overlaps;
+using Laneforge.Git.Abstraction.Repositories;
 using Laneforge.Git.Models.History;
 using Laneforge.Git.Models.Overlaps;
 
@@ -27,6 +28,7 @@ internal sealed partial class RadarRefresher(
     RadarState state,
     RadarSignals signals,
     RadarWatcher watcher,
+    IOptions<RadarOptions> options,
     TimeProvider time,
     ILogger<RadarRefresher> logger) : IJobService
 {
@@ -73,8 +75,42 @@ internal sealed partial class RadarRefresher(
             return;
         }
 
-        var radarLanes = new List<RadarLane>(lanes.Count);
-        var changes = new List<RadarLaneChanges>(lanes.Count);
+        var targets = Targets(lanes, heads, baseCommit);
+        var reads = new RadarLaneRead[targets.Count];
+        List<int>? misses = null;
+        for (var index = 0; index < targets.Count; index++)
+        {
+            if (TryReadCached(targets[index], baseCommit, out reads[index]))
+            {
+                continue;
+            }
+
+            (misses ??= []).Add(index);
+        }
+
+        if (misses is not null)
+        {
+            await Parallel.ForEachAsync(
+                misses,
+                new ParallelOptions { MaxDegreeOfParallelism = options.Value.ReadParallelism, CancellationToken = cancellationToken },
+                async (index, token) => reads[index] = await ReadAsync(repo, repository.Path, baseCommit, targets[index], token));
+        }
+
+        var radarLanes = new List<RadarLane>(targets.Count);
+        var changes = new List<RadarLaneChanges>(targets.Count);
+        for (var index = 0; index < targets.Count; index++)
+        {
+            var lane = targets[index].Lane;
+            radarLanes.Add(new RadarLane(lane, reads[index].Changes, pending.Contains(lane.Id), reads[index].Error));
+            changes.Add(reads[index].Changes);
+        }
+
+        await PublishAsync(new RadarSnapshot(repositoryId, repository.BaseBranch, baseCommit, radarLanes, conflictRadar.FindOverlaps(changes), null), cancellationToken);
+    }
+
+    private static List<RadarTarget> Targets(IReadOnlyList<LaneRecord> lanes, RadarHeads heads, string baseCommit)
+    {
+        var targets = new List<RadarTarget>(lanes.Count);
         foreach (var lane in lanes)
         {
             if (lane.Kind == LaneKind.Output)
@@ -83,41 +119,62 @@ internal sealed partial class RadarRefresher(
             }
 
             var head = lane.Kind == LaneKind.Main ? baseCommit : heads.Find(lane.Branch ?? "");
-            if (head is null)
+            if (head is not null)
             {
-                continue;
+                targets.Add(new RadarTarget(lane, head));
             }
-
-            var pair = new MergeBaseKey(head, baseCommit);
-            if (!state.TryGetMergeBase(pair, out var mergeBase))
-            {
-                mergeBase = await repo.MergeBaseAsync(baseCommit, head, cancellationToken) ?? "";
-                state.SetMergeBase(pair, mergeBase);
-            }
-
-            var key = new LaneChangesKey(lane.Id, head, mergeBase, signals.DirtyStamp(lane.Id));
-            DisplayText? error = null;
-            if (!state.TryGetChanges(key, out var laneChanges))
-            {
-                var query = new RadarLaneQuery(lane.Id.ToString("N"), lane.Name, repository.Path, baseCommit, head, lane.WorktreePath);
-                try
-                {
-                    laneChanges = await conflictRadar.ReadLaneAsync(query, cancellationToken);
-                    state.SetChanges(key, laneChanges);
-                }
-                catch (LaneforgeException exception)
-                {
-                    laneChanges = Unreadable(query, mergeBase);
-                    error = Mapper.MapText(exception);
-                }
-            }
-
-            radarLanes.Add(new RadarLane(lane, laneChanges, pending.Contains(lane.Id), error));
-            changes.Add(laneChanges);
         }
 
-        await PublishAsync(new RadarSnapshot(repositoryId, repository.BaseBranch, baseCommit, radarLanes, conflictRadar.FindOverlaps(changes), null), cancellationToken);
+        return targets;
     }
+
+    private bool TryReadCached(RadarTarget target, string baseCommit, out RadarLaneRead read)
+    {
+        if (state.TryGetMergeBase(new MergeBaseKey(target.Head, baseCommit), out var mergeBase)
+            && state.TryGetChanges(KeyOf(target, mergeBase), out var changes))
+        {
+            read = new RadarLaneRead(changes, null);
+            return true;
+        }
+
+        read = default;
+        return false;
+    }
+
+    private async Task<RadarLaneRead> ReadAsync(IGitRepository repo, string repositoryPath, string baseCommit, RadarTarget target, CancellationToken cancellationToken)
+    {
+        var pair = new MergeBaseKey(target.Head, baseCommit);
+        if (!state.TryGetMergeBase(pair, out var mergeBase))
+        {
+            mergeBase = await repo.MergeBaseAsync(baseCommit, target.Head, cancellationToken) ?? "";
+            state.SetMergeBase(pair, mergeBase);
+        }
+
+        var key = KeyOf(target, mergeBase);
+        if (state.TryGetChanges(key, out var cached))
+        {
+            return new RadarLaneRead(cached, null);
+        }
+
+        var lane = target.Lane;
+        var query = new RadarLaneQuery(lane.Id.ToString("N"), lane.Name, repositoryPath, baseCommit, target.Head, lane.WorktreePath)
+        {
+            MergeBase = new RadarMergeBase(mergeBase.Length == 0 ? null : mergeBase)
+        };
+        try
+        {
+            var changes = await conflictRadar.ReadLaneAsync(query, cancellationToken);
+            state.SetChanges(key, changes);
+            return new RadarLaneRead(changes, null);
+        }
+        catch (LaneforgeException exception)
+        {
+            return new RadarLaneRead(Unreadable(query, mergeBase), Mapper.MapText(exception));
+        }
+    }
+
+    private LaneChangesKey KeyOf(RadarTarget target, string mergeBase) =>
+        new(target.Lane.Id, target.Head, mergeBase, signals.DirtyStamp(target.Lane.Id));
 
     private async Task PublishFailureAsync(Guid repositoryId, DisplayText error, CancellationToken cancellationToken)
     {

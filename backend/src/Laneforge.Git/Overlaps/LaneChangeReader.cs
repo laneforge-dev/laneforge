@@ -7,11 +7,13 @@ internal sealed class LaneChangeReader(GitServices services)
     {
         var repository = new GitContext(services, query.RepositoryPath, null, false);
         var divergence = await GitRevisions.DivergenceAsync(repository, query.BaseCommit, query.HeadCommit, cancellationToken);
-        var mergeBase = await repository.ReadAsync<SingleLineParser, string?>(
-            GitCommand.MergeBase,
-            ["merge-base", query.BaseCommit, query.HeadCommit],
-            GitExitCodes.ZeroOrOne,
-            cancellationToken);
+        var mergeBase = query.MergeBase is { } known
+            ? known.Commit
+            : await repository.ReadAsync<SingleLineParser, string?>(
+                GitCommand.MergeBase,
+                ["merge-base", query.BaseCommit, query.HeadCommit],
+                GitExitCodes.ZeroOrOne,
+                cancellationToken);
         var committed = (await GitDiffReader.ReadAsync(repository, GitDiffRange.Committed(query.BaseCommit, query.HeadCommit), cancellationToken)).Complete();
         if (query.WorktreePath is not { } worktreePath)
         {
