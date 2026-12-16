@@ -25,7 +25,7 @@ internal static class ClaudeAttachmentPlanner
 
         if (attachments.Count > MaxAttachments)
         {
-            throw new AttachmentRejectedException(attachments[MaxAttachments].Name, $"At most {MaxAttachments} attachments can be sent at once.");
+            throw new AttachmentRejectedException(attachments[MaxAttachments].Name, AttachmentRejection.TooMany, $"At most {MaxAttachments} attachments can be sent at once.", MaxAttachments);
         }
 
         var nativeBytes = 0L;
@@ -35,7 +35,7 @@ internal static class ClaudeAttachmentPlanner
             var attachment = attachments[index];
             if (attachment.Size > MaxFileBytes)
             {
-                throw new AttachmentRejectedException(attachment.Name, "The file is larger than 50 MB, the limit for one file.");
+                throw new AttachmentRejectedException(attachment.Name, AttachmentRejection.TooLarge, "The file is larger than 50 MB, the limit for one file.", MaxFileBytes);
             }
 
             var encodedBytes = (attachment.Size + 2) / 3 * 4;

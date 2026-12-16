@@ -40,7 +40,7 @@ internal sealed class ClaudeSessions(
         }
         catch (ProcessStartException exception)
         {
-            throw new AgentStartFailedException(ClaudeAgent.Id, $"Claude Code could not be started: {exception.Message}", exception);
+            throw new AgentStartFailedException(ClaudeAgent.Id, $"Claude Code could not be started: {exception.Message}", new AgentFailure(AgentFailureReason.ProcessNotStarted, exception.InnerException?.Message, exception.Executable), exception);
         }
 
         var resumed = mode == ClaudeOpenMode.Resume ? externalSessionId : null;

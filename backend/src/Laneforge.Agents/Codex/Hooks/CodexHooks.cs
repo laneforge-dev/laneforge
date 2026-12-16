@@ -23,7 +23,7 @@ internal sealed class CodexHooks(CodexPluginInstaller installer, CodexPluginStat
 
         if (!JsonLine.TryRead(payload.Span, CodexJsonContext.Default.CodexHookPayloadJson, out var hook))
         {
-            throw new AgentHookPayloadException(CodexAgent.Id, kind, "The hook payload is not a JSON object.");
+            throw new AgentHookPayloadException(CodexAgent.Id, kind, HookPayloadProblem.NotAnObject);
         }
 
         if (hook.SessionId is not { Length: > 0 } sessionId)

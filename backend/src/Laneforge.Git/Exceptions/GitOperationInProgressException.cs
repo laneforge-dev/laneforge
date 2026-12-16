@@ -5,4 +5,5 @@ public sealed class GitOperationInProgressException(string path, GitOperationKin
 {
     public string Path { get; } = path;
     public GitOperationKind Operation { get; } = operation;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "path", path }, { "operation", operation.ToString().ToLowerInvariant() } };
 }

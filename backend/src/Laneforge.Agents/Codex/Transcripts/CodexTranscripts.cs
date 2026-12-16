@@ -51,7 +51,7 @@ internal sealed class CodexTranscripts(CodexLocations locations, CodexConnector 
         }
         catch (CodexRpcException exception) when (exception.IsActiveWriter)
         {
-            throw new AgentTranscriptDeleteException(CodexAgent.Id, threadId, $"Codex still has the thread {threadId} open. Close it in Codex and try again.");
+            throw new AgentTranscriptDeleteException(CodexAgent.Id, threadId, TranscriptDeleteProblem.SessionOpen, $"Codex still has the thread {threadId} open. Close it in Codex and try again.");
         }
         catch (Exception exception) when (exception is CodexRpcException or AgentUnavailableException or AgentStartFailedException or IOException)
         {

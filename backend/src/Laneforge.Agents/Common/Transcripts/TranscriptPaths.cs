@@ -41,7 +41,7 @@ internal static class TranscriptPaths
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                throw new AgentTranscriptDeleteException(agent, externalSessionId, $"'{path}' could not be deleted: {exception.Message}");
+                throw new AgentTranscriptDeleteException(agent, externalSessionId, TranscriptDeleteProblem.FileLocked, $"'{path}' could not be deleted: {exception.Message}", new ErrorValues { { "path", path }, { ErrorValues.Detail, exception.Message } });
             }
         }
     }

@@ -5,4 +5,5 @@ public sealed class GitRemoteUnavailableException(string remote, string standard
 {
     public string Remote { get; } = remote;
     public string StandardError { get; } = standardError;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "remote", remote }, { ErrorValues.Detail, standardError } };
 }

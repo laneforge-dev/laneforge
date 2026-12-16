@@ -34,7 +34,7 @@ internal sealed class CodexLiveSessions(CodexConnector connector, CodexSessions 
         }
         catch (CodexRpcException exception)
         {
-            throw new AgentSendFailedException(CodexAgent.Id, $"Codex did not take the message: {exception.Message}", exception);
+            throw new AgentSendFailedException(CodexAgent.Id, $"Codex did not take the message: {exception.Message}", exception.Failure, exception);
         }
         finally
         {

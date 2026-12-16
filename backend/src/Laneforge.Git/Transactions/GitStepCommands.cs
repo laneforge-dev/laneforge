@@ -49,18 +49,18 @@ internal sealed partial class GitStepCommands(GitServices services, ILogger<GitS
         return null;
     }
 
-    public GitUndoBlockedException UndoBlocked(GitJournalEntry entry, string reason)
+    public GitUndoBlockedException UndoBlocked(GitJournalEntry entry, GitBlockReason reason, string explanation, ErrorValues? values = null)
     {
-        LogUndoBlocked(entry.Command, reason);
+        LogUndoBlocked(entry.Command, explanation);
         Undone(entry, "blocked");
-        return new GitUndoBlockedException(entry, reason);
+        return new GitUndoBlockedException(entry, reason, explanation, values);
     }
 
-    public GitFinalizeBlockedException FinalizeBlocked(GitJournalEntry entry, string reason)
+    public GitFinalizeBlockedException FinalizeBlocked(GitJournalEntry entry, GitBlockReason reason, string explanation, ErrorValues? values = null)
     {
-        LogFinalizeBlocked(entry.Command, reason);
+        LogFinalizeBlocked(entry.Command, explanation);
         Finalized(entry, "blocked");
-        return new GitFinalizeBlockedException(entry, reason);
+        return new GitFinalizeBlockedException(entry, reason, explanation, values);
     }
 
     public void Undone(GitJournalEntry entry, string outcome) =>

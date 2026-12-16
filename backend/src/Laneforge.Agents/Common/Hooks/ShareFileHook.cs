@@ -10,7 +10,7 @@ internal static class ShareFileHook
     {
         if (!JsonLine.TryRead(payload.Span, HooksJsonContext.Default.ShareFilePayloadJson, out var share))
         {
-            throw new AgentHookPayloadException(agent, AgentHookKind.ShareFile, "The hook payload is not a JSON object.");
+            throw new AgentHookPayloadException(agent, AgentHookKind.ShareFile, HookPayloadProblem.NotAnObject);
         }
 
         if (share.SessionId is not { Length: > 0 } sessionId)
@@ -20,7 +20,7 @@ internal static class ShareFileHook
 
         if (share.Path is not { } path || string.IsNullOrWhiteSpace(path))
         {
-            throw new AgentHookPayloadException(agent, AgentHookKind.ShareFile, "path is required.");
+            throw new AgentHookPayloadException(agent, AgentHookKind.ShareFile, HookPayloadProblem.PathMissing);
         }
 
         return new ShareFileHookRequest(sessionId, share.Cwd, path, share.Caption is { Length: > 0 } caption ? caption : null, payload);

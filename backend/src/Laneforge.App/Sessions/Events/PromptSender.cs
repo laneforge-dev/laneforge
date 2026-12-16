@@ -39,7 +39,7 @@ internal sealed class PromptSender(IAgentFactory agents, SessionStarter starter)
                 throw;
             }
 
-            throw new AgentSendFailedException(live.AgentId, exception.Message, exception);
+            throw new AgentSendFailedException(live.AgentId, exception.Message, AgentFailure.From(exception), exception);
         }
     }
 }

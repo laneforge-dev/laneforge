@@ -16,7 +16,7 @@ internal static class SharedFileReader
 
         if (!File.Exists(fullPath))
         {
-            throw new ShareFileNotFoundException($"No file exists at '{fullPath}'.");
+            throw new ShareFileNotFoundException($"No file exists at '{fullPath}'.", ShareFileProblem.Missing, fullPath);
         }
 
         var name = Path.GetFileName(fullPath);
@@ -28,7 +28,7 @@ internal static class SharedFileReader
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            throw new ShareFileNotFoundException($"'{fullPath}' could not be read: {exception.Message}");
+            throw new ShareFileNotFoundException($"'{fullPath}' could not be read: {exception.Message}", ShareFileProblem.Unreadable, fullPath, exception.Message);
         }
     }
 
@@ -52,7 +52,7 @@ internal static class SharedFileReader
             }
         }
 
-        throw new ShareFileNotFoundException($"'{path}' is relative and the session folder is unknown. Pass an absolute path.");
+        throw new ShareFileNotFoundException($"'{path}' is relative and the session folder is unknown. Pass an absolute path.", ShareFileProblem.FolderUnknown, path);
     }
 
     private static async Task<string?> DetectImageAsync(string path, CancellationToken cancellationToken)

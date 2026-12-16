@@ -11,4 +11,5 @@ public sealed class ProcessStartException(string executable, Exception innerExce
         innerException)
 {
     public string Executable { get; } = executable;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "executable", executable }, { ErrorValues.Detail, innerException.Message } };
 }

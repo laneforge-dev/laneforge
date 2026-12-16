@@ -59,7 +59,7 @@ public sealed class FakeAgentTranscripts(AgentId agent) : IAgentTranscripts
         {
             if (externalSessionId is not null && _failures.TryGetValue(externalSessionId, out var reason))
             {
-                throw new AgentTranscriptDeleteException(agent, externalSessionId, reason);
+                throw new AgentTranscriptDeleteException(agent, externalSessionId, TranscriptDeleteProblem.SessionOpen, reason);
             }
 
             _deleted.Add(files);

@@ -12,4 +12,5 @@ public abstract class LaneforgeException(
     public LaneforgeErrorKind Kind { get; } = kind;
     public string Title { get; } = title;
     public string ErrorCode { get; } = errorCode;
+    public virtual IReadOnlyDictionary<string, string> Values => ErrorValues.Empty;
 }

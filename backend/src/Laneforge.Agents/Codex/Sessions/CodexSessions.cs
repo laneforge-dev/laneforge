@@ -45,14 +45,14 @@ internal sealed class CodexSessions(
             var result = started.Read(CodexJsonContext.Default.ThreadStartResult);
             state.ThreadId = result?.Thread?.Id is { Length: > 0 } threadId
                 ? threadId
-                : throw new AgentStartFailedException(CodexAgent.Id, "Codex did not return a thread id.", null);
+                : throw new AgentStartFailedException(CodexAgent.Id, "Codex did not return a thread id.", new AgentFailure(AgentFailureReason.UnknownAnswer));
             state.Model = result.Model;
             return new CodexSession(client, state, rateLimits, options.Value);
         }
         catch (Exception exception) when (exception is CodexRpcException or IOException)
         {
             await client.DisposeAsync();
-            throw new AgentStartFailedException(CodexAgent.Id, $"Codex app-server did not start: {exception.Message}", exception);
+            throw new AgentStartFailedException(CodexAgent.Id, $"Codex app-server did not start: {exception.Message}", AgentFailure.From(exception), exception);
         }
         catch
         {

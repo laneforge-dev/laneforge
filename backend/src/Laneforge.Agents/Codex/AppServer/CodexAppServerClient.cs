@@ -68,11 +68,11 @@ internal sealed class CodexAppServerClient : IAsyncDisposable
         }
         catch (TimeoutException exception)
         {
-            throw new CodexRpcException(null, $"Codex did not answer '{method}' in time.", exception);
+            throw new CodexRpcException(null, $"Codex did not answer '{method}' in time.", new AgentFailure(AgentFailureReason.TimedOut, Subject: method), exception);
         }
         catch (IOException exception)
         {
-            throw new CodexRpcException(null, $"Codex closed the connection during '{method}': {exception.Message}", exception);
+            throw new CodexRpcException(null, $"Codex closed the connection during '{method}': {exception.Message}", new AgentFailure(AgentFailureReason.ConnectionClosed, exception.Message, method), exception);
         }
         finally
         {
@@ -194,7 +194,7 @@ internal sealed class CodexAppServerClient : IAsyncDisposable
         {
             foreach (var pending in _pending.Values)
             {
-                pending.TrySetException(new CodexRpcException(null, "The Codex app-server connection closed."));
+                pending.TrySetException(new CodexRpcException(null, "The Codex app-server connection closed.", new AgentFailure(AgentFailureReason.ConnectionClosed)));
             }
 
             _incoming.Writer.TryComplete();

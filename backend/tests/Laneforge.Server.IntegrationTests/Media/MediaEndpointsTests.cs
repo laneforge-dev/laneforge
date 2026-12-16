@@ -108,6 +108,7 @@ public sealed class MediaEndpointsTests : IAsyncLifetime
         using var open = await _server.Ui.Http.PostAsync(ContentPath(Guid.NewGuid()).Replace("/content", "/open", StringComparison.Ordinal), null, Token);
 
         content.Should().BeProblem(HttpStatusCode.NotFound, ErrorCodes.MediaNotFound);
+        (await content.Content.ReadAsStringAsync(TestContext.Current.CancellationToken)).Should().Contain("\"values\":{\"mediaId\":");
         open.Should().BeProblem(HttpStatusCode.NotFound, ErrorCodes.MediaNotFound);
     }
 

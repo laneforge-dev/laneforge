@@ -16,7 +16,7 @@ internal sealed class ClaudePluginInstaller(ClaudeLocations locations, ClaudePro
         var source = plugins.Marketplace(ClaudeAgent.Id);
         if (!plugins.IsComplete(plugins.Installed(ClaudeAgent.Id)))
         {
-            throw new AgentHookInstallException(ClaudeAgent.Id, $"The plugin files are missing at {source}. Run the Laneforge install script once.", null);
+            throw new AgentHookInstallException(ClaudeAgent.Id, $"The plugin files are missing at {source}. Run the Laneforge install script once.", new AgentFailure(AgentFailureReason.PluginFilesMissing, Subject: source));
         }
 
         await TryRunAsync(executable, ["plugin", "marketplace", "remove", LaneforgePlugin.Marketplace], cancellationToken);
@@ -34,7 +34,7 @@ internal sealed class ClaudePluginInstaller(ClaudeLocations locations, ClaudePro
     private async Task<string> ExecutableAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
         var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
-        return lookup.Found ? lookup.Path! : throw new AgentHookInstallException(ClaudeAgent.Id, MissingCli, null);
+        return lookup.Found ? lookup.Path! : throw new AgentHookInstallException(ClaudeAgent.Id, MissingCli, new AgentFailure(AgentFailureReason.CommandMissing));
     }
 
     private async Task RunAsync(string executable, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
@@ -42,7 +42,7 @@ internal sealed class ClaudePluginInstaller(ClaudeLocations locations, ClaudePro
         var result = await TryRunAsync(executable, arguments, cancellationToken);
         if (!result.Succeeded)
         {
-            throw new AgentHookInstallException(ClaudeAgent.Id, $"'claude {string.Join(' ', arguments)}' failed. {result.Error}".Trim(), null);
+            throw new AgentHookInstallException(ClaudeAgent.Id, $"'claude {string.Join(' ', arguments)}' failed. {result.Error}".Trim(), new AgentFailure(AgentFailureReason.CommandFailed, result.Error, $"claude {string.Join(' ', arguments)}"));
         }
     }
 

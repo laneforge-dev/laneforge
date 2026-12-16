@@ -6,4 +6,5 @@ public sealed class GitPushRejectedException(string remote, string branch, strin
     public string Remote { get; } = remote;
     public string Branch { get; } = branch;
     public string StandardError { get; } = standardError;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "remote", remote }, { "branch", branch }, { ErrorValues.Detail, standardError } };
 }

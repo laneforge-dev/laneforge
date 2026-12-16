@@ -19,16 +19,16 @@ public sealed class AgentExceptionTests
     {
         { new AgentNotFoundException(Agent), LaneforgeErrorKind.NotFound, "Agent.Unknown" },
         { new AgentUnavailableException(new AgentReadiness(Agent, AgentReadinessState.NotReady, AgentReadinessStep.Executable, "Missing.", null, null, null, [], DateTimeOffset.UnixEpoch)), LaneforgeErrorKind.Unavailable, "Agent.Unavailable" },
-        { new AgentLiveUnavailableException(Agent, "Busy."), LaneforgeErrorKind.Unavailable, "Agent.LiveUnavailable" },
-        { new AgentStartFailedException(Agent, "Failed.", null), LaneforgeErrorKind.Failed, "Agent.StartFailed" },
-        { new AgentSendFailedException(Agent, "Failed.", null), LaneforgeErrorKind.Failed, "Agent.SendFailed" },
-        { new AgentProtocolException(Agent, "Failed.", null), LaneforgeErrorKind.Failed, "Agent.ProtocolError" },
+        { new AgentLiveUnavailableException(Agent, "Busy.", new AgentFailure(AgentFailureReason.Rejected)), LaneforgeErrorKind.Unavailable, "Agent.LiveUnavailable" },
+        { new AgentStartFailedException(Agent, "Failed.", new AgentFailure(AgentFailureReason.Rejected)), LaneforgeErrorKind.Failed, "Agent.StartFailed" },
+        { new AgentSendFailedException(Agent, "Failed.", new AgentFailure(AgentFailureReason.Rejected)), LaneforgeErrorKind.Failed, "Agent.SendFailed" },
+        { new AgentProtocolException(Agent, "Failed.", new AgentFailure(AgentFailureReason.Rejected)), LaneforgeErrorKind.Failed, "Agent.ProtocolError" },
         { new InputAlreadyClosedException("request-1"), LaneforgeErrorKind.Conflict, "PendingInput.Resolved" },
-        { new AttachmentRejectedException("a.png", "too large"), LaneforgeErrorKind.Invalid, "Attachment.Rejected" },
-        { new AgentTranscriptDeleteException(Agent, "session-1", "active writer"), LaneforgeErrorKind.Conflict, "LaneDeletion.TranscriptNotDeleted" },
-        { new AgentHookPayloadException(Agent, AgentHookKind.Stop, "not JSON"), LaneforgeErrorKind.Invalid, "Hook.InvalidPayload" },
+        { new AttachmentRejectedException("a.png", AttachmentRejection.TooLarge, "too large", 1), LaneforgeErrorKind.Invalid, "Attachment.Rejected" },
+        { new AgentTranscriptDeleteException(Agent, "session-1", TranscriptDeleteProblem.SessionOpen, "active writer"), LaneforgeErrorKind.Conflict, "LaneDeletion.TranscriptNotDeleted" },
+        { new AgentHookPayloadException(Agent, AgentHookKind.Stop, HookPayloadProblem.NotAnObject), LaneforgeErrorKind.Invalid, "Hook.InvalidPayload" },
         { new AgentHookUnsupportedException(Agent, AgentHookKind.Wait), LaneforgeErrorKind.NotFound, "Hook.Unsupported" },
-        { new AgentHookInstallException(Agent, "Failed.", null), LaneforgeErrorKind.Failed, "Plugin.InstallFailed" }
+        { new AgentHookInstallException(Agent, "Failed.", new AgentFailure(AgentFailureReason.Rejected)), LaneforgeErrorKind.Failed, "Plugin.InstallFailed" }
     };
 
     [Theory]
@@ -45,7 +45,7 @@ public sealed class AgentExceptionTests
     public void Every_agent_exception_is_covered()
     {
         var covered = Exceptions().Select(row => ((ITheoryDataRow)row).GetData()[0]!.GetType());
-        var declared = typeof(AgentsErrorCodes).Assembly.GetTypes().Where(type => type.IsPublic && type.IsSubclassOf(typeof(LaneforgeException)));
+        var declared = typeof(AgentsErrorCodes).Assembly.GetTypes().Where(type => type is { IsPublic: true, IsAbstract: false } && type.IsSubclassOf(typeof(LaneforgeException)));
 
         covered.Should().BeEquivalentTo(declared);
     }

@@ -5,4 +5,5 @@ public sealed class GitHookRejectedException(GitCommand command, string standard
 {
     public GitCommand Command { get; } = command;
     public string StandardError { get; } = standardError;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "command", command.ToText() }, { ErrorValues.Detail, standardError } };
 }

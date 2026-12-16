@@ -18,7 +18,7 @@ internal static class CodexAttachmentPlanner
 
         if (attachments.Count > MaxAttachments)
         {
-            throw new AttachmentRejectedException(attachments[MaxAttachments].Name, $"At most {MaxAttachments} attachments can be sent at once.");
+            throw new AttachmentRejectedException(attachments[MaxAttachments].Name, AttachmentRejection.TooMany, $"At most {MaxAttachments} attachments can be sent at once.", MaxAttachments);
         }
 
         var planned = new PlannedAttachment[attachments.Count];
@@ -27,7 +27,7 @@ internal static class CodexAttachmentPlanner
             var attachment = attachments[index];
             if (attachment.Size > MaxFileBytes)
             {
-                throw new AttachmentRejectedException(attachment.Name, "The file is larger than 50 MB, the limit for one file.");
+                throw new AttachmentRejectedException(attachment.Name, AttachmentRejection.TooLarge, "The file is larger than 50 MB, the limit for one file.", MaxFileBytes);
             }
 
             planned[index] = new PlannedAttachment(attachment, AttachmentMediaTypes.IsNativeImage(attachment.MediaType) ? AttachmentDelivery.Native : AttachmentDelivery.Path);

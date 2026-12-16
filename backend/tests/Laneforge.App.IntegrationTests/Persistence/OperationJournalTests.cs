@@ -116,7 +116,7 @@ public sealed class OperationJournalTests : IAsyncLifetime
     [Fact]
     public async Task Blocked_undo_keeps_the_step_and_counts_the_attempt()
     {
-        _git.UndoFailure = entry => new GitUndoBlockedException(entry, "dirty worktree");
+        _git.UndoFailure = entry => new GitUndoBlockedException(entry, GitBlockReason.HeadMoved, "dirty worktree");
         await using (var scope = _harness.Services.CreateAsyncScope())
         {
             await using var work = scope.ServiceProvider.GetRequiredService<IUnitOfWorkFactory>().Begin();

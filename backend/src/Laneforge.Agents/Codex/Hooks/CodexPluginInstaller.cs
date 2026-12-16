@@ -17,7 +17,7 @@ internal sealed class CodexPluginInstaller(CodexLocations locations, AgentExecut
         var source = plugins.Marketplace(CodexAgent.Id);
         if (!plugins.IsComplete(plugins.Installed(CodexAgent.Id)))
         {
-            throw new AgentHookInstallException(CodexAgent.Id, $"The plugin files are missing at {source}. Run the Laneforge install script once.", null);
+            throw new AgentHookInstallException(CodexAgent.Id, $"The plugin files are missing at {source}. Run the Laneforge install script once.", new AgentFailure(AgentFailureReason.PluginFilesMissing, Subject: source));
         }
 
         await TryRunAsync(executable, settings, ["plugin", "remove", LaneforgePlugin.Id], cancellationToken);
@@ -46,14 +46,14 @@ internal sealed class CodexPluginInstaller(CodexLocations locations, AgentExecut
         }
         catch (Exception exception) when (exception is CodexRpcException or AgentStartFailedException or IOException)
         {
-            throw new AgentHookInstallException(CodexAgent.Id, $"Codex did not accept the Laneforge hooks: {exception.Message}", exception);
+            throw new AgentHookInstallException(CodexAgent.Id, $"Codex did not accept the Laneforge hooks: {exception.Message}", AgentFailure.From(exception), exception);
         }
     }
 
     private async Task<string> ExecutableAsync(AgentSettings settings, CancellationToken cancellationToken)
     {
         var lookup = await executables.FindAsync(locations.InstallQuery(settings), cancellationToken);
-        return lookup.Found ? lookup.Path! : throw new AgentHookInstallException(CodexAgent.Id, MissingCli, null);
+        return lookup.Found ? lookup.Path! : throw new AgentHookInstallException(CodexAgent.Id, MissingCli, new AgentFailure(AgentFailureReason.CommandMissing));
     }
 
     private async Task RunAsync(string executable, AgentSettings settings, IReadOnlyList<string> arguments, CancellationToken cancellationToken)
@@ -61,7 +61,7 @@ internal sealed class CodexPluginInstaller(CodexLocations locations, AgentExecut
         var result = await TryRunAsync(executable, settings, arguments, cancellationToken);
         if (!result.Succeeded)
         {
-            throw new AgentHookInstallException(CodexAgent.Id, $"'codex {string.Join(' ', arguments)}' failed. {result.Error}".Trim(), null);
+            throw new AgentHookInstallException(CodexAgent.Id, $"'codex {string.Join(' ', arguments)}' failed. {result.Error}".Trim(), new AgentFailure(AgentFailureReason.CommandFailed, result.Error, $"codex {string.Join(' ', arguments)}"));
         }
     }
 

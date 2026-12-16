@@ -59,7 +59,7 @@ internal sealed class CodexSession(
 
     public async Task<SentPrompt> SendAsync(AgentPrompt prompt, CancellationToken cancellationToken)
     {
-        var thread = state.ThreadId ?? throw new AgentSendFailedException(CodexAgent.Id, "The Codex thread is not started.", null);
+        var thread = state.ThreadId ?? throw new AgentSendFailedException(CodexAgent.Id, "The Codex thread is not started.", new AgentFailure(AgentFailureReason.SessionMissing));
         var plan = CodexAttachmentPlanner.Plan(prompt.Attachments);
         try
         {
@@ -68,7 +68,7 @@ internal sealed class CodexSession(
         }
         catch (CodexRpcException exception)
         {
-            throw new AgentSendFailedException(CodexAgent.Id, $"Codex did not start the turn: {exception.Message}", exception);
+            throw new AgentSendFailedException(CodexAgent.Id, $"Codex did not start the turn: {exception.Message}", exception.Failure, exception);
         }
 
         return SentPrompts.From(plan);

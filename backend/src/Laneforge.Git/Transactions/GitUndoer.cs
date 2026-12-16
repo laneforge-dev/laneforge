@@ -16,7 +16,7 @@ internal sealed class GitUndoer(GitServices services, GitStepCommands steps, Git
         var commits = await steps.CountCommitsAsync(context, cancellationToken);
         if (commits > 1 || (commits == 1 && !await steps.HeadSubjectIsAsync(context, data.InitialCommitMessage, cancellationToken)))
         {
-            throw steps.UndoBlocked(entry, "The repository has commits that Laneforge did not create.");
+            throw steps.UndoBlocked(entry, GitBlockReason.ForeignCommits, "The repository has commits that Laneforge did not create.");
         }
 
         GitFileSystem.DeleteDirectory(data.GitDirectory);
@@ -39,7 +39,7 @@ internal sealed class GitUndoer(GitServices services, GitStepCommands steps, Git
         var parents = head is null ? [] : await steps.ParentsAsync(context, head, cancellationToken);
         if (data.PreviousHead is null || parents is not [var parent] || parent != data.PreviousHead)
         {
-            throw steps.UndoBlocked(entry, "HEAD moved past the Laneforge commit.");
+            throw steps.UndoBlocked(entry, GitBlockReason.HeadMoved, "HEAD moved past the Laneforge commit.");
         }
 
         await steps.RunAsync(context, GitCommand.Reset, ["reset", "--quiet", "--soft", data.PreviousHead], cancellationToken);
@@ -68,7 +68,7 @@ internal sealed class GitUndoer(GitServices services, GitStepCommands steps, Git
         var isOurFastForward = head == data.MergedCommit;
         if (data.PreviousHead is null || (!isOurMerge && !isOurFastForward))
         {
-            throw steps.UndoBlocked(entry, "HEAD is no longer the Laneforge merge commit.");
+            throw steps.UndoBlocked(entry, GitBlockReason.HeadMoved, "HEAD is no longer the Laneforge merge commit.");
         }
 
         await steps.RunAsync(context, GitCommand.Reset, ["reset", "--quiet", "--merge", data.PreviousHead], cancellationToken);
@@ -89,7 +89,7 @@ internal sealed class GitUndoer(GitServices services, GitStepCommands steps, Git
 
         if (!top.Message.EndsWith(data.Message, StringComparison.Ordinal))
         {
-            throw steps.UndoBlocked(entry, "The newest stash entry was not created by Laneforge.");
+            throw steps.UndoBlocked(entry, GitBlockReason.ForeignStash, "The newest stash entry was not created by Laneforge.");
         }
 
         await steps.RunAsync(context, GitCommand.StashPop, ["stash", "pop", "--quiet", "--index", top.Reference], cancellationToken);
@@ -110,7 +110,7 @@ internal sealed class GitUndoer(GitServices services, GitStepCommands steps, Git
 
         if (current != data.Commit)
         {
-            throw steps.UndoBlocked(entry, "The pending reference points to a different commit.");
+            throw steps.UndoBlocked(entry, GitBlockReason.PendingReferenceMoved, "The pending reference points to a different commit.");
         }
 
         await steps.RunAsync(context, GitCommand.UpdateRef, ["update-ref", "-d", data.Reference, data.Commit], cancellationToken);
@@ -128,7 +128,7 @@ internal sealed class GitUndoer(GitServices services, GitStepCommands steps, Git
         {
             if (registered.LockReason != data.LockReason)
             {
-                throw steps.UndoBlocked(entry, "The staged worktree is not locked by this operation.");
+                throw steps.UndoBlocked(entry, GitBlockReason.WorktreeNotLocked, "The staged worktree is not locked by this operation.");
             }
 
             await steps.RunAsync(context, GitCommand.WorktreeRemove, ["worktree", "remove", "--force", "--force", data.StagingPath], cancellationToken);

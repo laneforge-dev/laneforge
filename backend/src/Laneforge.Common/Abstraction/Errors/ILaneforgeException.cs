@@ -7,4 +7,5 @@ public interface ILaneforgeException
     LaneforgeErrorKind Kind { get; }
     string Title { get; }
     string ErrorCode { get; }
+    IReadOnlyDictionary<string, string> Values { get; }
 }

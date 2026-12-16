@@ -7,7 +7,11 @@ internal sealed class GitPostconditions(GitStepCommands steps)
     {
         if (await steps.RevParseAsync(context, reference, cancellationToken) is { } commit)
         {
-            throw steps.UndoBlocked(entry, $"Reference '{reference}' still points to {commit}.");
+            throw steps.UndoBlocked(
+                entry,
+                GitBlockReason.ReferenceExists,
+                $"Reference '{reference}' still points to {commit}.",
+                new ErrorValues { { "reference", reference }, { "commit", commit } });
         }
     }
 
@@ -15,7 +19,7 @@ internal sealed class GitPostconditions(GitStepCommands steps)
     {
         if (await steps.FindWorktreeAsync(context, path, cancellationToken) is not null || Directory.Exists(path))
         {
-            throw steps.UndoBlocked(entry, $"Worktree '{path}' still exists.");
+            throw steps.UndoBlocked(entry, GitBlockReason.WorktreeExists, $"Worktree '{path}' still exists.", new ErrorValues { { "path", path } });
         }
     }
 
@@ -25,7 +29,11 @@ internal sealed class GitPostconditions(GitStepCommands steps)
         var pending = await steps.RevParseAsync(context, pendingReference, cancellationToken);
         if (head != commit || pending is not null)
         {
-            throw steps.FinalizeBlocked(entry, $"Branch '{branch}' points to {head ?? "nothing"} and the pending reference to {pending ?? "nothing"}.");
+            throw steps.FinalizeBlocked(
+                entry,
+                GitBlockReason.BranchMoved,
+                $"Branch '{branch}' points to {head ?? "nothing"} and the pending reference to {pending ?? "nothing"}.",
+                new ErrorValues { { "branch", branch }, { "head", head }, { "pending", pending } });
         }
     }
 
@@ -36,9 +44,11 @@ internal sealed class GitPostconditions(GitStepCommands steps)
         {
             throw steps.FinalizeBlocked(
                 entry,
+                worktree is null ? GitBlockReason.WorktreeMissing : GitBlockReason.WorktreeNotPublished,
                 worktree is null
                     ? $"Worktree '{path}' is not registered."
-                    : $"Worktree '{path}' is on '{worktree.Branch ?? "detached HEAD"}' and {(worktree.IsLocked ? "locked" : "unlocked")}.");
+                    : $"Worktree '{path}' is on '{worktree.Branch ?? "detached HEAD"}' and {(worktree.IsLocked ? "locked" : "unlocked")}.",
+                new ErrorValues { { "path", path }, { "branch", worktree?.Branch } });
         }
     }
 }

@@ -41,6 +41,11 @@ internal sealed class LaneforgeExceptionHandler(IProblemDetailsService problems)
             BadHttpRequestException => ErrorCodes.InvalidRequest,
             _ => ErrorCodes.UnexpectedError
         };
+        if (exception is ILaneforgeException { Values.Count: > 0 } withValues)
+        {
+            problem.Extensions[ProblemResponses.ValuesKey] = new Dictionary<string, string>(withValues.Values);
+        }
+
         if (exception is IFieldErrors fields)
         {
             problem.Extensions["errors"] = fields.FieldErrors;

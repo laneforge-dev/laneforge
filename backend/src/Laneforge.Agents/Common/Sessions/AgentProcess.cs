@@ -40,7 +40,7 @@ internal sealed class AgentProcess : IAsyncDisposable
     {
         if (!await TryWriteLineAsync(line, cancellationToken))
         {
-            throw new AgentSendFailedException(agentId, "The agent process is not running.", null);
+            throw new AgentSendFailedException(agentId, "The agent process is not running.", new AgentFailure(AgentFailureReason.ProcessNotRunning));
         }
     }
 

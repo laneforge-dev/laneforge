@@ -2,8 +2,8 @@ using Laneforge.Agents.Codex.Parsing;
 
 namespace Laneforge.Agents.Codex.AppServer;
 
-internal sealed class CodexRpcException(int? code, string message, Exception? inner = null)
-    : AgentProtocolException(CodexAgent.Id, message, inner)
+internal sealed class CodexRpcException(int? code, string message, AgentFailure failure, Exception? inner = null)
+    : AgentProtocolException(CodexAgent.Id, message, failure, inner)
 {
     public int? Code { get; } = code;
 
@@ -21,6 +21,6 @@ internal sealed class CodexRpcException(int? code, string message, Exception? in
         var text = JsonLine.TryRead(body, CodexJsonContext.Default.CodexError, out var error) && error.Message is { Length: > 0 } errorMessage
             ? errorMessage
             : "Codex returned an error.";
-        return new CodexRpcException(envelope.ErrorCode, text);
+        return new CodexRpcException(envelope.ErrorCode, text, new AgentFailure(AgentFailureReason.Rejected, text));
     }
 }

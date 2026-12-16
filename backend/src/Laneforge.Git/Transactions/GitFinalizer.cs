@@ -20,7 +20,11 @@ internal sealed class GitFinalizer(GitServices services, GitStepCommands steps, 
 
         if (branchHead is not null && branchHead != data.Commit)
         {
-            throw steps.FinalizeBlocked(entry, $"Branch '{data.Branch}' already points to another commit.");
+            throw steps.FinalizeBlocked(
+                entry,
+                GitBlockReason.BranchMoved,
+                $"Branch '{data.Branch}' already points to another commit.",
+                new ErrorValues { { "branch", data.Branch } });
         }
 
         using var script = GitInput.UpdateRefScript(services.BufferPool, data.Branch, data.PendingReference, data.Commit, branchHead is null, pending is not null);
@@ -41,7 +45,7 @@ internal sealed class GitFinalizer(GitServices services, GitStepCommands steps, 
         var applied = false;
         var current = await steps.FindWorktreeAsync(context, data.FinalPath, cancellationToken)
                       ?? await steps.FindWorktreeAsync(context, data.StagingPath, cancellationToken)
-                      ?? throw steps.FinalizeBlocked(entry, "The staged worktree is missing.");
+                      ?? throw steps.FinalizeBlocked(entry, GitBlockReason.WorktreeMissing, "The staged worktree is missing.");
         if (current.Branch != data.Branch)
         {
             await steps.RunAsync(context.At(current.Path), GitCommand.Switch, ["switch", "--quiet", "--no-guess", data.Branch], cancellationToken);

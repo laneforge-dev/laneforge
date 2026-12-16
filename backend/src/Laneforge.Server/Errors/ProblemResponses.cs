@@ -6,6 +6,7 @@ namespace Laneforge.Server.Errors;
 internal sealed class ProblemResponses(IProblemDetailsService problems)
 {
     public const string ErrorCodeKey = "errorCode";
+    public const string ValuesKey = "values";
 
     public ValueTask WriteAsync(HttpContext context, int status, string title, string detail, string errorCode)
     {

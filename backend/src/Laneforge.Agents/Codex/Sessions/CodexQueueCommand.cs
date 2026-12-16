@@ -17,7 +17,7 @@ internal sealed class CodexQueueCommand(CodexLocations locations, AgentExecutabl
             cancellationToken);
         if (!result.Succeeded)
         {
-            throw new AgentSendFailedException(CodexAgent.Id, $"Codex did not queue the message. {result.Error}".Trim(), null);
+            throw new AgentSendFailedException(CodexAgent.Id, $"Codex did not queue the message. {result.Error}".Trim(), new AgentFailure(AgentFailureReason.CommandFailed, result.Error));
         }
     }
 }

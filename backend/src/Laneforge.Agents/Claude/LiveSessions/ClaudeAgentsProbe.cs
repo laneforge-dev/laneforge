@@ -21,10 +21,10 @@ internal sealed class ClaudeAgentsProbe(ClaudeLocations locations, ClaudeProcess
             cancellationToken);
         if (!result.Succeeded)
         {
-            throw new AgentProtocolException(ClaudeAgent.Id, "Claude Code did not list its running sessions.", null);
+            throw new AgentProtocolException(ClaudeAgent.Id, "Claude Code did not list its running sessions.", new AgentFailure(AgentFailureReason.CommandFailed, result.Error));
         }
 
-        return Parse(result.Output) ?? throw new AgentProtocolException(ClaudeAgent.Id, "Claude Code listed its running sessions in an unknown format.", null);
+        return Parse(result.Output) ?? throw new AgentProtocolException(ClaudeAgent.Id, "Claude Code listed its running sessions in an unknown format.", new AgentFailure(AgentFailureReason.UnknownAnswer));
     }
 
     public static IReadOnlyList<ClaudeRunningAgent>? Parse(string output)

@@ -47,6 +47,8 @@ These central implementations provide single-flight creation, waiter cleanup, pr
 
 Module exceptions derive from `LaneforgeException`. Choose the closest `LaneforgeErrorKind`: `Invalid`, `NotFound`, `Conflict`, `Unavailable` or `Failed`. Keep stable strings in the module's public `<Module>ErrorCodes` class and mirror client-visible values in Contracts `ErrorCodes`.
 
+The message is an English fallback. Every variable part of it also goes into `Values` (`ErrorValues`), and the server writes them as `values` next to `errorCode`, so a client can build the text in its own language. One code with several causes carries a `reason` from an `[EnumText]` enum. `detail` inside `Values` holds only original text of another program, such as stderr. `ErrorValuesTests` checks every exception.
+
 ## Git module
 
 - Entry point is `IGit`: `InspectAsync` (git found, version, minimum 2.38 for `merge-tree --write-tree`), `LocateAsync` (main worktree and base branch, fallback `origin/HEAD` → `main` → `master` → current branch), `In(path)` (a lightweight `IGitRepository` handle with the groups `Worktree`, `Branch`, `Stash` and `Remote`), `BeginTransaction(IGitJournal)`, `UndoAsync` and `FinalizeAsync`. GitHub goes through `IGitHub` (`Auth`, `Pr`); lane overlaps through `IConflictRadar`.

@@ -11,4 +11,5 @@ public sealed class ProcessLineTooLongException(string executable, int maxLineBy
 {
     public string Executable { get; } = executable;
     public int MaxLineBytes { get; } = maxLineBytes;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "executable", executable }, { "maxLineBytes", maxLineBytes } };
 }

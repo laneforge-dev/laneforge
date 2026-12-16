@@ -38,14 +38,14 @@ internal sealed class CodexConnector(
 
             if (request.Preference == CodexTransportPreference.DaemonOnly)
             {
-                throw new AgentLiveUnavailableException(CodexAgent.Id, CodexReadinessMessages.DaemonProblem);
+                throw new AgentLiveUnavailableException(CodexAgent.Id, CodexReadinessMessages.DaemonProblem, new AgentFailure(AgentFailureReason.DaemonUnavailable));
             }
 
             daemon.ReportFallback(request.Settings, status);
         }
         else if (request.Preference == CodexTransportPreference.DaemonOnly)
         {
-            throw new AgentLiveUnavailableException(CodexAgent.Id, CodexReadinessMessages.DaemonProblem);
+            throw new AgentLiveUnavailableException(CodexAgent.Id, CodexReadinessMessages.DaemonProblem, new AgentFailure(AgentFailureReason.DaemonUnavailable));
         }
 
         return await StdioAsync(request, cancellationToken);
@@ -61,7 +61,7 @@ internal sealed class CodexConnector(
         }
         catch (ProcessStartException exception)
         {
-            throw new AgentStartFailedException(CodexAgent.Id, $"Codex could not be started: {exception.Message}", exception);
+            throw new AgentStartFailedException(CodexAgent.Id, $"Codex could not be started: {exception.Message}", new AgentFailure(AgentFailureReason.ProcessNotStarted, exception.InnerException?.Message, exception.Executable), exception);
         }
 
         return await CodexAppServerClient.OpenAsync(new CodexStdioTransport(process), pool, time, options.Value, cancellationToken);

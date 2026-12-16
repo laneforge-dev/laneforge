@@ -5,4 +5,5 @@ public sealed class GitPathOutsideWorktreeException(string worktree, string path
 {
     public string Worktree { get; } = worktree;
     public string Path { get; } = path;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "path", path }, { "worktree", worktree } };
 }

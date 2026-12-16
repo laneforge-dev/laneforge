@@ -5,4 +5,5 @@ public sealed class GitBranchInUseException(string branch, string worktreePath)
 {
     public string Branch { get; } = branch;
     public string WorktreePath { get; } = worktreePath;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "branch", branch }, { "path", worktreePath } };
 }

@@ -5,4 +5,5 @@ public sealed class GitLocalChangesException(string path, IReadOnlyList<string> 
 {
     public string Path { get; } = path;
     public IReadOnlyList<string> Files { get; } = files;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "path", path } };
 }

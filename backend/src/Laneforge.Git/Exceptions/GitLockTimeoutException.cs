@@ -5,4 +5,5 @@ public sealed class GitLockTimeoutException(string path, GitCommand command)
 {
     public string Path { get; } = path;
     public GitCommand Command { get; } = command;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "path", path }, { "command", command.ToText() } };
 }

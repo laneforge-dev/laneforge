@@ -6,4 +6,5 @@ public sealed class SessionImportNotFoundException(string agentId, string extern
     public string AgentId { get; } = agentId;
 
     public string ExternalSessionId { get; } = externalSessionId;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "agentId", agentId }, { "externalSessionId", externalSessionId } };
 }

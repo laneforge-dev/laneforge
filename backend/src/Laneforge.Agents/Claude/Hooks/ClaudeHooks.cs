@@ -23,7 +23,7 @@ internal sealed class ClaudeHooks(ClaudePluginInstaller installer, ClaudePluginS
 
         if (!JsonLine.TryRead(payload.Span, ClaudeToolsJsonContext.Default.ClaudeHookPayloadJson, out var hook))
         {
-            throw new AgentHookPayloadException(ClaudeAgent.Id, kind, "The hook payload is not a JSON object.");
+            throw new AgentHookPayloadException(ClaudeAgent.Id, kind, HookPayloadProblem.NotAnObject);
         }
 
         if (hook.SessionId is not { Length: > 0 } sessionId)

@@ -6,4 +6,5 @@ public sealed class LaneFileNotFoundException(Guid laneId, string path)
     public Guid LaneId { get; } = laneId;
 
     public string Path { get; } = path;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "laneId", laneId }, { "path", path } };
 }

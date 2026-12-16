@@ -5,4 +5,5 @@ public sealed class GitMergeBlockedException(string path, IReadOnlyList<string> 
 {
     public string Path { get; } = path;
     public IReadOnlyList<string> ConflictedFiles { get; } = conflictedFiles;
+    public override IReadOnlyDictionary<string, string> Values { get; } = new ErrorValues { { "path", path } };
 }
