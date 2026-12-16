@@ -1,4 +1,6 @@
 using BenchmarkDotNet.Attributes;
+using Laneforge.App.Abstraction.Persistence;
+using Laneforge.App.Persistence;
 using Laneforge.App.Sessions.PendingInputs.Models;
 using Laneforge.App.Sessions.PendingInputs.Prune;
 using Laneforge.Contracts.Sessions.Models;
@@ -27,11 +29,18 @@ public class PruneResolvedPendingInputsBenchmarks : BenchmarkBase
     {
         _world = SessionBenchmarkWorld.Create(FakeAgent.Exclusive());
         _sessionId = _world.AddSession(AgentSessionKindContract.Managed, "ext-prune").Id;
-        Seed(DateTimeOffset.UtcNow - TimeSpan.FromDays(1), Kept);
+        Seed(_world.Harness.Time.GetUtcNow() - TimeSpan.FromDays(1), Kept);
+        Refill();
+        Prune().GetAwaiter().GetResult();
+        var remaining = CountRows().GetAwaiter().GetResult();
+        if (remaining != Kept)
+        {
+            throw new InvalidOperationException($"The prune left {remaining} rows instead of {Kept}.");
+        }
     }
 
     [IterationSetup]
-    public void Refill() => Seed(DateTimeOffset.UtcNow - TimeSpan.FromDays(60), Expired);
+    public void Refill() => Seed(_world.Harness.Time.GetUtcNow() - TimeSpan.FromDays(60), Expired);
 
     [GlobalCleanup]
     public void Cleanup() => _world.Dispose();
@@ -41,6 +50,12 @@ public class PruneResolvedPendingInputsBenchmarks : BenchmarkBase
     {
         await using var scope = _world.Harness.Services.CreateAsyncScope();
         await scope.ServiceProvider.GetRequiredService<PruneResolvedPendingInputs>().RunAsync(CancellationToken.None);
+    }
+
+    private async Task<int> CountRows()
+    {
+        await using var scope = _world.Harness.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<ILaneforgeStore>().ResolvedPendingInputs.CountAsync(CancellationToken.None);
     }
 
     private void Seed(DateTimeOffset resolvedAt, int count) =>

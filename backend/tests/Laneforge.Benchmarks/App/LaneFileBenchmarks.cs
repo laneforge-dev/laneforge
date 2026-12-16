@@ -27,7 +27,7 @@ public class LaneFileBenchmarks : BenchmarkBase
     [GlobalSetup]
     public void Setup()
     {
-        _harness = AppHarness.Create().Build();
+        _harness = AppHarness.Create().WithRealGit().Build();
         _harness.InitializeAsync().AsTask().GetAwaiter().GetResult();
         _git = _harness.Services.GetRequiredService<IGit>();
         _buffers = _harness.Services.GetRequiredService<IBufferPool>();

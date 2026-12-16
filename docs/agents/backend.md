@@ -135,6 +135,10 @@ Options are fixed technical configuration bound at startup under `Laneforge:<Mod
 - Start every user-facing query with `Active()` (hides lanes that are not `ready`, and repositories and sessions with `deleted_at`). Put queries in `<Area>/Persistence/<Area>Queries.cs`; entities are `<Name>Record` in `<Area>/Models/`.
 - Store failures surface as `StoreException`: UNIQUE → `Conflict` (`Store.Conflict`), FK → `Invalid` (`Store.InvalidReference`), BUSY → `Unavailable` (`Store.Busy`).
 - Server never touches the store.
+- Every pooled connection sets `synchronous = NORMAL`, `cache_size`, `temp_store = MEMORY`, `mmap_size` and `journal_size_limit` from `StoreOptions` (`Laneforge:App:Store`: `CacheSizeKibibytes`, `MmapSizeBytes`, `JournalSizeLimitBytes`, `BusyTimeout`, `MaxIdleConnections`). `StoreOptimizeJob` runs `PRAGMA optimize` after startup and every `OptimizeInterval` (6 h).
+- The caller owns the event sequence: compute it once per batch with `NextEventSequenceAsync` and pass it to the event, cost and media rows; the store never renumbers. A duplicate `(session_id, sequence)` is a bug and fails the commit with `Store.Conflict`.
+- A list that grows with use is paged: keyset on an index that covers the order (`(updated_at, id)` for sessions), `take` capped, `next` as an opaque cursor; never load every row to show the first page. A query that matches ids against a list batches the ids (500 per query).
+- Rows that only grow are pruned by a job in batches with one commit per batch (`PruneResolvedPendingInputsJob`, `Laneforge:App:Sessions:PendingInputs`: `KeepResolved` 30 days, `BatchSize` 500).
 
 ## Operations journal
 
@@ -232,8 +236,9 @@ Rules:
 3. **The function is new:** current state only, `Before: none, new in #<issue>`, no change columns.
 4. **Every result has a target** in `backend/benchmarks/targets.md` (confirmed by the user, chosen as in [Choosing a target](#choosing-a-target)). The indicator compares the after or current median with it: 🟢 under 50%, 🟡 50–100%, 🔴 over the target. A 🔴 result is documented in its result file with the cause and a possible fix; a follow-up issue is opened only when decided, not automatically. Change columns: ✅ faster or smaller by more than 5%, ➖ within 5%, ❌ slower or larger by more than 5%.
 5. **Name every change by issue and commit title**, never by a hash. Branch names and the tag `pre-69` are allowed.
-6. **Measurement conditions:** `MediumRun`, the reference machine (Apple M5, macOS), CPU idle check before each side (abort above 20% load), both sides one after the other in one script run.
-7. **When to benchmark:** a hot path (per event, per line, per request), something the user waits for, something that grows with data, or a claimed improvement. Rare work on small data that nobody waits for gets no benchmark; a claimed count improvement there is asserted in a test.
+6. **Script measurements:** whole-process numbers (sidecar start to port and RSS, hook command start) come from `scripts/measure-sidecar.*` and `scripts/measure-cli-hook.*` on the published Native AOT binaries and land in the same result format through `benchmark.sh script-report`.
+7. **Measurement conditions:** `MediumRun`, the reference machine (Apple M5, macOS), CPU idle check before each side (abort above 20% load), both sides one after the other in one script run.
+8. **When to benchmark:** a hot path (per event, per line, per request), something the user waits for, something that grows with data, or a claimed improvement. Rare work on small data that nobody waits for gets no benchmark; a claimed count improvement there is asserted in a test.
 
 ### Choosing a target
 

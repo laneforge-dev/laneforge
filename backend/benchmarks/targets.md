@@ -40,6 +40,14 @@ One target per scenario, in user-facing terms, chosen by the rules in [Choosing 
 | AttachmentUploadBenchmarks | 50MB | 3 s | the largest allowed file is ready within a few seconds of the user picking it |
 | MediaRegistrationBenchmarks | 1 | 500 µs | media registration runs inside the applier batch; for one event it may take at most half of the applier's 1 ms target |
 | MediaRegistrationBenchmarks | 64 | 8 ms | a 64-event burst with media stays within half a frame, so streaming never stutters |
+| SessionListBenchmarks | * | 100 ms | the session list opens instantly, however many sessions the store holds |
+| LaneFileBenchmarks | * | 100 ms | a lane file diff opens instantly, also for files over the size limit and binaries |
+| StoreReadBenchmarks | LatestForSession | 100 ms | opening a session transcript shows its latest events instantly |
+| StoreReadBenchmarks | NextSequence | 200 µs | the next sequence is read once per applied batch; it must be negligible next to the commit |
+| LaneContentCacheBenchmarks | * | 10 ms | a burst of 10,000 build events is handled without the lane file cache falling behind |
+| PolymorphicParseBenchmarks | * | 500 ms | parsing a 20 MB transcript stays within the observed read budget |
+| PruneResolvedPendingInputsBenchmarks | * | 500 ms | the daily prune holds the write lock only briefly, so no user action waits on it |
+| StoreOptimizerBenchmarks | * | 100 ms | the periodic optimize holds one pooled connection; it must go unnoticed |
 
 ## Script measurements
 
@@ -55,3 +63,6 @@ Measured by `scripts/measure-sidecar.*` and `scripts/measure-cli-hook.*` on the 
 | `RSS after a 20 MB import` | 300 MB | importing a long session must not push an 8 GB machine into swapping |
 | `Hook command, median` | 100 ms | Claude Code and Codex wait for each hook; it must stay below what the user perceives as a delay |
 | `Hook command, p90` | 200 ms | a slow hook stays a barely visible pause |
+| `Usage limit probes per idle hour, no UI` | 1 probes | without a connected window the sidecar starts no `claude /usage` process |
+| `Usage limit probes per idle hour, with UI` | 12 probes | with a window open, usage limits refresh every 5 minutes and no more often |
+| `Sidecar stderr lines per 10 min, one running agent` | 20 lines | the shell forwards every stderr line; a quiet log keeps real warnings visible |
