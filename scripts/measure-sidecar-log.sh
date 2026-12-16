@@ -51,8 +51,16 @@ trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 mkdir -p "$work/home/.claude/projects" "$work/home/.codex/sessions" "$work/repo" "$work/bin" "$work/data"
-cp "$root/desktop/ui/e2e-real/fixtures/bin/claude" "$work/bin/claude"
-chmod +x "$work/bin/claude"
+cp "$root/desktop/ui/e2e-real/fixtures/bin/claude" "$work/bin/fake-claude"
+{
+  echo '#!/bin/sh'
+  echo 'if [ "$1" = "auth" ] && [ "$2" = "status" ]; then'
+  echo "  printf '%s\\n' '{\"loggedIn\":true,\"authMethod\":\"claude.ai\"}'"
+  echo '  exit 0'
+  echo 'fi'
+  echo "exec \"$work/bin/fake-claude\" \"\$@\""
+} >"$work/bin/claude"
+chmod +x "$work/bin/claude" "$work/bin/fake-claude"
 git -C "$work/repo" init -q -b main
 git -C "$work/repo" -c user.name=Bench -c user.email=bench@laneforge.invalid commit -q --allow-empty -m Initial
 
@@ -72,19 +80,31 @@ while [ -z "$port" ]; do
   [ -n "$port" ] || { sleep 0.1; waited=$((waited + 1)); }
 done
 
+send() {
+  curl -sS -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/json" --data "$2" "http://127.0.0.1:$port$1"
+}
+
 post() {
   curl -fsS -X POST -H "Authorization: Bearer $token" -H "Content-Type: application/json" --data "$2" "http://127.0.0.1:$port$1"
 }
 
-repository="$(post /api/repos "{\"path\":\"$work/repo\"}")"
+repository=""
+attempts=0
+while [ -z "$repository" ]; do
+  repository="$(post /api/repos "{\"path\":\"$work/repo\"}" 2>/dev/null)" || repository=""
+  attempts=$((attempts + 1))
+  [ -n "$repository" ] || { [ "$attempts" -lt 300 ] || { tail -n 20 "$work/err" >&2; exit 1; }; sleep 0.1; }
+done
 case "$api" in
   old)
     repository_id="$(printf '%s' "$repository" | sed -n 's/.*"id":"\([0-9a-f-]*\)".*/\1/p')"
-    started="$(post /api/agents "{\"vendor\":\"claudeCode\",\"repositoryId\":\"$repository_id\",\"laneName\":\"log-volume\",\"prompt\":\"Summarize the repository.\"}")"
+    started="$(send /api/agents "{\"vendor\":\"claudeCode\",\"repositoryId\":\"$repository_id\",\"laneName\":\"log-volume\",\"prompt\":\"Summarize the repository.\"}")"
     ;;
   new)
-    lane_id="$(printf '%s' "$repository" | sed -n 's/.*"mainLaneId":"\([0-9a-f-]*\)".*/\1/p')"
-    started="$(post /api/agents "{\"agentId\":\"claude-code\",\"laneId\":\"$lane_id\",\"prompt\":\"Summarize the repository.\"}")"
+    repository_id="$(printf '%s' "$repository" | sed -n 's/^{"id":"\([0-9a-f-]*\)".*/\1/p')"
+    lane="$(post "/api/repos/$repository_id/lanes" '{"name":"log-volume"}')"
+    lane_id="$(printf '%s' "$lane" | sed -n 's/^{"id":"\([0-9a-f-]*\)".*/\1/p')"
+    started="$(send /api/agents "{\"agentId\":\"claude-code\",\"laneId\":\"$lane_id\",\"prompt\":\"Summarize the repository.\"}")"
     ;;
 esac
 case "$started" in
