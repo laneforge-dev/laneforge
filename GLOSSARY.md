@@ -20,6 +20,10 @@ _Avoid_: trunk, target branch
 One isolated unit of agent work in a **Repository**. A branch lane has a branch, usually with its own worktree on `lf/<name>`, that the radar compares against the **Base branch**. An **Output lane** has no branch or worktree. A **Lane** is how you reach agent work: its view holds one chat over all its **Sessions**, with a divider per run, plus either a diff or its outputs. A **Lane** may exist without a **Session**: New lane… creates one empty, and an agent started later reuses it. Prompting from a **Repository** always creates a **Lane** first; no agent starts on the **Main worktree**. The "main" **Lane** holds sessions imported from the **Main worktree**; it is read-only.
 _Avoid_: workspace, track
 
+**Main lane**:
+The **Lane** of a **Repository**'s **Main worktree**. Every **Repository** has exactly one; it cannot be archived or deleted, and no other **Lane** can be named "Main".
+_Avoid_: root lane, default lane
+
 **Output lane**:
 A **Lane** for non-code work such as research, reports, diagrams, images, and PDFs. It has a read-only snapshot of its **Base branch** and a separate writable output folder outside Git. Its files can be reviewed in Laneforge, exported, or delivered into a branch lane for normal Git review. It never writes to the **Main worktree**.
 _Avoid_: artifact lane, media lane, non-code lane
@@ -104,6 +108,10 @@ _Avoid_: transaction (when meaning the whole unit), save
 The journal entry of a **Unit of work** that ran Git steps: it records how to undo each step before it runs and how to finalize after commit, so a crash can be repaired at the next start.
 _Avoid_: job, git transaction (as a concept name)
 
+**Cleanup pending**:
+The state of a deleted or removed item whose files could not be removed yet, for example because they are locked. Laneforge tries again at the next start.
+_Avoid_: failed delete, zombie
+
 **Client event**:
 A message the **Host** pushes to the desktop app over its event stream after a change is committed.
 _Avoid_: server event, notification, SSE message (as a concept name)
@@ -135,6 +143,10 @@ _Avoid_: owned session, Laneforge session
 **Observed session**:
 An agent session started in a terminal that Laneforge reads from the vendor's logs; the user can watch it but not write to it.
 _Avoid_: external session, terminal session (as a concept name)
+
+**Agent id**:
+The stable text that names an agent everywhere in Laneforge, such as `claude-code` or `codex`. It is data, not a fixed list, so adding an agent does not change other code.
+_Avoid_: vendor, agent type
 
 **Agent readiness**:
 The latest check that an agent executable exists, is supported and signed in, and has current trusted hooks. `Not ready` blocks that agent; warnings and failed checks keep it usable. Codex daemon problems are warnings because managed sessions can fall back to a per-session app-server.

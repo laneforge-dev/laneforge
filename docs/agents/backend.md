@@ -22,6 +22,7 @@ The durable decision is recorded in [ADR 0006](../adr/0006-backend-module-archit
 | Only Laneforge.Git starts `git` or `gh`; every call names a `GitCommand` | Git runner is internal | Undo, finalize and metrics stay centralized |
 | One type per file (except the `Mapper` partials), no nested types, no tuples, no comments, file-scoped namespaces, namespaces match folders | Review | Code stays navigable and searchable |
 | Across awaits use `Memory<T>`; use `Span<T>` only synchronously; pooled buffers use `IBufferPool` with `using`; hot paths avoid LINQ, use `SearchValues`, and limit stackalloc to 1 KB | Counting-pool tests and benchmarks | Enforce the allocation budget |
+| A static class never reads ambient state (environment variables, user folders, current time, current directory); it takes the value as a parameter, or becomes a service using `IUserEnvironment` or `TimeProvider` | Review and the grep check of #90 | Tests never touch the real user home |
 | Each module owns one internal static `<Module>Metrics` meter and measures only at central points | Review | Metrics remain coherent |
 | Each module owns its test projects; shared helpers live only in `Laneforge.Testing`; prefer real Git, SQLite and FakeAgents; fake only at `IGit` and `IAgent` seams | Project layout | Tests exercise stable interfaces |
 
@@ -35,6 +36,7 @@ Use `Laneforge.Common` for shared technical infrastructure:
 - `IRuntimeFactory` for keyed locks, single-flight caches and pending waiters. Do not maintain `SemaphoreSlim` dictionaries, cache locks or `TaskCompletionSource` registries in feature modules.
 - `ILaneforgeDirectories` and `IPathRules` instead of constructing `~/.laneforge` paths or comparing paths directly.
 - `IExecutableLocator` for configured paths, `PATH`, known locations and cached fresh-path discovery.
+- `IUserEnvironment` for environment variables, the home folder and well-known user folders. Tests replace it with `TestUserEnvironment`.
 - `ISettings<T>` for user-changeable JSON groups and `AtomicFile` for standalone durable files.
 - `IBufferPool` instead of using `ArrayPool<T>` directly. Dispose every rented buffer and every line yielded by `IRunningProcess.ReadLinesAsync`. Keep `Written` across an `await`; use `WrittenSpan` only in synchronous code.
 
@@ -92,13 +94,24 @@ Options are fixed technical configuration bound at startup under `Laneforge:<Mod
 ## Existing implementations
 
 - Before planning a ported feature, inspect the paused prototype in `../../server/backend` and state intentional deviations.
-- `Laneforge.Host` follows applicable patterns in `~/Desktop/Programming/Chatly/src/Chatly.WebApi`, subject to the AOT constraints below.
+
+## CLI
+
+- `CliApp.RunAsync` picks one of three start paths: `hook` (`HookStart`, only Agents, Common and the live connection), `launch` and the ConsoleAppFramework commands. Keep the `hook` path free of App, Git and SQLite registrations; it runs on every agent event.
+- `RemoteLiveApp` implements `ILiveApp` over HTTP. `LiveHostConnection` reads the discovery file once and again only after a failed call.
+- Exit codes follow the error kind (`CliExitCodes`): 1 failed, 2 invalid, 3 unavailable, 64 usage. `hook` uses 2 only for a woken wait, because agents read it as blocking.
+- Commands that read the database need the current schema; the CLI never migrates.
+- Tests run commands in process through `CliHarness`. Only `ClaudeTerminalTests` start the real process, because they need a console.
+
+## Diagnostics
+
+`GET /api/diagnostics/metrics` (UI token) returns every `Laneforge.*` measurement since start. From outside, use `dotnet-counters monitor -n Laneforge.Server --counters Laneforge.*`.
 
 ## C# conventions
 
 - One top-level type per file; nested types are not allowed.
 - Each project has one root `Abstraction/` directory. Group interfaces by feature and match namespaces to folders.
-- Host use cases use Mediator with Query/Command, Handler, Validator and Endpoint under `Features/<Feature>/Endpoints/<UseCase>/`.
+- App use cases use Mediator with Query/Command, Handler and Validator under `<Area>/<UseCase>/`; Server maps the route in `Endpoints/<Area>/` and only sends the message.
 - Use pipeline behaviours, `IEndpoint` and exceptions with `errorCode`.
 - Register services with `[SingletonService]`, `[ScopedService]`, `[TransientService]` or `[RegisterImplementations]`; do not add manual registrations.
 - Register options in the module with `AddOptions<T>().BindConfiguration(T.Section).ValidateOnStart()`. Validate with DataAnnotations and an `[OptionsValidator]` partial validator.
@@ -192,7 +205,7 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 
 ## AOT constraints
 
-- `Laneforge.Host` and `Laneforge.Cli` must publish with Native AOT without trim/AOT warnings.
+- `Laneforge.Server` and `Laneforge.Cli` must publish with Native AOT without trim/AOT warnings.
 - Use source-generated `System.Text.Json`; avoid reflection and EF Core.
 - Console logs go to stderr because the first stdout line is the sidecar `{"port":n}` handshake.
 
@@ -201,14 +214,14 @@ The tool writes `src/Laneforge.App/Persistence/Scripts/<yyyyMMddHHmmss>_<Name>.s
 Every benchmark result says what it was before, what it is now, which change made the difference, and whether the number is good enough.
 
 - **Pipeline:** `rtk sh scripts/benchmark.sh run <Class>` (Windows: `rtk pwsh -File scripts/benchmark.ps1 run <Class>`) checks out `bench/baseline` into a temporary worktree, runs the baseline side, then the current side (`backend/tests/Laneforge.Benchmarks`), with the same fixtures, and writes `backend/benchmarks/results/<name>.md`. `fixtures [--seed n]` only generates inputs; `report <Class>` rewrites the result file from the newest artifacts. The tool lives in `backend/tools/Laneforge.BenchmarkReport`.
-- **Baseline:** the tag `pre-69` marks the branch point of the #69 stack. The branch `bench/baseline` (from `pre-69`, never merged) holds `Laneforge.Benchmarks.Baseline`, one adapter class per scenario against the old `Laneforge.Core` and `Laneforge.Host` code. A new scenario with an old counterpart needs an adapter there with the same class, method and parameter names.
+- **Baseline:** the tag `pre-69` marks the branch point of the #69 stack. The branch `bench/baseline` (from `pre-69`, never merged) holds `Laneforge.Benchmarks.Baseline`, one adapter class per scenario against the code before #69. A new scenario with an old counterpart needs an adapter there with the same class, method and parameter names.
 - **Fixtures:** generated deterministically (default seed 69) into the git-ignored `backend/benchmarks/fixtures/`, read by both sides through `LANEFORGE_BENCH_FIXTURES`. No real logs in the repository.
 - **Scenario metadata:** every current-side class carries `[Scenario(title, code, issue, branch, input)]`; a new class or method carries `[NewInIssue(n)]`. Counts (git spawns, commits, client events) go through `BenchmarkCounters` into `counters.tsv` and appear as extra columns.
 
 Rules:
 
 1. **The function existed before:** before/after is required. Before is the real old code on `pre-69`, never a legacy re-implementation inside the new code and never the new code configured to act like the old one.
-2. **The old code has no callable unit** (logic inside a Host endpoint or background service): measure at the common boundary, the same input from outside on both sides (in-process HTTP to the real server, the same log file to import, the same folder to discover), plus counts as extra columns.
+2. **The old code has no callable unit** (logic inside an old endpoint or background service): measure at the common boundary, the same input from outside on both sides (in-process HTTP to the real server, the same log file to import, the same folder to discover), plus counts as extra columns.
 3. **The function is new:** current state only, `Before: none, new in #<issue>`, no change columns.
 4. **Every result has a target** in `backend/benchmarks/targets.md` (confirmed by the user, chosen as in [Choosing a target](#choosing-a-target)). The indicator compares the after or current median with it: 🟢 under 50%, 🟡 50–100%, 🔴 over the target. A 🔴 result is documented in its result file with the cause and a possible fix; a follow-up issue is opened only when decided, not automatically. Change columns: ✅ faster or smaller by more than 5%, ➖ within 5%, ❌ slower or larger by more than 5%.
 5. **Name every change by issue and commit title**, never by a hash. Branch names and the tag `pre-69` are allowed.

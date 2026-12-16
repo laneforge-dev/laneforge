@@ -168,6 +168,16 @@ A release build ships as the per-user installer `Laneforge_<version>_x64-setup.e
 
 Start Claude Code with `laneforge-cli launch claude-code [args]` to hand an idle terminal session to Laneforge and bring it back with Enter.
 
+| Command | Purpose |
+|---|---|
+| `radar` | Show overlapping changes between the branches of a repository |
+| `agents`, `agents sessions` | List the supported agents and the known sessions |
+| `launch <agent-id> [args]` | Start an agent so its session can move to Laneforge and back |
+| `hooks install`, `hooks trust`, `hooks remove` `<agent-id>` | Manage the Laneforge plugin of an agent |
+| `hook <agent-id> <hook-kind>`, `mcp <agent-id>` | Called by the plugins, not by you |
+
+After updating from a version before 0.3.0 of the plugins, install the agent plugins again: run the installer, or `laneforge-cli hooks install <agent-id>`.
+
 Codex shared terminal sessions use the official app-server daemon and fall back to a per-session app-server for managed work. If Laneforge reports a daemon warning, run `codex app-server daemon restart`, then check again.
 
 ## How it works

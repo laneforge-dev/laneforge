@@ -13,8 +13,9 @@
 
 ## Tauri shell
 
-- Keep Rust minimal. Business logic belongs in `Laneforge.Host`.
+- Keep Rust minimal. Business logic belongs in `Laneforge.App`, behind `Laneforge.Server`.
 - Rust owns sidecar startup, port/token handoff, window, tray, notifications and updates.
+- The sidecar is `Laneforge.Server`, bundled as `laneforge-host`. `LANEFORGE_DATA_DIR` overrides its data folder.
 - Bundle the sidecar through `tauri-plugin-shell` and `bundle.externalBin`.
 - macOS bundles an `.app`. Windows bundles a per-user NSIS installer through `tauri.windows.conf.json`: run `scripts/build-sidecar.ps1`, then `cd desktop/ui && pnpm tauri build`. The native SQLite library ships next to the sidecar on both platforms.
 - One app instance runs at a time; a second start focuses the existing window and exits.

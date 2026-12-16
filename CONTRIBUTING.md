@@ -62,7 +62,9 @@ Repository-specific architecture and coding guidance lives in the scoped `AGENTS
 
 The backend is split into Common, Git, Agents, App, Server, CLI and Contracts modules. Dependencies flow from Server and CLI through App to the independent Agents and Git modules, then to Common. See [ADR 0006](docs/adr/0006-backend-module-architecture.md) and the [backend module rules](docs/agents/backend.md#module-rules).
 
-Tests mirror the modules: Common unit tests; Git integration tests; Agents unit and integration tests; App unit and integration tests; Server integration tests; and CLI integration tests. Shared test code belongs in `Laneforge.Testing`; benchmarks belong in `Laneforge.Benchmarks`.
+Tests mirror the modules: Common unit tests; Git integration tests; Agents unit and integration tests; App unit and integration tests; Server integration tests; and CLI integration tests. To run the server alone, use `dotnet run --project backend/src/Laneforge.Server` with `LANEFORGE_DATA_DIR` set to a throwaway folder and `LANEFORGE_TOKEN` set to any value; the first output line contains the port. CLI commands live in `backend/src/Laneforge.Cli/Commands/<Command>/`.
+
+Shared test code belongs in `Laneforge.Testing`; benchmarks belong in `Laneforge.Benchmarks`.
 
 Agent protocol fixtures belong in `backend/tests/Laneforge.Testing/Fixtures`. Keep captured upstream schemas in a new `.agent-schemas/<vendor>/<version>/` folder instead of changing an existing version. Run agent benchmarks with `dotnet run -c Release --project backend/tests/Laneforge.Benchmarks -- --local --filter "Laneforge.Benchmarks.Agents.*"` and record results under `backend/benchmarks/results/agents-*.md`.
 

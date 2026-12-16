@@ -5,11 +5,11 @@
 
 ## Context
 
-The original Core and Host projects combine agent integrations, Git, application state, persistence and transport concerns. Their broad reference surface makes ownership unclear and prevents compile-time enforcement of dependency direction. The Native AOT executables also need generated registration and source-generated serialization to remain trim-safe.
+The original Core and Host projects combined agent integrations, Git, application state, persistence and transport concerns. Their broad reference surface made ownership unclear and prevented compile-time enforcement of dependency direction. The Native AOT executables also need generated registration and source-generated serialization to remain trim-safe.
 
 ## Decision
 
-Split the backend into Common, Git, Agents, App and Server modules while retaining Contracts and CLI. During migration, Core and Host remain operational until the final cutover.
+Split the backend into Common, Git, Agents, App and Server modules while retaining Contracts and CLI. Core and Host were removed in #90.
 
 The reference graph is:
 
