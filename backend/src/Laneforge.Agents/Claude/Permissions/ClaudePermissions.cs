@@ -38,13 +38,14 @@ internal static class ClaudePermissions
 
         var kind = KindOf(toolName);
         var questions = kind == PendingInputKind.Question ? Questions(toolInput) : [];
-        var description = Describe(toolName, toolInput, questions);
+        var description = Describe(toolName, toolInput);
         return new PendingInputRequest(
             requestId,
             kind,
-            description.Title,
+            description.Action,
             description.Detail,
             decisionReason ?? (description.Detail == toolInput.Description ? null : toolInput.Description),
+            null,
             toolName,
             toolUseId,
             JsonLine.LooksLikeObject(JsonLine.Trim(input)) ? Encoding.UTF8.GetString(input) : null,
@@ -206,21 +207,19 @@ internal static class ClaudePermissions
         return reader.Read() && reader.Read() && reader.TokenType != JsonTokenType.EndArray;
     }
 
-    private static ClaudePermissionDescription Describe(string toolName, ClaudePermissionToolInput input, IReadOnlyList<PendingInputQuestion> questions) =>
+    private static ClaudePermissionDescription Describe(string toolName, ClaudePermissionToolInput input) =>
         toolName switch
         {
-            AskUserQuestionTool => new(questions.Count == 1 ? questions[0].Question : $"{questions.Count} questions", null),
-            ExitPlanModeTool => new("Review the plan", input.Plan),
-            "Bash" => new("Run a command", input.Command),
-            "Edit" or "MultiEdit" => new($"Edit {FileName(input.FilePath)}", input.FilePath),
-            "Write" => new($"Write {FileName(input.FilePath)}", input.FilePath),
-            "NotebookEdit" => new($"Edit {FileName(input.NotebookPath)}", input.NotebookPath),
-            "WebFetch" => new("Fetch a web page", input.Url),
-            "WebSearch" => new("Search the web", input.Query),
-            _ => new($"Use {toolName}", input.Description)
+            AskUserQuestionTool => new(PendingInputAction.AnswerQuestions, null),
+            ExitPlanModeTool => new(PendingInputAction.ReviewPlan, input.Plan),
+            "Bash" => new(PendingInputAction.RunCommand, input.Command),
+            "Edit" or "MultiEdit" => new(PendingInputAction.EditFile, input.FilePath),
+            "Write" => new(PendingInputAction.WriteFile, input.FilePath),
+            "NotebookEdit" => new(PendingInputAction.EditFile, input.NotebookPath),
+            "WebFetch" => new(PendingInputAction.FetchPage, input.Url),
+            "WebSearch" => new(PendingInputAction.SearchWeb, input.Query),
+            _ => new(PendingInputAction.UseTool, input.Description)
         };
-
-    private static string FileName(string? path) => path is { Length: > 0 } ? Path.GetFileName(path) : "a file";
 
     private static List<PendingInputQuestion> Questions(ClaudePermissionToolInput input)
     {

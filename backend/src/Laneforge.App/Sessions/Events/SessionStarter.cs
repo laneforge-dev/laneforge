@@ -1,4 +1,3 @@
-using System.Globalization;
 using Laneforge.Agents.Abstraction;
 using Laneforge.Agents.Abstraction.Parts;
 using Laneforge.Agents.Exceptions;
@@ -8,6 +7,7 @@ using Laneforge.Agents.Models.Sessions;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Attachments;
 using Laneforge.App.Costs.Budgets;
+using Laneforge.App.Mappers;
 using Laneforge.App.Sessions.Exceptions;
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Sessions.PendingInputs;
@@ -58,7 +58,7 @@ internal sealed class SessionStarter(
         {
             lease.Dispose();
             var status = exception is OperationCanceledException ? AgentStatus.Stopped : AgentStatus.Failed;
-            await ApplyLifecycleAsync(session.Id, [new ErrorRaised(exception.Message), new StatusChanged(status, null, null)], CancellationToken.None);
+            await ApplyLifecycleAsync(session.Id, [Mapper.MapError(exception), new StatusChanged(status, null, null)], CancellationToken.None);
             throw;
         }
 
@@ -95,11 +95,10 @@ internal sealed class SessionStarter(
 
     public async Task StopForBudgetAsync(LiveSession live, BudgetCrossing crossing, CancellationToken cancellationToken)
     {
-        var limit = crossing.LimitUsd.ToString("N2", CultureInfo.InvariantCulture);
-        var message = crossing.Period is { } period
-            ? $"Stopped: the {BudgetExceededException.PeriodName(period)} budget of ${limit} is used up."
-            : $"Stopped: this agent reached its budget of ${limit}.";
-        await ApplyLifecycleAsync(live.SessionId, [new ErrorRaised(message)], cancellationToken);
+        var exceeded = crossing.Period is { } period
+            ? BudgetExceededException.Period(period, crossing.LimitUsd)
+            : BudgetExceededException.Run(crossing.LimitUsd);
+        await ApplyLifecycleAsync(live.SessionId, [Mapper.MapError(exceeded)], cancellationToken);
         await live.InterruptThenStopAsync(LiveStopReason.Budget, cancellationToken);
     }
 
@@ -116,12 +115,12 @@ internal sealed class SessionStarter(
         return session;
     }
 
-    public async Task<AgentSessionRecord> MarkSendFailedAsync(Guid sessionId, string message, AgentSessionStatusContract statusOnFailure, CancellationToken cancellationToken)
+    public async Task<AgentSessionRecord> MarkSendFailedAsync(Guid sessionId, Exception exception, AgentSessionStatusContract statusOnFailure, CancellationToken cancellationToken)
     {
         using var writeLease = await locks.Write.AcquireAsync(sessionId, cancellationToken);
         await using var work = unitOfWork.Begin();
         var session = await work.Store.AgentSessions.GetRequiredAsync(sessionId, cancellationToken);
-        List<AgentEvent> events = [new ErrorRaised(message)];
+        List<AgentEvent> events = [Mapper.MapError(exception)];
         if (session.Status == AgentSessionStatusContract.Running)
         {
             events.Add(new StatusChanged(statusOnFailure == AgentSessionStatusContract.Failed ? AgentStatus.Failed : AgentStatus.Idle, null, null));

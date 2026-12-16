@@ -10,26 +10,9 @@ internal static partial class Mapper
             pullRequest.Number,
             pullRequest.Title,
             pullRequest.Url,
-            pullRequest.State switch
-            {
-                GitHubPullRequestState.Merged => PullRequestStateContract.Merged,
-                GitHubPullRequestState.Closed => PullRequestStateContract.Closed,
-                _ => PullRequestStateContract.Open
-            },
+            Map(pullRequest.State),
             pullRequest.IsDraft,
-            pullRequest.Checks switch
-            {
-                GitHubChecks.Pending => PullRequestChecksContract.Pending,
-                GitHubChecks.Passing => PullRequestChecksContract.Passing,
-                GitHubChecks.Failing => PullRequestChecksContract.Failing,
-                _ => PullRequestChecksContract.None
-            },
-            pullRequest.Review switch
-            {
-                GitHubReview.ReviewRequired => PullRequestReviewContract.ReviewRequired,
-                GitHubReview.Approved => PullRequestReviewContract.Approved,
-                GitHubReview.ChangesRequested => PullRequestReviewContract.ChangesRequested,
-                _ => PullRequestReviewContract.None
-            },
+            Map(pullRequest.Checks),
+            Map(pullRequest.Review),
             pullRequest.Mergeable);
 }

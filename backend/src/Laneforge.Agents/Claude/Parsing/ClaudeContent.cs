@@ -21,7 +21,7 @@ internal static class ClaudeContent
             switch (block)
             {
                 case ClaudeTextBlock { Text: { } text }:
-                    events.Add(isApiError ? new ErrorRaised(text) : new TextReceived(text, media.Mentioned(text)));
+                    events.Add(isApiError ? new ErrorRaised(Detail: text) : new TextReceived(text, media.Mentioned(text)));
                     break;
                 case ClaudeThinkingBlock { Thinking: { Length: > 0 } thinking }:
                     events.Add(new ThinkingReceived(thinking));

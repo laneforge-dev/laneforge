@@ -1,6 +1,7 @@
 using Laneforge.Agents.Models.Events;
 using Laneforge.App.Costs.Models;
 using Laneforge.App.Sessions.Models;
+using Laneforge.App.Mappers;
 using Laneforge.Contracts.Sessions.Models;
 
 namespace Laneforge.App.Costs.Pricing;
@@ -35,7 +36,7 @@ internal sealed class CostRecordFactory(TimeProvider timeProvider)
             ContextTokens = usage.ContextTokens,
             ContextWindow = usage.ContextWindow,
             CostUsd = cost,
-            Source = cost is null ? null : Enum.Parse<CostSourceContract>(pricedUsage.Cost.Source.ToString()),
+            Source = cost is null ? null : Mapper.Map(pricedUsage.Cost.Source),
             OccurredAt = usage.OccurredAt ?? timeProvider.GetUtcNow()
         };
     }

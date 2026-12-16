@@ -1,8 +1,9 @@
 namespace Laneforge.Git.Models.Status;
 
+[EnumText]
 public enum GitOperationKind
 {
-    None,
-    Merge,
-    Rebase
+    [Text("none")] None,
+    [Text("merge")] Merge,
+    [Text("rebase")] Rebase
 }

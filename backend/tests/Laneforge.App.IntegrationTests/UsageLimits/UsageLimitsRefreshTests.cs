@@ -22,7 +22,7 @@ public sealed class UsageLimitsRefreshTests
     private static readonly UsageLimitReading Good = new(
         UsageLimitState.Available,
         "pro",
-        [new UsageLimitWindow("w1", UsageLimitWindowKind.Session, "5-hour window", 20, null, 300)],
+        [new UsageLimitWindow("w1", UsageLimitWindowKind.Session, null, 20, null, 300)],
         null,
         false,
         null);
@@ -123,7 +123,7 @@ public sealed class UsageLimitsRefreshTests
     {
         var agent = FakeAgent.Exclusive();
         agent.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, "down"));
-        agent.UsageLimits.AddUpdate(Good with { Windows = [new UsageLimitWindow("w2", UsageLimitWindowKind.Weekly, "week", 50, null, null)] });
+        agent.UsageLimits.AddUpdate(Good with { Windows = [new UsageLimitWindow("w2", UsageLimitWindowKind.Weekly, null, 50, null, null)] });
         await using var harness = await StartAsync(agent);
 
         await UntilSnapshotsAsync(harness, 1);
@@ -137,7 +137,7 @@ public sealed class UsageLimitsRefreshTests
         var agent = FakeAgent.Exclusive();
         agent.UsageLimits.Returns(UsageLimitReading.Failed(UsageLimitState.Unavailable, "down"));
         agent.Sessions.NextSession(new FakeAgentScript().Then(
-            new Laneforge.Agents.Models.Events.UsageLimitsReported(Good with { Windows = [new UsageLimitWindow("w3", UsageLimitWindowKind.Session, "5h", 70, null, null)] })));
+            new Laneforge.Agents.Models.Events.UsageLimitsReported(Good with { Windows = [new UsageLimitWindow("w3", UsageLimitWindowKind.Session, null, 70, null, null)] })));
         await using var world = await SessionWorld.CreateAsync(agent);
 
         await world.Harness.SendAsync(new StartSessionCommand(agent.Descriptor.Id.Value, world.Lane.Id, "go", null, null, null, []));

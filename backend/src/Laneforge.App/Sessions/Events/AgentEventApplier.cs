@@ -1,4 +1,5 @@
 using Laneforge.Agents.Models.Events;
+using Laneforge.Agents.Models.PendingInputs;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Costs.Budgets;
 using Laneforge.App.Costs.Pricing;
@@ -62,6 +63,7 @@ internal sealed class AgentEventApplier(
                     live?.TrackInput(requested.Request.RequestId, entry.Id);
                     break;
                 case InputClosed closed when live?.TakeInput(closed.RequestId) is { } pendingId:
+                    agentEvent = pendingInputs.Find(pendingId) is { } closing ? closed with { Resolution = PendingInputResolution.Of(closing.Request, null) } : closed;
                     pendingInputs.Resolve(work, pendingId, Mapper.Map(closed.Status), null);
                     break;
                 case UsageReported usage:

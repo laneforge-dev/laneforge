@@ -26,11 +26,13 @@ internal sealed class ResolvedPendingInputRecord
 
     public PendingInputDecisionContract? Decision { get; set; }
 
-    public string Title { get; set; } = "";
+    public PendingInputActionContract Action { get; set; }
 
     public string? Detail { get; set; }
 
     public string? Reason { get; set; }
+
+    public string? WorkingDirectory { get; set; }
 
     public string? ToolName { get; set; }
 

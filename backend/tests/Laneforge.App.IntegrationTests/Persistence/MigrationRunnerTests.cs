@@ -35,6 +35,32 @@ public sealed class MigrationRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task Stored_pending_input_titles_become_actions()
+    {
+        var scripts = new MigrationScripts().All;
+        await Runner(new MigrationScripts([scripts[0]])).RunAsync(TestContext.Current.CancellationToken);
+        using (var connection = Database.Open(_root))
+        {
+            connection.Execute("""
+                INSERT INTO repositories (id, path, name, base_branch, registered_at) VALUES ('r', '/r', 'r', 'main', '2026-01-01');
+                INSERT INTO lanes (id, repository_id, kind, status, name, created_at) VALUES ('l', 'r', 'main', 'active', 'l', '2026-01-01');
+                INSERT INTO agent_sessions (id, kind, agent_id, repository_id, lane_id, cwd, status, created_at, updated_at, cost_estimated, concise_responses, compact_command_output, revision)
+                VALUES ('s', 'managed', 'claude-code', 'r', 'l', '/r', 'stopped', '2026-01-01', '2026-01-01', 0, 0, 0, 1);
+                INSERT INTO resolved_pending_inputs (id, session_id, lane_id, kind, source, status, title, detail, tool_name, is_subagent, created_at, resolved_at) VALUES
+                ('1', 's', 'l', 'approval', 'managed', 'answered', 'Run a command', 'ls', 'Bash', 0, '2026-01-01', '2026-01-01'),
+                ('2', 's', 'l', 'question', 'managed', 'answered', 'Which one?', NULL, 'AskUserQuestion', 0, '2026-01-01', '2026-01-01'),
+                ('3', 's', 'l', 'approval', 'managed', 'answered', 'Use Other', NULL, 'Other', 0, '2026-01-01', '2026-01-01');
+                """);
+        }
+
+        await Runner(new MigrationScripts(scripts)).RunAsync(TestContext.Current.CancellationToken);
+
+        using var migrated = Database.Open(_root);
+        migrated.ReadStrings("SELECT action || ':' || COALESCE(detail, '') FROM resolved_pending_inputs ORDER BY id;")
+            .Should().Equal("run-command:ls", "answer-questions:Which one?", "use-tool:");
+    }
+
+    [Fact]
     public async Task Second_run_applies_nothing()
     {
         var scripts = Scripts(("001_parent.sql", Parent));

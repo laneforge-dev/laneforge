@@ -589,6 +589,11 @@ namespace Laneforge.Migrations.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("id");
 
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("action");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("TEXT")
                         .HasColumnName("created_at");
@@ -636,14 +641,13 @@ namespace Laneforge.Migrations.Migrations
                         .HasColumnType("TEXT")
                         .HasColumnName("status");
 
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasColumnName("title");
-
                     b.Property<string>("ToolName")
                         .HasColumnType("TEXT")
                         .HasColumnName("tool_name");
+
+                    b.Property<string>("WorkingDirectory")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("working_directory");
 
                     b.HasKey("Id");
 

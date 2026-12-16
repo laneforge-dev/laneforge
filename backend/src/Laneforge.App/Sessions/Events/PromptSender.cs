@@ -33,7 +33,7 @@ internal sealed class PromptSender(IAgentFactory agents, SessionStarter starter)
                 await starter.ReplaceAsync(live, CancellationToken.None);
             }
 
-            await starter.MarkSendFailedAsync(live.SessionId, exception.Message, statusOnFailure, CancellationToken.None);
+            await starter.MarkSendFailedAsync(live.SessionId, exception, statusOnFailure, CancellationToken.None);
             if (exception is AgentSendFailedException)
             {
                 throw;

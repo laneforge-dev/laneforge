@@ -60,9 +60,9 @@ internal static class CodexEventParser
                 break;
             case CodexMethod.Error:
                 var error = JsonLine.TryRead(parameters, context.ErrorNotification, out var notification) ? notification : null;
-                var message = error?.Error?.Message ?? "Codex reported an error.";
-                var text = error?.Error?.AdditionalDetails is { } details ? $"{message} {details}" : message;
-                events.Add(error?.WillRetry == true ? new RetryScheduled(text) : new ErrorRaised(text));
+                var message = error?.Error?.Message;
+                var text = error?.Error?.AdditionalDetails is { } details ? $"{message} {details}".Trim() : message;
+                events.Add(error?.WillRetry == true ? new RetryScheduled(Detail: text) : new ErrorRaised(Detail: text));
                 break;
             case CodexMethod.AccountRateLimitsUpdated:
                 if (JsonLine.TryRead(parameters, context.RateLimitsUpdatedNotification, out var limits)
@@ -102,7 +102,7 @@ internal static class CodexEventParser
 
         if (JsonLine.TryRead(parameters, CodexJsonContext.Default.TurnCompletedNotification, out var completed) && completed.Turn is { Status: "failed" } turn)
         {
-            events.Add(new ErrorRaised(turn.Error?.Message ?? "The turn failed."));
+            events.Add(new ErrorRaised(Detail: turn.Error?.Message));
         }
 
         events.Add(new StatusChanged(AgentStatus.Idle, state.ThreadId, null));

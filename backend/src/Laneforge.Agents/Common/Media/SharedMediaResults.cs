@@ -62,7 +62,7 @@ internal static class SharedMediaResults
 
     private static AgentMediaCapture Sent(string? sharedPath)
     {
-        var name = sharedPath is { Length: > 0 } && Path.GetFileName(sharedPath) is { Length: > 0 } fileName ? fileName : "shared file";
+        var name = sharedPath is { Length: > 0 } && Path.GetFileName(sharedPath) is { Length: > 0 } fileName ? fileName : string.Empty;
         return MediaCaptures.File(
             sharedPath is { Length: > 0 } ? MediaFileTypes.KindOf(sharedPath) : AgentMediaKind.File,
             AgentMediaSources.Sent,

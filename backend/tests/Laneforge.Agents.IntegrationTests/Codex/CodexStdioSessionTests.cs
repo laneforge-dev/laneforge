@@ -41,7 +41,7 @@ public sealed class CodexStdioSessionTests : IDisposable
         await session.RespondAsync(requested.RequestId, new PendingInputAnswer(PendingInputDecision.Allow, null, null, new Dictionary<string, string>()), cancellationToken);
         var seen = await events.UntilAsync(IsIdle, cancellationToken);
 
-        requested.Title.Should().Be("Run a command");
+        requested.Action.Should().Be(PendingInputAction.RunCommand);
         requested.Detail.Should().Be("rm -rf build");
         seen.OfType<ToolFinished>().Should().ContainSingle().Which.Text.Should().Be("accept");
     }

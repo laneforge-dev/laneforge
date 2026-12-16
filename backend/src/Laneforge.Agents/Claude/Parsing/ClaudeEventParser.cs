@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Laneforge.Agents.Claude.Permissions;
 using Laneforge.Agents.Claude.Protocol.Stream;
@@ -59,22 +60,19 @@ internal static class ClaudeEventParser
 
         if (system.Subtype == "api_retry")
         {
-            events.Add(new RetryScheduled(RetryText(system)));
+            events.Add(Retry(system));
         }
     }
 
-    private static string RetryText(ClaudeSystemMessage system)
+    private static RetryScheduled Retry(ClaudeSystemMessage system)
     {
-        var reason = system.ErrorStatus is { } status
-            ? $"HTTP {status}"
-            : system.Error is { ValueKind: JsonValueKind.String } error && error.GetString() is { Length: > 0 } text && text != "unknown"
-                ? text
-                : null;
-        var failed = reason is null ? "The API call failed." : $"The API call failed ({reason}).";
-        var attempt = system.Attempt is { } number
-            ? system.MaxRetries is { } max ? $" Retrying, attempt {number} of {max}." : $" Retrying, attempt {number}."
-            : " Retrying.";
-        return failed + attempt;
+        var error = system.Error is { ValueKind: JsonValueKind.String } value && value.GetString() is { Length: > 0 } text && text != "unknown" ? text : null;
+        return new RetryScheduled(Detail: error, Values: new ErrorValues
+        {
+            { "status", system.ErrorStatus?.ToString(CultureInfo.InvariantCulture) },
+            { "attempt", system.Attempt?.ToString(CultureInfo.InvariantCulture) },
+            { "maxAttempts", system.MaxRetries?.ToString(CultureInfo.InvariantCulture) }
+        });
     }
 
     private static void ParseAssistant(ClaudeAssistantMessage assistant, ClaudeSessionState state, List<AgentEvent> events)
@@ -99,7 +97,7 @@ internal static class ClaudeEventParser
         {
             if (events[index] is ErrorRaised error)
             {
-                state.ApiErrorText = error.Text;
+                state.ApiErrorText = error.Detail;
                 return;
             }
         }
@@ -127,7 +125,7 @@ internal static class ClaudeEventParser
         var alreadyReported = apiErrorText is not null && (result.Result ?? apiErrorText) == apiErrorText;
         if (result.IsError == true && !interrupted && !alreadyReported)
         {
-            events.Add(new ErrorRaised(result.Result ?? "The turn failed."));
+            events.Add(new ErrorRaised(Detail: result.Result));
         }
 
         events.Add(new StatusChanged(AgentStatus.Idle, state.ExternalSessionId, null));

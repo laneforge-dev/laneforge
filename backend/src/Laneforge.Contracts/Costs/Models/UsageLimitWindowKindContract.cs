@@ -5,5 +5,7 @@ public enum UsageLimitWindowKindContract
     Session,
     Weekly,
     WeeklyModel,
+    ExtraUsage,
+    Spend,
     Other
 }

@@ -110,7 +110,7 @@ public sealed class BudgetEnforcementTests
 
         await UntilStoppedAsync(world, agent.Sessions.Created[0]);
         var events = await world.Harness.EventsAsync(started.Id);
-        events.Should().Contain(row => row.Kind == "error" && row.Payload.Contains("this agent reached its budget of $1.00"));
+        events.Should().Contain(row => row.Kind == "error" && row.Payload.Contains(ErrorCodes.BudgetExceeded) && row.Payload.Contains("\"limitUsd\":\"1\"") && !row.Payload.Contains("reached its budget"));
         world.Harness.ClientEvents.Should().HavePublished<BudgetReachedEvent>(reached => reached.SessionId == started.Id && reached.Period == null)
             .Should().ContainSingle();
     }

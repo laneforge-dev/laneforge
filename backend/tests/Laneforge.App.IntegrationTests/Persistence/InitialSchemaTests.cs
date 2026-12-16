@@ -34,7 +34,7 @@ public sealed class InitialSchemaTests : IAsyncLifetime
     [InlineData("agent_sessions", "id,kind,agent_id,repository_id,lane_id,external_session_id,cwd,mode,status,title,total_cost_usd,created_at,updated_at,cost_estimated,concise_responses,compact_command_output,revision,archived_at,last_verification_command,last_verification_passed,last_verification_at,pending_verification_tool_use_id,pending_verification_command,last_text_sequence,last_response_sequence,reviewed_sequence,lane_deletion_id,deleted_at")]
     [InlineData("agent_events", "id,session_id,sequence,kind,payload,created_at")]
     [InlineData("observed_cursors", "path,session_id,cursor,last_write_time,updated_at")]
-    [InlineData("resolved_pending_inputs", "id,session_id,lane_id,kind,source,status,decision,title,detail,reason,tool_name,is_subagent,created_at,resolved_at")]
+    [InlineData("resolved_pending_inputs", "id,session_id,lane_id,kind,source,status,decision,action,detail,reason,tool_name,is_subagent,created_at,resolved_at,working_directory")]
     [InlineData("usage_limit_snapshots", "agent_id,payload,fetched_at")]
     [InlineData("cost_records", "id,session_id,repository_id,lane_id,agent_id,event_sequence,model,input_tokens,cached_input_tokens,cache_write_tokens,cache_write_long_tokens,output_tokens,reasoning_tokens,context_tokens,context_window,cost_usd,cost_source,occurred_at")]
     [InlineData("attachments", "id,session_id,blob_key,name,media_type,size_bytes,created_at,committed_at")]

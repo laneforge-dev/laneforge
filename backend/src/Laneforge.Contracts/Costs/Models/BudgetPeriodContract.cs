@@ -1,8 +1,9 @@
 namespace Laneforge.Contracts.Costs.Models;
 
+[EnumText]
 public enum BudgetPeriodContract
 {
-    Day,
-    Week,
-    Month
+    [Text("day")] Day,
+    [Text("week")] Week,
+    [Text("month")] Month
 }

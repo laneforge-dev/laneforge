@@ -1,3 +1,4 @@
+using Laneforge.Agents.Models.PendingInputs;
 using Laneforge.App.Sessions.PendingInputs;
 using Laneforge.App.Sessions.PendingInputs.Models;
 using Laneforge.Contracts.Sessions.Models;
@@ -14,9 +15,11 @@ internal static partial class Mapper
             Map(entry.Request.Kind),
             entry.Source,
             PendingInputStatusContract.Open,
-            entry.Request.Title,
+            Map(entry.Request.Action),
+            PendingInputTitles.Of(entry.Request.Action, entry.Request.ToolName, entry.Request.Subject),
             entry.Request.Detail,
             entry.Request.Reason,
+            entry.Request.WorkingDirectory,
             entry.Request.ToolName,
             entry.Request.ToolUseId,
             entry.Request.ToolInput,
@@ -35,9 +38,11 @@ internal static partial class Mapper
             record.Kind,
             record.Source,
             record.Status,
-            record.Title,
+            record.Action,
+            PendingInputTitles.Of(Map(record.Action), record.ToolName, record.Detail),
             record.Detail,
             record.Reason,
+            record.WorkingDirectory,
             record.ToolName,
             null,
             null,

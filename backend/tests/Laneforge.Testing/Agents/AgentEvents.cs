@@ -16,7 +16,7 @@ public static class AgentEvents
         new(new AgentUsage(model, input, 0, 0, output, 0, 0, null, null, null, null, null), new AgentCost(turnUsd, null, AgentCostSource.Reported));
 
     public static InputRequested Approval(string requestId, string toolName) =>
-        new(new PendingInputRequest(requestId, PendingInputKind.Approval, toolName, null, null, toolName, null, null, true, false, []));
+        new(new PendingInputRequest(requestId, PendingInputKind.Approval, PendingInputAction.UseTool, null, null, null, toolName, null, null, true, false, []));
 
     public static StatusChanged Status(AgentStatus status, string? externalSessionId = null) => new(status, externalSessionId, null);
 }

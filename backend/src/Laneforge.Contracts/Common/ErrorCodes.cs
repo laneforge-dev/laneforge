@@ -25,6 +25,12 @@ public static class ErrorCodes
     public const string AgentSessionActive = "Agent.SessionActive";
     public const string AgentStartFailed = "Agent.StartFailed";
     public const string AgentSendFailed = "Agent.SendFailed";
+    public const string AgentTurnFailed = "Agent.TurnFailed";
+    public const string AgentRetryScheduled = "Agent.RetryScheduled";
+    public const string AgentProcessExited = "Agent.ProcessExited";
+    public const string AgentConnectionClosed = "Agent.ConnectionClosed";
+    public const string AgentApprovalUnsupported = "Agent.ApprovalUnsupported";
+    public const string AgentEventUnreadable = "Agent.EventUnreadable";
     public const string AgentMessageNotFound = "Agent.MessageNotFound";
     public const string AgentArchiveActive = "Agent.ArchiveActive";
     public const string AttachmentRejected = "Attachment.Rejected";

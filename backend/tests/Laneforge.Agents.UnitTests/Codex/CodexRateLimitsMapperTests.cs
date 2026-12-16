@@ -25,7 +25,8 @@ public sealed class CodexRateLimitsMapperTests
         reading.Windows[1].Kind.Should().Be(UsageLimitWindowKind.Weekly);
         reading.Windows[1].Label.Should().Be("Weekly");
         reading.Windows[2].Kind.Should().Be(UsageLimitWindowKind.WeeklyModel);
-        reading.Windows[2].Label.Should().StartWith("GPT-5 high · ");
+        reading.Windows[2].Scope.Should().Be("GPT-5 high");
+        reading.Windows[2].Label.Should().Be("Weekly · GPT-5 high");
     }
 
     [Theory]

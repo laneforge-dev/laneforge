@@ -43,7 +43,7 @@ public sealed class CodexEventParserTests
 
         Parse(CodexMethod.TurnCompleted, """{"turn":{"id":"x","status":"failed","error":{"message":"boom"}}}""", state, events);
 
-        events.Should().Equal(new ErrorRaised("boom"), new StatusChanged(AgentStatus.Idle, "t", null));
+        events.Should().Equal(new ErrorRaised(Detail: "boom"), new StatusChanged(AgentStatus.Idle, "t", null));
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class CodexEventParserTests
 
         Parse(CodexMethod.Error, """{"error":{"message":"overloaded","additionalDetails":"try later"},"willRetry":true}""", new CodexSessionState("/repo"), events);
 
-        events.Should().Equal(new RetryScheduled("overloaded try later"));
+        events.Should().Equal(new RetryScheduled(Detail: "overloaded try later"));
     }
 
     [Fact]

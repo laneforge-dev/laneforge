@@ -30,7 +30,7 @@ public sealed class CostActivityReaderTests : IAsyncLifetime
             new ToolStarted(new AgentToolCall("t1", "Read", AgentToolCategory.Read, "{\"file\":\"a\"}", "/repo/a.cs")),
             new ToolFinished("t1", "abcd", true, null, []),
             new FileChanged("/repo/b.cs", "t2"),
-            new RetryScheduled("again"),
+            new RetryScheduled(Detail: "again"),
             new TextReceived("ignored", []));
     }
 

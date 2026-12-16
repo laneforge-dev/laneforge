@@ -111,7 +111,7 @@ internal static partial class ClaudeUsageParser
 
         if (extraUsage is { IsEnabled: true, Utilization: { } utilization })
         {
-            windows.Add(new UsageLimitWindow("claude:extra", UsageLimitWindowKind.Other, "Extra usage", utilization, null, null));
+            windows.Add(new UsageLimitWindow("claude:extra", UsageLimitWindowKind.ExtraUsage, null, utilization, null, null));
         }
 
         return windows;
@@ -133,13 +133,13 @@ internal static partial class ClaudeUsageParser
         var resetsAt = DateTimeOffset.TryParse(limit.ResetsAt, CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed)
             ? parsed
             : (DateTimeOffset?)null;
-        var model = limit.Scope?.Model?.DisplayName ?? limit.Group ?? "Scoped";
+        var model = limit.Scope?.Model?.DisplayName ?? limit.Group;
         return kind switch
         {
-            "session" => new UsageLimitWindow("claude:session", UsageLimitWindowKind.Session, "5-hour window", percent, resetsAt, SessionMinutes),
-            "weekly_all" => new UsageLimitWindow("claude:weekly", UsageLimitWindowKind.Weekly, "Weekly", percent, resetsAt, WeekMinutes),
+            "session" => new UsageLimitWindow("claude:session", UsageLimitWindowKind.Session, null, percent, resetsAt, SessionMinutes),
+            "weekly_all" => new UsageLimitWindow("claude:weekly", UsageLimitWindowKind.Weekly, null, percent, resetsAt, WeekMinutes),
             "weekly_scoped" => new UsageLimitWindow(
-                $"claude:weekly:{model}", UsageLimitWindowKind.WeeklyModel, $"Weekly · {model}", percent, resetsAt, WeekMinutes),
+                $"claude:weekly:{model ?? "scoped"}", UsageLimitWindowKind.WeeklyModel, model, percent, resetsAt, WeekMinutes),
             _ => new UsageLimitWindow($"claude:{kind}", UsageLimitWindowKind.Other, limit.Group ?? kind, percent, resetsAt, null)
         };
     }
@@ -157,11 +157,11 @@ internal static partial class ClaudeUsageParser
             var percent = double.Parse(match.Groups["percent"].Value, CultureInfo.InvariantCulture);
             var scope = match.Groups["scope"].Value;
             windows.Add(match.Groups["name"].Value == "session"
-                ? new UsageLimitWindow("claude:session", UsageLimitWindowKind.Session, "5-hour window", percent, null, SessionMinutes)
+                ? new UsageLimitWindow("claude:session", UsageLimitWindowKind.Session, null, percent, null, SessionMinutes)
                 : scope == "all models"
-                    ? new UsageLimitWindow("claude:weekly", UsageLimitWindowKind.Weekly, "Weekly", percent, null, WeekMinutes)
+                    ? new UsageLimitWindow("claude:weekly", UsageLimitWindowKind.Weekly, null, percent, null, WeekMinutes)
                     : new UsageLimitWindow(
-                        $"claude:weekly:{scope}", UsageLimitWindowKind.WeeklyModel, $"Weekly · {scope}", percent, null, WeekMinutes));
+                        $"claude:weekly:{scope}", UsageLimitWindowKind.WeeklyModel, scope, percent, null, WeekMinutes));
         }
 
         return windows;

@@ -46,7 +46,7 @@ internal static class CodexApprovals
     {
         var request = JsonLine.TryRead(parameters, CodexJsonContext.Default.CodexCommandApprovalRequest, out var parsed) ? parsed : new CodexCommandApprovalRequest();
         return new PendingInputRequest(
-            requestId, PendingInputKind.Approval, "Run a command", request.Command, CommandReason(request.Cwd, request.Reason),
+            requestId, PendingInputKind.Approval, PendingInputAction.RunCommand, request.Command, request.Reason, request.Cwd,
             "Bash", request.ItemId, Raw(parameters), CanAllowForSession: true, IsSubagent: false, Questions: []);
     }
 
@@ -54,18 +54,8 @@ internal static class CodexApprovals
     {
         var request = JsonLine.TryRead(parameters, CodexJsonContext.Default.CodexFileChangeApprovalRequest, out var parsed) ? parsed : new CodexFileChangeApprovalRequest();
         return new PendingInputRequest(
-            requestId, PendingInputKind.Approval, "Apply file changes", request.GrantRoot, request.Reason,
+            requestId, PendingInputKind.Approval, PendingInputAction.ApplyFileChanges, request.GrantRoot, request.Reason, null,
             "FileChange", request.ItemId, Raw(parameters), CanAllowForSession: true, IsSubagent: false, Questions: []);
-    }
-
-    private static string? CommandReason(string? cwd, string? reason)
-    {
-        if (cwd is not { Length: > 0 })
-        {
-            return reason;
-        }
-
-        return reason is { Length: > 0 } ? $"Folder: {cwd}\nReason: {reason}" : $"Folder: {cwd}";
     }
 
     private static string? Raw(ReadOnlySpan<byte> parameters) =>

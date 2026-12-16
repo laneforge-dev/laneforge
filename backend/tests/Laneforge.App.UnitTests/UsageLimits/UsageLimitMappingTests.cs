@@ -15,7 +15,7 @@ public sealed class UsageLimitMappingTests
     private static readonly UsageLimitReading Good = new(
         UsageLimitState.Available,
         "pro",
-        [new UsageLimitWindow("codex:primary", UsageLimitWindowKind.Session, "5-hour window", 20, Now.AddHours(2), 300)],
+        [new UsageLimitWindow("codex:primary", UsageLimitWindowKind.Session, null, 20, Now.AddHours(2), 300)],
         new UsageLimitCredits(true, false, "12.5"),
         false,
         null);
@@ -28,7 +28,7 @@ public sealed class UsageLimitMappingTests
         contract.AgentId.Should().Be("codex");
         contract.State.Should().Be(UsageLimitStateContract.Available);
         contract.Plan.Should().Be("pro");
-        contract.Windows.Should().ContainSingle().Which.Should().Be(new UsageLimitWindowContract("codex:primary", UsageLimitWindowKindContract.Session, "5-hour window", 20, Now.AddHours(2), 300));
+        contract.Windows.Should().ContainSingle().Which.Should().Be(new UsageLimitWindowContract("codex:primary", UsageLimitWindowKindContract.Session, "5-hour window", null, 20, Now.AddHours(2), 300));
         contract.Credits.Should().Be(new UsageLimitCreditsContract(true, false, "12.5"));
         contract.Message.Should().BeNull();
     }

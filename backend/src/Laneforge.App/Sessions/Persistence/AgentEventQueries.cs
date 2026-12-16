@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Laneforge.Agents.Exceptions;
 using Laneforge.Agents.Models.Events;
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Persistence;
@@ -34,11 +35,11 @@ internal static class AgentEventQueries
     {
         try
         {
-            return JsonSerializer.Deserialize(record.Payload, AgentEventJsonContext.Default.AgentEvent) ?? new ErrorRaised("Unreadable event.");
+            return JsonSerializer.Deserialize(record.Payload, AgentEventJsonContext.Default.AgentEvent) ?? new ErrorRaised(AgentsErrorCodes.EventUnreadable);
         }
         catch (JsonException)
         {
-            return new ErrorRaised("Unreadable event.");
+            return new ErrorRaised(AgentsErrorCodes.EventUnreadable);
         }
     }
 

@@ -1,6 +1,5 @@
 using Laneforge.Agents.Codex.Protocol.RateLimits;
 using Laneforge.Agents.Codex.Protocol.Responses;
-using Laneforge.Agents.Common.UsageLimits;
 
 namespace Laneforge.Agents.Codex.UsageLimits;
 
@@ -102,7 +101,7 @@ internal static class CodexRateLimitsMapper
         if (snapshot.IndividualLimit is { RemainingPercent: { } remaining } limit
             && !string.Equals(limit.Limit, Unlimited, StringComparison.OrdinalIgnoreCase))
         {
-            Add(new UsageLimitWindow($"{snapshot.LimitId}:spend", UsageLimitWindowKind.Other, "Spend limit", 100 - remaining, ResetsAt(limit.ResetsAt), null), windows, skipExisting);
+            Add(new UsageLimitWindow($"{snapshot.LimitId}:spend", UsageLimitWindowKind.Spend, null, 100 - remaining, ResetsAt(limit.ResetsAt), null), windows, skipExisting);
         }
     }
 
@@ -137,20 +136,16 @@ internal static class CodexRateLimitsMapper
         var minutes = window.WindowDurationMins is { } duration and > 0 and <= int.MaxValue ? (int)duration : (int?)null;
         var weekly = UsageLimitLabels.IsWeekly(minutes);
         UsageLimitWindowKind kind;
-        string label;
         if (isMain)
         {
-            var isWeeklySlot = weekly || slot == "secondary";
-            kind = isWeeklySlot ? UsageLimitWindowKind.Weekly : UsageLimitWindowKind.Session;
-            label = isWeeklySlot ? weekly ? "Weekly" : UsageLimitLabels.Duration(minutes) : UsageLimitLabels.Window(minutes);
+            kind = weekly || slot == "secondary" ? UsageLimitWindowKind.Weekly : UsageLimitWindowKind.Session;
         }
         else
         {
             kind = weekly ? UsageLimitWindowKind.WeeklyModel : UsageLimitWindowKind.Other;
-            label = $"{snapshot.LimitName ?? snapshot.LimitId} · {UsageLimitLabels.Duration(minutes)}";
         }
 
-        return new UsageLimitWindow($"{snapshot.LimitId}:{slot}", kind, label, usedPercent, ResetsAt(window.ResetsAt), minutes);
+        return new UsageLimitWindow($"{snapshot.LimitId}:{slot}", kind, isMain ? null : snapshot.LimitName ?? snapshot.LimitId, usedPercent, ResetsAt(window.ResetsAt), minutes);
     }
 
     private static DateTimeOffset? ResetsAt(long? seconds) =>

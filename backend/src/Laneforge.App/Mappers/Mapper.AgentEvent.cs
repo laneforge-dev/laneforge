@@ -50,19 +50,20 @@ internal static partial class Mapper
                 usage.Usage.ContextTokens,
                 usage.Usage.ContextWindow,
                 usage.Usage.OccurredAt),
-            CostSource = usage.Cost.Source == AgentCostSource.Estimated ? CostSourceContract.Estimated : CostSourceContract.Reported
+            CostSource = Map(usage.Cost.Source)
         },
-        ErrorRaised error => BuildEvent(record, AgentEventKindContract.Error, error.Text) with { IsError = true },
-        RetryScheduled retry => BuildEvent(record, AgentEventKindContract.Retry, retry.Text),
-        InputRequested requested => BuildEvent(record, AgentEventKindContract.InputRequested, requested.Request.Title) with
+        ErrorRaised error => BuildEvent(record, AgentEventKindContract.Error, error.Detail) with { IsError = true, ErrorCode = error.Code, Values = error.Values },
+        RetryScheduled retry => BuildEvent(record, AgentEventKindContract.Retry, retry.Detail) with { ErrorCode = retry.Code, Values = retry.Values },
+        InputRequested requested => BuildEvent(record, AgentEventKindContract.InputRequested, null) with
         {
+            InputResolution = Map(PendingInputResolution.Of(requested.Request, null)),
             ToolName = requested.Request.ToolName,
             ToolUseId = requested.Request.ToolUseId,
             ToolInput = requested.Request.ToolInput
         },
         InputClosed closed => BuildEvent(record, closed.Status is PendingInputStatus.Answered or PendingInputStatus.AnsweredElsewhere
             ? AgentEventKindContract.InputResolved
-            : AgentEventKindContract.InputCancelled, null),
+            : AgentEventKindContract.InputCancelled, null) with { InputResolution = closed.Resolution is { } resolution ? Map(resolution) : null },
         SessionCleared => BuildEvent(record, AgentEventKindContract.Cleared, null),
         ModeChanged mode => BuildEvent(record, AgentEventKindContract.ModeChanged, mode.Mode),
         _ => BuildEvent(record, AgentEventKindContract.Status, null)

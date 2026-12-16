@@ -117,7 +117,7 @@ internal sealed class ClaudeHooks(ClaudePluginInstaller installer, ClaudePluginS
         };
 
     private static PendingInputRequest Notice(Protocol.Hooks.ClaudeHookPayloadJson hook) =>
-        new(NoticeId(hook), PendingInputKind.Elicitation, "MCP server needs input", hook.Message, null, null, null, null, false, hook.AgentId is { Length: > 0 }, []);
+        new(NoticeId(hook), PendingInputKind.Elicitation, PendingInputAction.ProvideServerInput, hook.Message, null, null, null, null, null, false, hook.AgentId is { Length: > 0 }, []);
 
     private static string NoticeId(Protocol.Hooks.ClaudeHookPayloadJson hook) => hook.ElicitationId ?? hook.McpServerName ?? "elicitation";
 

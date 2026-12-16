@@ -9,7 +9,7 @@ public sealed class UsageLimitEntryTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 7, 12, 0, 0, TimeSpan.Zero);
     private static readonly AgentId Agent = new("codex");
-    private static readonly UsageLimitReading Good = new(UsageLimitState.Available, "pro", [new UsageLimitWindow("w1", UsageLimitWindowKind.Session, "5h", 20, null, 300)], null, false, null);
+    private static readonly UsageLimitReading Good = new(UsageLimitState.Available, "pro", [new UsageLimitWindow("w1", UsageLimitWindowKind.Session, null, 20, null, 300)], null, false, null);
 
     private readonly UsageLimitsOptions _options = new();
 
@@ -79,7 +79,7 @@ public sealed class UsageLimitEntryTests
     public void Push_merges_into_the_last_good_reading_and_keeps_the_next_refresh()
     {
         var entry = UsageLimitEntry.Empty(Agent) with { LastGood = Good, Failures = 2, NextRefreshAt = Now.AddMinutes(7) };
-        var update = Good with { Plan = null, Windows = [new UsageLimitWindow("w2", UsageLimitWindowKind.Weekly, "week", 50, null, null)] };
+        var update = Good with { Plan = null, Windows = [new UsageLimitWindow("w2", UsageLimitWindowKind.Weekly, null, 50, null, null)] };
 
         var next = entry.Apply(update, Now);
 
@@ -95,7 +95,7 @@ public sealed class UsageLimitEntryTests
     {
         var state = new UsageLimitsState(RuntimeServices.Create(new FakeTimeProvider(Now)));
         state.Report(Agent, Good);
-        state.Report(Agent, Good with { Windows = [new UsageLimitWindow("w2", UsageLimitWindowKind.Weekly, "week", 50, null, null)] });
+        state.Report(Agent, Good with { Windows = [new UsageLimitWindow("w2", UsageLimitWindowKind.Weekly, null, 50, null, null)] });
 
         var push = state.TakePushes().Should().ContainSingle().Subject;
 

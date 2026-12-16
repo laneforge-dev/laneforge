@@ -17,9 +17,10 @@ public sealed class CodexApprovalsTests
 
         request.Should().NotBeNull();
         request!.RequestId.Should().Be("900");
-        request.Title.Should().Be("Run a command");
+        request.Action.Should().Be(PendingInputAction.RunCommand);
         request.Detail.Should().Be("rm -rf build");
-        request.Reason.Should().Be("Folder: /repo\nReason: clean");
+        request.Reason.Should().Be("clean");
+        request.WorkingDirectory.Should().Be("/repo");
         request.ToolName.Should().Be("Bash");
         request.ToolUseId.Should().Be("cmd-1");
         request.CanAllowForSession.Should().BeTrue();

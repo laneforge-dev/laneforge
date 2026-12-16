@@ -23,4 +23,7 @@ public sealed record AgentEventContract(
     CostSourceContract? CostSource,
     string? ToolResultData,
     IReadOnlyList<AgentAttachmentContract> Attachments,
-    IReadOnlyList<AgentMediaReferenceContract> Media);
+    IReadOnlyList<AgentMediaReferenceContract> Media,
+    string? ErrorCode = null,
+    IReadOnlyDictionary<string, string>? Values = null,
+    PendingInputResolutionContract? InputResolution = null);

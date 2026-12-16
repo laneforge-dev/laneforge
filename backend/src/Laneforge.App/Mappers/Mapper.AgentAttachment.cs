@@ -7,7 +7,7 @@ internal static partial class Mapper
 {
     public static AgentAttachmentContract Map(DeliveredAttachment attachment) =>
         new(attachment.Id, attachment.Name, attachment.MediaType, attachment.Size, AttachmentKind(attachment.MediaType),
-            attachment.Delivery == AttachmentDelivery.Native ? AgentAttachmentDeliveryContract.Native : AgentAttachmentDeliveryContract.Path);
+            Map(attachment.Delivery));
 
     public static AgentAttachmentContract Map(AgentAttachment attachment) =>
         new(attachment.Id, attachment.Name, attachment.MediaType, attachment.Size, AttachmentKind(attachment.MediaType), AgentAttachmentDeliveryContract.Path);

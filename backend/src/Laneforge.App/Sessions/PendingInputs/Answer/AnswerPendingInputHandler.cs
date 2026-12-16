@@ -78,7 +78,7 @@ internal sealed class AnswerPendingInputHandler(
         var session = await work.Store.AgentSessions.GetRequiredAsync(entry.SessionId, cancellationToken);
         live.TakeInput(entry.Request.RequestId);
         pendingInputs.Resolve(work, entry.Id, PendingInputStatusContract.Answered, answer);
-        List<AgentEvent> events = [new InputClosed(entry.Request.RequestId, PendingInputStatus.Answered)];
+        List<AgentEvent> events = [new InputClosed(entry.Request.RequestId, PendingInputStatus.Answered, PendingInputResolution.Of(entry.Request, answer))];
         if (entry.Request.Kind == PendingInputKind.Plan && answer.Decision != PendingInputDecision.Deny)
         {
             var mode = answer.PlanMode ?? AgentModes.AcceptEdits;

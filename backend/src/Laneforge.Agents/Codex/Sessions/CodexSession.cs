@@ -132,7 +132,7 @@ internal sealed class CodexSession(
         if (CodexApprovals.IsUnsupported(incoming.Envelope.Method))
         {
             await client.RespondAsync(id, CodexApprovals.UnsupportedDecision(incoming.Envelope.Method), cancellationToken);
-            batch.Add(new ErrorRaised($"Codex asked for an unsupported approval ({incoming.MethodName()}), so it was declined."));
+            batch.Add(new ErrorRaised(AgentsErrorCodes.ApprovalUnsupported, Values: new ErrorValues { { "agentId", CodexAgent.Id.Value }, { "method", incoming.MethodName() } }));
             return;
         }
 
