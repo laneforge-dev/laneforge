@@ -8,6 +8,7 @@ public sealed class FakeAgentObservedSessions : IAgentObservedSessions
 {
     private readonly List<ObservedSource> _sources = [];
     private readonly Dictionary<string, Queue<ObservedChunk>> _chunks = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ObservedCursor> _positions = new(StringComparer.Ordinal);
     private readonly List<ObservedSessionHead> _heads = [];
 
     public FakeAgentObservedSessions AddChunk(ObservedSource source, ObservedChunk chunk)
@@ -67,10 +68,12 @@ public sealed class FakeAgentObservedSessions : IAgentObservedSessions
         {
             if (_chunks.TryGetValue(source.Key, out var queue) && queue.TryDequeue(out var chunk))
             {
+                _positions[source.Key] = chunk.Next;
                 return Task.FromResult(chunk);
             }
 
-            return Task.FromResult(new ObservedChunk(null, null, null, null, null, [], false, false, false, cursor ?? new ObservedCursor(string.Empty)));
+            var position = _positions.TryGetValue(source.Key, out var reached) ? reached : cursor ?? new ObservedCursor(string.Empty);
+            return Task.FromResult(new ObservedChunk(null, null, null, null, null, [], false, false, false, position));
         }
     }
 
