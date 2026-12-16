@@ -6,6 +6,7 @@ using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Costs.Persistence;
 using Laneforge.App.Costs.Yield;
 using Laneforge.App.Persistence;
+using Laneforge.App.Persistence.Connections;
 using Laneforge.App.Workspaces.Lanes.Models;
 
 namespace Laneforge.App.Costs.Report;
@@ -13,23 +14,38 @@ namespace Laneforge.App.Costs.Report;
 [ScopedService]
 internal sealed class CostReportReader(IStoreSqlReader sql, IModelPricing pricing)
 {
+    private const string DayBucket = "%Y-%m-%d";
+    private const string HourBucket = "%Y-%m-%dT%H";
+
     public async Task<CostReportData> ReadAsync(CostReportRange range, Guid? repositoryId, AgentId? agent, CancellationToken cancellationToken)
     {
         var current = Parameters(range.From, range.To, range.UtcOffset, repositoryId, agent);
         var previous = Parameters(range.PreviousFrom, range.From, range.UtcOffset, repositoryId, agent);
-        var totals = await sql.QueryAsync(CostReportSql.Totals, current, CostTotalsRow.Read, cancellationToken);
+        var groups = await sql.QueryAsync(CostReportSql.Groups, [.. current, new StoreParameter("@bucket", range.Hourly ? HourBucket : DayBucket)], CostGroupRow.Read, cancellationToken);
         var previousTotals = await sql.QueryAsync(CostReportSql.Totals, previous, CostTotalsRow.Read, cancellationToken);
-        var unpriced = await sql.QueryAsync(CostReportSql.UnpricedModels, current, CostUnpricedModelRow.Read, cancellationToken);
-        var days = await sql.QueryAsync(CostReportSql.ByDay, current, CostBucketRow.Read, cancellationToken);
-        IReadOnlyList<CostBucketRow> hours = range.Hourly
-            ? await sql.QueryAsync(CostReportSql.ByHour, current, CostBucketRow.Read, cancellationToken)
-            : [];
-        var repositories = await sql.QueryAsync(CostReportSql.ByRepository, current, CostBucketRow.ReadRepository, cancellationToken);
-        var lanes = await sql.QueryAsync(CostReportSql.ByLane, current, CostBucketRow.Read, cancellationToken);
-        var modelRows = await sql.QueryAsync(CostReportSql.ByModel, current, CostModelRow.Read, cancellationToken);
-        var sessions = await sql.QueryAsync(CostReportSql.BySession, current, CostSessionRow.Read, cancellationToken);
-        var laneRows = await sql.QueryAsync(CostReportSql.Lanes, current, CostLaneRow.Read, cancellationToken);
+        var repositoryRows = await sql.QueryAsync(CostReportSql.Repositories, [], CostRepositoryRow.Read, cancellationToken);
+        var sessionRows = await sql.QueryAsync(CostReportSql.Sessions, [Ids(CostReportGroups.Distinct(groups, static group => group.SessionId))], CostSessionRow.Read, cancellationToken);
+        var laneRows = await sql.QueryAsync(CostReportSql.Lanes, [Ids(CostReportGroups.Distinct(groups, static group => group.LaneId))], CostLaneRow.Read, cancellationToken);
 
+        var repositoriesById = new Dictionary<string, CostRepositoryRow>(repositoryRows.Count, StringComparer.Ordinal);
+        foreach (var row in repositoryRows)
+        {
+            repositoriesById[row.Id] = row;
+        }
+
+        var sessionsById = new Dictionary<string, CostSessionRow>(sessionRows.Count, StringComparer.Ordinal);
+        foreach (var row in sessionRows)
+        {
+            sessionsById[SqliteValues.FromGuid(row.SessionId)] = row;
+        }
+
+        var laneNames = new Dictionary<string, string>(laneRows.Count, StringComparer.Ordinal);
+        foreach (var row in laneRows)
+        {
+            laneNames[SqliteValues.FromGuid(row.LaneId)] = row.Name;
+        }
+
+        var modelRows = CostReportGroups.Models(groups);
         var models = new List<CostBucketRow>(modelRows.Count);
         double? credits = null;
         foreach (var row in modelRows)
@@ -59,21 +75,23 @@ internal sealed class CostReportReader(IStoreSqlReader sql, IModelPricing pricin
         }
 
         return new CostReportData(
-            totals.Count > 0 ? totals[0] : CostTotalsRow.Empty,
+            CostReportGroups.Totals(groups),
             previousTotals.Count > 0 ? previousTotals[0] : CostTotalsRow.Empty,
-            unpriced,
-            days,
-            hours,
-            repositories,
-            lanes,
+            CostReportGroups.UnpricedModels(groups),
+            CostReportGroups.Days(groups),
+            range.Hourly ? CostReportGroups.Hours(groups) : [],
+            CostReportGroups.Repositories(groups, repositoriesById),
+            CostReportGroups.Lanes(groups, laneNames),
             models,
-            sessions,
+            CostReportGroups.Sessions(groups, sessionsById),
             costLanes,
             credits);
     }
 
     public static string OffsetModifier(TimeSpan utcOffset) =>
         string.Create(CultureInfo.InvariantCulture, $"{(utcOffset < TimeSpan.Zero ? "-" : "+")}{Math.Abs((int)utcOffset.TotalMinutes)} minutes");
+
+    private static StoreParameter Ids(string[] ids) => new("@ids", $"[\"{string.Join("\",\"", ids)}\"]");
 
     private static StoreParameter[] Parameters(DateTimeOffset from, DateTimeOffset to, TimeSpan utcOffset, Guid? repositoryId, AgentId? agent) =>
     [

@@ -26,6 +26,8 @@ internal sealed class CostLaneRow
 
     public LaneStatus Status { get; set; }
 
+    public string Name { get; set; } = "";
+
     public static CostLaneRow Read(ref StoreRowReader row) => new()
     {
         LaneId = row.Get<Guid>(0),
@@ -37,6 +39,7 @@ internal sealed class CostLaneRow
         ForkCommit = row.GetString(6),
         LastHeadCommit = row.GetString(7),
         MergedAt = row.GetNullable<DateTimeOffset>(8),
-        Status = LaneStatusText.Parse(row.Get<string>(9))
+        Status = LaneStatusText.Parse(row.Get<string>(9)),
+        Name = row.Get<string>(10)
     };
 }

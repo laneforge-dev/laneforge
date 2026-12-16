@@ -1,5 +1,3 @@
-using Laneforge.App.Costs.Report;
-
 namespace Laneforge.App.Costs.Persistence;
 
 internal static class CostReportSql
@@ -8,13 +6,6 @@ internal static class CostReportSql
         r.occurred_at >= @from AND r.occurred_at < @to
         AND (@repository_id IS NULL OR r.repository_id = @repository_id)
         AND (@agent_id IS NULL OR r.agent_id = @agent_id)
-        """;
-
-    public const string Sums = """
-        COALESCE(SUM(r.cost_usd), 0.0) AS CostUsd,
-        COALESCE(SUM(CASE WHEN r.cost_source = 'estimated' THEN r.cost_usd END), 0.0) AS EstimatedUsd,
-        COALESCE(SUM(r.input_tokens + r.cached_input_tokens + r.cache_write_tokens + r.output_tokens), 0) AS Tokens,
-        COUNT(DISTINCT r.session_id) AS Sessions
         """;
 
     public const string Totals = $"""
@@ -26,53 +17,40 @@ internal static class CostReportSql
         FROM cost_records r WHERE {Filter};
         """;
 
-    public const string ByDay = $"""
-        SELECT strftime('%Y-%m-%d', r.occurred_at, @offset) AS Key,
-               strftime('%Y-%m-%d', r.occurred_at, @offset) AS Label,
-               {Sums}
-        FROM cost_records r WHERE {Filter}
-        GROUP BY Key ORDER BY Key;
-        """;
-
-    public const string ByHour = $"""
-        SELECT strftime('%Y-%m-%dT%H', r.occurred_at, @offset) AS Key,
-               strftime('%Y-%m-%dT%H', r.occurred_at, @offset) AS Label,
-               {Sums}
-        FROM cost_records r WHERE {Filter}
-        GROUP BY Key ORDER BY Key;
-        """;
-
-    public const string ByRepository = $"""
-        SELECT r.repository_id AS Key,
-               p.name AS Label,
-               {Sums},
-               p.deleted_at IS NOT NULL AS Removed
-        FROM cost_records r JOIN repositories p ON p.id = r.repository_id
-        WHERE {Filter}
-        GROUP BY r.repository_id ORDER BY CostUsd DESC, Key;
-        """;
-
-    public const string ByLane = $"""
-        SELECT r.lane_id AS Key,
-               l.name AS Label,
-               {Sums}
-        FROM cost_records r JOIN lanes l ON l.id = r.lane_id
-        WHERE {Filter}
-        GROUP BY r.lane_id ORDER BY CostUsd DESC, Key;
-        """;
-
-    public const string ByModel = $"""
-        SELECT COALESCE(r.model, '{CostReportLabels.UnknownModel}') AS Key,
-               {Sums},
+    public const string Groups = $"""
+        SELECT r.session_id AS SessionId,
+               r.repository_id AS RepositoryId,
+               r.lane_id AS LaneId,
+               r.model AS Model,
+               strftime(@bucket, r.occurred_at, @offset) AS Bucket,
+               COALESCE(SUM(r.cost_usd), 0.0) AS CostUsd,
+               COALESCE(SUM(CASE WHEN r.cost_source = 'estimated' THEN r.cost_usd END), 0.0) AS EstimatedUsd,
                COALESCE(SUM(r.input_tokens), 0) AS InputTokens,
                COALESCE(SUM(r.cached_input_tokens), 0) AS CachedInputTokens,
-               COALESCE(SUM(r.output_tokens), 0) AS OutputTokens
-        FROM cost_records r WHERE {Filter}
-        GROUP BY Key ORDER BY CostUsd DESC, Key;
+               COALESCE(SUM(r.cache_write_tokens), 0) AS CacheWriteTokens,
+               COALESCE(SUM(r.output_tokens), 0) AS OutputTokens,
+               COALESCE(SUM(CASE WHEN r.cost_usd IS NULL THEN r.input_tokens + r.cached_input_tokens + r.cache_write_tokens + r.output_tokens END), 0) AS UnpricedTokens,
+               COUNT(r.cost_usd) < COUNT(*) AS HasUnpriced
+        FROM cost_records r NOT INDEXED WHERE {Filter}
+        GROUP BY r.session_id, r.repository_id, r.lane_id, r.model, Bucket;
         """;
 
-    public const string BySession = $"""
-        SELECT r.session_id AS SessionId,
+    public const string Records = """
+        SELECT r.session_id, r.event_sequence, r.model, r.input_tokens, r.cached_input_tokens, r.cache_write_tokens,
+               r.cache_write_long_tokens, r.output_tokens, r.reasoning_tokens, r.context_tokens, r.context_window,
+               r.cost_usd, r.cost_source, r.occurred_at
+        FROM cost_records r
+        WHERE r.session_id = @session_id
+        ORDER BY r.event_sequence;
+        """;
+
+    public const string Repositories = """
+        SELECT p.id AS Id, p.name AS Name, p.deleted_at IS NOT NULL AS Removed
+        FROM repositories p;
+        """;
+
+    public const string Sessions = """
+        SELECT s.id AS SessionId,
                s.title AS Title,
                s.agent_id AS AgentId,
                s.repository_id AS RepositoryId,
@@ -83,16 +61,12 @@ internal static class CostReportSql
                s.deleted_at AS DeletedAt,
                s.concise_responses AS ConciseResponses,
                s.compact_command_output AS CompactCommandOutput,
-               COALESCE(SUM(r.cost_usd), 0.0) AS CostUsd,
-               COALESCE(SUM(CASE WHEN r.cost_source = 'estimated' THEN r.cost_usd END), 0.0) AS EstimatedUsd,
-               COALESCE(SUM(r.input_tokens + r.cached_input_tokens + r.cache_write_tokens + r.output_tokens), 0) AS Tokens,
-               COALESCE((SELECT MAX(e.sequence) FROM agent_events e WHERE e.session_id = r.session_id), 0) AS LastSequence
-        FROM cost_records r JOIN agent_sessions s ON s.id = r.session_id
-        WHERE {Filter}
-        GROUP BY r.session_id ORDER BY CostUsd DESC, SessionId;
+               COALESCE((SELECT MAX(e.sequence) FROM agent_events e WHERE e.session_id = s.id), 0) AS LastSequence
+        FROM agent_sessions s
+        WHERE s.id IN (SELECT value FROM json_each(@ids));
         """;
 
-    public const string Lanes = $"""
+    public const string Lanes = """
         SELECT l.id AS LaneId,
                l.repository_id AS RepositoryId,
                p.path AS RepositoryPath,
@@ -102,17 +76,11 @@ internal static class CostReportSql
                l.fork_commit AS ForkCommit,
                l.last_head_commit AS LastHeadCommit,
                l.merged_at AS MergedAt,
-               l.status AS Status
+               l.status AS Status,
+               l.name AS Name
         FROM lanes l JOIN repositories p ON p.id = l.repository_id
-        WHERE l.id IN (SELECT DISTINCT r.lane_id FROM cost_records r WHERE {Filter})
+        WHERE l.id IN (SELECT value FROM json_each(@ids))
         ORDER BY l.repository_id, l.id;
-        """;
-
-    public const string UnpricedModels = $"""
-        SELECT DISTINCT r.model AS Model
-        FROM cost_records r
-        WHERE {Filter} AND r.cost_usd IS NULL AND r.model IS NOT NULL
-        ORDER BY Model;
         """;
 
     public const string Ledger = """

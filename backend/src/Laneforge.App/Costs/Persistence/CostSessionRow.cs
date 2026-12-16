@@ -49,9 +49,6 @@ internal sealed class CostSessionRow
         DeletedAt = row.GetNullable<DateTimeOffset>(8),
         ConciseResponses = row.Get<bool>(9),
         CompactCommandOutput = row.Get<bool>(10),
-        CostUsd = row.Get<double>(11),
-        EstimatedUsd = row.Get<double>(12),
-        Tokens = row.Get<long>(13),
-        LastSequence = row.Get<long>(14)
+        LastSequence = row.Get<long>(11)
     };
 }

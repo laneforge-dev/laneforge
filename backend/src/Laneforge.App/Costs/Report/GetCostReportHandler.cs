@@ -18,7 +18,7 @@ namespace Laneforge.App.Costs.Report;
 
 internal sealed class GetCostReportHandler(
     CostReportReader reports,
-    ILaneforgeStore store,
+    CostRecordReader records,
     CostActivityReader activity,
     LaneYieldReader yields,
     CostAnalyzer analyzer,
@@ -57,34 +57,13 @@ internal sealed class GetCostReportHandler(
             return [];
         }
 
-        var sessionIds = new Guid[data.Sessions.Count];
-        for (var index = 0; index < sessionIds.Length; index++)
-        {
-            sessionIds[index] = data.Sessions[index].SessionId;
-        }
-
-        var records = await store.CostRecords.ForSessions(sessionIds, range.From, range.To)
-            .OrderBy(record => record.SessionId)
-            .ThenBy(record => record.EventSequence)
-            .ToListAsync(cancellationToken);
-        var bySession = new Dictionary<Guid, List<CostRecord>>(sessionIds.Length);
-        foreach (var record in records)
-        {
-            if (!bySession.TryGetValue(record.SessionId, out var list))
-            {
-                list = [];
-                bySession[record.SessionId] = list;
-            }
-
-            list.Add(record);
-        }
-
         var inputs = new CostSessionInput[data.Sessions.Count];
         for (var index = 0; index < inputs.Length; index++)
         {
             var row = data.Sessions[index];
+            var sessionRecords = await records.ReadAsync(new SessionCostRecordsKey(row.SessionId, row.LastSequence), cancellationToken);
             var sessionActivity = await activity.ReadAsync(new SessionActivityKey(row.SessionId, row.LastSequence), cancellationToken);
-            inputs[index] = CostInputs.Build(row, bySession.TryGetValue(row.SessionId, out var list) ? list : [], sessionActivity, range.From, range.To);
+            inputs[index] = CostInputs.Build(row, sessionRecords.Between(range.From, range.To), sessionActivity, range.From, range.To);
         }
 
         return inputs;
