@@ -101,7 +101,7 @@ internal static class FakeClaudeTerminal
             using var process = Process.GetProcessById(pid);
             return !process.HasExited;
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             return false;
         }
