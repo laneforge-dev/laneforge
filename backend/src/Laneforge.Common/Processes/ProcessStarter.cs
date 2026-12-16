@@ -38,11 +38,11 @@ internal sealed class ProcessStarter(IProcessControl control, IUserEnvironment e
     {
         var redirect = request.Launch is ProcessLaunch.Attached;
         var executable = request.Executable;
-        IReadOnlyList<string> arguments = request.Arguments;
+        string? commandLine = null;
         if (OperatingSystem.IsWindows() && WindowsCommandLine.RequiresCommandShell(executable))
         {
             var commandShell = environment.Variable("ComSpec") is { Length: > 0 } value ? value : "cmd.exe";
-            arguments = [WindowsCommandLine.BuildCommandShellArguments(executable, arguments)];
+            commandLine = WindowsCommandLine.BuildCommandShellArguments(executable, request.Arguments);
             executable = commandShell;
         }
 
@@ -67,9 +67,17 @@ internal sealed class ProcessStarter(IProcessControl control, IUserEnvironment e
         {
             startInfo.CreateNewProcessGroup = true;
         }
-        foreach (var argument in arguments)
+
+        if (commandLine is not null)
         {
-            startInfo.ArgumentList.Add(argument);
+            startInfo.Arguments = commandLine;
+        }
+        else
+        {
+            foreach (var argument in request.Arguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
         }
 
         foreach (var prefix in request.RemoveEnvironmentPrefixes)
