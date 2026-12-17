@@ -85,19 +85,25 @@ internal sealed class LiveChannelHooks(
             events.Publish(new AgentSessionChanged(session.Id, await views.ToContractAsync(session, cancellationToken)));
         }
 
-        if (await TakeAsync(session, cancellationToken) is { } queued)
-        {
-            return queued;
-        }
-
+        using var registration = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var waiting = channels.WaitAsync(key, options.Value.WaitTimeout, registration.Token);
         PendingWait<bool> wait;
         try
         {
-            wait = await channels.WaitAsync(key, options.Value.WaitTimeout, cancellationToken);
+            if (await TakeAsync(session, cancellationToken) is { } queued)
+            {
+                return queued;
+            }
+
+            wait = await waiting;
         }
         catch (OperationCanceledException)
         {
             return DefaultHookResult.Instance;
+        }
+        finally
+        {
+            await registration.CancelAsync();
         }
 
         return wait.Outcome switch

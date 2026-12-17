@@ -6,6 +6,7 @@ using Laneforge.App.Live.Models;
 using Laneforge.App.Persistence;
 using Laneforge.App.Sessions.Send;
 using Laneforge.Testing.Agents;
+using Laneforge.Testing.Hosting;
 
 namespace Laneforge.App.IntegrationTests.Sessions;
 
@@ -52,6 +53,23 @@ public sealed class HookTests
         await Task.Delay(50, TestContext.Current.CancellationToken);
         await world.Harness.SendAsync(new SendMessageCommand(session.Id, "wake", []));
         var reply = await wait;
+        reply.Body?.Dispose();
+
+        reply.Status.Should().Be(HookReplyStatus.Answered);
+    }
+
+    [Fact]
+    public async Task A_message_sent_while_the_wait_begins_is_not_missed()
+    {
+        var agent = FakeAgent.Exclusive();
+        Func<Task> beforeWait = () => Task.CompletedTask;
+        await using var world = await SessionWorld.CreateAsync(agent, builder =>
+            builder.WithServices(services => BeforeWaitRuntimeFactory.Register(services, () => beforeWait())));
+        var session = await world.AddObservedAsync("ext-1");
+        (await world.Harness.HookAsync(agent, AgentHookKind.SessionStart, Started())).Body?.Dispose();
+        beforeWait = () => world.Harness.SendAsync(new SendMessageCommand(session.Id, "wake", []));
+
+        var reply = await world.Harness.HookAsync(agent, AgentHookKind.Wait, Waiting()).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
         reply.Body?.Dispose();
 
         reply.Status.Should().Be(HookReplyStatus.Answered);
