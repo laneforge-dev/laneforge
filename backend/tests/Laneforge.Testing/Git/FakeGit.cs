@@ -19,6 +19,7 @@ public sealed class FakeGit : IGit
     private readonly List<GitJournalEntry> _undone = [];
     private readonly List<GitJournalEntry> _finalized = [];
     private readonly Dictionary<GitCommand, Task> _holds = [];
+    private readonly Dictionary<GitCommand, LaneforgeException> _lastingFailures = [];
     private Exception? _finalizeFailure;
 
     public FakeGitState State { get; } = new();
@@ -45,6 +46,16 @@ public sealed class FakeGit : IGit
         lock (State)
         {
             State.Failures[command] = exception;
+        }
+
+        return this;
+    }
+
+    public FakeGit FailAlways(GitCommand command, LaneforgeException exception)
+    {
+        lock (State)
+        {
+            _lastingFailures[command] = exception;
         }
 
         return this;
@@ -134,7 +145,7 @@ public sealed class FakeGit : IGit
         lock (State)
         {
             State.Record(new FakeGitCall(path, command, journal is not null));
-            if (State.Failures.Remove(command, out var failure))
+            if (State.Failures.Remove(command, out var failure) || _lastingFailures.TryGetValue(command, out failure))
             {
                 throw failure;
             }

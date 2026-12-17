@@ -1,10 +1,12 @@
 using Laneforge.App.IntegrationTests.Sessions.Support;
+using Laneforge.App.IntegrationTests.Support;
 using Laneforge.App.IntegrationTests.Workspaces.Support;
 using Laneforge.App.Persistence;
 using Laneforge.App.Workspaces.Lanes.Deletions.Cancel;
 using Laneforge.App.Workspaces.Lanes.Deletions.Exceptions;
 using Laneforge.App.Workspaces.Lanes.Deletions.Request;
 using Laneforge.App.Workspaces.Lanes.Models;
+using Laneforge.Contracts.Sessions.Models;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Models.Commands;
 
@@ -35,6 +37,9 @@ public sealed class LaneDeletionTests
         await using var world = await WorkspaceWorld.CreateAsync();
         var repository = await world.RegisterAsync();
         var lane = await world.CreateLaneAsync(repository.Id, "feature");
+        var session = Seed.Session(repository.Id, lane.Id);
+        session.Kind = AgentSessionKindContract.Observed;
+        await world.Harness.CommitAsync(work => work.Store.AgentSessions.Add(session));
         await world.Harness.SendAsync(new RequestLaneDeletionCommand(repository.Id, lane.Id, LaneDeletionMode.WhenIdle, true, false));
 
         await world.Harness.SendAsync(new CancelLaneDeletionCommand(repository.Id, lane.Id));

@@ -59,7 +59,7 @@ public sealed class RadarLoadingTests
     {
         await using var world = await WorkspaceWorld.CreateAsync();
         var repository = Seed.Repository(world.RepositoryPath);
-        world.Git.FailNext(GitCommand.ForEachRef, new RepositoryFolderNotFoundException(world.RepositoryPath));
+        world.Git.FailAlways(GitCommand.ForEachRef, new RepositoryFolderNotFoundException(world.RepositoryPath));
         await world.Harness.CommitAsync(work => work.Store.Repositories.Add(repository));
 
         var snapshot = await world.Harness.QueryAsync(new GetRadarQuery(repository.Id));

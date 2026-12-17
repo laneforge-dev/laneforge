@@ -17,7 +17,9 @@ public sealed class ClaudeUsageLimitsTests : IDisposable
     [Fact]
     public async Task A_usage_probe_that_answers_is_read()
     {
-        var reading = await _claude.Agent.UsageLimits.ReadAsync(new AgentSettings(FakeAgentExecutables.Claude), TestContext.Current.CancellationToken);
+        using var claude = new ClaudeHarness();
+
+        var reading = await claude.Agent.UsageLimits.ReadAsync(new AgentSettings(FakeAgentExecutables.Claude), TestContext.Current.CancellationToken);
 
         reading.State.Should().Be(UsageLimitState.Available);
     }
