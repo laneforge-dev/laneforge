@@ -15,7 +15,7 @@ internal sealed class GetRadarHandler(ILaneforgeStore store, RadarState state, R
         var snapshot = state.Find(repository.Id);
         if (snapshot is null)
         {
-            await refresher.RefreshAsync(repository.Id, cancellationToken);
+            await refresher.RefreshOrReportAsync(repository.Id, cancellationToken);
             snapshot = state.Find(repository.Id);
         }
 

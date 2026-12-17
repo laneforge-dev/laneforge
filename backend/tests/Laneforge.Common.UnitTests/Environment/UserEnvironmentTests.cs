@@ -43,6 +43,23 @@ public sealed class UserEnvironmentTests
     public void Home_is_an_absolute_folder() => Path.IsPathFullyQualified(_environment.Home).Should().BeTrue();
 
     [Fact]
+    public void Home_follows_the_home_variable_of_the_process()
+    {
+        var name = OperatingSystem.IsWindows() ? "USERPROFILE" : "HOME";
+        var original = System.Environment.GetEnvironmentVariable(name);
+        var home = Path.Combine(Path.GetTempPath(), "laneforge-home");
+        System.Environment.SetEnvironmentVariable(name, home);
+        try
+        {
+            _environment.Home.Should().Be(home);
+        }
+        finally
+        {
+            System.Environment.SetEnvironmentVariable(name, original);
+        }
+    }
+
+    [Fact]
     public void Fresh_path_lists_folders_without_unexpanded_variables()
     {
         var path = _environment.FreshPath();

@@ -10,7 +10,10 @@ internal sealed class UserEnvironment : IUserEnvironment
 {
     private const string MachineEnvironmentKey = @"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
 
-    public string Home => Folder(System.Environment.SpecialFolder.UserProfile);
+    public string Home =>
+        OperatingSystem.IsWindows() && Variable("USERPROFILE") is { } profile && Path.IsPathFullyQualified(profile)
+            ? profile
+            : Folder(System.Environment.SpecialFolder.UserProfile);
 
     public string ApplicationData => Folder(System.Environment.SpecialFolder.ApplicationData);
 

@@ -6,6 +6,7 @@ using Laneforge.App.Workspaces.Radar.Get;
 using Laneforge.App.Workspaces.Repositories.Register;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Exceptions;
+using Laneforge.Git.Models.Commands;
 using Laneforge.Testing.Async;
 using Laneforge.Testing.Git;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +52,22 @@ public sealed class RadarLoadingTests
         broken.Lanes.Single(item => item.Id == lane.Id).Error!.Text.Should().Contain(lane.WorktreePath);
         broken.Lanes.Where(item => item.Id != lane.Id).Should().OnlyContain(item => item.Error == null);
         restored.Lanes.Single(item => item.Id == lane.Id).Error.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task A_query_before_the_first_refresh_reports_a_missing_repository_folder()
+    {
+        await using var world = await WorkspaceWorld.CreateAsync();
+        var repository = await world.RegisterAsync();
+        var state = world.Harness.Services.GetRequiredService<RadarState>();
+        await Eventually.UntilAsync(() => state.Find(repository.Id) is not null, cancellationToken: TestContext.Current.CancellationToken);
+        state.Forget(repository.Id);
+        world.Git.FailNext(GitCommand.ForEachRef, new RepositoryFolderNotFoundException(world.RepositoryPath));
+
+        var snapshot = await world.Harness.QueryAsync(new GetRadarQuery(repository.Id));
+
+        snapshot.Error!.Text.Should().Contain(world.RepositoryPath);
+        snapshot.Lanes.Should().BeEmpty();
     }
 
     [Fact]

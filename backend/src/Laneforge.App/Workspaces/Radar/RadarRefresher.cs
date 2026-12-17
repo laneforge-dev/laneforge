@@ -39,17 +39,21 @@ internal sealed partial class RadarRefresher(
         foreach (var repositoryId in repositories)
         {
             var started = Stopwatch.GetTimestamp();
-            try
-            {
-                await RefreshAsync(repositoryId, cancellationToken);
-            }
-            catch (Exception exception) when (exception is not OperationCanceledException)
-            {
-                LogRefreshFailed(repositoryId, exception);
-                await PublishFailureAsync(repositoryId, Mapper.MapText(exception), cancellationToken);
-            }
-
+            await RefreshOrReportAsync(repositoryId, cancellationToken);
             AppMetrics.RadarRefreshDuration.Record(Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+        }
+    }
+
+    public async Task RefreshOrReportAsync(Guid repositoryId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await RefreshAsync(repositoryId, cancellationToken);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            LogRefreshFailed(repositoryId, exception);
+            await PublishFailureAsync(repositoryId, Mapper.MapText(exception), cancellationToken);
         }
     }
 
