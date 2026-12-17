@@ -8,7 +8,7 @@ import { BudgetSettings } from "./BudgetSettings";
 import { parseBudget } from "./BudgetRow";
 
 describe("BudgetSettings", () => {
-  beforeEach(() => costsStore.set({ period: "week", vendor: "all", summary: null, loading: false, error: null }));
+  beforeEach(() => costsStore.set({ period: "week", agent: "all", summary: null, loading: false, error: null }));
 
   it("parseBudget_should_accept_amounts_and_empty", () => {
     expect(parseBudget("")).toBeNull();
@@ -19,7 +19,7 @@ describe("BudgetSettings", () => {
 
   it("blur_should_save_changed_budget", async () => {
     const fetcher = connectFakeHost({
-      "GET /api/costs": { body: costSummary({ budgetSettings: { dailyUsd: 5, weeklyUsd: null, monthlyUsd: null, perAgentUsd: null } }) },
+      "GET /api/costs": { body: costSummary({ budgetSettings: { ...costSummary().budgetSettings, dailyUsd: 5 } }) },
       "PUT /api/costs/budgets": (init) => ({ body: JSON.parse(String(init?.body)) })
     });
     render(<BudgetSettings />);
@@ -31,7 +31,7 @@ describe("BudgetSettings", () => {
     await userEvent.click(daily);
 
     const put = fetcher.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT");
-    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ dailyUsd: 5, weeklyUsd: null, monthlyUsd: null, perAgentUsd: 2.5 });
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ ...costSummary().budgetSettings, dailyUsd: 5, perAgentUsd: 2.5 });
   });
 
   it("blur_should_show_error_and_not_save_when_amount_is_invalid", async () => {
@@ -43,5 +43,19 @@ describe("BudgetSettings", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Enter an amount in USD above 0");
     expect(fetcher.mock.calls.some(([, init]) => (init as RequestInit | undefined)?.method === "PUT")).toBe(false);
+  });
+
+  it("action_should_save_the_choice_for_one_budget", async () => {
+    const fetcher = connectFakeHost({
+      "GET /api/costs": { body: costSummary() },
+      "PUT /api/costs/budgets": (init) => ({ body: JSON.parse(String(init?.body)) })
+    });
+    render(<BudgetSettings />);
+
+    await userEvent.selectOptions(screen.getByLabelText("Weekly budget: at the limit"), "Block");
+
+    const put = fetcher.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ ...costSummary().budgetSettings, weeklyAtLimit: "Block" });
+    expect(screen.getByLabelText("Budget per agent: at the limit")).toHaveValue("Stop");
   });
 });

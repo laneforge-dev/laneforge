@@ -3,7 +3,8 @@ import type { DeleteLaneRequest, LaneDeletionPreview, LaneDeletionResult } from 
 import type { CreateLaneRequest, Lane, RadarSnapshot } from "../api/types/radar";
 import type { Repository, RepositoryBranches } from "../api/types/repositories";
 import type { ImportSessionsResponse, SessionImportKey } from "../api/types/sessionImports";
-import type { Settings } from "../api/types/settings";
+import type { Settings, UpdateSettingsRequest } from "../api/types/settings";
+import { loadAgentCatalog } from "../features/agentCatalog/agentCatalogStore";
 import { forgetPendingInputs, refreshPendingInputs } from "./pendingInputs";
 import { mergeEvents } from "./mergeEvents";
 import {
@@ -17,6 +18,7 @@ import {
 } from "./stores";
 
 export const EVENT_PAGE = 200;
+export const SESSION_PAGE = 100;
 const openLoads = new Map<string, Promise<void>>();
 const olderLoads = new Map<string, Promise<void>>();
 
@@ -25,7 +27,8 @@ export async function loadInitialData(): Promise<void> {
     refreshRepositories(),
     refreshAgents(),
     refreshSettings(),
-    refreshPendingInputs()
+    refreshPendingInputs(),
+    loadAgentCatalog()
   ]);
   const failure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
   if (failure) {
@@ -43,32 +46,59 @@ export async function refreshRadar(repositoryId: string): Promise<void> {
   storeRadar(await requireClient().getRadar(repositoryId));
 }
 
+export async function refreshRadars(): Promise<void> {
+  await Promise.all(repositoriesStore.get().map((repository) => refreshRadar(repository.id)));
+}
+
 export function storeRadar(snapshot: RadarSnapshot): void {
   radarStore.set((current) => ({ ...current, [snapshot.repositoryId]: snapshot }));
 }
 
 export async function refreshAgents(): Promise<void> {
+  const client = requireClient();
   const knownAtStart = new Set(Object.keys(agentsStore.get()));
-  const sessions = await requireClient().getAgents();
-  const snapshotIds = new Set(sessions.map((session) => session.id));
+  const snapshotIds = new Set<string>();
+  let after: string | null = null;
+  do {
+    const page = await client.getAgents({ after, take: SESSION_PAGE, includeArchived: true });
+    for (const session of page.sessions) {
+      snapshotIds.add(session.id);
+    }
+
+    storeAgents(page.sessions);
+    after = page.next;
+  } while (after);
+
   agentsStore.set((current) => {
-    const merged: Record<string, AgentSession> = {};
+    const stale = Object.keys(current).filter((id) => knownAtStart.has(id) && !snapshotIds.has(id));
+    if (stale.length === 0) {
+      return current;
+    }
+
+    const next = { ...current };
+    for (const id of stale) {
+      delete next[id];
+    }
+
+    return next;
+  });
+}
+
+function storeAgents(sessions: AgentSession[]): void {
+  if (sessions.length === 0) {
+    return;
+  }
+
+  agentsStore.set((current) => {
+    const next = { ...current };
     for (const session of sessions) {
-      const existing = current[session.id];
-      merged[session.id] = existing && existing.revision >= session.revision ? existing : session;
-    }
-
-    for (const existing of Object.values(current)) {
-      if (snapshotIds.has(existing.id)) {
-        continue;
-      }
-
-      if (!knownAtStart.has(existing.id)) {
-        merged[existing.id] = existing;
+      const existing = next[session.id];
+      if (!existing || existing.revision < session.revision) {
+        next[session.id] = session;
       }
     }
 
-    return merged;
+    return next;
   });
 }
 
@@ -87,7 +117,7 @@ export async function refreshSettings(): Promise<void> {
   settingsStore.set(await requireClient().getSettings());
 }
 
-export async function saveSettings(settings: Settings): Promise<Settings> {
+export async function saveSettings(settings: UpdateSettingsRequest): Promise<Settings> {
   const saved = await requireClient().updateSettings(settings);
   settingsStore.set(saved);
   return saved;
@@ -131,9 +161,17 @@ export async function importSessions(keys: SessionImportKey[]): Promise<ImportSe
 
 export async function removeRepository(id: string): Promise<void> {
   await requireClient().removeRepository(id);
+  forgetRepository(id);
+}
+
+export function forgetRepository(id: string): void {
   repositoriesStore.set((current) => current.filter((repository) => repository.id !== id));
   radarStore.set((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== id)));
-  await refreshAgents();
+  for (const session of Object.values(agentsStore.get())) {
+    if (session.repositoryId === id) {
+      forgetAgent(session.id);
+    }
+  }
 }
 
 export async function createLane(repositoryId: string, request: CreateLaneRequest): Promise<Lane> {

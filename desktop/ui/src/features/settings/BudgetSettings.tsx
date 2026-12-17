@@ -11,49 +11,62 @@ import { formatCost } from "../../lib/format";
 import { BudgetRow } from "./BudgetRow";
 import { SettingsSection } from "./SettingsSection";
 
-type BudgetField = keyof Budgets;
+type AmountField = "dailyUsd" | "weeklyUsd" | "monthlyUsd" | "perAgentUsd";
+type ActionField = "dailyAtLimit" | "weeklyAtLimit" | "monthlyAtLimit" | "perAgentAtLimit";
 
-const rows: { field: BudgetField; label: string; description: string }[] = [
-  { field: "dailyUsd", label: "Daily budget", description: "Warns when today's agents get close to it" },
-  { field: "weeklyUsd", label: "Weekly budget", description: "Monday to Sunday" },
-  { field: "monthlyUsd", label: "Monthly budget", description: "From the first of the month" },
-  { field: "perAgentUsd", label: "Budget per agent", description: "Laneforge stops a managed agent when it reaches this" }
+const rows: { field: AmountField; action: ActionField; label: string; description: string }[] = [
+  { field: "dailyUsd", action: "dailyAtLimit", label: "Daily budget", description: "Warns when today's agents get close to it" },
+  { field: "weeklyUsd", action: "weeklyAtLimit", label: "Weekly budget", description: "Monday to Sunday" },
+  { field: "monthlyUsd", action: "monthlyAtLimit", label: "Monthly budget", description: "From the first of the month" },
+  { field: "perAgentUsd", action: "perAgentAtLimit", label: "Budget per agent", description: "Applies to each managed agent on its own" }
 ];
 
-const empty: Budgets = { dailyUsd: null, weeklyUsd: null, monthlyUsd: null, perAgentUsd: null };
+const actionLabels: Record<BudgetLimitAction, string> = {
+  Warn: "Warn only",
+  Block: "Block new agents",
+  Stop: "Stop agents"
+};
+
+const selectClass = "w-[170px] max-[780px]:w-full";
+
+const empty: Budgets = {
+  dailyUsd: null,
+  dailyAtLimit: "Warn",
+  weeklyUsd: null,
+  weeklyAtLimit: "Warn",
+  monthlyUsd: null,
+  monthlyAtLimit: "Warn",
+  perAgentUsd: null,
+  perAgentAtLimit: "Stop",
+  warnAtPercent: 80
+};
 
 export function BudgetSettings() {
   const { summary } = useStore(costsStore);
   const budgets = summary?.budgetSettings ?? empty;
-  const [errors, setErrors] = useState<Partial<Record<BudgetField, string>>>({});
+  const [errors, setErrors] = useState<Partial<Record<AmountField | ActionField, string>>>({});
 
   useEffect(() => {
     void loadCosts();
   }, []);
 
-  const commit = async (field: BudgetField, value: number | null) => {
+  const save = async (change: Partial<Budgets>, field: AmountField | ActionField | null) => {
     try {
-      await saveBudgets({ ...budgets, [field]: value });
+      await saveBudgets({ ...budgets, ...change });
       setErrors({});
       toast.success("Budget saved");
     } catch (error) {
-      const message = error instanceof ApiError ? (error.fieldError(field) ?? error.message) : "The budget could not be saved.";
-      setErrors({ [field]: message });
+      if (field) {
+        const message = error instanceof ApiError ? (error.fieldError(field) ?? error.message) : "The budget could not be saved.";
+        setErrors({ [field]: message });
+      } else {
+        toast.error(error instanceof ApiError ? error.message : "The budget could not be saved.");
+      }
     }
   };
 
   const weekly = summary?.budgets.find((budget) => budget.period === "Week") ?? null;
-  const warnAtPercent = summary?.budgetSettings.warnAtPercent ?? 80;
-  const atLimit = summary?.budgetSettings.atLimit ?? "WarnOnly";
-
-  const saveRule = async (change: { warnAtPercent?: number; atLimit?: BudgetLimitAction }) => {
-    try {
-      await saveBudgets({ ...budgets, warnAtPercent, atLimit, ...change });
-      toast.success("Budget saved");
-    } catch (error) {
-      toast.error(error instanceof ApiError ? error.message : "The budget could not be saved.");
-    }
-  };
+  const warnAtPercent = budgets.warnAtPercent;
 
   return (
     <SettingsSection
@@ -80,33 +93,36 @@ export function BudgetSettings() {
           label={row.label}
           description={row.description}
           value={budgets[row.field]}
-          error={errors[row.field]}
-          onCommit={(value) => void commit(row.field, value)}
-        />
+          error={errors[row.field] ?? errors[row.action]}
+          onCommit={(value) => void save({ [row.field]: value }, row.field)}
+        >
+          <Select
+            id={`budget-${row.action}`}
+            aria-label={`${row.label}: at the limit`}
+            className={selectClass}
+            value={budgets[row.action]}
+            onChange={(event) => void save({ [row.action]: event.target.value as BudgetLimitAction }, row.action)}
+          >
+            {Object.entries(actionLabels).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+        </BudgetRow>
       ))}
       <SettingsRow label="Warning threshold" description="Show a warning before the budget is exhausted." htmlFor="budget-warn">
         <Select
           id="budget-warn"
-          className="w-[220px] max-[780px]:w-full"
+          className={selectClass}
           value={String(warnAtPercent)}
-          onChange={(event) => void saveRule({ warnAtPercent: Number(event.target.value) })}
+          onChange={(event) => void save({ warnAtPercent: Number(event.target.value) }, null)}
         >
           {[...new Set([50, 75, 80, 90, warnAtPercent])].sort((a, b) => a - b).map((percent) => (
             <option key={percent} value={percent}>
               At {percent}%
             </option>
           ))}
-        </Select>
-      </SettingsRow>
-      <SettingsRow label="At the limit" description="Existing agents keep running unless explicitly stopped." htmlFor="budget-limit">
-        <Select
-          id="budget-limit"
-          className="w-[220px] max-[780px]:w-full"
-          value={atLimit}
-          onChange={(event) => void saveRule({ atLimit: event.target.value as BudgetLimitAction })}
-        >
-          <option value="BlockNewAgents">Block new agents</option>
-          <option value="WarnOnly">Warn only</option>
         </Select>
       </SettingsRow>
     </SettingsSection>

@@ -12,7 +12,7 @@ Thanks for helping improve Laneforge. Laneforge supports macOS 13 and later and 
 
 ## Development setup
 
-Install Git, the .NET 10 SDK, Rust, Node.js, and pnpm. Then run:
+Install Git 2.38 or newer, the .NET 10 SDK, Rust, Node.js, and pnpm. The GitHub CLI (`gh`) is optional and only needed for pull request features. Then run:
 
 ```bash
 ./install.sh
@@ -31,12 +31,14 @@ On Windows, use the PowerShell twins:
 .\scripts\dev.ps1
 ```
 
+The development app keeps its data in `~/.laneforge-dev/data`, apart from the installed app's data, so lanes and sessions survive restarts. Run `./scripts/dev.sh --clear` (Windows: `.\scripts\dev.ps1 -Clear`) to start with an empty database.
+
 Every script has a `.sh` version for macOS and a `.ps1` version for Windows with the same behavior:
 
 | Script | Purpose |
 |---|---|
 | `install.sh` / `install.ps1` | Build and install the app, `laneforge-cli`, and the agent plugins (`--uninstall` / `-Uninstall` removes them) |
-| `scripts/dev.sh` / `scripts/dev.ps1` | Start the full development app with a throwaway database |
+| `scripts/dev.sh` / `scripts/dev.ps1` | Start the full development app on a persistent dev database in `~/.laneforge-dev/data` (`--clear` / `-Clear` starts with an empty one) |
 | `scripts/build-cli.sh` / `scripts/build-cli.ps1` | Publish `laneforge-cli` for a runtime identifier |
 | `scripts/build-sidecar.sh` / `scripts/build-sidecar.ps1` | Publish the Native AOT host sidecar for the Tauri bundle |
 | `scripts/sync-design.sh` / `scripts/sync-design.ps1` | Update the `laneforge-design` snapshot to a tag |
@@ -58,13 +60,37 @@ Keep documentation, code, file names, and user-facing text in English. Preserve 
 
 Repository-specific architecture and coding guidance lives in the scoped `AGENTS.md` files and `docs/agents/`. These files primarily guide coding agents but are also useful technical references for contributors.
 
+## Backend structure
+
+The backend is split into Common, Git, Agents, App, Server, CLI and Contracts modules. Dependencies flow from Server and CLI through App to the independent Agents and Git modules, then to Common. See [ADR 0006](docs/adr/0006-backend-module-architecture.md) and the [backend module rules](docs/agents/backend.md#module-rules).
+
+Tests mirror the modules: Common unit tests; Git integration tests; Agents unit and integration tests; App unit and integration tests; Server integration tests; and CLI integration tests. To run the server alone, use `dotnet run --project backend/src/Laneforge.Server` with `LANEFORGE_DATA_DIR` set to a throwaway folder and `LANEFORGE_TOKEN` set to any value; the first output line contains the port. CLI commands live in `backend/src/Laneforge.Cli/Commands/<Command>/`.
+
+Shared test code belongs in `Laneforge.Testing`; benchmarks belong in `Laneforge.Benchmarks`.
+
+Agent protocol fixtures belong in `backend/tests/Laneforge.Testing/Fixtures`. Keep captured upstream schemas in a new `.agent-schemas/<vendor>/<version>/` folder instead of changing an existing version. Run agent benchmarks with `dotnet run -c Release --project backend/tests/Laneforge.Benchmarks -- --local --filter "Laneforge.Benchmarks.Agents.*"` and record results under `backend/benchmarks/results/agents-*.md`.
+
+### Cost insight rules
+
+Add a rule as an `internal sealed class` implementing `ICostInsightRule` in `backend/src/Laneforge.App/Costs/Insights/Rules/`; it is registered automatically. Read only `CostInsightContext`: per session `CostSessionInput` with `CostUsage` and slim `CostActivity` rows (tool category, name, input, file path, result length). Never parse event payloads or call git. Use agent-neutral tool categories, not tool names, so the rule works for every agent. Add a case to `CostInsightRuleTests`.
+
+### Settings
+
+To add a setting, add a property with its default to the group record in `<Area>/Models/` (App: `GeneralSettings` or `AgentsSettings`, Costs: `BudgetSettings`), add the field to the contract (`SettingsContract` and `UpdateSettingsRequest`, or the area's own contract), map it in `SettingsMapping` and `UpdateSettingsHandler`, and add a rule to `UpdateSettingsValidator` when the value can be invalid. A new group is registered by its area with `AddSettingsGroup(name, typeInfo, defaults)` and gets its own JSON file under the settings folder. Never store settings in SQLite.
+
+## Database migrations
+
+The SQLite schema comes from the App entity attributes. After changing them, run `dotnet run --project backend/tools/Laneforge.Migrations -- add <Name>`, review the generated script in `backend/src/Laneforge.App/Persistence/Scripts/`, and commit it. The app applies new scripts at startup and records them in `schema_history`; the CLI never migrates and asks you to start the app when the schema is behind. Never edit a script that has been released.
+
 ## Verification
 
 Run the checks relevant to your change:
 
 ```bash
 # Backend
+dotnet tool restore
 dotnet build backend/Laneforge.slnx
+dotnet run --project backend/tools/Laneforge.Migrations --no-build -- check
 dotnet test --solution backend/Laneforge.slnx
 
 # React UI

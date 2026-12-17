@@ -1,15 +1,17 @@
-import type { AgentVendor } from "./agents";
+export type LaneDeletionMode = "Now" | "WhenIdle";
+
+export type LaneDeletionStatus = "Waiting" | "Deleting";
 
 export interface DeleteLaneRequest {
+  mode: LaneDeletionMode;
   removeWorktree: boolean;
   removeAgentFiles: boolean;
-  whenFinished: boolean;
 }
 
 export interface LaneDeletionRun {
   id: string;
-  vendor: AgentVendor;
-  title?: string | null;
+  agentId: string;
+  title: string | null;
   running: boolean;
   transcripts: string[];
   agentFiles: string[];
@@ -18,20 +20,19 @@ export interface LaneDeletionRun {
 
 export interface LaneDeletionPreview {
   laneId: string;
-  isMain: boolean;
-  worktreePath?: string | null;
-  branch?: string | null;
+  worktreePath: string | null;
+  branch: string | null;
   canRemoveWorktree: boolean;
-  pending: boolean;
+  pending: LaneDeletionStatus | null;
   runs: LaneDeletionRun[];
 }
 
 export interface LaneDeletionResult {
-  deletedRuns: number;
-  pendingRuns: number;
-  worktreeRemoved: boolean;
+  deletionId: string;
+  status: LaneDeletionStatus;
 }
 
 export interface AgentDeleted {
-  id: string;
+  sessionId: string;
+  laneId: string;
 }

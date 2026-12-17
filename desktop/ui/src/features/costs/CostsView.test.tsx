@@ -9,48 +9,48 @@ import { costsStore } from "./costsStore";
 import { CostsView } from "./CostsView";
 
 const sessions: CostSession[] = [
-  { agentId: "agent-1", title: "Refactor login", repositoryId: "repo-1", vendor: "ClaudeCode", model: "claude-sonnet-5-5", tokens: 1000, costUsd: 3, outcome: "Merged" },
-  { agentId: "agent-2", title: "Fix retries", repositoryId: "repo-1", vendor: "Codex", model: "gpt-5.6", tokens: 500, costUsd: 1.5, outcome: "Abandoned" },
-  { agentId: "agent-3", title: "Login tests", repositoryId: "repo-1", vendor: "ClaudeCode", model: "claude-haiku-5-5", tokens: 200, costUsd: 0.5, outcome: "Open" },
-  { agentId: "agent-4", title: "Elsewhere", repositoryId: null, vendor: "ClaudeCode", model: "claude-haiku-5-5", tokens: 100, costUsd: 2, outcome: "Open" },
-  { agentId: "agent-5", title: "Imported", repositoryId: "repo-1", vendor: "ClaudeCode", model: "claude-haiku-5-5", tokens: 100, costUsd: 0, outcome: "Open" }
+  { agentId: "agent-1", title: "Refactor login", repositoryId: "repo-1", agent: "claude-code", model: "claude-sonnet-5-5", tokens: 1000, costUsd: 3, outcome: "Merged" },
+  { agentId: "agent-2", title: "Fix retries", repositoryId: "repo-1", agent: "codex", model: "gpt-5.6", tokens: 500, costUsd: 1.5, outcome: "Abandoned" },
+  { agentId: "agent-3", title: "Login tests", repositoryId: "repo-1", agent: "claude-code", model: "claude-haiku-5-5", tokens: 200, costUsd: 0.5, outcome: "Open" },
+  { agentId: "agent-4", title: "Elsewhere", repositoryId: null, agent: "claude-code", model: "claude-haiku-5-5", tokens: 100, costUsd: 2, outcome: "Open" },
+  { agentId: "agent-5", title: "Imported", repositoryId: "repo-1", agent: "claude-code", model: "claude-haiku-5-5", tokens: 100, costUsd: 0, outcome: "Open" }
 ];
 
 describe("CostsView", () => {
   beforeEach(() => {
-    repositoriesStore.set([{ id: "repo-1", name: "shop", path: "/shop", baseBranch: "main", registeredAt: "" }]);
+    repositoriesStore.set([{ id: "repo-1", name: "shop", path: "/shop", baseBranch: "main", mainLaneId: "main-repo-1", registeredAt: "" }]);
     radarStore.set({
       "repo-1": snapshot({
         repositoryId: "repo-1",
         lanes: [
-          lane({ id: "branch:lf/login", name: "login", branch: "lf/login", worktreePath: "/shop-lanes/login" }),
-          lane({ id: "branch:lf/retries", name: "retries", branch: "lf/retries", worktreePath: "/shop-lanes/retries" })
+          lane({ id: "lane-login", name: "login", branch: "lf/login", worktreePath: "/shop-lanes/login" }),
+          lane({ id: "lane-retries", name: "retries", branch: "lf/retries", worktreePath: "/shop-lanes/retries" })
         ]
       })
     });
     agentsStore.set({
-      "agent-1": session({ id: "agent-1", cwd: "/shop-lanes/login" }),
-      "agent-2": session({ id: "agent-2", cwd: "/shop-lanes/retries", vendor: "Codex" }),
-      "agent-3": session({ id: "agent-3", cwd: "/shop-lanes/login" }),
-      "agent-4": session({ id: "agent-4", cwd: "/elsewhere", repositoryId: null }),
-      "agent-5": session({ id: "agent-5", cwd: "/shop" })
+      "agent-1": session({ id: "agent-1", cwd: "/shop-lanes/login", laneId: "lane-login" }),
+      "agent-2": session({ id: "agent-2", cwd: "/shop-lanes/retries", agentId: "codex", laneId: "lane-retries" }),
+      "agent-3": session({ id: "agent-3", cwd: "/shop-lanes/login", laneId: "lane-login" }),
+      "agent-4": session({ id: "agent-4", cwd: "/elsewhere", repositoryId: "repo-gone", laneId: "lane-gone" }),
+      "agent-5": session({ id: "agent-5", cwd: "/shop", laneId: "main-repo-1" })
     });
-    costsStore.set({ period: "week", vendor: "all", summary: null, loading: false, error: null });
+    costsStore.set({ period: "week", agent: "all", summary: null, loading: false, error: null });
   });
 
   function connect(requests: URL[] = []) {
     connectFakeHost({
       "GET /api/costs": (_, url) => {
         requests.push(url);
-        const vendor = url.searchParams.get("vendor");
-        const rows = sessions.filter((row) => row.repositoryId && (!vendor || row.vendor === vendor));
+        const agent = url.searchParams.get("agent");
+        const rows = sessions.filter((row) => row.repositoryId && (!agent || row.agent === agent));
         return {
           body: costSummary({
             totalUsd: rows.reduce((sum, row) => sum + row.costUsd, 0),
             agents: rows.map((row) => bucket({ key: row.agentId, label: row.title, costUsd: row.costUsd, estimatedUsd: 0 })),
             sessions: rows,
             previous: { from: "", to: "", totalUsd: 3, tokens: 0 },
-            budgets: [{ period: "Week", limitUsd: 10, spentUsd: 5, projectedUsd: 8, state: "Under", periodStart: "", periodEnd: "" }]
+            budgets: [{ period: "Week", limitUsd: 10, spentUsd: 5, projectedUsd: 8, state: "Under", periodStart: "", periodEnd: "", atLimit: "Warn" }]
           })
         };
       }
@@ -64,8 +64,8 @@ describe("CostsView", () => {
           totalUsd: 5,
           sessions: [
             sessions[0],
-            { agentId: "gone-1", title: "Old work", repositoryId: "repo-1", vendor: "Codex", model: "gpt-5.6", tokens: 300, costUsd: 1.25, outcome: "Open", deleted: true },
-            { agentId: "gone-2", title: "Older work", repositoryId: "repo-1", vendor: "ClaudeCode", model: "claude-haiku-5-5", tokens: 100, costUsd: 0.75, outcome: "Open", deleted: true }
+            { agentId: "gone-1", title: "Old work", repositoryId: "repo-1", agent: "codex", model: "gpt-5.6", tokens: 300, costUsd: 1.25, outcome: "Open", deleted: true },
+            { agentId: "gone-2", title: "Older work", repositoryId: "repo-1", agent: "claude-code", model: "claude-haiku-5-5", tokens: 100, costUsd: 0.75, outcome: "Open", deleted: true }
           ]
         })
       }
@@ -103,10 +103,10 @@ describe("CostsView", () => {
     expect(screen.getByRole("button", { name: /^main/ })).toHaveTextContent("$0.00");
     expect(screen.queryByText("Elsewhere")).not.toBeInTheDocument();
     fireEvent.click(login);
-    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Flogin");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/lane-login");
   });
 
-  it("filters_by_agent_vendor_on_the_host", async () => {
+  it("filters_by_agent_on_the_host", async () => {
     const requests: URL[] = [];
     connect(requests);
     render(<CostsView />);
@@ -115,7 +115,7 @@ describe("CostsView", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Codex" }));
 
     await waitFor(() => expect(screen.getByRole("group", { name: "Spend" })).toHaveTextContent("$1.50"));
-    expect(requests.at(-1)?.searchParams.get("vendor")).toBe("Codex");
+    expect(requests.at(-1)?.searchParams.get("agent")).toBe("codex");
     expect(screen.queryByRole("button", { name: /^login/ })).not.toBeInTheDocument();
   });
 

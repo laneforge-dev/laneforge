@@ -37,7 +37,7 @@ export function RunEntries({ run, number, context, focusSequence }: {
           <BusyLabel busy={loadingOlder} label="Load earlier messages" busyLabel="Loading earlier messages…" />
         </button>
       )}
-      <TimelineList events={events} items={items} context={context} vendor={run.vendor} label={`Run ${number} conversation`} focusable={focusSequence !== null} />
+      <TimelineList events={events} items={items} context={context} agentId={run.agentId} label={`Run ${number} conversation`} focusable={focusSequence !== null} />
     </>
   );
 }

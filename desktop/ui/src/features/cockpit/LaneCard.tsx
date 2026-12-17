@@ -107,7 +107,7 @@ export function LaneCard({ lane, run, index, pending, events, expanded, onToggle
       <div className="grid min-h-0 grid-rows-[minmax(0,1fr)_auto]">
         <SessionChat
           entries={entries}
-          vendor={run?.vendor ?? "ClaudeCode"}
+          agentId={run?.agentId ?? "claude-code"}
           collapsed={!expanded}
           scrollable={expanded}
           footer={pending ? <SessionApproval input={pending} /> : undefined}

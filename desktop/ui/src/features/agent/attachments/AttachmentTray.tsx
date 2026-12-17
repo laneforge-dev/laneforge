@@ -25,10 +25,11 @@ export function AttachmentTray({ items, onRemove }: AttachmentTrayProps) {
             key={item.localId}
             aria-busy={item.status === "uploading" || undefined}
             className={cn(
-              "group relative flex h-14 max-w-[260px] items-center gap-2 rounded-sm border bg-surface",
+              "group relative flex size-20 flex-none items-center justify-center overflow-hidden rounded-sm border bg-surface",
               item.status === "rejected" ? "border-warn bg-warn-soft" : "border-line-strong",
-              item.previewUrl ? "w-14 justify-center overflow-hidden" : "px-2.5 pr-7"
+              !item.previewUrl && "flex-col gap-1 px-2 text-center"
             )}
+            title={item.previewUrl ? undefined : item.name}
           >
             {item.previewUrl ? (
               <button
@@ -46,8 +47,8 @@ export function AttachmentTray({ items, onRemove }: AttachmentTrayProps) {
                 ) : (
                   <FileText className="size-4 flex-none text-muted-foreground" aria-hidden="true" />
                 )}
-                <span className="grid min-w-0 leading-4">
-                  <span className="truncate text-[13px] text-text">{item.name}</span>
+                <span className="grid w-full min-w-0 leading-4">
+                  <span className="truncate text-[12px] text-text">{item.name}</span>
                   <span className={cn("truncate text-[11px]", item.status === "rejected" ? "text-warn" : "text-muted-foreground")}>
                     {item.error ?? formatSize(item.sizeBytes)}
                   </span>
@@ -64,7 +65,7 @@ export function AttachmentTray({ items, onRemove }: AttachmentTrayProps) {
               aria-label={`Remove ${item.name}`}
               title={item.error ?? undefined}
               onClick={() => onRemove(item.localId)}
-              className="absolute top-1 right-1 grid size-5 place-items-center rounded-full border border-line-strong bg-raised text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-text focus-visible:opacity-100"
+              className="absolute top-1.5 right-1.5 z-10 grid size-5 place-items-center rounded-full p-0 border border-line-strong bg-raised text-muted-foreground opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 hover:text-text focus-visible:opacity-100"
             >
               <X className="size-3" aria-hidden="true" />
             </button>

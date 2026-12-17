@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.App/Laneforge.App.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.Contracts.Common" />
+    </ItemGroup>
+</Project>

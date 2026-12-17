@@ -1,0 +1,9 @@
+<Project>
+
+    <PropertyGroup>
+        <!-- Project AOT properties are declared after Directory.Build.props, so re-evaluate them here. -->
+        <EnableConfigurationBindingGenerator
+            Condition="'$(IsAotCompatible)' == 'true' or '$(PublishAot)' == 'true'">true</EnableConfigurationBindingGenerator>
+    </PropertyGroup>
+
+</Project>

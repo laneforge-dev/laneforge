@@ -5,7 +5,11 @@
     </PropertyGroup>
 
     <ItemGroup>
-        <Using Include="Laneforge.Contracts.Features.Radar.Models"/>
+        <ProjectReference Include="../Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Generators"/>
     </ItemGroup>
 
 </Project>

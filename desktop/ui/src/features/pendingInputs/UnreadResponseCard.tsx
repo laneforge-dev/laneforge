@@ -1,10 +1,11 @@
+import { agentLabel } from "../agentCatalog/agentCatalogStore";
 import { useEffect, useId, useState, type Ref } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgentEvent, AgentSession } from "../../api/types/agents";
 import { ClampedPreview } from "../../components/ClampedPreview";
 import { MarkdownText } from "../../components/MarkdownText";
-import { relativeTime, vendorLabel } from "../../lib/format";
+import { relativeTime } from "../../lib/format";
 import { formatRoute } from "../../router/route";
 import type { LaneEntry } from "../repositories/laneModel";
 import { markAgentRead } from "../../state/actions";
@@ -26,7 +27,7 @@ export function UnreadResponseCard({ session, lane, headingRef }: UnreadResponse
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const sequence = session.lastResponseSequence ?? null;
-  const name = `${vendorLabel(session.vendor)} finished a turn in ${lane.name}`;
+  const name = `${agentLabel(session.agentId)} finished a turn in ${lane.name}`;
 
   useEffect(() => {
     let current = true;

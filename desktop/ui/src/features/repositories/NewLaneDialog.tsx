@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ApiError } from "../../api/apiError";
-import type { AgentMode, AgentVendor } from "../../api/types/agents";
+import type { AgentMode } from "../../api/types/agents";
 import type { BudgetStatus } from "../../api/types/costs";
 import { Field } from "../../components/Field";
 import { Select } from "../../components/Select";
@@ -22,7 +22,9 @@ import { pastedFiles } from "../agent/attachments/attachmentFiles";
 import { AttachmentDropZone } from "../agent/attachments/AttachmentDropZone";
 import { AttachmentTray } from "../agent/attachments/AttachmentTray";
 import { useAttachments } from "../agent/attachments/useAttachments";
-import { closeNewLane, laneIdForName, lanePrefix, openLane, takenLaneNames } from "./newLane";
+import { closeNewLane, lanePrefix, openLane, takenLaneNames } from "./newLane";
+import { catalogAgents, useAgentCatalog } from "../agentCatalog/agentCatalogStore";
+import { agentBlockReason } from "../agentCatalog/agentActionGuard";
 import { BusyLabel } from "../../components/BusyLabel";
 
 interface FieldErrors {
@@ -45,7 +47,10 @@ export function NewLaneDialog() {
   const client = host.kind === "connected" ? host.client : null;
   const open = ui.newLane !== null;
   const [repositoryId, setRepositoryId] = useState("");
-  const [vendor, setVendor] = useState<AgentVendor>("ClaudeCode");
+  const catalog = useAgentCatalog();
+  const agents = catalogAgents(catalog);
+  const [agentId, setAgentId] = useState("");
+  const [created, setCreated] = useState<{ repositoryId: string; name: string; id: string } | null>(null);
   const [laneName, setLaneName] = useState("");
   const [laneTouched, setLaneTouched] = useState(false);
   const [mode, setMode] = useState<AgentMode>("acceptEdits");
@@ -90,7 +95,8 @@ export function NewLaneDialog() {
     setLaneName(suggestLaneName(initialPrompt));
     setLaneTouched(false);
     setMode(settings?.defaultMode ?? "acceptEdits");
-    setVendor(settings?.preferredVendor ?? "ClaudeCode");
+    setAgentId(settings?.preferredAgent ?? "");
+    setCreated(null);
     setConciseResponses(settings?.conciseResponses ?? false);
     setCompactCommandOutput(settings?.compactCommandOutput ?? false);
     setErrors({});
@@ -127,7 +133,10 @@ export function NewLaneDialog() {
   };
   const laneError =
     laneName !== "" && !isValidLaneName(laneName) ? "Use lowercase letters, digits and dashes, starting with a letter or digit." : undefined;
-  const takenError = busy === null && repositoryId && laneName !== "" && takenLaneNames(repositoryId).has(laneName) ? takenMessage : undefined;
+  const reused = created !== null && created.repositoryId === repositoryId && created.name === laneName ? created : null;
+  const takenError = busy === null && !reused && repositoryId && laneName !== "" && takenLaneNames(repositoryId).has(laneName) ? takenMessage : undefined;
+  const chosenAgent = agents.find((agent) => agent.agentId === agentId) ?? agents[0];
+  const blocked = hasPrompt ? agentBlockReason(chosenAgent) : null;
 
   const reset = (attachmentsSent: boolean) => {
     if (attachmentsSent) {
@@ -150,7 +159,7 @@ export function NewLaneDialog() {
       return;
     }
 
-    if (attachments.uploading) {
+    if (attachments.uploading || (action === "start" && blocked)) {
       return;
     }
 
@@ -158,26 +167,25 @@ export function NewLaneDialog() {
     setBusy(action);
     try {
       if (action === "create") {
-        const lane = await createLane(repositoryId, { name: laneName, ...(customBase && { baseBranch: customBase }) });
+        const lane = reused ?? await createLane(repositoryId, { name: laneName, ...(customBase && { baseBranch: customBase }) });
         toast.success(`Created lane ${laneName}`);
         reset(false);
         navigate({ name: "lane", repositoryId, laneId: lane.id, view: "chat", path: null });
       } else {
+        const lane = reused ?? { repositoryId, name: laneName, id: (await createLane(repositoryId, { name: laneName, ...(customBase && { baseBranch: customBase }) })).id };
+        setCreated(lane);
         await startAgent({
-          vendor,
-          repositoryId,
-          laneName,
+          ...(chosenAgent && { agentId: chosenAgent.agentId }),
+          laneId: lane.id,
           prompt: prompt.trim(),
           mode,
           conciseResponses,
           compactCommandOutput,
-          ...(customBase && { baseBranch: customBase }),
           ...(attachments.readyIds.length > 0 && { attachmentIds: attachments.readyIds })
         });
         toast.success(`Agent started in lane ${laneName}`);
-        const target = laneIdForName(laneName);
         reset(true);
-        await openLane(repositoryId, target);
+        await openLane(repositoryId, lane.id);
       }
     } catch (error) {
       setErrors(toFieldErrors(error));
@@ -251,30 +259,83 @@ export function NewLaneDialog() {
                     ))}
                   </Select>
                 </Field>
-                <Field
-                  id="new-lane-name"
-                  label="Lane name"
-                  error={errors.laneName ?? laneError ?? takenError}
-                  hint={
-                    <>
-                      Creates <code>{`${lanePrefix}${laneName || "<lane>"}`}</code> from <code>{baseBranch || repository?.baseBranch || "main"}</code>.
-                    </>
-                  }
-                >
-                  <Input
+                <div className="col-span-full">
+                  <Field
                     id="new-lane-name"
-                    className="font-mono"
-                    value={laneName}
-                    aria-invalid={errors.laneName || laneError || takenError ? true : undefined}
-                    onChange={(event) => {
-                      setLaneTouched(true);
-                      setLaneName(event.target.value);
-                      setErrors((current) => ({ ...current, laneName: undefined, form: undefined }));
-                    }}
-                  />
-                </Field>
+                    label="Lane name"
+                    error={errors.laneName ?? laneError ?? takenError}
+                    hint={
+                      <>
+                        Creates <code>{`${lanePrefix}${laneName || "<lane>"}`}</code> from <code>{baseBranch || repository?.baseBranch || "main"}</code>.
+                      </>
+                    }
+                  >
+                    <Input
+                      id="new-lane-name"
+                      className="font-mono"
+                      value={laneName}
+                      aria-invalid={errors.laneName || laneError || takenError ? true : undefined}
+                      onChange={(event) => {
+                        setLaneTouched(true);
+                        setLaneName(event.target.value);
+                        setErrors((current) => ({ ...current, laneName: undefined, form: undefined }));
+                      }}
+                    />
+                  </Field>
+                </div>
               </div>
+              <fieldset className="m-0 grid gap-3 border-0 p-0">
+                <legend className="sr-only">Agent</legend>
+                <div className="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1">
+                  <Field id="new-lane-agent" label="Agent" error={blocked ?? undefined}>
+                    <Select id="new-lane-agent" value={chosenAgent?.agentId ?? ""} onChange={(event) => setAgentId(event.target.value)}>
+                      {agents.map((agent) => (
+                        <option key={agent.agentId} value={agent.agentId}>
+                          {agent.displayName}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field id="new-lane-mode" label="Permission mode">
+                    <Select id="new-lane-mode" value={mode} onChange={(event) => setMode(event.target.value as AgentMode)}>
+                      {Object.entries(modeLabels).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </Select>
+                  </Field>
+                </div>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={conciseResponses}
+                    onChange={(event) => setConciseResponses(event.target.checked)}
+                    className="mt-1 accent-[var(--accent)]"
+                  />
+                  <span>
+                    Concise responses <small className="text-muted-foreground">Cuts routine narration while keeping technical detail.</small>
+                  </span>
+                </label>
+                <label className="flex items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={compactCommandOutput}
+                    onChange={(event) => setCompactCommandOutput(event.target.checked)}
+                    className="mt-1 accent-[var(--accent)]"
+                  />
+                  <span>
+                    Compact command output <small className="text-muted-foreground">Uses rtk when available; otherwise commands run normally.</small>
+                  </span>
+                </label>
+                {budget && budget.state !== "Under" && (
+                  <p role="status" className="text-muted-foreground">
+                    {`${budgetLabel(budget.period)}: ${formatCost(budget.spentUsd)} of your ${formatCost(budget.limitUsd)} budget is used.`}
+                  </p>
+                )}
+              </fieldset>
               <Field id="new-lane-prompt" label="First prompt (optional)" error={errors.prompt}>
+                <AttachmentTray items={attachments.items} onRemove={attachments.remove} />
                 <Textarea
                   id="new-lane-prompt"
                   value={prompt}
@@ -297,64 +358,14 @@ export function NewLaneDialog() {
                   }}
                 />
               </Field>
-              <div className="-mt-1 flex flex-wrap items-start gap-2">
+              <div className="-mt-1 flex items-center">
                 <AttachButton
                   onFiles={(files) => {
                     attachments.add(files);
                     setErrors((current) => ({ ...current, prompt: undefined }));
                   }}
                 />
-                <AttachmentTray items={attachments.items} onRemove={attachments.remove} />
               </div>
-              {hasPrompt && (
-                <fieldset className="m-0 grid gap-3 border-0 p-0">
-                  <legend className="mb-2 text-xs text-muted-foreground">Agent</legend>
-                  <div className="grid grid-cols-2 gap-3 max-[720px]:grid-cols-1">
-                    <Field id="new-lane-vendor" label="Agent">
-                      <Select id="new-lane-vendor" value={vendor} onChange={(event) => setVendor(event.target.value as AgentVendor)}>
-                        <option value="ClaudeCode">Claude Code</option>
-                        <option value="Codex">Codex</option>
-                      </Select>
-                    </Field>
-                    <Field id="new-lane-mode" label="Permission mode">
-                      <Select id="new-lane-mode" value={mode} onChange={(event) => setMode(event.target.value as AgentMode)}>
-                        {Object.entries(modeLabels).map(([value, label]) => (
-                          <option key={value} value={value}>
-                            {label}
-                          </option>
-                        ))}
-                      </Select>
-                    </Field>
-                  </div>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={conciseResponses}
-                      onChange={(event) => setConciseResponses(event.target.checked)}
-                      className="mt-1 accent-[var(--accent)]"
-                    />
-                    <span>
-                      Concise responses <small className="text-muted-foreground">Cuts routine narration while keeping technical detail.</small>
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="checkbox"
-                      checked={compactCommandOutput}
-                      onChange={(event) => setCompactCommandOutput(event.target.checked)}
-                      className="mt-1 accent-[var(--accent)]"
-                    />
-                    <span>
-                      Compact command output <small className="text-muted-foreground">Uses rtk when available; otherwise commands run normally.</small>
-                    </span>
-                  </label>
-                  {budget && budget.state !== "Under" && (
-                    <p role="status" className="text-muted-foreground">
-                      {`${budgetLabel(budget.period)}: ${formatCost(budget.spentUsd)} of your ${formatCost(budget.limitUsd)} budget is used.`}
-                    </p>
-                  )}
-                </fieldset>
-              )}
               {errors.form && (
                 <p role="alert" className="text-warn">
                   {errors.form}
@@ -375,7 +386,8 @@ export function NewLaneDialog() {
                 <Button
                   type="button"
                   variant={hasPrompt ? "default" : "outline"}
-                  disabled={busy !== null || attachments.uploading}
+                  disabled={busy !== null || attachments.uploading || blocked !== null}
+                  title={blocked ?? undefined}
                   onClick={() => void submit("start")}
                 >
                   <BusyLabel busy={busy === "start"} label="Create and start agent" busyLabel="Starting…" />
@@ -403,11 +415,10 @@ function toFieldErrors(error: unknown): FieldErrors {
       return { baseBranch: error.message };
     case "Validation.Failed":
       return {
-        laneName: error.fieldError("LaneName") ?? error.fieldError("Name") ?? undefined,
-        prompt: error.fieldError("Prompt") ?? undefined,
-        repository: error.fieldError("RepositoryId") ?? undefined,
-        baseBranch: error.fieldError("BaseBranch") ?? undefined,
-        form: error.fieldError("Mode") ?? undefined
+        laneName: error.fieldError("name") ?? undefined,
+        prompt: error.fieldError("prompt") ?? undefined,
+        baseBranch: error.fieldError("baseBranch") ?? undefined,
+        form: error.fieldError("mode") ?? error.fieldError("agentId") ?? error.fieldError("laneId") ?? undefined
       };
     default:
       return { form: error.message };

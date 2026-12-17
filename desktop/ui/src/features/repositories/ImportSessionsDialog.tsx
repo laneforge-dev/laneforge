@@ -1,3 +1,4 @@
+import { agentLabel } from "../agentCatalog/agentCatalogStore";
 import { useEffect, useMemo, useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ import type {
   SessionImportFolder,
   SessionImportKey
 } from "../../api/types/sessionImports";
-import { folderName, relativeTime, vendorLabel } from "../../lib/format";
+import { folderName, relativeTime } from "../../lib/format";
 import { navigate } from "../../router/useRoute";
 import { useStore } from "../../state/createStore";
 import { radarStore, repositoriesStore, requireClient, uiStore } from "../../state/stores";
@@ -62,12 +63,12 @@ function folderView(folder: SessionImportFolder, repositories: Repository[], rad
 }
 
 function matches(view: FolderView, session: SessionImportCandidate, needle: string): boolean {
-  return [session.title, session.firstPrompt, session.branch, view.folder.path, view.lane, vendorLabel(session.vendor)]
+  return [session.title, session.firstPrompt, session.branch, view.folder.path, view.lane, agentLabel(session.agentId)]
     .some((text) => text?.toLowerCase().includes(needle));
 }
 
 function keyOf(session: SessionImportCandidate): SessionImportKey {
-  return { vendor: session.vendor, externalSessionId: session.externalSessionId };
+  return { agentId: session.agentId, externalSessionId: session.externalSessionId };
 }
 
 function isSelectable(view: FolderView, session: SessionImportCandidate): boolean {
@@ -359,7 +360,7 @@ export function ImportSessionsDialog() {
                                 {title}
                               </span>
                               <span className="flex min-w-0 items-center gap-2 text-xs whitespace-nowrap text-muted-foreground">
-                                <span>{vendorLabel(session.vendor)}</span>
+                                <span>{agentLabel(session.agentId)}</span>
                                 {where && (
                                   <span className="max-w-[180px] truncate font-mono" title={where}>
                                     {where}

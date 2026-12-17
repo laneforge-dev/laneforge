@@ -9,8 +9,10 @@ if (-not $Rid) {
 }
 $output = Join-Path $root "artifacts\cli\$Rid"
 
+$savedSearchPath = $env:NoDefaultCurrentDirectoryInExePath
 Push-Location (Join-Path $root 'backend')
 try {
+  Remove-Item Env:NoDefaultCurrentDirectoryInExePath -ErrorAction SilentlyContinue
   & dotnet publish (Join-Path $root 'backend\src\Laneforge.Cli\Laneforge.Cli.csproj') `
     --configuration Release `
     --runtime $Rid `
@@ -19,6 +21,7 @@ try {
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally {
+  if ($null -ne $savedSearchPath) { $env:NoDefaultCurrentDirectoryInExePath = $savedSearchPath }
   Pop-Location
 }
 

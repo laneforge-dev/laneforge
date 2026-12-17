@@ -18,7 +18,7 @@ function laneOf(run: AgentSession): LaneEntry {
   return {
     repositoryId: "repo-1",
     repositoryName: "api",
-    id: "branch:lf/login",
+    id: "lane-login",
     name: "login",
     branch: "lf/login",
     isMain: false,
@@ -82,7 +82,7 @@ describe("LaneCard", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Open lane" }));
 
-    expect(window.location.hash).toContain("repositories/repo-1/lanes/branch%3Alf%2Flogin");
+    expect(window.location.hash).toContain("repositories/repo-1/lanes/lane-login");
   });
 
   it("take_over_stays_in_the_cockpit_and_focuses_the_composer", async () => {

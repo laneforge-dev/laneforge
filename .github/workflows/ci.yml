@@ -25,8 +25,7 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      os: ${{ steps.os.outputs.os }}
-      desktop-os: ${{ steps.os.outputs.desktop }}
+      os: '["windows-latest","macos-15"]'
       backend: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' }}
       ui: ${{ github.event_name == 'push' || steps.filter.outputs.ui == 'true' }}
       e2e-real: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' || steps.filter.outputs.ui == 'true' }}
@@ -53,16 +52,6 @@ jobs:
               - 'desktop/ui/**'
               - 'desktop/shell/**'
               - 'scripts/sync-design.*'
-      - id: os
-        env:
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [ "$EVENT" = "push" ]; then
-            echo 'os=["ubuntu-latest","windows-latest","macos-15"]' >> "$GITHUB_OUTPUT"
-          else
-            echo 'os=["ubuntu-latest","windows-latest"]' >> "$GITHUB_OUTPUT"
-          fi
-          echo 'desktop=["macos-15","windows-latest"]' >> "$GITHUB_OUTPUT"
       - name: Shell syntax
         shell: bash
         run: |
@@ -102,6 +91,8 @@ jobs:
           key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
       - run: dotnet build backend/Laneforge.slnx
+      - run: dotnet tool restore
+      - run: dotnet run --project backend/tools/Laneforge.Migrations --no-build -- check
       - run: dotnet test --solution backend/Laneforge.slnx --no-build
 
   ui:
@@ -208,7 +199,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.changes.outputs.desktop-os) }}
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:

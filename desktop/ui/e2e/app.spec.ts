@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { agentCatalog, displayText, settings } from "../src/test/fixtures";
 
 const apiBase = "http://127.0.0.1:4174";
 const repository = {
@@ -7,14 +8,15 @@ const repository = {
   name: "laneforge-with-a-name-that-is-far-too-long-for-the-sidebar",
   path: "/Users/test/laneforge",
   baseBranch: "main",
+  mainLaneId: "lane-main",
   registeredAt: "2026-11-27T10:00:00Z"
 };
 const agent = {
   id: "agent-1",
   kind: "Managed",
-  vendor: "ClaudeCode",
+  agentId: "claude-code",
   repositoryId: repository.id,
-  laneId: "branch:lf/release",
+  laneId: "lane-release",
   externalSessionId: "session-1",
   cwd: "/Users/test/laneforge/.laneforge/release",
   mode: "acceptEdits",
@@ -28,7 +30,8 @@ const agent = {
   createdAt: "2026-11-27T10:00:00Z",
   updatedAt: "2026-11-27T10:05:00Z",
   isConnected: true,
-  queuedMessages: []
+  queuedMessages: [],
+  revision: 0
 };
 const radar = {
   repositoryId: repository.id,
@@ -37,12 +40,12 @@ const radar = {
   analyzedAt: "2026-11-27T10:05:00Z",
   lanes: [
     {
-      id: "branch:lf/release",
-      name: "lf/release",
-      kind: "Worktree",
+      id: "lane-release",
+      repositoryId: repository.id,
+      name: "release",
+      kind: "Branch",
       branch: "lf/release",
       worktreePath: "/Users/test/laneforge/.laneforge/release",
-      isMainWorktree: false,
       headCommit: "a".repeat(40),
       aheadBy: 2,
       behindBy: 0,
@@ -51,13 +54,35 @@ const radar = {
         { path: "desktop/ui/src/app/App.tsx", changeKind: "Modified", committed: true, uncommitted: false },
         { path: "README.md", changeKind: "Modified", committed: false, uncommitted: true }
       ],
-      error: null
+      error: null,
+      createdAt: "2026-11-27T09:00:00Z",
+      archivedAt: null,
+      mergedAt: null,
+      deletionPending: false
+    },
+    {
+      id: "lane-main",
+      repositoryId: repository.id,
+      name: "main",
+      kind: "Main",
+      branch: "main",
+      worktreePath: repository.path,
+      headCommit: "b".repeat(40),
+      aheadBy: 0,
+      behindBy: 0,
+      hasUncommittedChanges: false,
+      changedFiles: [],
+      error: null,
+      createdAt: "2026-11-27T09:00:00Z",
+      archivedAt: null,
+      mergedAt: null,
+      deletionPending: false
     }
   ],
   overlaps: [],
   error: null
 };
-const releaseLanePath = `/api/repos/${repository.id}/lanes/branch%3Alf%2Frelease`;
+const releaseLanePath = `/api/repos/${repository.id}/lanes/lane-release`;
 const laneGitStatus = {
   branch: "lf/release",
   baseBranch: "main",
@@ -89,6 +114,9 @@ const pending = {
   toolUseId: "tool-1",
   toolInput: JSON.stringify({ command: "pnpm test:e2e" }),
   questions: [],
+  laneId: "lane-release",
+  action: "RunCommand",
+  workingDirectory: null,
   canAllowForSession: true,
   isSubagent: false,
   createdAt: "2026-11-27T10:06:00Z",
@@ -96,9 +124,9 @@ const pending = {
 };
 
 const usageLimits = {
-  providers: [
+  agents: [
     {
-      provider: "ClaudeCode",
+      agentId: "claude-code",
       state: "Available",
       plan: null,
       windows: [
@@ -112,7 +140,7 @@ const usageLimits = {
       message: null
     },
     {
-      provider: "Codex",
+      agentId: "codex",
       state: "SignedOut",
       plan: null,
       windows: [],
@@ -120,7 +148,7 @@ const usageLimits = {
       limitReached: false,
       fetchedAt: null,
       refreshedAt: "2026-11-27T10:05:00Z",
-      message: "Run codex login to see your limits."
+      message: displayText("Run codex login to see your limits.")
     }
   ]
 };
@@ -162,7 +190,8 @@ function emptyEvent(sequence: number, sessionId: string) {
     outputTokens: null,
     isError: false,
     usage: null,
-    costSource: null
+    costSource: null,
+    toolResultData: null
   };
 }
 
@@ -172,7 +201,7 @@ async function mockUnreadResponse(page: Page) {
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname === "/api/agents") {
-      await fulfillJson(route, [agent, reviewed ? { ...finished, reviewedSequence: 2, revision: 2 } : finished]);
+      await fulfillJson(route, { sessions: [agent, reviewed ? { ...finished, reviewedSequence: 2, revision: 2 } : finished], next: null });
       return;
     }
     if (url.pathname === `/api/agents/${finished.id}`) {
@@ -249,10 +278,10 @@ async function mockHost(page: Page, failingPath?: string) {
       await fulfillJson(route, radar);
       return;
     }
-    if (url.pathname === `/api/repos/${repository.id}/lanes/branch%3Alf%2Frelease/history`) {
+    if (url.pathname === `${releaseLanePath}/history`) {
       await fulfillJson(route, {
         repositoryId: repository.id,
-        laneId: "branch:lf/release",
+        laneId: "lane-release",
         commits: [
           {
             sha: "a".repeat(40),
@@ -270,7 +299,7 @@ async function mockHost(page: Page, failingPath?: string) {
     if (url.pathname === `${releaseLanePath}/file`) {
       await fulfillJson(route, {
         repositoryId: repository.id,
-        laneId: "branch:lf/release",
+        laneId: "lane-release",
         path: url.searchParams.get("path"),
         mergeBaseCommit: "b".repeat(40),
         original: "# Laneforge\n",
@@ -283,7 +312,7 @@ async function mockHost(page: Page, failingPath?: string) {
     if (url.pathname === `${releaseLanePath}/diff`) {
       await fulfillJson(route, {
         repositoryId: repository.id,
-        laneId: "branch:lf/release",
+        laneId: "lane-release",
         baseBranch: "main",
         mergeBaseCommit: "b".repeat(40),
         headCommit: "a".repeat(40),
@@ -305,12 +334,12 @@ async function mockHost(page: Page, failingPath?: string) {
         route,
         url.pathname.endsWith("/pull-request")
           ? { url: "https://github.com/acme/laneforge/pull/12" }
-          : { outcome: "Succeeded", output: "", conflictedFiles: [], conflictsKept: false }
+          : { outcome: "Succeeded", output: displayText(""), conflictedFiles: [], resolvePrompt: null }
       );
       return;
     }
     if (url.pathname === "/api/agents") {
-      await fulfillJson(route, [agent]);
+      await fulfillJson(route, { sessions: [agent], next: null });
       return;
     }
     if (url.pathname === `/api/agents/${agent.id}/events`) {
@@ -318,11 +347,11 @@ async function mockHost(page: Page, failingPath?: string) {
       return;
     }
     if (url.pathname === "/api/settings" && request.method() === "GET") {
-      await fulfillJson(route, { defaultMode: "acceptEdits", claudePath: null, codexPath: null });
+      await fulfillJson(route, settings());
       return;
     }
-    if (url.pathname === "/api/settings/tools") {
-      await fulfillJson(route, { claudePath: "/usr/local/bin/claude", codexPath: "/usr/local/bin/codex", codexLogin: "LoggedIn" });
+    if (url.pathname === "/api/agent-catalog") {
+      await fulfillJson(route, agentCatalog());
       return;
     }
     if (url.pathname === "/api/usage-limits") {
@@ -330,7 +359,7 @@ async function mockHost(page: Page, failingPath?: string) {
       return;
     }
     if (url.pathname === "/api/usage-limits/refresh" && request.method() === "POST") {
-      await fulfillJson(route, { providers: usageLimits.providers.filter((snapshot) => snapshot.provider === url.searchParams.get("provider")) });
+      await fulfillJson(route, { agents: usageLimits.agents.filter((snapshot) => snapshot.agentId === url.searchParams.get("agentId")) });
       return;
     }
     if (url.pathname === "/api/pending-inputs") {
@@ -350,8 +379,8 @@ test("navigates the primary release-critical views", async ({ page }) => {
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "Cockpit" })).toBeVisible();
-  const card = page.getByRole("article", { name: "Lane lf/release" });
-  await expect(card.getByRole("heading", { name: "lf/release" })).toBeVisible();
+  const card = page.getByRole("article", { name: "Lane release" });
+  await expect(card.getByRole("heading", { name: "release", exact: true })).toBeVisible();
   await expect(card).toContainText("lf/release · 2 changed files");
 
   const rail = page.getByRole("navigation", { name: "Main" });
@@ -360,28 +389,28 @@ test("navigates the primary release-critical views", async ({ page }) => {
 
   await rail.getByRole("button", { name: "Repositories", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Repositories" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("button", { name: /^release/ })).toBeVisible();
+  await expect(page.locator("[data-radar-map]").getByRole("button", { name: /^release/ })).toBeVisible();
 
   const repositories = page.getByRole("navigation", { name: "Repositories" });
-  await expect(repositories.getByRole("group", { name: "Active" }).getByRole("button", { name: /^lf\/release/ })).toBeVisible();
+  await expect(repositories.getByRole("group", { name: "Active" }).getByRole("button", { name: /^release/ })).toBeVisible();
   await repositories.getByRole("button", { name: new RegExp(`^${repository.name}`) }).click();
   await expect(page.getByRole("heading", { name: repository.name })).toBeVisible();
   await expect(page.getByRole("button", { name: /sessions? →/ })).toHaveCount(0);
 
   const lanes = repositories.getByRole("group", { name: repository.name });
-  await lanes.getByRole("button", { name: /^lf\/release/ }).click();
-  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease$/);
-  await expect(page.getByRole("heading", { name: "lf/release" })).toBeVisible();
+  await lanes.getByRole("button", { name: /^release/ }).click();
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/lane-release$/);
+  await expect(page.getByRole("heading", { name: "release", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: agent.title })).toBeVisible();
   await expect(page.getByRole("button", { name: /Use (light|dark) theme/ })).toHaveCount(1);
-  await expect(lanes.getByRole("button", { name: /^lf\/release/ })).toHaveAttribute("aria-current", "page");
+  await expect(lanes.getByRole("button", { name: /^release/ })).toHaveAttribute("aria-current", "page");
 
   await page.getByRole("radio", { name: "Diff" }).click();
-  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease\?view=diff$/);
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/lane-release\?view=diff$/);
   await expect(page.getByRole("button", { name: "Back to repository" })).toBeVisible();
 
   await page.goto(`/#/sessions/${agent.id}`);
-  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease\?run=agent-1$/);
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/lane-release\?run=agent-1$/);
 
   await page.getByRole("button", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Settings" })).toBeVisible();
@@ -395,14 +424,14 @@ test("shows account usage limits and the composer indicator", async ({ page }) =
 
   await page.getByRole("navigation", { name: "Main" }).getByRole("button", { name: "Limits", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Limits" })).toBeVisible();
-  const claude = page.getByTestId("usage-limits-card-ClaudeCode");
+  const claude = page.getByTestId("usage-limits-card-claude-code");
   await expect(claude.getByRole("group", { name: "5-hour window" })).toContainText("36% used");
   await expect(claude.getByRole("group", { name: "Weekly" })).toContainText("40% used");
-  await expect(page.getByTestId("usage-limits-card-Codex")).toContainText("Run codex login to see your limits.");
+  await expect(page.getByTestId("usage-limits-card-codex")).toContainText("Run codex login to see your limits.");
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
 
-  const refresh = page.waitForRequest((request) => request.url().endsWith("/api/usage-limits/refresh?provider=ClaudeCode"));
+  const refresh = page.waitForRequest((request) => request.url().endsWith("/api/usage-limits/refresh?agentId=claude-code"));
   await claude.getByRole("button", { name: "Refresh Claude Code limits" }).click();
   await refresh;
   await expect(claude.getByRole("button", { name: "Refresh Claude Code limits" })).toBeEnabled();
@@ -442,22 +471,29 @@ test("groups costs by repository and lane and opens the lane", async ({ page }) 
       agents: [bucket],
       insights: [],
       budgets: [],
-      budgetSettings: { dailyUsd: null, weeklyUsd: null, monthlyUsd: null, perAgentUsd: null },
+      budgetSettings: { dailyUsd: null, weeklyUsd: null, monthlyUsd: null, perAgentUsd: null, warnAtPercent: 80, dailyAction: "Warn", weeklyAction: "Warn", monthlyAction: "Warn", perAgentAction: "Stop" },
       optimizations: [],
       yield: { productiveUsd: 0, revertedUsd: 0, abandonedUsd: 0, ambiguousUsd: 1.25 },
       sessions: [
-        { agentId: agent.id, title: agent.title, repositoryId: repository.id, vendor: "ClaudeCode", model: "claude-sonnet-5-5", tokens: 4200, costUsd: 1.25, outcome: "Open" }
+        { agentId: agent.id, title: agent.title, repositoryId: repository.id, agent: "claude-code", model: "claude-sonnet-5-5", tokens: 4200, costUsd: 1.25, outcome: "Open" }
       ]
     })
   );
   await page.goto("/#/costs");
 
   await expect(page.getByText("All agents · 1 lane · 1 repository")).toBeVisible();
-  const row = page.getByRole("button", { name: /^lf\/release/ });
+  const row = page.getByRole("button", { name: /^release/ });
   await expect(row).toContainText("$1.25");
   await expect(page.getByText(agent.title)).toHaveCount(0);
+  for (const width of [720, 800, 900, 1000, 1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const name = row.getByText("release", { exact: true });
+    expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth), `lane name at ${width}px`).toBeLessThanOrEqual(0);
+    expect((await name.boundingBox())!.width, `lane column at ${width}px`).toBeGreaterThan(100);
+    await page.screenshot({ path: test.info().outputPath(`costs-${width}.png`), animations: "disabled" });
+  }
   await row.click();
-  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease$/);
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/lane-release$/);
 });
 
 for (const width of [800, 1280]) {
@@ -506,17 +542,17 @@ test("opens an unread response from needs you and clears it", async ({ page }) =
   await mockUnreadResponse(page);
   await page.goto("/#/needs-you");
 
-  const responses = page.getByRole("list", { name: "Responses in lf/release" });
+  const responses = page.getByRole("list", { name: "Responses in release" });
   await expect(responses.getByText("The release notes are ready for review.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Needs you\s*2\s*waiting/ })).toBeVisible();
 
   await responses.getByRole("link", { name: "Open response" }).click();
-  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Frelease\?run=agent-2&event=2$/);
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/lane-release\?run=agent-2&event=2$/);
   await expect(page.getByText("The release notes are ready for review.")).toBeVisible();
   await expect(page.getByRole("button", { name: /Needs you\s*1\s*waiting/ })).toBeVisible();
 
   await page.getByRole("button", { name: /Needs you/ }).click();
-  await expect(page.getByRole("list", { name: "Responses in lf/release" })).toHaveCount(0);
+  await expect(page.getByRole("list", { name: "Responses in release" })).toHaveCount(0);
 });
 
 test("imports a terminal session from the repository tree", async ({ page }) => {
@@ -525,7 +561,7 @@ test("imports a terminal session from the repository tree", async ({ page }) => 
     ...agent,
     id: "imported-1",
     kind: "Observed",
-    laneId: null,
+    laneId: "lane-main",
     externalSessionId: "terminal-1",
     cwd: repository.path,
     status: "Idle",
@@ -547,9 +583,10 @@ test("imports a terminal session from the repository tree", async ({ page }) => 
           path: repository.path,
           state: "Registered",
           repositoryId: repository.id,
+          laneId: "lane-main",
           repositoryPath: repository.path,
           sessions: [
-            { vendor: "ClaudeCode", externalSessionId: "terminal-1", title: imported.title, lastActivityAt: new Date().toISOString(), imported: false, sessionId: null }
+            { agentId: "claude-code", externalSessionId: "terminal-1", title: imported.title, lastActivityAt: new Date().toISOString(), imported: false, sessionId: null }
           ]
         }
       ]
@@ -564,7 +601,7 @@ test("imports a terminal session from the repository tree", async ({ page }) => 
   const box = await dialog.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(900);
   expect(await dialog.evaluate((element) => [...element.querySelectorAll("*")].some((node) => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflowX !== "hidden" && getComputedStyle(node).overflowX !== "visible"))).toBe(false);
-  await page.route(`${apiBase}/api/session-imports/ClaudeCode/terminal-1`, (route) => fulfillJson(route, { vendor: "ClaudeCode", externalSessionId: "terminal-1", title: imported.title, firstPrompt: "Fix the flaky login test in the auth suite; it fails one run in ten.", messageCount: 12, model: "claude-sonnet-5-5", cwd: repository.path, branch: "main", transcriptPath: "/Users/test/.claude/projects/laneforge/terminal-1.jsonl", lastActivityAt: new Date().toISOString(), truncated: false }));
+  await page.route(`${apiBase}/api/session-imports/claude-code/terminal-1`, (route) => fulfillJson(route, { agentId: "claude-code", externalSessionId: "terminal-1", title: imported.title, firstPrompt: "Fix the flaky login test in the auth suite; it fails one run in ten.", messageCount: 12, model: "claude-sonnet-5-5", cwd: repository.path, branch: "main", transcriptPath: "/Users/test/.claude/projects/laneforge/terminal-1.jsonl", lastActivityAt: new Date().toISOString(), truncated: false }));
   await dialog.getByRole("button", { name: /Show details for/ }).click();
   await expect(dialog.getByText("claude-sonnet-5-5")).toBeVisible();
   await dialog.getByRole("button", { name: /Hide details for/ }).click();
@@ -576,8 +613,8 @@ test("imports a terminal session from the repository tree", async ({ page }) => 
   await dialog.getByRole("button", { name: "Import 1 session" }).click();
 
   await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/main\?run=imported-1$/);
-  expect(imports).toEqual([{ sessions: [{ vendor: "ClaudeCode", externalSessionId: "terminal-1" }] }]);
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/lane-main\?run=imported-1$/);
+  expect(imports).toEqual([{ sessions: [{ agentId: "claude-code", externalSessionId: "terminal-1" }] }]);
 });
 
 test("surfaces host startup failures", async ({ page }) => {
@@ -601,19 +638,20 @@ for (const width of [1280, 800]) {
   test(`keeps radar cards one line high with many long overlapping lanes at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await mockHost(page);
-    const names = [1, 2, 3, 4, 5, 6].map((index) => `lf/${index}-tool-cards-with-a-very-long-generated-branch-name-e029bd`);
+    const names = [1, 2, 3, 4, 5, 6].map((index) => `${index}-tool-cards-with-a-very-long-generated-branch-name-e029bd`);
     const lanes = names.map((name, index) => ({
       ...radar.lanes[0],
-      id: `branch:${name}`,
+      id: `lane-${index}`,
       name,
-      branch: name,
+      branch: `lf/${name}`,
       worktreePath: `/Users/test/lanes/${index}`,
       changedFiles: [{ path: `src/shared-${index % 2}.ts`, changeKind: "Modified", committed: true, uncommitted: false }]
     }));
     const overlaps = [0, 1].map((group) => ({
       path: `src/shared-${group}.ts`,
       lanes: lanes.filter((_, index) => index % 2 === group || group === 0).map((lane) => ({ laneId: lane.id, laneName: lane.name, changeKind: "Modified", committed: true, uncommitted: false })),
-      risk: group === 0 ? "High" : "Low"
+      risk: group === 0 ? "High" : "Low",
+      summary: displayText(`Lanes change src/shared-${group}.ts`)
     }));
     await page.route(`${apiBase}/api/repos/${repository.id}/radar`, (route) => fulfillJson(route, { ...radar, lanes, overlaps }));
     await page.goto(`/#/repositories/${repository.id}`);
@@ -678,18 +716,19 @@ for (const width of [1280, 800]) {
     await page.setViewportSize({ width, height: 900 });
     await mockHost(page);
     const paths = Array.from({ length: 110 }, (_, index) => `desktop/ui/src/features/generated/deeply/nested/file-${index + 1}.ts`);
-    const lanes = ["lf/first", "lf/second"].map((name, index) => ({
+    const lanes = ["first", "second"].map((name, index) => ({
       ...radar.lanes[0],
-      id: `branch:${name}`,
+      id: `lane-${name}`,
       name,
-      branch: name,
+      branch: `lf/${name}`,
       worktreePath: `/Users/test/lanes/${index}`,
       changedFiles: paths.map((path) => ({ path, changeKind: "Modified", committed: true, uncommitted: false }))
     }));
     const overlaps = paths.map((path) => ({
       path,
       lanes: lanes.map((lane) => ({ laneId: lane.id, laneName: lane.name, changeKind: "Modified", committed: true, uncommitted: false })),
-      risk: "High"
+      risk: "High",
+      summary: displayText(`Both lanes change ${path}`)
     }));
     await page.route(`${apiBase}/api/repos/${repository.id}/radar`, (route) => fulfillJson(route, { ...radar, lanes, overlaps }));
     await page.goto(`/#/repositories/${repository.id}`);
@@ -754,36 +793,26 @@ for (const width of [1280, 800]) {
 test("opens a long session at its newest messages and loads older ones while scrolling up", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockHost(page);
-  const history = Array.from({ length: 2000 }, (_, index) => ({
-    sessionId: agent.id,
-    sequence: index + 1,
-    kind: "Text",
-    createdAt: "2026-11-27T10:00:00Z",
-    text: `Message ${index + 1}`,
-    toolName: null,
-    toolUseId: null,
-    toolInput: null,
-    isError: false
-  }));
+  const history = Array.from({ length: 2000 }, (_, index) => ({ ...emptyEvent(index + 1, agent.id), createdAt: "2026-11-27T10:00:00Z", text: `Message ${index + 1}` }));
   const requests: string[] = [];
   await page.route(`${apiBase}/api/agents/${agent.id}/events*`, async (route) => {
     const url = new URL(route.request().url());
     requests.push(url.search);
     const limit = Number(url.searchParams.get("limit"));
     const before = url.searchParams.get("before");
-    const after = Number(url.searchParams.get("after") ?? 0);
+    const after = url.searchParams.get("after");
     const body =
-      before === null
-        ? history.filter((item) => item.sequence > after).slice(0, limit)
-        : history.filter((item) => Number(before) === 0 || item.sequence < Number(before)).slice(-limit);
+      after !== null
+        ? history.filter((item) => item.sequence > Number(after)).slice(0, limit)
+        : history.filter((item) => before === null || item.sequence < Number(before)).slice(-limit);
     await fulfillJson(route, body);
   });
-  await page.goto(`/#/repositories/${repository.id}/lanes/branch%3Alf%2Frelease`);
+  await page.goto(`/#/repositories/${repository.id}/lanes/lane-release`);
 
   const conversation = page.getByRole("list", { name: "Conversation" });
   await expect(conversation.getByText("Message 2000", { exact: true })).toBeInViewport();
   await expect(conversation.getByRole("listitem")).toHaveCount(200);
-  expect(requests).toEqual(["?before=0&limit=200"]);
+  expect(requests).toEqual(["?limit=200"]);
 
   const scroller = page.locator("div:has(> div > ol[aria-label='Conversation'])");
   const oldest = conversation.getByText("Message 1801", { exact: true });
@@ -835,9 +864,9 @@ for (const width of [1280, 800]) {
       await page.setViewportSize({ width, height: 800 });
       await mockHost(page);
       const session = { ...agent, kind, status: "Idle", isConnected: true };
-      await page.route(`${apiBase}/api/agents`, (route) => fulfillJson(route, [session]));
+      await page.route(`${apiBase}/api/agents?**`, (route) => fulfillJson(route, { sessions: [session], next: null }));
       await page.route(`${apiBase}/api/agents/${agent.id}`, (route) => fulfillJson(route, session));
-      await page.goto(`/#/repositories/${repository.id}/lanes/branch%3Alf%2Frelease`);
+      await page.goto(`/#/repositories/${repository.id}/lanes/lane-release`);
 
       const box = page.locator("form:has(textarea)");
       const send = box.getByRole("button", { name: /^Send/ });
@@ -856,6 +885,22 @@ for (const width of [1280, 800]) {
       await box.screenshot({ path: test.info().outputPath(`composer-${kind}-${width}.png`), animations: "disabled" });
     });
   }
+}
+
+for (const width of [1920, 2560]) {
+  test(`fills every page at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await mockHost(page);
+    await page.goto("/#/cockpit");
+    const rail = page.getByRole("navigation", { name: "Main" });
+    for (const name of ["Cockpit", "Needs you", "Costs", "Optimization", "Limits", "Settings"]) {
+      await rail.getByRole("button", { name }).click();
+      await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+      const gap = await page.locator("main .overflow-y-auto").last().evaluate((scroller) => scroller.clientWidth - scroller.firstElementChild!.getBoundingClientRect().width);
+      expect(gap, name).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: test.info().outputPath(`${name.toLowerCase().replace(" ", "-")}-${width}.png`), animations: "disabled" });
+    }
+  });
 }
 
 test("draws the limits icon as a full circle like the other rail icons", async ({ page }) => {
@@ -973,8 +1018,8 @@ test("creates an empty lane from the repository header and opens it", async ({ p
   await mockHost(page);
   const created = {
     ...radar.lanes[0],
-    id: "branch:lf/empty-lane",
-    name: "lf/empty-lane",
+    id: "lane-empty",
+    name: "empty-lane",
     branch: "lf/empty-lane",
     worktreePath: "/Users/test/laneforge/.laneforge/empty-lane",
     aheadBy: 0,
@@ -1004,7 +1049,7 @@ test("creates an empty lane from the repository header and opens it", async ({ p
   expect(results.violations.filter(({ impact }) => impact === "serious" || impact === "critical")).toEqual([]);
   await dialog.getByRole("button", { name: "Create lane" }).click();
 
-  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/branch%3Alf%2Fempty-lane$/);
+  await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/lane-empty$/);
   await expect(page.getByRole("heading", { name: "No agent in this lane yet" })).toBeVisible();
   await expect(page.getByLabel("Start an agent in this lane")).toBeVisible();
   expect(posted).toEqual({ name: "empty-lane" });
@@ -1020,11 +1065,10 @@ test("shows what deleting a lane removes and a busy overlay while it is deleted"
   const gate = new Promise<void>((resolve) => (release = resolve));
   let removed = false;
   let posted: unknown = null;
-  await page.route(/\/lanes\/branch%3Alf%2Frelease\/deletion$/, async (route) => {
+  await page.route(/\/lanes\/lane-release\/deletion$/, async (route) => {
     if (route.request().method() === "GET") {
       await fulfillJson(route, {
-        laneId: "branch:lf/release",
-        isMain: false,
+        laneId: "lane-release",
         worktreePath: `${longRoot}/worktree`,
         branch: "lf/release",
         canRemoveWorktree: true,
@@ -1032,7 +1076,7 @@ test("shows what deleting a lane removes and a busy overlay while it is deleted"
         runs: [
           {
             id: "agent-1",
-            vendor: "ClaudeCode",
+            agentId: "claude-code",
             title: "Release",
             running: false,
             transcripts: [`${longRoot}/agent-1.jsonl`],
@@ -1046,7 +1090,7 @@ test("shows what deleting a lane removes and a busy overlay while it is deleted"
     posted = route.request().postDataJSON();
     await gate;
     removed = true;
-    await fulfillJson(route, { deletedRuns: 1, pendingRuns: 0, worktreeRemoved: true });
+    await fulfillJson(route, { deletionId: "deletion-1", status: "Deleting" });
   });
   await page.route(`${apiBase}/api/repos/${repository.id}/radar`, (route) => fulfillJson(route, removed ? { ...radar, lanes: [] } : radar));
   await page.goto(`/#/repositories/${repository.id}`);
@@ -1064,7 +1108,7 @@ test("shows what deleting a lane removes and a busy overlay while it is deleted"
   const overlay = page.getByRole("alertdialog", { name: "Deleting release…" });
   await expect(overlay).toBeVisible();
   await expect(overlay).toHaveAccessibleDescription("Deleting its chats, the worktree and the branch.");
-  expect(posted).toEqual({ removeWorktree: true, removeAgentFiles: false, whenFinished: false });
+  expect(posted).toEqual({ mode: "Now", removeWorktree: true, removeAgentFiles: false });
   release();
   await expect(overlay).toBeHidden();
   await expect(page.locator("[data-radar-map] > div")).toHaveCount(0);
@@ -1075,12 +1119,13 @@ test("keeps usage and settings visible while many lanes scroll", async ({ page }
   await mockHost(page);
   const repositories = [1, 2, 3, 4].map((index) => ({ ...repository, id: `repo-${index}`, name: `repository-${index}`, path: `/Users/test/repository-${index}` }));
   await page.route(`${apiBase}/api/repos`, (route) => fulfillJson(route, repositories));
-  await page.route(`${apiBase}/api/agents`, (route) => fulfillJson(route, []));
+  await page.route(`${apiBase}/api/agents?**`, (route) => fulfillJson(route, { sessions: [], next: null }));
   await page.route(/\/api\/repos\/[^/]+\/radar$/, (route) => {
     const repositoryId = new URL(route.request().url()).pathname.split("/")[3];
     const lanes = [1, 2, 3, 4, 5, 6].map((index) => ({
       ...radar.lanes[0],
-      id: `branch:lf/${repositoryId}-${index}`,
+      id: `${repositoryId}-lane-${index}`,
+      repositoryId,
       name: `${repositoryId} lane ${index}`,
       branch: `lf/${repositoryId}-${index}`,
       worktreePath: `/Users/test/lanes/${repositoryId}-${index}`
@@ -1104,10 +1149,10 @@ test("keeps usage and settings visible while many lanes scroll", async ({ page }
 });
 
 test("truncates long lane names in the tree and shows them in a tooltip", async ({ page }) => {
-  const longName = "lf/release-with-a-branch-name-that-is-far-too-long-for-the-sidebar";
+  const longName = "release-with-a-branch-name-that-is-far-too-long-for-the-sidebar";
   await mockHost(page);
   await page.route(`${apiBase}/api/repos/${repository.id}/radar`, (route) =>
-    fulfillJson(route, { ...radar, lanes: [{ ...radar.lanes[0], name: longName, branch: longName }] })
+    fulfillJson(route, { ...radar, lanes: [{ ...radar.lanes[0], name: longName, branch: `lf/${longName}` }] })
   );
   await page.goto("/#/repositories");
 
@@ -1124,7 +1169,7 @@ test("opens a lane menu beside the right-click position", async ({ page }) => {
   await page.goto("/#/repositories");
 
   const tree = page.getByRole("navigation", { name: "Repositories" });
-  const lane = tree.getByRole("group", { name: repository.name }).getByRole("button", { name: /^lf\/release/ });
+  const lane = tree.getByRole("group", { name: repository.name }).getByRole("button", { name: /^release/ });
   const [laneBox, treeBox] = await Promise.all([lane.boundingBox(), tree.boundingBox()]);
   expect(laneBox).not.toBeNull();
   expect(treeBox).not.toBeNull();
@@ -1220,7 +1265,7 @@ for (const theme of ["dark", "light"] as const) {
 }
 
 for (const [name, path, heading] of [
-  ["lane", "/#/repositories/repo-1/lanes/branch%3Alf%2Frelease", agent.title],
+  ["lane", "/#/repositories/repo-1/lanes/lane-release", agent.title],
   ["repositories", "/#/repositories/repo-1", repository.name]
 ] as const) {
   test(`has no serious accessibility violations on the ${name} page`, async ({ page }) => {
@@ -1236,7 +1281,7 @@ for (const [name, path, heading] of [
 test("commits the lane's changes and opens a pull request from the lane Git panel", async ({ page }) => {
   laneGitPosts.length = 0;
   await mockHost(page);
-  await page.goto("/#/repositories/repo-1/lanes/branch%3Alf%2Frelease");
+  await page.goto("/#/repositories/repo-1/lanes/lane-release");
 
   const status = page.getByLabel("Lane Git status");
   await expect(status).toContainText("↑2 ↓1 main");
@@ -1259,7 +1304,7 @@ test("commits the lane's changes and opens a pull request from the lane Git pane
 test("marks uncommitted files in the lane diff and discards one after confirmation", async ({ page }) => {
   laneGitPosts.length = 0;
   await mockHost(page);
-  await page.goto("/#/repositories/repo-1/lanes/branch%3Alf%2Frelease?view=diff&path=README.md");
+  await page.goto("/#/repositories/repo-1/lanes/lane-release?view=diff&path=README.md");
 
   const files = page.getByRole("list", { name: "Changed files" });
   await expect(files.getByRole("button", { name: "README.md, uncommitted" })).toBeVisible();

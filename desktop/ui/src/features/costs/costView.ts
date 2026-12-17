@@ -1,14 +1,14 @@
-import type { AgentSession, AgentVendor } from "../../api/types/agents";
+import { agentShortLabel } from "../agentCatalog/agentCatalogStore";
+import type { AgentSession } from "../../api/types/agents";
 import type { BudgetPeriod, BudgetStatus, CostSessionOutcome, CostSummary } from "../../api/types/costs";
 import type { Repository } from "../../api/types/repositories";
-import { vendorLabel } from "../../lib/format";
 import type { LaneEntry } from "../repositories/laneModel";
 import type { CostPeriod } from "./costPeriods";
 
 export interface RunCost {
   id: string;
   lane: LaneEntry;
-  vendor: AgentVendor | null;
+  agent: string | null;
   model: string | null;
   tokens: number;
   costUsd: number;
@@ -22,7 +22,7 @@ export interface LaneCostRow {
   repositoryId: string;
   laneId: string;
   name: string;
-  vendors: AgentVendor[];
+  agents: string[];
   model: string | null;
   runs: number;
   tokens: number;
@@ -88,7 +88,7 @@ export function runCosts(summary: CostSummary, sessions: Record<string, AgentSes
   const runs: Omit<RunCost, "lane">[] = summary.sessions
     ? summary.sessions.map((row) => ({
         id: row.agentId,
-        vendor: row.vendor,
+        agent: row.agent,
         model: row.model,
         tokens: row.tokens,
         costUsd: row.costUsd,
@@ -97,7 +97,7 @@ export function runCosts(summary: CostSummary, sessions: Record<string, AgentSes
       }))
     : summary.agents.map((bucket) => ({
         id: bucket.key,
-        vendor: sessions[bucket.key]?.vendor ?? null,
+        agent: sessions[bucket.key]?.agentId ?? null,
         model: null,
         tokens: bucket.tokens,
         costUsd: bucket.costUsd,
@@ -128,7 +128,7 @@ function laneCost(key: string, runs: RunCost[]): LaneCostRow {
     repositoryId: lane.repositoryId,
     laneId: lane.id,
     name: lane.name,
-    vendors: [...new Set(runs.flatMap((run) => (run.vendor ? [run.vendor] : [])))],
+    agents: [...new Set(runs.flatMap((run) => (run.agent ? [run.agent] : [])))],
     model: byCost.find((run) => run.model)?.model ?? null,
     runs: runs.length,
     tokens: runs.reduce((sum, run) => sum + run.tokens, 0),
@@ -158,7 +158,7 @@ export function groupByRepository(rows: LaneCostRow[], repositories: Repository[
   return [...groups]
     .map(([id, lanes]) => ({
       id,
-      name: names.get(id) ?? id,
+      name: names.get(id) ?? "Removed repository",
       costUsd: lanes.reduce((sum, row) => sum + row.costUsd, 0),
       lanes: [...lanes].sort((left, right) => right.costUsd - left.costUsd || left.name.localeCompare(right.name))
     }))
@@ -169,8 +169,8 @@ export function repositoryShares(groups: RepositoryCostGroup[]): ShareRow[] {
   return shares(groups.map((group) => ({ name: group.name, costUsd: group.costUsd })));
 }
 
-export function vendorShares(rows: RunCost[]): ShareRow[] {
-  return shares(rows.map((row) => ({ name: row.vendor ? vendorLabel(row.vendor).replace(" Code", "") : "Other", costUsd: row.costUsd })));
+export function agentShares(rows: RunCost[]): ShareRow[] {
+  return shares(rows.map((row) => ({ name: row.agent ? agentShortLabel(row.agent) : "Other", costUsd: row.costUsd })));
 }
 
 export function potentialSavings(summary: CostSummary): number {

@@ -3,6 +3,7 @@ export interface Repository {
   name: string;
   path: string;
   baseBranch: string;
+  mainLaneId: string;
   registeredAt: string;
 }
 

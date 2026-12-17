@@ -16,8 +16,8 @@ import { RepositoriesPage } from "./RepositoriesPage";
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
-const api = { id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", registeredAt: "2026-11-01T00:00:00Z" };
-const web = { id: "repo-2", name: "web", path: "/code/web", baseBranch: "main", registeredAt: "2026-11-01T00:00:00Z" };
+const api = { id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", mainLaneId: "main-repo-1", registeredAt: "2026-11-01T00:00:00Z" };
+const web = { id: "repo-2", name: "web", path: "/code/web", baseBranch: "main", mainLaneId: "main-repo-2", registeredAt: "2026-11-01T00:00:00Z" };
 const archivedAt = "2026-11-24T00:00:00Z";
 
 function Harness() {
@@ -69,7 +69,7 @@ describe("RepositoriesPage", () => {
       "repo-1": snapshot({
         repositoryId: "repo-1",
         lanes: [
-          lane({ id: "branch:main", name: "main", branch: "main", isMainWorktree: true, worktreePath: "/code/api", changedFiles: [changedFile("a.ts")] }),
+          lane({ id: "main-repo-1", name: "main", branch: "main", kind: "Main", worktreePath: "/code/api", changedFiles: [changedFile("a.ts")] }),
           lane({ id: "lane-1", name: "lf/oauth", branch: "lf/oauth", worktreePath: "/lanes/api/oauth", changedFiles: [changedFile("a.ts"), changedFile("b.ts")] }),
           lane({ id: "lane-2", name: "lf/retry", branch: "lf/retry", worktreePath: "/lanes/api/retry", changedFiles: [] })
         ]
@@ -90,7 +90,7 @@ describe("RepositoriesPage", () => {
   });
 
   it("lists_repositories_with_their_lanes_but_no_unregistered_folders", () => {
-    withSessions([session({ id: "scratch", title: "Regex helper", repositoryId: null, laneId: null, cwd: "/tmp/regex" })]);
+    withSessions([session({ id: "scratch", title: "Regex helper", repositoryId: "repo-gone", laneId: "lane-gone", cwd: "/tmp/regex" })]);
 
     renderAt("#/repositories");
 
@@ -152,6 +152,21 @@ describe("RepositoriesPage", () => {
     expect(screen.getByRole("radio", { name: "Chat" })).toHaveAttribute("aria-checked", "true");
   });
 
+  it("places_the_start_box_at_the_bottom_like_the_chat_composer", async () => {
+    renderAt("#/repositories/repo-1");
+
+    await userEvent.click(tree().getByRole("button", { name: /^lf\/oauth/ }));
+
+    const composer = screen.getByLabelText("Start an agent in this lane").closest("form")!;
+    const heading = screen.getByRole("heading", { name: "No agent in this lane yet" });
+    expect(composer).toHaveClass("mx-[clamp(16px,2.5vw,32px)]", "mb-4", "flex-none");
+    expect(composer).not.toContainElement(heading);
+    expect(composer.previousElementSibling).toContainElement(heading);
+    expect(within(composer).getByRole("button", { name: /^Start agent/ })).toBeDisabled();
+    expect(within(composer).getByRole("button", { name: "Attach files" })).toBeInTheDocument();
+    expect(within(composer).getByLabelText("Permission mode")).toBeInTheDocument();
+  });
+
   it("switches_between_chat_and_diff", async () => {
     renderAt("#/repositories/repo-1/lanes/lane-1");
 
@@ -164,7 +179,7 @@ describe("RepositoriesPage", () => {
   });
 
   it("shows_a_lane_with_one_run_as_its_chat_with_a_prompt_box", async () => {
-    withSessions([session({ id: "a1", title: "OAuth flow", cwd: "/lanes/api/oauth" })]);
+    withSessions([session({ id: "a1", title: "OAuth flow", cwd: "/lanes/api/oauth", laneId: "lane-1" })]);
 
     renderAt("#/repositories/repo-1/lanes/lane-1");
 
@@ -175,9 +190,9 @@ describe("RepositoriesPage", () => {
 
   it("shows_several_runs_as_one_chat_with_earlier_runs_collapsed_until_opened", async () => {
     const fetcher = withSessions([
-      session({ id: "a1", title: "First try", cwd: "/lanes/api/oauth", createdAt: "2026-11-20T10:00:00Z" }),
-      session({ id: "a2", title: "Second try", cwd: "/lanes/api/oauth", createdAt: "2026-11-21T10:00:00Z" }),
-      session({ id: "a3", title: "Third try", cwd: "/lanes/api/oauth", createdAt: "2026-11-22T10:00:00Z" })
+      session({ id: "a1", title: "First try", cwd: "/lanes/api/oauth", laneId: "lane-1", createdAt: "2026-11-20T10:00:00Z" }),
+      session({ id: "a2", title: "Second try", cwd: "/lanes/api/oauth", laneId: "lane-1", createdAt: "2026-11-21T10:00:00Z" }),
+      session({ id: "a3", title: "Third try", cwd: "/lanes/api/oauth", laneId: "lane-1", createdAt: "2026-11-22T10:00:00Z" })
     ]);
     const eventCalls = (id: string) => fetcher.mock.calls.filter(([url]) => String(url).includes(`/api/agents/${id}/events`)).length;
 
@@ -201,12 +216,12 @@ describe("RepositoriesPage", () => {
   });
 
   it("shows_the_main_lane_only_with_imported_sessions_and_read_only", async () => {
-    withSessions([session({ id: "imported", kind: "Observed", title: "Terminal work", cwd: "/code/api", isLive: false })]);
+    withSessions([session({ id: "imported", kind: "Observed", title: "Terminal work", cwd: "/code/api", laneId: "main-repo-1", isLive: false })]);
 
     renderAt("#/repositories");
     await userEvent.click(tree().getByRole("button", { name: /^main/ }));
 
-    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/main");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/main-repo-1");
     expect(await screen.findByText("Prompt of imported")).toBeInTheDocument();
     expect(screen.getByText(/^Read only\./)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
@@ -216,9 +231,9 @@ describe("RepositoriesPage", () => {
 
   it("lists_active_lanes_across_repositories_waiting_then_running_then_unread", () => {
     withSessions([
-      session({ id: "unread", cwd: "/lanes/api/retry", lastResponseSequence: 4, reviewedSequence: 1 }),
-      session({ id: "running", repositoryId: "repo-2", cwd: "/lanes/web/ui", status: "Running" }),
-      session({ id: "waiting", cwd: "/lanes/api/oauth" })
+      session({ id: "unread", cwd: "/lanes/api/retry", laneId: "lane-2", lastResponseSequence: 4, reviewedSequence: 1 }),
+      session({ id: "running", repositoryId: "repo-2", cwd: "/lanes/web/ui", laneId: "lane-3", status: "Running" }),
+      session({ id: "waiting", cwd: "/lanes/api/oauth", laneId: "lane-1" })
     ]);
     pendingInputsStore.set([pending("waiting")]);
 
@@ -233,7 +248,7 @@ describe("RepositoriesPage", () => {
   });
 
   it("hides_archived_lanes_until_show_archived_is_on", async () => {
-    withSessions([session({ id: "old", cwd: "/lanes/api/retry", archivedAt })]);
+    withSessions([session({ id: "old", cwd: "/lanes/api/retry", laneId: "lane-2", archivedAt })]);
 
     renderAt("#/repositories");
     expect(tree().queryByRole("button", { name: /^lf\/retry/ })).not.toBeInTheDocument();
@@ -245,8 +260,8 @@ describe("RepositoriesPage", () => {
 
   it("archives_every_run_of_a_lane_from_the_context_menu", async () => {
     const runs = [
-      session({ id: "a1", cwd: "/lanes/api/oauth", isLive: false }),
-      session({ id: "a2", cwd: "/lanes/api/oauth", isLive: false })
+      session({ id: "a1", cwd: "/lanes/api/oauth", laneId: "lane-1", isLive: false }),
+      session({ id: "a2", cwd: "/lanes/api/oauth", laneId: "lane-1", isLive: false })
     ];
     const fetcher = withSessions(runs, {
       "POST /api/agents/a1/archive": { body: { ...runs[0], archivedAt, revision: 1 } },
@@ -296,7 +311,7 @@ describe("RepositoriesPage", () => {
   });
 
   it("redirects_a_session_link_to_its_lane", async () => {
-    withSessions([session({ id: "a1", cwd: "/lanes/api/oauth" })]);
+    withSessions([session({ id: "a1", cwd: "/lanes/api/oauth", laneId: "lane-1" })]);
 
     renderAt("#/sessions/a1?event=1");
 
@@ -305,46 +320,46 @@ describe("RepositoriesPage", () => {
   });
 
   it("refreshes_the_radar_before_redirecting_to_a_lane_it_does_not_know_yet", async () => {
-    const fresh = session({ id: "fresh", cwd: "/lanes/api/fresh" });
+    const fresh = session({ id: "fresh", cwd: "/lanes/api/fresh", laneId: "lane-fresh" });
     withSessions([fresh], {
       "GET /api/repos/repo-1/radar": {
-        body: snapshot({ repositoryId: "repo-1", lanes: [lane({ id: "branch:lf/fresh", name: "lf/fresh", branch: "lf/fresh", worktreePath: "/lanes/api/fresh" })] })
+        body: snapshot({ repositoryId: "repo-1", lanes: [lane({ id: "lane-fresh", name: "lf/fresh", branch: "lf/fresh", worktreePath: "/lanes/api/fresh" })] })
       }
     });
 
     renderAt("#/sessions/fresh");
 
-    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Ffresh?run=fresh"));
+    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-1/lanes/lane-fresh?run=fresh"));
   });
 
-  it("follows_a_lane_once_the_radar_learns_its_worktree", async () => {
-    withSessions([session({ id: "fresh", cwd: "/lanes/api/fresh" })]);
-    renderAt("#/repositories/repo-1/lanes/worktree%3A%2Flanes%2Fapi%2Ffresh?event=1");
+  it("names_a_lane_by_its_folder_until_the_radar_knows_it", async () => {
+    withSessions([session({ id: "fresh", cwd: "/lanes/api/fresh", laneId: "lane-fresh" })]);
+    renderAt("#/repositories/repo-1/lanes/lane-fresh?event=1");
     expect(await screen.findByRole("heading", { name: "fresh" })).toBeInTheDocument();
 
     act(() =>
       radarStore.set((current) => ({
         ...current,
-        "repo-1": snapshot({ repositoryId: "repo-1", lanes: [lane({ id: "branch:lf/fresh", name: "lf/fresh", branch: "lf/fresh", worktreePath: "/lanes/api/fresh" })] })
+        "repo-1": snapshot({ repositoryId: "repo-1", lanes: [lane({ id: "lane-fresh", name: "lf/fresh", branch: "lf/fresh", worktreePath: "/lanes/api/fresh" })] })
       }))
     );
 
-    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Ffresh?event=1"));
+    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-1/lanes/lane-fresh?event=1"));
     expect(screen.getByRole("heading", { name: "lf/fresh" })).toBeInTheDocument();
   });
 
   it("redirects_an_old_agent_link_that_is_not_loaded_yet", async () => {
-    connectFakeHost(agentRoutes([session({ id: "late", cwd: "/code/api" })]));
+    connectFakeHost(agentRoutes([session({ id: "late", cwd: "/code/api", laneId: "main-repo-1" })]));
 
     renderAt("#/agent/late");
 
-    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-1/lanes/main?run=late"));
+    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-1/lanes/main-repo-1?run=late"));
   });
 
   it("offers_to_add_the_repository_of_an_unregistered_session", async () => {
-    const scratch = session({ id: "scratch", repositoryId: null, laneId: null, cwd: "/tmp/regex" });
+    const scratch = session({ id: "scratch", repositoryId: "repo-gone", laneId: "lane-gone", cwd: "/tmp/regex" });
     const fetcher = withSessions([scratch], {
-      "POST /api/repos": { body: { id: "repo-3", name: "regex", path: "/tmp/regex", baseBranch: "main", registeredAt: "" } },
+      "POST /api/repos": { body: { id: "repo-3", name: "regex", path: "/tmp/regex", baseBranch: "main", mainLaneId: "main-repo-3", registeredAt: "" } },
       "GET /api/repos/repo-3/radar": { body: snapshot({ repositoryId: "repo-3" }) }
     });
 
@@ -359,9 +374,9 @@ describe("RepositoriesPage", () => {
   });
 
   it("offers_to_import_a_session_from_a_registered_repository_that_was_not_imported", async () => {
-    const terminal = session({ id: "terminal", kind: "Observed", repositoryId: null, laneId: null, cwd: "/code/api", externalSessionId: "ext-1" });
+    const terminal = session({ id: "terminal", kind: "Observed", repositoryId: "repo-gone", laneId: "lane-gone", cwd: "/code/api", externalSessionId: "ext-1" });
     const fetcher = withSessions([terminal], {
-      "POST /api/session-imports": { body: { imported: [{ ...terminal, repositoryId: "repo-1", revision: terminal.revision + 1 }], skipped: [] } }
+      "POST /api/session-imports": { body: { imported: [{ ...terminal, repositoryId: "repo-1", laneId: "main-repo-1", revision: terminal.revision + 1 }], skipped: [] } }
     });
 
     renderAt("#/sessions/terminal");
@@ -369,9 +384,9 @@ describe("RepositoriesPage", () => {
     expect(screen.getByRole("heading", { name: "Import this session to open it" })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Import session" }));
 
-    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-1/lanes/main?run=terminal"));
+    await waitFor(() => expect(window.location.hash).toBe("#/repositories/repo-1/lanes/main-repo-1?run=terminal"));
     const call = fetcher.mock.calls.find(([url, init]) => init?.method === "POST" && String(url).endsWith("/api/session-imports"));
-    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ sessions: [{ vendor: "ClaudeCode", externalSessionId: "ext-1" }] });
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ sessions: [{ agentId: "claude-code", externalSessionId: "ext-1" }] });
   });
 
   it.each(["#/diff/repo-1/lane-1", `#/commit/repo-1/lane-1/${"a".repeat(40)}`, `#/stash/repo-1/lane-1/${"b".repeat(40)}`])("keeps_old_lane_route_%s_working_and_expands_its_repository", (hash) => {
@@ -432,12 +447,12 @@ describe("RepositoriesPage", () => {
 
   it("shows_a_deleting_lane_and_cancels_its_deletion", async () => {
     let cancelled = false;
-    withSessions([session({ id: "s1", repositoryId: "repo-1", cwd: "/lanes/api/oauth", status: "Running", deletionPending: true })], {
+    withSessions([session({ id: "s1", repositoryId: "repo-1", cwd: "/lanes/api/oauth", laneId: "lane-1", status: "Running", deletionPending: true })], {
       "DELETE /api/repos/repo-1/lanes/lane-1/deletion": () => {
         cancelled = true;
         return { status: 204 };
       },
-      "GET /api/agents": { body: [] }
+      "GET /api/agents": { body: { sessions: [], next: null } }
     });
     renderAt("#/repositories");
 
@@ -454,10 +469,10 @@ describe("RepositoriesPage", () => {
     withSessions([], {
       "POST /api/repos/repo-1/lanes/lane-1/deletion": (init) => {
         requests.push(`lane-1 ${String(init?.body)}`);
-        return { body: { deletedRuns: 0, pendingRuns: 0, worktreeRemoved: true } };
+        return { body: { deletionId: "deletion-1", status: "Deleting" } };
       },
-      "POST /api/repos/repo-1/lanes/lane-2/deletion": () => ({ status: 409, body: { title: "Conflict", detail: "Codex still has the thread open." } }),
-      "GET /api/agents": { body: [] },
+      "POST /api/repos/repo-1/lanes/lane-2/deletion": () => ({ status: 409, body: { title: "Conflict", detail: "Codex still has the thread open.", errorCode: "Lane.Busy" } }),
+      "GET /api/agents": { body: { sessions: [], next: null } },
       "GET /api/repos/repo-1/radar": { body: snapshot({ repositoryId: "repo-1", lanes: [] }) }
     });
     renderAt("#/repositories");
@@ -467,7 +482,7 @@ describe("RepositoriesPage", () => {
     const dialog = screen.getByRole("alertdialog", { name: "Delete all 2 lanes in api?" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Delete 2 lanes" }));
 
-    await waitFor(() => expect(requests).toEqual(['lane-1 {"removeWorktree":true,"removeAgentFiles":false,"whenFinished":true}']));
+    await waitFor(() => expect(requests).toEqual(['lane-1 {"mode":"WhenIdle","removeWorktree":true,"removeAgentFiles":false}']));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Deleted 1 of 2 lanes", { description: "lf/retry: Codex still has the thread open." })
     );
@@ -485,21 +500,31 @@ describe("RepositoriesPage", () => {
   });
 
   it("starts_an_agent_in_an_empty_lane_without_a_new_worktree", async () => {
-    const fresh = session({ id: "fresh", cwd: "/lanes/api/oauth" });
+    const fresh = session({ id: "fresh", cwd: "/lanes/api/oauth", laneId: "lane-1" });
     const fetcher = connectFakeHost({ ...agentRoutes([fresh]), "POST /api/agents": { status: 201, body: fresh } });
     renderAt("#/repositories/repo-1/lanes/lane-1");
 
     await userEvent.type(screen.getByLabelText("Start an agent in this lane"), "Finish the OAuth flow");
-    await userEvent.click(screen.getByRole("button", { name: "Start agent" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start agent/ }));
 
     const request = fetcher.mock.calls.find(([url, init]) => String(url).endsWith("/api/agents") && init?.method === "POST");
-    expect(JSON.parse(String(request?.[1]?.body))).toEqual({
-      repositoryId: "repo-1",
-      laneName: "oauth",
-      prompt: "Finish the OAuth flow",
-      existingLane: true
-    });
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ laneId: "lane-1", prompt: "Finish the OAuth flow", mode: "acceptEdits" });
     expect(await screen.findByText("Prompt of fresh")).toBeInTheDocument();
+  });
+
+  it("starts_an_agent_in_an_empty_lane_with_enter_like_the_chat", async () => {
+    const fresh = session({ id: "fresh", cwd: "/lanes/api/oauth", laneId: "lane-1" });
+    const fetcher = connectFakeHost({ ...agentRoutes([fresh]), "POST /api/agents": { status: 201, body: fresh } });
+    renderAt("#/repositories/repo-1/lanes/lane-1");
+    const box = screen.getByLabelText("Start an agent in this lane");
+
+    await userEvent.type(box, "First line{Shift>}{Enter}{/Shift}second line");
+    expect(box).toHaveValue("First line\nsecond line");
+    await userEvent.selectOptions(screen.getByLabelText("Permission mode"), "plan");
+    await userEvent.type(box, "{Enter}");
+
+    const request = fetcher.mock.calls.find(([url, init]) => String(url).endsWith("/api/agents") && init?.method === "POST");
+    expect(JSON.parse(String(request?.[1]?.body))).toEqual({ laneId: "lane-1", prompt: "First line\nsecond line", mode: "plan" });
   });
 
   it("shows_why_an_agent_could_not_start_in_a_lane", async () => {
@@ -509,7 +534,7 @@ describe("RepositoriesPage", () => {
     renderAt("#/repositories/repo-1/lanes/lane-1");
 
     await userEvent.type(screen.getByLabelText("Start an agent in this lane"), "Again");
-    await userEvent.click(screen.getByRole("button", { name: "Start agent" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Start agent/ }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("An agent is still running in lane 'oauth'.");
   });

@@ -6,7 +6,7 @@ namespace Laneforge.FakeAgents;
 
 internal static class FakeClaudeTerminal
 {
-    public const string SessionFileVariable = "LANEFORGE_CLAUDE_SESSION_FILE";
+    public const string SessionFileVariable = "LANEFORGE_SESSION_FILE";
     private const string IgnoreInterruptVariable = "FAKE_CLAUDE_IGNORE_INTERRUPT";
 
     private static readonly string AgentsDirectory = Path.Combine(Path.GetTempPath(), "laneforge-fake-claude-agents");
@@ -101,7 +101,7 @@ internal static class FakeClaudeTerminal
             using var process = Process.GetProcessById(pid);
             return !process.HasExited;
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             return false;
         }

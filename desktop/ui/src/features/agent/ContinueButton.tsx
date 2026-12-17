@@ -7,6 +7,8 @@ import { Button } from "../../components/ui/button";
 import { relativeTime } from "../../lib/format";
 import { continueAgent } from "../../state/actions";
 import { BusyLabel } from "../../components/BusyLabel";
+import { agentShortLabel } from "../agentCatalog/agentCatalogStore";
+import { useAgentBlockReason } from "../agentCatalog/agentActionGuard";
 
 const SESSION_ACTIVE = "Agent.SessionActive";
 
@@ -18,6 +20,7 @@ interface ContinueButtonProps {
 export function ContinueButton({ session, onContinued }: ContinueButtonProps) {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const blocked = useAgentBlockReason(session.agentId);
 
   const submit = async (terminalClosed: boolean) => {
     setConfirming(false);
@@ -27,7 +30,7 @@ export function ContinueButton({ session, onContinued }: ContinueButtonProps) {
       if (updated.kind === "Managed") {
         toast.success("Laneforge now manages this session.");
       } else {
-        toast.info("Waiting for Claude to finish its terminal turn.");
+        toast.info(`Waiting for ${agentShortLabel(session.agentId)} to finish its terminal turn.`);
       }
       onContinued?.(updated);
     } catch (error) {
@@ -47,7 +50,7 @@ export function ContinueButton({ session, onContinued }: ContinueButtonProps) {
 
   return (
     <>
-      <Button variant="outline" disabled={busy} onClick={start}>
+      <Button variant="outline" title={blocked ?? undefined} disabled={busy || Boolean(blocked)} onClick={start}>
         <BusyLabel busy={busy} label="Continue in Laneforge" busyLabel="Continuing…" />
       </Button>
       <ConfirmDialog

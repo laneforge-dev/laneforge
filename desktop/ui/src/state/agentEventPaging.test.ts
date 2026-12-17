@@ -15,13 +15,13 @@ function host(total: number) {
   return connectFakeHost({
     "GET /api/agents/agent-1/events": (_init, url) => {
       const limit = Number(url.searchParams.get("limit"));
-      const before = url.searchParams.get("before");
-      if (before !== null) {
-        const upper = Number(before) === 0 ? Infinity : Number(before);
-        return { body: history.filter((item) => item.sequence < upper).slice(-limit) };
+      const after = url.searchParams.get("after");
+      if (after !== null) {
+        return { body: history.filter((item) => item.sequence > Number(after)).slice(0, limit) };
       }
-      const after = Number(url.searchParams.get("after"));
-      return { body: history.filter((item) => item.sequence > after).slice(0, limit) };
+      const before = url.searchParams.get("before");
+      const upper = before === null ? Infinity : Number(before);
+      return { body: history.filter((item) => item.sequence < upper).slice(-limit) };
     }
   });
 }
@@ -40,7 +40,7 @@ describe("agent event paging", () => {
 
     await Promise.all([openAgentEvents("agent-1"), openAgentEvents("agent-1")]);
 
-    expect(requested(fetcher)).toEqual([`?before=0&limit=${EVENT_PAGE}`]);
+    expect(requested(fetcher)).toEqual([`?limit=${EVENT_PAGE}`]);
     expect(sequences()).toEqual(range(2000 - EVENT_PAGE + 1, 2000).map((item) => item.sequence));
     expect(agentHistoryStore.get()["agent-1"]).toEqual({ hasOlder: true });
   });
@@ -78,7 +78,7 @@ describe("agent event paging", () => {
 
     await openAgentEvents("agent-1");
 
-    expect(requested(fetcher)).toEqual([`?after=30&limit=${EVENT_PAGE}`, `?before=0&limit=${EVENT_PAGE}`]);
+    expect(requested(fetcher)).toEqual([`?after=30&limit=${EVENT_PAGE}`, `?limit=${EVENT_PAGE}`]);
     expect(sequences()[0]).toBe(41);
     expect(agentHistoryStore.get()["agent-1"]).toEqual({ hasOlder: true });
   });
@@ -86,7 +86,7 @@ describe("agent event paging", () => {
   it("keeps_live_events_that_arrive_while_the_first_page_loads", async () => {
     connectFakeHost({
       "GET /api/agents/agent-1/events": () => {
-        handleServerEvent({ type: ServerEventTypes.agentEvent, data: JSON.stringify(event(4, { text: "live" })) });
+        handleServerEvent({ id: null, type: ServerEventTypes.agentEvent, data: JSON.stringify({ sessionId: "agent-1", laneId: "lane-1", event: event(4, { text: "live" }) }) });
         return { body: range(1, 3) };
       }
     });

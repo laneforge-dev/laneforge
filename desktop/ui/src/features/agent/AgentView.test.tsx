@@ -3,18 +3,16 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { handleServerEvent } from "../../state/serverEventBridge";
 import { agentEventsStore, agentsStore, radarStore } from "../../state/stores";
 import { connectFakeHost } from "../../test/fakeHost";
-import { event, session } from "../../test/fixtures";
-import type { PluginStatus } from "../../api/types/plugins";
-import { initialPluginsState, pluginsStore, resetPluginAnnouncement } from "../plugins/pluginsStore";
+import type { AgentHookInstallStatus } from "../../api/types/agentCatalog";
+import { agentCatalog, catalogAgent, codexAgent, displayText, event, session } from "../../test/fixtures";
+import { agentCatalogStore } from "../agentCatalog/agentCatalogStore";
 import { AgentView } from "./AgentView";
 
-function plugins(claude: PluginStatus, codex: PluginStatus) {
-  return {
-    plugins: [
-      { vendor: "ClaudeCode", status: claude },
-      { vendor: "Codex", status: codex }
-    ]
-  };
+function useHooks(claude: AgentHookInstallStatus, codex: AgentHookInstallStatus) {
+  agentCatalogStore.set((current) => ({
+    ...current,
+    catalog: agentCatalog({ agents: [catalogAgent({ hooks: { status: claude, message: null } }), codexAgent({ hooks: { status: codex, message: null } })] })
+  }));
 }
 
 describe("AgentView", () => {
@@ -22,8 +20,6 @@ describe("AgentView", () => {
     agentsStore.set({});
     agentEventsStore.set({});
     radarStore.set({});
-    pluginsStore.set(initialPluginsState);
-    resetPluginAnnouncement();
   });
 
   it("render_should_offer_prompt_box_and_stop_for_live_managed_agent", async () => {
@@ -38,6 +34,29 @@ describe("AgentView", () => {
     expect(await screen.findByText("Hello agent")).toBeInTheDocument();
     expect(screen.getByLabelText("Message the agent")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "End session" })).toBeInTheDocument();
+  });
+
+  it("send_should_be_disabled_with_the_readiness_message_when_the_agent_is_not_ready", async () => {
+    agentCatalogStore.set((current) => ({
+      ...current,
+      catalog: agentCatalog({
+        agents: [
+          catalogAgent({ readiness: { ...catalogAgent().readiness, state: "NotReady", message: displayText("Claude Code is not signed in.") } }),
+          codexAgent()
+        ]
+      })
+    }));
+    connectFakeHost({
+      "GET /api/agents/agent-1": { body: session() },
+      "GET /api/agents/agent-1/events": { body: [] }
+    });
+
+    render(<AgentView id="agent-1" />);
+    fireEvent.change(await screen.findByLabelText("Message the agent"), { target: { value: "Go on" } });
+
+    const send = screen.getByRole("button", { name: "Send ↑" });
+    expect(send).toBeDisabled();
+    expect(send).toHaveAttribute("title", "Claude Code is not signed in.");
   });
 
   it("render_should_be_view_only_without_stop_for_observed_agent", async () => {
@@ -92,20 +111,20 @@ describe("AgentView", () => {
     render(<AgentView id="agent-1" />);
     expect(await screen.findByText("Working…")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^Stop/ })).toBeInTheDocument();
-    act(() => handleServerEvent({ type: "agent.updated", data: JSON.stringify(session({ status: "Idle", revision: 4 })) }));
+    act(() => handleServerEvent({ id: null, type: "agent.updated", data: JSON.stringify({ sessionId: "agent-1", session: session({ status: "Idle", revision: 4 }) }) }));
 
     await waitFor(() => expect(screen.queryByText("Working…")).not.toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /^Stop/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Send ↑" })).toBeInTheDocument();
   });
 
-  it.each(["ClaudeCode", "Codex"] as const)("render_should_say_ended_without_plugin_hint_for_stopped_observed_%s_session", async (vendor) => {
+  it.each(["claude-code", "codex"])("render_should_say_ended_without_plugin_hint_for_stopped_observed_%s_session", async (agentId) => {
     connectFakeHost({
-      "GET /api/agents/agent-1": { body: session({ kind: "Observed", vendor, status: "Stopped", isLive: false }) },
-      "GET /api/agents/agent-1/events": { body: [] },
-      "GET /api/plugins": { body: plugins("NotInstalled", "NotInstalled") }
+      "GET /api/agents/agent-1": { body: session({ kind: "Observed", agentId, status: "Stopped", isLive: false }) },
+      "GET /api/agents/agent-1/events": { body: [] }
     });
 
+    useHooks("NotInstalled", "NotInstalled");
     render(<AgentView id="agent-1" />);
 
     expect(await screen.findByText("Session ended in the terminal.")).toBeInTheDocument();
@@ -115,15 +134,15 @@ describe("AgentView", () => {
   });
 
   it.each([
-    ["ClaudeCode", "Claude Code"],
-    ["Codex", "Codex"]
-  ] as const)("render_should_say_not_connected_for_running_observed_%s_session_with_plugin", async (vendor, name) => {
+    ["claude-code", "Claude Code"],
+    ["codex", "Codex"]
+  ])("render_should_say_not_connected_for_running_observed_%s_session_with_plugin", async (agentId, name) => {
     connectFakeHost({
-      "GET /api/agents/agent-1": { body: session({ kind: "Observed", vendor, status: "Running", isLive: false }) },
-      "GET /api/agents/agent-1/events": { body: [] },
-      "GET /api/plugins": { body: plugins("Installed", "Installed") }
+      "GET /api/agents/agent-1": { body: session({ kind: "Observed", agentId, status: "Running", isLive: false }) },
+      "GET /api/agents/agent-1/events": { body: [] }
     });
 
+    useHooks("Installed", "Installed");
     render(<AgentView id="agent-1" />);
 
     expect(await screen.findByText(`Not connected. Laneforge connects when ${name} next calls the plugin.`)).toBeInTheDocument();
@@ -131,15 +150,15 @@ describe("AgentView", () => {
   });
 
   it.each([
-    ["ClaudeCode", "Not connected. The Laneforge plugin for Claude Code is not installed."],
-    ["Codex", "Not connected. The Laneforge plugin for Codex is not installed."]
-  ] as const)("render_should_offer_install_when_%s_plugin_is_not_installed", async (vendor, text) => {
+    ["claude-code", "Not connected. The Laneforge plugin for Claude Code is not installed."],
+    ["codex", "Not connected. The Laneforge plugin for Codex is not installed."]
+  ])("render_should_offer_install_when_%s_plugin_is_not_installed", async (agentId, text) => {
     connectFakeHost({
-      "GET /api/agents/agent-1": { body: session({ kind: "Observed", vendor, status: "Running", isLive: false }) },
-      "GET /api/agents/agent-1/events": { body: [] },
-      "GET /api/plugins": { body: plugins("NotInstalled", "NotInstalled") }
+      "GET /api/agents/agent-1": { body: session({ kind: "Observed", agentId, status: "Running", isLive: false }) },
+      "GET /api/agents/agent-1/events": { body: [] }
     });
 
+    useHooks("NotInstalled", "NotInstalled");
     render(<AgentView id="agent-1" />);
 
     expect(await screen.findByText(text)).toBeInTheDocument();
@@ -148,11 +167,11 @@ describe("AgentView", () => {
 
   it("render_should_offer_trust_when_codex_plugin_hooks_are_not_trusted", async () => {
     connectFakeHost({
-      "GET /api/agents/agent-1": { body: session({ kind: "Observed", vendor: "Codex", status: "Running", isLive: false }) },
-      "GET /api/agents/agent-1/events": { body: [] },
-      "GET /api/plugins": { body: plugins("Installed", "HooksUntrusted") }
+      "GET /api/agents/agent-1": { body: session({ kind: "Observed", agentId: "codex", status: "Running", isLive: false }) },
+      "GET /api/agents/agent-1/events": { body: [] }
     });
 
+    useHooks("Installed", "Untrusted");
     render(<AgentView id="agent-1" />);
 
     expect(await screen.findByText("Not connected. The Laneforge plugin hooks for Codex are not trusted.")).toBeInTheDocument();
@@ -162,13 +181,17 @@ describe("AgentView", () => {
   it("render_should_update_bar_when_plugin_status_arrives", async () => {
     connectFakeHost({
       "GET /api/agents/agent-1": { body: session({ kind: "Observed", status: "Running", isLive: false }) },
-      "GET /api/agents/agent-1/events": { body: [] },
-      "GET /api/plugins": { body: plugins("Checking", "Checking") }
+      "GET /api/agents/agent-1/events": { body: [] }
     });
 
+    useHooks("Installed", "Installed");
     render(<AgentView id="agent-1" />);
     expect(await screen.findByText("Not connected. Laneforge connects when Claude Code next calls the plugin.")).toBeInTheDocument();
-    act(() => handleServerEvent({ type: "plugins.updated", data: JSON.stringify(plugins("NotInstalled", "Installed")) }));
+    act(() => handleServerEvent({
+      id: null,
+      type: "agent.availability-changed",
+      data: JSON.stringify({ agent: catalogAgent({ hooks: { status: "NotInstalled", message: null } }) })
+    }));
 
     expect(await screen.findByText("Not connected. The Laneforge plugin for Claude Code is not installed.")).toBeInTheDocument();
   });
@@ -176,7 +199,7 @@ describe("AgentView", () => {
   it("render_should_explain_codex_delivery_for_connected_observed_session", async () => {
     connectFakeHost({
       "GET /api/agents/agent-1": {
-        body: session({ kind: "Observed", vendor: "Codex", isLive: false, isConnected: true })
+        body: session({ kind: "Observed", agentId: "codex", isLive: false, isConnected: true })
       },
       "GET /api/agents/agent-1/events": { body: [] }
     });
@@ -260,7 +283,7 @@ describe("AgentView", () => {
       render(<AgentView id="agent-1" />);
       expect(await screen.findByText("First answer")).toBeInTheDocument();
 
-      act(() => handleServerEvent({ type: "agent.updated", data: JSON.stringify({ ...read, lastResponseSequence: 4, revision: 2 }) }));
+      act(() => handleServerEvent({ id: null, type: "agent.updated", data: JSON.stringify({ sessionId: read.id, session: { ...read, lastResponseSequence: 4, revision: 2 } }) }));
       expect(requests).not.toHaveBeenCalledWith(expect.stringContaining("/read"), expect.anything());
 
       document.hasFocus = () => true;

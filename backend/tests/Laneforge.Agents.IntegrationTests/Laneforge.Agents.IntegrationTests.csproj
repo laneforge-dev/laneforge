@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.Agents/Laneforge.Agents.csproj" />
+        <ProjectReference Include="../../src/Laneforge.Common/Laneforge.Common.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Laneforge.Testing.Agents" />
+    </ItemGroup>
+</Project>

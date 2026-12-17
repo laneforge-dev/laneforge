@@ -68,7 +68,7 @@ describe("EventStream", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "src/session.ts" }));
 
-    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Flogin?view=diff&path=src%2Fsession.ts");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/lane-1?view=diff&path=src%2Fsession.ts");
   });
 
   it("file_chips_should_mark_overlaps_and_open_diff_when_clicked", async () => {
@@ -86,7 +86,7 @@ describe("EventStream", () => {
     expect(screen.getByText("also in lf/rate")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /src\/session.ts/ }));
 
-    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Flogin?view=diff&path=src%2Fsession.ts");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/lane-1?view=diff&path=src%2Fsession.ts");
   });
   function withLayout(element: HTMLElement, layout: { scrollHeight: number; clientHeight: number }) {
     Object.defineProperty(element, "scrollHeight", { configurable: true, get: () => layout.scrollHeight });

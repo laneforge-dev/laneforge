@@ -1,6 +1,7 @@
 import type { AgentAttachment, AgentEvent } from "../../../api/types/agents";
 import type { AgentMediaReference } from "../../../api/types/media";
 import { modeLabel } from "../../agents/modeLabels";
+import { resolutionText } from "./resolutionText";
 
 export type TimelineItem =
   | { kind: "prompt"; key: string; text: string; sessionId: string; attachments: AgentAttachment[] }
@@ -129,11 +130,13 @@ export function buildTimeline(events: AgentEvent[]): TimelineItem[] {
       case "Cleared":
         items.push({ kind: "status", key, text: "Conversation cleared" });
         break;
-      case "InputResolved":
-        if (event.text) {
-          items.push({ kind: "status", key, text: event.text });
+      case "InputResolved": {
+        const text = event.text || (event.inputResolution ? resolutionText(event.inputResolution) : null);
+        if (text) {
+          items.push({ kind: "status", key, text });
         }
         break;
+      }
       case "ModeChanged":
         items.push({ kind: "status", key, text: `Mode: ${modeLabel(event.text)}` });
         break;

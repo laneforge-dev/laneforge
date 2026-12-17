@@ -7,6 +7,13 @@ if [ "$1" = "plugin" ] && [ "$2" = "list" ]; then
   printf '%s\n' '[{"id":"laneforge@laneforge","version":"0.1.0","scope":"user","enabled":true}]'
   exit 0
 fi
+if [ "$1" = "plugin" ]; then
+  exit 0
+fi
+if [ "$1" = "auth" ] && [ "$2" = "status" ]; then
+  printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai","email":"e2e@laneforge.dev","apiKeySource":"none"}'
+  exit 0
+fi
 if [ "$1" = "agents" ] && [ "$2" = "--json" ]; then
   printf '[]\n'
   exit 0

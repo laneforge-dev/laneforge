@@ -1,1 +1,4 @@
-return await Laneforge.Cli.CliApp.RunAsync(args);
+using Laneforge.Cli;
+using Laneforge.Cli.Output;
+
+return await CliApp.RunAsync(args, TerminalStreams.Console);

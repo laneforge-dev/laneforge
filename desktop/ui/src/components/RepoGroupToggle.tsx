@@ -29,8 +29,8 @@ export function RepoGroupToggle({ name, meta, expanded, controls, onToggle, band
         strokeWidth={1.8}
         aria-hidden="true"
       />
-      <strong className="text-sm whitespace-nowrap">{name}</strong>
-      {meta && <small className="ml-1 text-xs text-muted-foreground">{meta}</small>}
+      <strong className="min-w-0 truncate text-sm" title={name}>{name}</strong>
+      {meta && <small className="ml-1 flex-none text-xs text-muted-foreground">{meta}</small>}
       {children}
     </button>
   );

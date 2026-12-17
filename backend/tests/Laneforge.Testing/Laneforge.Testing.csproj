@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <RootNamespace>Laneforge.Testing</RootNamespace>
+    </PropertyGroup>
+    <ItemGroup>
+        <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    </ItemGroup>
+    <ItemGroup>
+        <PackageReference Include="AwesomeAssertions" />
+        <PackageReference Include="xunit.v3.extensibility.core" />
+        <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.Common/Laneforge.Common.csproj" />
+        <ProjectReference Include="../../src/Laneforge.Git/Laneforge.Git.csproj" />
+        <ProjectReference Include="../../src/Laneforge.Agents/Laneforge.Agents.csproj" />
+        <ProjectReference Include="../../src/Laneforge.App/Laneforge.App.csproj" />
+        <ProjectReference Include="../../src/Laneforge.Server/Laneforge.Server.csproj" PrivateAssets="all" />
+        <ProjectReference Include="../../src/Laneforge.Cli/Laneforge.Cli.csproj" PrivateAssets="all" />
+        <ProjectReference Include="../../src/Laneforge.Contracts/Laneforge.Contracts.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <None Include="Fixtures/**" CopyToOutputDirectory="PreserveNewest" LinkBase="Fixtures" />
+    </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.App.UnitTests" />
+        <InternalsVisibleTo Include="Laneforge.App.IntegrationTests" />
+        <InternalsVisibleTo Include="Laneforge.Server.IntegrationTests" />
+        <InternalsVisibleTo Include="Laneforge.Cli.IntegrationTests" />
+        <InternalsVisibleTo Include="Laneforge.Benchmarks" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Microsoft.Extensions.Time.Testing" />
+    </ItemGroup>
+</Project>

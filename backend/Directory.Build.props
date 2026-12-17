@@ -7,6 +7,12 @@
         <Nullable>enable</Nullable>
         <LangVersion>latest</LangVersion>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <EnableConfigurationBindingGenerator
+            Condition="'$(IsAotCompatible)' == 'true' or '$(PublishAot)' == 'true'">true</EnableConfigurationBindingGenerator>
     </PropertyGroup>
+
+    <ItemGroup>
+        <CompilerVisibleProperty Include="RootNamespace" />
+    </ItemGroup>
 
 </Project>

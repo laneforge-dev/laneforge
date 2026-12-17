@@ -1,3 +1,4 @@
+import { agentLabel } from "../agentCatalog/agentCatalogStore";
 import { useState, type FormEvent, type KeyboardEvent, type Ref } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -6,7 +7,6 @@ import type { AgentSession } from "../../api/types/agents";
 import { useAutoGrowTextarea } from "../../lib/useAutoGrowTextarea";
 import { sendPrompt } from "../../state/actions";
 import { modeLabel } from "../agents/modeLabels";
-import { vendorLabel } from "../../lib/format";
 import { AttachButton } from "../agent/attachments/AttachButton";
 import { pastedFiles } from "../agent/attachments/attachmentFiles";
 import { AttachmentDropZone } from "../agent/attachments/AttachmentDropZone";
@@ -90,7 +90,7 @@ export function SessionComposer({ session, compact, name, inputRef }: SessionCom
             }
           }}
           aria-label={`Message ${title}`}
-          placeholder={`Message ${vendorLabel(session.vendor)}`}
+          placeholder={`Message ${agentLabel(session.agentId)}`}
           className={cn("block max-h-60 w-full resize-none border-0 bg-transparent text-text outline-none placeholder:text-faint", compact ? "min-h-9" : "min-h-[58px]")}
         />
         <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">

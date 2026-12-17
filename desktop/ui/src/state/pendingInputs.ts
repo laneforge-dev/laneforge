@@ -71,7 +71,7 @@ export async function resolvePendingInput(id: string, answer?: AnswerPendingInpu
   } catch (error) {
     if (
       error instanceof ApiError
-      && (error.status === 404 || (error.status === 409 && (!error.errorCode || error.errorCode === "PendingInput.Resolved")))
+      && (error.errorCode === "PendingInput.NotFound" || error.errorCode === "PendingInput.Resolved")
     ) {
       await refreshPendingInputs();
       return;

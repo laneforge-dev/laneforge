@@ -7,8 +7,21 @@ export type PendingInputStatus = "Open" | "Answered" | "AnsweredElsewhere" | "Ca
 export type PendingInputDecision = "Allow" | "AllowForSession" | "Deny";
 export type PendingInputState = "open" | "resolved";
 
+export type PendingInputAction =
+  | "UseTool"
+  | "RunCommand"
+  | "EditFile"
+  | "WriteFile"
+  | "ApplyFileChanges"
+  | "FetchPage"
+  | "SearchWeb"
+  | "AnswerQuestions"
+  | "ReviewPlan"
+  | "ProvideServerInput";
+
 export interface PendingInputQuery {
   state?: PendingInputState;
+  laneId?: string;
   limit?: number;
 }
 
@@ -27,12 +40,15 @@ export interface PendingInputQuestion {
 export interface PendingInput {
   id: string;
   sessionId: string;
+  laneId: string;
   kind: PendingInputKind;
   source: PendingInputSource;
   status: PendingInputStatus;
+  action: PendingInputAction;
   title: string;
   detail: string | null;
   reason: string | null;
+  workingDirectory: string | null;
   toolName: string | null;
   toolUseId: string | null;
   toolInput: string | null;
@@ -49,4 +65,20 @@ export interface AnswerPendingInputRequest {
   message?: string;
   answers?: Record<string, string>;
   planMode?: AgentMode;
+}
+
+export interface PendingInputResolution {
+  kind: PendingInputKind;
+  action: PendingInputAction;
+  toolName: string | null;
+  subject: string | null;
+  decision: PendingInputDecision | null;
+  message: string | null;
+  planMode: string | null;
+  answers: Record<string, string> | null;
+}
+
+export interface PendingInputUpdated {
+  laneId: string;
+  input: PendingInput;
 }

@@ -1,5 +1,5 @@
-using Laneforge.Cli.Common.Output;
-using Laneforge.Cli.Features.Radar.Models;
+using Laneforge.Cli.Commands.Radar.Models;
+using Laneforge.Cli.Output;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Laneforge.Cli.IntegrationTests.Output;
@@ -41,13 +41,12 @@ public sealed class TerminalWriterTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task FailAsync_Should_WriteErrorAndReturnOne(bool json)
+    public async Task ErrorAsync_Should_WriteOnlyToError(bool json)
     {
         var (output, error, writer) = Create(json);
 
-        var exitCode = await writer.FailAsync("Broken.", Token);
+        await writer.ErrorAsync("Broken.", Token);
 
-        exitCode.Should().Be(1);
         output.ToString().Should().BeEmpty();
         error.ToString().Should().Be("Broken." + Environment.NewLine);
     }
@@ -56,7 +55,7 @@ public sealed class TerminalWriterTests
     {
         var output = new StringWriter();
         var error = new StringWriter();
-        var services = CliServices.Build(json, output, error);
+        var services = OutputServices.Build(json, output, error);
         return (output, error, services.GetRequiredService<TerminalWriter>());
     }
 }

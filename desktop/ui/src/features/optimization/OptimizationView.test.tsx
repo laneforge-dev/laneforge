@@ -9,10 +9,10 @@ import { OptimizationView } from "./OptimizationView";
 
 describe("OptimizationView", () => {
   beforeEach(() => {
-    repositoriesStore.set([{ id: "repo-1", name: "shop", path: "/shop", baseBranch: "main", registeredAt: "" }]);
+    repositoriesStore.set([{ id: "repo-1", name: "shop", path: "/shop", baseBranch: "main", mainLaneId: "main-repo-1", registeredAt: "" }]);
     radarStore.set({ "repo-1": snapshot({ repositoryId: "repo-1", lanes: [lane()] }) });
-    agentsStore.set({ "agent-1": session(), "agent-2": session({ id: "agent-2", cwd: "/elsewhere", repositoryId: null }) });
-    costsStore.set({ period: "week", vendor: "all", summary: null, loading: false, error: null });
+    agentsStore.set({ "agent-1": session(), "agent-2": session({ id: "agent-2", cwd: "/elsewhere", repositoryId: "repo-gone", laneId: "lane-gone" }) });
+    costsStore.set({ period: "week", agent: "all", summary: null, loading: false, error: null });
     connectFakeHost({ "GET /api/costs": { body: costSummary() } });
   });
 
@@ -22,9 +22,9 @@ describe("OptimizationView", () => {
     expect(await screen.findByRole("group", { name: "Potential" })).toHaveTextContent("$0.12");
     expect(screen.getByRole("group", { name: "Cache hit rate" })).toHaveTextContent("60%");
     expect(screen.getByText("Re-reads the same files")).toBeInTheDocument();
-    expect(screen.getByText(/^shop \/ lf\/login · Read app\.ts/)).toBeInTheDocument();
+    expect(screen.getByText(/^shop \/ login · Read app\.ts/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Inspect" }));
-    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Flogin");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/lane-1");
   });
 
   it("hides_findings_of_sessions_outside_registered_repositories", async () => {
@@ -56,6 +56,7 @@ describe("OptimizationView", () => {
               detail: "Routine narration costs output tokens.",
               savingsUsd: 1.5,
               measured: false,
+              values: {},
               setting: "ConciseResponses"
             }
           ]

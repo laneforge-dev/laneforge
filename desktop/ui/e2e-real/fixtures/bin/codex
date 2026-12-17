@@ -1,10 +1,13 @@
 #!/bin/sh
 if [ "$1" = "--version" ]; then
-  echo "codex-cli 0.171.0"
+  echo "codex-cli 0.178.0"
   exit 0
 fi
 if [ "$1" = "plugin" ] && [ "$2" = "list" ]; then
   printf '%s\n' '{"installed":[{"pluginId":"laneforge@laneforge","name":"laneforge","marketplaceName":"laneforge","version":"0.1.0","installed":true,"enabled":true}],"available":[]}'
+  exit 0
+fi
+if [ "$1" = "plugin" ] || [ "$1" = "queue" ]; then
   exit 0
 fi
 if [ "$1" != "app-server" ]; then
@@ -46,11 +49,11 @@ while IFS= read -r line; do
       emit '{"id":'"$id"',"result":{"model":"gpt-5-codex","thread":{"id":"'"$thread"'","cwd":"'"$(pwd)"'"},"sandbox":"'"$(field "$line" sandbox)"'","approvalPolicy":"'"$(field "$line" approvalPolicy)"'"}}'
       emit '{"method":"thread/started","params":{"thread":{"id":"'"$thread"'"}}}'
       ;;
-    thread/resume)
+    thread/resume|thread/fork)
       thread=$(field "$line" threadId)
       emit '{"id":'"$id"',"result":{"thread":{"id":"'"$thread"'","cwd":"'"$(pwd)"'"}}}'
       ;;
-    turn/interrupt|thread/delete)
+    turn/interrupt|thread/delete|config/batchWrite)
       emit '{"id":'"$id"',"result":{}}'
       ;;
     turn/start)

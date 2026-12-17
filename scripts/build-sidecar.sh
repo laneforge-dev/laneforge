@@ -21,10 +21,11 @@ fi
 
 out="$root/artifacts/sidecar/$rid"
 cd "$root/backend"
-dotnet publish "$root/backend/src/Laneforge.Host/Laneforge.Host.csproj" -c Release -r "$rid" -o "$out"
+unset NoDefaultCurrentDirectoryInExePath
+dotnet publish "$root/backend/src/Laneforge.Server/Laneforge.Server.csproj" -c Release -r "$rid" -o "$out"
 
 binaries="$root/desktop/shell/binaries"
 mkdir -p "$binaries"
-cp "$out/Laneforge.Host" "$binaries/laneforge-host-$triple"
+cp "$out/Laneforge.Server" "$binaries/laneforge-host-$triple"
 cp "$out/libe_sqlite3.dylib" "$binaries/libe_sqlite3.dylib"
 echo "Sidecar ready: $binaries/laneforge-host-$triple"

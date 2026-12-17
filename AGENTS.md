@@ -30,7 +30,7 @@ Run `pnpm` from `desktop/ui`: corepack reads the pinned version from the current
 - Real E2E (real host, fake agents): `cd desktop/ui && rtk pnpm test:e2e:real` (see [real E2E tests](docs/agents/e2e-real.md))
 - UI build/typecheck: `cd desktop/ui && rtk pnpm build`
 - Rust shell: `rtk cargo check --manifest-path desktop/shell/Cargo.toml`
-- Full development app: `rtk sh scripts/dev.sh` (Windows: `rtk pwsh -File scripts/dev.ps1`)
+- Full development app: `rtk sh scripts/dev.sh` (Windows: `rtk pwsh -File scripts/dev.ps1`); data persists in `~/.laneforge-dev/data`, `--clear` (Windows: `-Clear`) starts with an empty database
 
 ## Detailed guidance
 

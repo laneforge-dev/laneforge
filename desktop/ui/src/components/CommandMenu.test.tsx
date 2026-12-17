@@ -14,9 +14,9 @@ describe("CommandMenu", () => {
     });
     Element.prototype.scrollIntoView = vi.fn();
     window.location.hash = "#/cockpit";
-    repositoriesStore.set([{ id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", registeredAt: "" }]);
-    agentsStore.set({ "agent-1": session({ id: "agent-1", title: "Refactor login", cwd: "/lanes/api/login" }) });
-    radarStore.set({ "repo-1": snapshot({ lanes: [lane({ id: "branch:lf/login", name: "lf/login", worktreePath: "/lanes/api/login" })] }) });
+    repositoriesStore.set([{ id: "repo-1", name: "api", path: "/code/api", baseBranch: "main", mainLaneId: "main-repo-1", registeredAt: "" }]);
+    agentsStore.set({ "agent-1": session({ id: "agent-1", title: "Refactor login", cwd: "/lanes/api/login", laneId: "lane-login" }) });
+    radarStore.set({ "repo-1": snapshot({ lanes: [lane({ id: "lane-login", name: "lf/login", worktreePath: "/lanes/api/login" })] }) });
     uiStore.set({ importSessions: null, scanFolder: null, initializeGit: null, newLane: null, commandMenuOpen: true, sidebarHidden: false });
   });
 
@@ -55,7 +55,7 @@ describe("CommandMenu", () => {
 
     uiStore.set((current) => ({ ...current, commandMenuOpen: true }));
     await userEvent.click(await screen.findByRole("option", { name: /^lf\/login/ }));
-    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/branch%3Alf%2Flogin");
+    expect(window.location.hash).toBe("#/repositories/repo-1/lanes/lane-login");
   });
 
   it("finds_a_lane_by_name", async () => {

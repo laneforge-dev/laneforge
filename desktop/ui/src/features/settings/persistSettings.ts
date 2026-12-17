@@ -1,21 +1,21 @@
 import { toast } from "sonner";
 import { ApiError } from "../../api/apiError";
-import type { Settings } from "../../api/types/settings";
+import type { UpdateSettingsRequest } from "../../api/types/settings";
 import { saveSettings } from "../../state/actions";
 import { settingsStore } from "../../state/stores";
 
-export type SettingsErrors = Partial<Record<keyof Settings, string>>;
+export type SettingsErrors = Record<string, string | undefined>;
 
-const fields: (keyof Settings)[] = ["defaultMode", "claudePath", "codexPath"];
+const fields = ["defaultMode", "preferredAgent", "editor", "agents[0].agentId", "agents[0].executablePath"];
 
-export async function persistSettings(change: Partial<Settings>): Promise<SettingsErrors> {
+export async function persistSettings(change: Partial<UpdateSettingsRequest>): Promise<SettingsErrors> {
   const current = settingsStore.get();
   if (!current) {
     return {};
   }
 
   try {
-    await saveSettings({ ...current, ...change });
+    await saveSettings({ defaultMode: current.defaultMode, ...change });
     toast.success("Settings saved");
     return {};
   } catch (error) {
@@ -38,4 +38,8 @@ export async function persistSettings(change: Partial<Settings>): Promise<Settin
     toast.error("Settings could not be saved.");
     return {};
   }
+}
+
+export function persistAgentPath(agentId: string, executablePath: string | null): Promise<SettingsErrors> {
+  return persistSettings({ agents: [{ agentId, executablePath }] });
 }

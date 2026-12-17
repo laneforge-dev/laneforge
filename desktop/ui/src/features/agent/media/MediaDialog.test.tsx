@@ -157,9 +157,9 @@ describe("MediaDialog", () => {
     renderDialog({ sources: outputMediaSources });
     await within(list()).findByText("alpha.png");
 
-    act(() => handleServerEvent({ type: "agent.media-updated", data: JSON.stringify(agentMedia({ id: "t", name: "tool.png", sources: ["Tool"] })) }));
-    act(() => handleServerEvent({ type: "agent.media-updated", data: JSON.stringify(agentMedia({ id: "n", name: "new.png", eventSequence: 20 })) }));
-    act(() => handleServerEvent({ type: "agent.media-updated", data: JSON.stringify(agentMedia({ id: "x", sessionId: "agent-2", name: "other.png" })) }));
+    act(() => handleServerEvent({ id: null, type: "agent.media-updated", data: JSON.stringify({ sessionId: "agent-1", laneId: "lane-1", media: agentMedia({ id: "t", name: "tool.png", sources: ["Tool"] }) }) }));
+    act(() => handleServerEvent({ id: null, type: "agent.media-updated", data: JSON.stringify({ sessionId: "agent-1", laneId: "lane-1", media: agentMedia({ id: "n", name: "new.png", eventSequence: 20 }) }) }));
+    act(() => handleServerEvent({ id: null, type: "agent.media-updated", data: JSON.stringify({ sessionId: "agent-2", laneId: "lane-1", media: agentMedia({ id: "x", sessionId: "agent-2", name: "other.png" }) }) }));
 
     expect(within(list()).getAllByRole("button")[0]).toHaveTextContent("new.png");
     expect(within(list()).queryByText("tool.png")).not.toBeInTheDocument();

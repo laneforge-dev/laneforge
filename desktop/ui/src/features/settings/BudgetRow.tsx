@@ -1,4 +1,4 @@
-import { useEffect, useState, type KeyboardEvent } from "react";
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { SettingsRow } from "./SettingsRow";
 
@@ -9,6 +9,7 @@ interface BudgetRowProps {
   value: number | null;
   error?: string | null;
   onCommit: (value: number | null) => void;
+  children?: ReactNode;
 }
 
 export function parseBudget(text: string): number | null | "invalid" {
@@ -21,7 +22,7 @@ export function parseBudget(text: string): number | null | "invalid" {
   return Number.isFinite(value) && value > 0 ? value : "invalid";
 }
 
-export function BudgetRow({ id, label, description, value, error, onCommit }: BudgetRowProps) {
+export function BudgetRow({ id, label, description, value, error, onCommit, children }: BudgetRowProps) {
   const [draft, setDraft] = useState(value === null ? "" : String(value));
   const [invalid, setInvalid] = useState(false);
 
@@ -60,7 +61,7 @@ export function BudgetRow({ id, label, description, value, error, onCommit }: Bu
       <Input
         id={id}
         inputMode="decimal"
-        className="w-[180px] text-right font-mono"
+        className="w-[120px] text-center font-mono"
         placeholder="No limit"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
@@ -68,6 +69,7 @@ export function BudgetRow({ id, label, description, value, error, onCommit }: Bu
         onKeyDown={onKeyDown}
         aria-invalid={invalid || Boolean(error)}
       />
+      {children}
     </SettingsRow>
   );
 }

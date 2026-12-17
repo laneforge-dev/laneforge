@@ -29,18 +29,18 @@ export function UsageLimitsCard({ snapshot, refreshing, now }: UsageLimitsCardPr
   const name = providerName(snapshot);
   const plan = planLabel(snapshot.plan);
   const hasWindows = snapshot.windows.length > 0;
-  const titleId = `usage-limits-${snapshot.provider}`;
+  const titleId = `usage-limits-${snapshot.agentId}`;
 
   const refresh = async () => {
     try {
-      await refreshUsageLimits(snapshot.provider);
+      await refreshUsageLimits(snapshot.agentId);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : `${name} limits could not be refreshed.`);
     }
   };
 
   return (
-    <Card role="region" aria-labelledby={titleId} data-testid={`usage-limits-card-${snapshot.provider}`}>
+    <Card role="region" aria-labelledby={titleId} data-testid={`usage-limits-card-${snapshot.agentId}`}>
       <CardHeader>
         <CardTitle id={titleId}>{name}</CardTitle>
         <CardAction className="flex items-center gap-1.5">
@@ -65,7 +65,7 @@ export function UsageLimitsCard({ snapshot, refreshing, now }: UsageLimitsCardPr
         {snapshot.message && (
           <p className="flex items-start gap-2 text-xs text-muted-foreground">
             <Info className="mt-px size-3.5 flex-none" aria-hidden="true" />
-            <span>{snapshot.message}</span>
+            <span>{snapshot.message.text}</span>
           </p>
         )}
         {!hasWindows && !snapshot.message && <p className="text-xs text-muted-foreground">No limits reported yet.</p>}

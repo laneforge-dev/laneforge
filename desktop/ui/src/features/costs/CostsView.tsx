@@ -9,11 +9,12 @@ import { formatCost, formatCredits } from "../../lib/format";
 import { navigate } from "../../router/useRoute";
 import { useStore } from "../../state/createStore";
 import { agentsStore, repositoriesStore } from "../../state/stores";
+import { agentShortLabel, catalogAgents, useAgentCatalog } from "../agentCatalog/agentCatalogStore";
 import { useRepositoryLanes } from "../repositories/useRepositoryLanes";
 import { costPeriods, periodDays, type CostPeriod } from "./costPeriods";
 import { dayBars } from "./costStats";
-import { costsStore, loadCosts } from "./costsStore";
-import { budgetFor, groupByRepository, laneCostRows, percentChange, potentialSavings, repositoryShares, runCosts, shares, vendorShares } from "./costView";
+import { allAgents, costsStore, loadCosts } from "./costsStore";
+import { budgetFor, groupByRepository, laneCostRows, percentChange, potentialSavings, repositoryShares, runCosts, shares, agentShares } from "./costView";
 import { ShareBreakdown } from "./ShareBreakdown";
 import { TrendCard } from "./TrendCard";
 import { UsageTable } from "./UsageTable";
@@ -47,7 +48,8 @@ function dayLabel(day: string, period: CostPeriod): string {
 }
 
 export function CostsView() {
-  const { period, vendor, summary, loading, error } = useStore(costsStore);
+  const { period, agent, summary, loading, error } = useStore(costsStore);
+  const catalog = useAgentCatalog();
   const agents = useStore(agentsStore);
   const repositories = useStore(repositoriesStore);
 
@@ -122,12 +124,12 @@ export function CostsView() {
     <section className="flex h-full min-w-0 flex-col">
       <Topbar
         title="Costs"
-        subtitle={`${vendor === "all" ? "All agents" : vendor === "ClaudeCode" ? "Claude" : "Codex"} · ${plural(rows.length, "lane")} · ${plural(groups.length, "repository", "repositories")}`}
+        subtitle={`${agent === allAgents ? "All agents" : agentShortLabel(agent, catalog)} · ${plural(rows.length, "lane")} · ${plural(groups.length, "repository", "repositories")}`}
       >
         <Segmented
           label="Period"
           value={period === "month" ? "week" : period}
-          onChange={(next) => void loadCosts(next, vendor)}
+          onChange={(next) => void loadCosts(next, agent)}
           options={costPeriods.map((option) => ({ value: option.value, label: option.label }))}
         />
       </Topbar>
@@ -136,12 +138,11 @@ export function CostsView() {
           <div className="flex flex-wrap items-center gap-3">
             <Segmented
               label="Agent filter"
-              value={vendor}
+              value={agent}
               onChange={(next) => void loadCosts(period, next)}
               options={[
-                { value: "all", label: "All agents" },
-                { value: "ClaudeCode", label: "Claude" },
-                { value: "Codex", label: "Codex" }
+                { value: allAgents, label: "All agents" },
+                ...catalogAgents(catalog).map((entry) => ({ value: entry.agentId, label: agentShortLabel(entry.agentId, catalog) }))
               ]}
             />
           </div>
@@ -157,8 +158,8 @@ export function CostsView() {
               <KpiStrip label="Key figures" items={kpis} />
               <TrendCard title={period === "today" && summary.hours?.length ? "Hourly spend" : "Daily spend"} bars={bars} />
               <section aria-label="Breakdowns" className="grid grid-cols-3 gap-4 max-[780px]:grid-cols-1">
-                <ShareBreakdown title="By agent" rows={vendorShares(runs)} />
-                <ShareBreakdown title="By model" rows={shares(summary.models.map((bucket) => ({ name: bucket.label, costUsd: bucket.costUsd })))} mono />
+                <ShareBreakdown title="By agent" rows={agentShares(runs)} />
+                <ShareBreakdown title="By model" rows={shares(summary.models.map((bucket) => ({ name: bucket.label ?? bucket.key, costUsd: bucket.costUsd })))} mono />
                 <ShareBreakdown
                   title="By repository"
                   rows={repositoryShares(groups)}
@@ -182,7 +183,7 @@ export function CostsView() {
                     {groups.length}
                   </small>
                 </div>
-                <UsageTable key={`${period}:${vendor}`} groups={groups} total={total} />
+                <UsageTable key={`${period}:${agent}`} groups={groups} total={total} />
               </section>
               <p className={cn("text-[11px] text-muted-foreground")}>
                 {`Claude reports its own cost. Codex and older logs are estimated with list prices${summary.pricesAsOf ? ` from ${summary.pricesAsOf}` : ""}.`}

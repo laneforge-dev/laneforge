@@ -1,0 +1,28 @@
+namespace Laneforge.Contracts.Sessions.Models;
+
+public sealed record AgentSessionContract(
+    Guid Id,
+    AgentSessionKindContract Kind,
+    string AgentId,
+    Guid RepositoryId,
+    Guid LaneId,
+    string? ExternalSessionId,
+    string Cwd,
+    string? Mode,
+    AgentSessionStatusContract Status,
+    string? Title,
+    double? TotalCostUsd,
+    bool CostEstimated,
+    bool ConciseResponses,
+    bool CompactCommandOutput,
+    bool IsLive,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    bool IsConnected,
+    IReadOnlyList<QueuedAgentMessageContract> QueuedMessages,
+    DateTimeOffset? ArchivedAt,
+    AgentVerificationContract? LastVerification,
+    long Revision,
+    long? LastResponseSequence,
+    long? ReviewedSequence,
+    bool DeletionPending);

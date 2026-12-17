@@ -1,6 +1,5 @@
 import type { AgentMediaReference } from "./media";
-
-export type AgentVendor = "ClaudeCode" | "Codex";
+import type { PendingInputResolution } from "./pendingInputs";
 
 export type AgentSessionKind = "Managed" | "Observed";
 
@@ -42,9 +41,9 @@ export type AgentMode = "acceptEdits" | "plan" | "default";
 export interface AgentSession {
   id: string;
   kind: AgentSessionKind;
-  vendor: AgentVendor;
-  repositoryId: string | null;
-  laneId: string | null;
+  agentId: string;
+  repositoryId: string;
+  laneId: string;
   externalSessionId: string | null;
   cwd: string;
   mode: string | null;
@@ -85,7 +84,8 @@ export interface QueuedAgentMessage {
 }
 
 export interface AgentMessageUpdated {
-  agentId: string;
+  sessionId: string;
+  laneId: string;
   message: QueuedAgentMessage;
 }
 
@@ -132,6 +132,9 @@ export interface AgentEvent {
   toolResultData: string | null;
   attachments?: AgentAttachment[];
   media?: AgentMediaReference[];
+  errorCode?: string | null;
+  values?: Record<string, string> | null;
+  inputResolution?: PendingInputResolution | null;
 }
 
 export interface ContinueAgentRequest {
@@ -139,14 +142,41 @@ export interface ContinueAgentRequest {
 }
 
 export interface StartAgentRequest {
-  vendor?: AgentVendor | null;
-  repositoryId: string;
-  laneName: string;
+  agentId?: string | null;
+  laneId: string;
   prompt: string;
   mode?: AgentMode | null;
   conciseResponses?: boolean | null;
   compactCommandOutput?: boolean | null;
-  baseBranch?: string | null;
   attachmentIds?: string[];
-  existingLane?: boolean;
+}
+
+export interface AgentSessionPage {
+  sessions: AgentSession[];
+  next: string | null;
+}
+
+export interface AgentSessionQuery {
+  after?: string | null;
+  take?: number;
+  includeArchived?: boolean;
+  laneId?: string | null;
+}
+
+export interface AgentEventAdded {
+  sessionId: string;
+  laneId: string;
+  event: AgentEvent;
+}
+
+export interface AgentEventsAppended {
+  sessionId: string;
+  laneId: string;
+  fromSequence: number;
+  toSequence: number;
+}
+
+export interface AgentSessionChanged {
+  sessionId: string;
+  session: AgentSession;
 }

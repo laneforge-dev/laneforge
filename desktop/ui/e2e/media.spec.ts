@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page, type Route, type TestInfo } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { agentCatalog, mainLane, settings } from "../src/test/fixtures";
 
 const apiBase = "http://127.0.0.1:4174";
 const sessionId = "agent-media";
@@ -8,6 +9,7 @@ const repository = {
   name: "reports",
   path: "/Users/test/reports",
   baseBranch: "main",
+  mainLaneId: "lane-reports-main",
   registeredAt: "2026-12-09T09:00:00Z"
 };
 const radar = {
@@ -15,16 +17,16 @@ const radar = {
   baseBranch: "main",
   baseCommit: "b".repeat(40),
   analyzedAt: "2026-12-09T10:05:00Z",
-  lanes: [],
+  lanes: [mainLane({ id: repository.mainLaneId, repositoryId: repository.id, worktreePath: repository.path })],
   overlaps: [],
   error: null
 };
 const agent = {
   id: sessionId,
   kind: "Managed",
-  vendor: "Codex",
+  agentId: "codex",
   repositoryId: repository.id,
-  laneId: null,
+  laneId: repository.mainLaneId,
   externalSessionId: "thread-1",
   cwd: "/Users/test/reports",
   mode: "acceptEdits",
@@ -189,7 +191,7 @@ async function mockHost(page: Page, scenario: Scenario = {}) {
     } else if (path === "/api/pending-inputs") {
       await fulfillJson(route, []);
     } else if (path === "/api/agents") {
-      await fulfillJson(route, [agent]);
+      await fulfillJson(route, { sessions: [agent], next: null });
     } else if (path === `/api/agents/${sessionId}`) {
       await fulfillJson(route, agent);
     } else if (path === `/api/agents/${sessionId}/events`) {
@@ -216,9 +218,11 @@ async function mockHost(page: Page, scenario: Scenario = {}) {
       opened.push(`${mediaMatch[2]} ${mediaMatch[1]}`);
       await route.fulfill({ status: 204 });
     } else if (path === "/api/settings") {
-      await fulfillJson(route, { defaultMode: "acceptEdits", claudePath: null, codexPath: null });
+      await fulfillJson(route, settings());
+    } else if (path === "/api/agent-catalog") {
+      await fulfillJson(route, agentCatalog());
     } else if (path === "/api/usage-limits") {
-      await fulfillJson(route, { providers: [] });
+      await fulfillJson(route, { agents: [] });
     } else {
       await fulfillJson(route, { title: `Unhandled E2E route: ${request.method()} ${path}` }, 404);
     }
@@ -227,7 +231,7 @@ async function mockHost(page: Page, scenario: Scenario = {}) {
   return {
     opened,
     library,
-    pushMediaUpdate: (item: Media) => pushed.push(`event: agent.media-updated\ndata: ${JSON.stringify(item)}\n\n`)
+    pushMediaUpdate: (item: Media) => pushed.push(`id: ${pushed.length + 1}\nevent: agent.media-updated\ndata: ${JSON.stringify({ sessionId, laneId: repository.mainLaneId, media: item })}\n\n`)
   };
 }
 

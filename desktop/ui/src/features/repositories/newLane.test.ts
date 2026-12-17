@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { agentsStore, radarStore } from "../../state/stores";
-import { lane, session, snapshot } from "../../test/fixtures";
-import { laneIdForName, laneNameOfBranch, routeRepositoryId, takenLaneNames, uniqueLaneName } from "./newLane";
+import { lane, mainLane, session, snapshot } from "../../test/fixtures";
+import { canStartIn, laneNameOfBranch, routeRepositoryId, takenLaneNames, uniqueLaneName } from "./newLane";
 
 describe("newLane", () => {
   afterEach(() => {
@@ -29,14 +29,13 @@ describe("newLane", () => {
 
   it("takenLaneNames_should_read_lf_branches_from_the_radar", () => {
     radarStore.set({
-      "repo-1": snapshot({ lanes: [lane({ branch: "lf/login" }), lane({ id: "main", branch: "main", isMainWorktree: true }), lane({ branch: null })] })
+      "repo-1": snapshot({ lanes: [lane({ branch: "lf/login" }), lane({ id: "main", branch: "main", kind: "Main" }), lane({ branch: null })] })
     });
 
     expect([...takenLaneNames("repo-1")]).toEqual(["login"]);
   });
 
-  it("lane_ids_and_names_should_follow_the_lf_branch", () => {
-    expect(laneIdForName("login")).toBe("branch:lf/login");
+  it("lane_names_should_follow_the_lf_branch", () => {
     expect(laneNameOfBranch("lf/login")).toBe("login");
     expect(laneNameOfBranch("feature/x")).toBeNull();
   });
@@ -48,5 +47,13 @@ describe("newLane", () => {
     expect(routeRepositoryId({ name: "lane", repositoryId: "repo-2", laneId: "x", view: "chat", path: null })).toBe("repo-2");
     expect(routeRepositoryId({ name: "session", id: "s1" })).toBe("repo-9");
     expect(routeRepositoryId({ name: "cockpit" })).toBeNull();
+  });
+
+  it("canStartIn_should_allow_branch_lanes_only", () => {
+    const entry = { repositoryId: "repo-1", repositoryName: "repo", id: "lane-1", name: "login", branch: "lf/login", isMain: false, radarLane: lane(), runs: [], status: "idle" as const, archived: false };
+
+    expect(canStartIn(entry)).toBe(true);
+    expect(canStartIn({ ...entry, id: "main-1", isMain: true, radarLane: mainLane() })).toBe(false);
+    expect(canStartIn({ ...entry, radarLane: null })).toBe(false);
   });
 });

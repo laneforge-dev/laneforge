@@ -1,3 +1,4 @@
+import { agentLabel } from "../agentCatalog/agentCatalogStore";
 import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -8,7 +9,7 @@ import { Segmented } from "../../components/Segmented";
 import { Page } from "../../components/shell/Page";
 import { Topbar } from "../../components/shell/Topbar";
 import { StatusDot } from "../../components/StatusDot";
-import { formatCost, formatTokens, vendorLabel } from "../../lib/format";
+import { formatCost, formatTokens } from "../../lib/format";
 import { laneRoute } from "../../router/route";
 import { navigate } from "../../router/useRoute";
 import { useStore } from "../../state/createStore";
@@ -169,12 +170,12 @@ export function OptimizationView() {
                   const after = comparison.optimizedOutputTokens ?? comparison.conciseOutputTokens;
                   return (
                     <div
-                      key={`${comparison.vendor}:${comparison.model}`}
+                      key={`${comparison.agent}:${comparison.model}`}
                       className="grid grid-cols-[minmax(120px,1fr)_100px_100px_90px] items-center gap-3 border-b border-line py-3 last:border-b-0"
                     >
                       <div className="grid min-w-0 gap-1">
                         <strong className="truncate font-mono">{comparison.model}</strong>
-                        <small className="text-muted-foreground">{vendorLabel(comparison.vendor)}</small>
+                        <small className="text-muted-foreground">{agentLabel(comparison.agent)}</small>
                       </div>
                       <span className="font-mono">{comparison.standardOutputTokens === null ? "—" : formatTokens(comparison.standardOutputTokens)}</span>
                       <span className="font-mono text-good">{formatTokens(after)}</span>

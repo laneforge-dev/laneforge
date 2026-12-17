@@ -1,13 +1,14 @@
-import type { AgentVendor } from "./agents";
+import type { DisplayText } from "./common";
 
 export type UsageLimitState = "Available" | "Stale" | "SignedOut" | "ApiKey" | "Unsupported" | "Unavailable" | "RateLimited";
 
-export type UsageLimitWindowKind = "Session" | "Weekly" | "WeeklyModel" | "Other";
+export type UsageLimitWindowKind = "Session" | "Weekly" | "WeeklyModel" | "ExtraUsage" | "Spend" | "Other";
 
 export interface UsageLimitWindow {
   id: string;
   kind: UsageLimitWindowKind;
   label: string;
+  scope: string | null;
   usedPercent: number;
   resetsAt: string | null;
   windowMinutes: number | null;
@@ -20,7 +21,7 @@ export interface UsageLimitCredits {
 }
 
 export interface UsageLimitsSnapshot {
-  provider: AgentVendor;
+  agentId: string;
   state: UsageLimitState;
   plan: string | null;
   windows: UsageLimitWindow[];
@@ -28,9 +29,13 @@ export interface UsageLimitsSnapshot {
   limitReached: boolean;
   fetchedAt: string | null;
   refreshedAt: string | null;
-  message: string | null;
+  message: DisplayText | null;
 }
 
 export interface GetUsageLimitsResponse {
-  providers: UsageLimitsSnapshot[];
+  agents: UsageLimitsSnapshot[];
+}
+
+export interface UsageLimitsUpdated {
+  snapshot: UsageLimitsSnapshot;
 }

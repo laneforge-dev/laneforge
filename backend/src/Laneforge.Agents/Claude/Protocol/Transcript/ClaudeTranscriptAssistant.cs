@@ -1,0 +1,17 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Laneforge.Agents.Claude.Protocol.Content;
+
+namespace Laneforge.Agents.Claude.Protocol.Transcript;
+
+internal sealed record ClaudeTranscriptAssistant : ClaudeTranscriptEntry
+{
+    [JsonPropertyName("message")]
+    public ClaudeApiMessage? Message { get; init; }
+
+    [JsonPropertyName("error")]
+    public JsonElement Error { get; init; }
+
+    [JsonIgnore]
+    public bool IsApiError => Error.ValueKind == JsonValueKind.String;
+}

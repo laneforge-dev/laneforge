@@ -1,11 +1,11 @@
-import type { AgentSession, AgentVendor } from "./agents";
+import type { AgentSession } from "./agents";
 
 export type SessionImportFolderState = "Registered" | "GitRepository" | "NotGit" | "Missing";
 
-export type SessionImportSkipReason = "NotRegistered" | "NotFound";
+export type SessionImportSkipReason = "NotRegistered" | "NotFound" | "Deleted" | "TooOld";
 
 export interface SessionImportCandidate {
-  vendor: AgentVendor;
+  agentId: string;
   externalSessionId: string;
   title: string | null;
   lastActivityAt: string;
@@ -16,7 +16,7 @@ export interface SessionImportCandidate {
 }
 
 export interface SessionImportDetails {
-  vendor: AgentVendor;
+  agentId: string;
   externalSessionId: string;
   title: string | null;
   firstPrompt: string | null;
@@ -33,6 +33,7 @@ export interface SessionImportFolder {
   path: string;
   state: SessionImportFolderState;
   repositoryId: string | null;
+  laneId: string | null;
   repositoryPath: string | null;
   sessions: SessionImportCandidate[];
 }
@@ -42,7 +43,7 @@ export interface ScanSessionsResponse {
 }
 
 export interface SessionImportKey {
-  vendor: AgentVendor;
+  agentId: string;
   externalSessionId: string;
 }
 

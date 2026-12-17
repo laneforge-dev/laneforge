@@ -1,8 +1,9 @@
 import { useState } from "react";
-import type { AgentMode, AgentVendor } from "../../api/types/agents";
+import type { AgentMode } from "../../api/types/agents";
 import { Select } from "../../components/Select";
 import { useStore } from "../../state/createStore";
 import { settingsStore } from "../../state/stores";
+import { useAgentCatalog } from "../agentCatalog/agentCatalogStore";
 import { agentModes, modeLabels } from "../agents/modeLabels";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
@@ -16,8 +17,19 @@ const modeDescriptions: Record<AgentMode, string> = {
 
 export function ModeSettings() {
   const settings = useStore(settingsStore);
+  const catalog = useAgentCatalog();
+  const agents = catalog.catalog?.agents ?? [];
   const [error, setError] = useState<string | null>(null);
+  const [agentError, setAgentError] = useState<string | null>(null);
   const mode = settings?.defaultMode ?? "acceptEdits";
+  const preferred = settings?.preferredAgent ?? "";
+  const missing = settings?.missingPreferredAgent ?? null;
+  const preferredName = agents.find((agent) => agent.agentId === preferred)?.displayName ?? preferred;
+
+  const choose = async (agentId: string) => {
+    const result = await persistSettings({ preferredAgent: agentId });
+    setAgentError(result.preferredAgent ?? null);
+  };
 
   const change = async (next: string) => {
     const result = await persistSettings({ defaultMode: next as AgentMode });
@@ -28,15 +40,23 @@ export function ModeSettings() {
 
   return (
     <SettingsSection id="settings-modes" title="Agent defaults" description="Starting values for new sessions. Each agent can override them.">
-      <SettingsRow label="Preferred agent" description="Used when a task does not name an agent." htmlFor="settings-preferred-agent">
-        <Select
-          id="settings-preferred-agent"
-          className={controlClass}
-          value={settings?.preferredVendor ?? "ClaudeCode"}
-          onChange={(event) => void persistSettings({ preferredVendor: event.target.value as AgentVendor })}
-        >
-          <option value="ClaudeCode">Claude Code</option>
-          <option value="Codex">Codex</option>
+      <SettingsRow
+        label="Preferred agent"
+        description={
+          missing
+            ? `The preferred agent '${missing}' is not available. Laneforge uses ${preferredName} instead.`
+            : "Used when a task does not name an agent."
+        }
+        htmlFor="settings-preferred-agent"
+        error={agentError}
+      >
+        <Select id="settings-preferred-agent" className={controlClass} value={preferred} onChange={(event) => void choose(event.target.value)}>
+          {agents.length === 0 && preferred && <option value={preferred}>{preferredName}</option>}
+          {agents.map((agent) => (
+            <option key={agent.agentId} value={agent.agentId}>
+              {agent.displayName}
+            </option>
+          ))}
         </Select>
       </SettingsRow>
       <SettingsRow label="Permission mode" description={modeDescriptions[mode]} htmlFor="settings-default-mode" error={error}>

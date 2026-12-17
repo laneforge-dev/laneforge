@@ -4,7 +4,7 @@ import { connectFakeHost } from "../../test/fakeHost";
 import { snapshot } from "../../test/fixtures";
 import { addRepositoryFromPicker } from "./addRepository";
 
-const repository = { id: "repo-9", name: "api", path: "/code/api", baseBranch: "main", registeredAt: "" };
+const repository = { id: "repo-9", name: "api", path: "/code/api", baseBranch: "main", mainLaneId: "main-repo-9", registeredAt: "" };
 
 describe("addRepositoryFromPicker", () => {
   afterEach(() => {

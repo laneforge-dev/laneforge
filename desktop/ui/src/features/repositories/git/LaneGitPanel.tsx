@@ -133,7 +133,7 @@ function ConflictDialog({
       <DialogContent role="alertdialog" showCloseButton={false}>
         <DialogHeader>
           <DialogTitle>{conflict?.title} hit merge conflicts</DialogTitle>
-          <DialogDescription className="mt-1">Git aborted the merge, so the lane is unchanged. These files conflict:</DialogDescription>
+          <DialogDescription className="mt-1">Git kept the merge in progress in the lane's worktree. These files conflict:</DialogDescription>
         </DialogHeader>
         <ul className="grid max-h-48 gap-1 overflow-y-auto rounded-[var(--r-md)] border border-line bg-raised p-3" aria-label="Conflicting files">
           {conflict?.files.map((file) => (
@@ -144,11 +144,11 @@ function ConflictDialog({
         </ul>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose}>
-            Cancel
+            Later
           </Button>
-          <Button onClick={onOpenEditor}>Open in editor</Button>
+          <Button onClick={onOpenEditor}>Resolve yourself</Button>
           <Button variant="default" onClick={onAskAgent}>
-            Ask the agent
+            Resolve with agent
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -262,7 +262,7 @@ export function useLaneGitPanel({ lane, radarLaneId, revision }: LaneGitPanelPro
   }, [merging, repositoryId, radarLaneId]);
 
   const handlers = { onConflict: setConflict, onFailure: setFailure };
-  const run = async (label: string, success: string, operation: (keep: boolean) => Promise<LaneGitResult>) => {
+  const run = async (label: string, success: string, operation: () => Promise<LaneGitResult>) => {
     setBusy(label);
     try {
       await runLaneGit(repositoryId, radarLaneId, { title: label, success }, operation, handlers);
@@ -273,10 +273,9 @@ export function useLaneGitPanel({ lane, radarLaneId, revision }: LaneGitPanelPro
 
   const client = () => requireClient();
   const update = () =>
-    void run("Update from base", `Updated from ${status?.baseBranch}`, (keep) => client().updateLaneFromBase(repositoryId, radarLaneId, keep));
-  const pull = () => void run("Pull", "Pulled from origin", (keep) => client().pullLane(repositoryId, radarLaneId, keep));
+    void run("Update from base", `Updated from ${status?.baseBranch}`, () => client().updateLaneFromBase(repositoryId, radarLaneId));
+  const pull = () => void run("Pull", "Pulled from origin", () => client().pullLane(repositoryId, radarLaneId));
   const push = () => void run("Push", "Pushed to origin", () => client().pushLane(repositoryId, radarLaneId));
-  const finishMerge = () => void run("Finish merge", "Merge finished", () => client().continueLaneMerge(repositoryId, radarLaneId));
   const abortMerge = () => void run("Abort merge", "Merge aborted", () => client().abortLaneMerge(repositoryId, radarLaneId));
 
   const askAgent = async () => {
@@ -288,13 +287,7 @@ export function useLaneGitPanel({ lane, radarLaneId, revision }: LaneGitPanelPro
 
     const source = current.title === "Pull" ? (status.upstream ?? "origin") : status.baseBranch;
     try {
-      const result = await current.retry(true);
-      if (result.outcome === "Failed") {
-        setFailure({ title: current.title, output: result.output });
-        return;
-      }
-
-      await askAgentToResolve(lane, resolvePrompt(source, current.files, current.title));
+      await askAgentToResolve(lane, current.resolvePrompt ?? resolvePrompt(source, current.files, current.title));
       toast.success("Asked the agent to resolve the conflicts");
     } catch (error) {
       toast.error(errorMessage(error, "The agent could not be asked."));
@@ -308,17 +301,7 @@ export function useLaneGitPanel({ lane, radarLaneId, revision }: LaneGitPanelPro
       return;
     }
 
-    try {
-      const result = await current.retry(true);
-      if (result.outcome === "Failed") {
-        setFailure({ title: current.title, output: result.output });
-        return;
-      }
-
-      await openInEditor(repositoryId, radarLaneId, result.conflictedFiles[0]);
-    } catch (error) {
-      toast.error(errorMessage(error, "The merge could not be started."));
-    }
+    await openInEditor(repositoryId, radarLaneId, current.files[0]);
   };
 
   const discard = async () => {
@@ -334,7 +317,7 @@ export function useLaneGitPanel({ lane, radarLaneId, revision }: LaneGitPanelPro
       if (result.outcome === "Succeeded") {
         toast.success(paths.length === 1 ? `Discarded ${paths[0]}` : `Discarded ${paths.length} files`);
       } else {
-        setFailure({ title: "Discard", output: result.output });
+        setFailure({ title: "Discard", output: result.output.text });
       }
     } catch (error) {
       toast.error(errorMessage(error, "The changes could not be discarded."));
@@ -405,8 +388,8 @@ export function useLaneGitPanel({ lane, radarLaneId, revision }: LaneGitPanelPro
       <span className="mr-auto min-w-0">
         <strong>{status.operation === "Rebase" ? "Rebase" : "Merge"} in progress.</strong>{" "}
         {status.conflictMarkersRemain
-          ? `Resolve the conflict markers in ${status.conflictedFiles.length} ${status.conflictedFiles.length === 1 ? "file" : "files"}, then finish the merge.`
-          : "No conflict markers remain. Finish the merge to commit it."}
+          ? `Resolve the conflict markers in ${status.conflictedFiles.length} ${status.conflictedFiles.length === 1 ? "file" : "files"}, then commit the merge.`
+          : "No conflict markers remain. Commit the merge in your editor or terminal."}
         {" "}Other Git actions wait until then.
       </span>
       <Button size="sm" onClick={() => void openInEditor(repositoryId, radarLaneId, status.conflictedFiles[0])}>
@@ -414,9 +397,6 @@ export function useLaneGitPanel({ lane, radarLaneId, revision }: LaneGitPanelPro
       </Button>
       <Button size="sm" variant="quietDanger" onClick={abortMerge} disabled={busy !== null || status.agentRunning}>
         Abort merge
-      </Button>
-      <Button size="sm" variant="default" onClick={finishMerge} disabled={busy !== null || status.conflictMarkersRemain || status.agentRunning}>
-        Finish merge
       </Button>
     </div>
   ) : null;

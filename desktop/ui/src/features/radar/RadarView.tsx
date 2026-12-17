@@ -199,7 +199,7 @@ export function RadarView({ repositoryId }: RadarViewProps) {
                   )}
                   {open && (
                     <div id={`radar-body-${id}`} className="@container/radar grid grid-cols-1 gap-3">
-                      {repo.snapshot?.error && <p className="text-warn">{repo.snapshot.error}</p>}
+                      {repo.snapshot?.error && <p className="text-warn">{repo.snapshot.error.text}</p>}
                       {repo.conflicts.map((conflict) => {
                         const key = `${id}:${conflict.key}`;
                         return (

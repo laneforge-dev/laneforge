@@ -202,16 +202,8 @@ function Install-CodexPlugin {
     return
   }
 
-  Invoke-Quiet $codex @('plugin', 'remove', $pluginId) | Out-Null
-  Invoke-Quiet $codex @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
-  if ((Invoke-Quiet $codex @('plugin', 'marketplace', 'add', $codexPluginDir)) -and
-    (Invoke-Quiet $codex @('plugin', 'add', $pluginId))) {
-    if (Invoke-Quiet $cli @('codex', 'trust-hooks', $codex, $root)) {
-      Write-Output 'Installed the Codex plugin. Sessions you start from now on can receive messages from Laneforge.'
-    }
-    else {
-      Write-Output 'Installed the Codex plugin. Review and trust the Laneforge hooks with /hooks in Codex.'
-    }
+  if (Invoke-Quiet $cli @('hooks', 'install', 'codex', '--executable', $codex)) {
+    Write-Output 'Installed the Codex plugin. Sessions you start from now on can receive messages from Laneforge.'
   }
   else {
     Write-Failure 'Installing the Codex plugin failed. Laneforge still works, but terminal Codex sessions stay view only.'
@@ -221,13 +213,12 @@ function Install-CodexPlugin {
 function Uninstall-CodexPlugin {
   $codex = Get-CodexCommand
   if ($codex) {
-    if ((Test-Path $cli) -and -not (Invoke-Quiet $cli @('codex', 'untrust-hooks', $codex, $root))) {
-      Write-Output 'Could not remove the Laneforge hook trust entries. Remove them with /hooks in Codex.'
-    }
-    if (Invoke-Quiet $codex @('plugin', 'remove', $pluginId)) {
+    if ((Test-Path $cli) -and (Invoke-Quiet $cli @('hooks', 'remove', 'codex', '--executable', $codex))) {
       Write-Output 'Removed the Codex plugin'
     }
-    Invoke-Quiet $codex @('plugin', 'marketplace', 'remove', 'laneforge') | Out-Null
+    elseif (Test-Path $cli) {
+      Write-Failure 'Could not remove the Codex plugin or its hook trust entries. Remove them with /hooks in Codex.'
+    }
   }
   Remove-PluginDir $codexPluginDir
 }
@@ -313,7 +304,7 @@ function Install-Laneforge {
     Write-Output "  [Environment]::SetEnvironmentVariable('PATH', `"$binDir;`" + [Environment]::GetEnvironmentVariable('PATH', 'User'), 'User')"
   }
   Write-Output ''
-  Write-Output 'Open Laneforge from the Start menu. Start Claude Code with Laneforge handoff: laneforge-cli claude'
+  Write-Output 'Open Laneforge from the Start menu. Start Claude Code with Laneforge handoff: laneforge-cli launch claude-code'
 }
 
 function Get-Lanes {

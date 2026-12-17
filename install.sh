@@ -162,15 +162,8 @@ install_codex_plugin() {
     return 0
   fi
 
-  "$codex" plugin remove "$plugin_id" >/dev/null 2>&1 || true
-  "$codex" plugin marketplace remove laneforge >/dev/null 2>&1 || true
-  if "$codex" plugin marketplace add "$codex_plugin_dir" >/dev/null \
-    && "$codex" plugin add "$plugin_id" >/dev/null; then
-    if "$cli" codex trust-hooks "$codex" "$root" >/dev/null 2>&1; then
-      echo "Installed the Codex plugin. Sessions you start from now on can receive messages from Laneforge."
-    else
-      echo "Installed the Codex plugin. Review and trust the Laneforge hooks with /hooks in Codex."
-    fi
+  if "$cli" hooks install codex --executable "$codex" >/dev/null 2>&1; then
+    echo "Installed the Codex plugin. Sessions you start from now on can receive messages from Laneforge."
   else
     echo "Installing the Codex plugin failed. Laneforge still works, but terminal Codex sessions stay view only." >&2
   fi
@@ -179,13 +172,11 @@ install_codex_plugin() {
 uninstall_codex_plugin() {
   codex="$(codex_command || true)"
   if [ -n "$codex" ]; then
-    if [ -x "$cli" ] && ! "$cli" codex untrust-hooks "$codex" "$root" >/dev/null 2>&1; then
-      echo "Could not remove the Laneforge hook trust entries. Remove them with /hooks in Codex."
-    fi
-    if "$codex" plugin remove "$plugin_id" >/dev/null 2>&1; then
+    if [ -x "$cli" ] && "$cli" hooks remove codex --executable "$codex" >/dev/null 2>&1; then
       echo "Removed the Codex plugin"
+    elif [ -x "$cli" ]; then
+      echo "Could not remove the Codex plugin or its hook trust entries. Remove them with /hooks in Codex." >&2
     fi
-    "$codex" plugin marketplace remove laneforge >/dev/null 2>&1 || true
   fi
   rm -rf "$codex_plugin_dir"
 }
@@ -255,7 +246,7 @@ install() {
       ;;
   esac
   echo ""
-  echo "Open Laneforge from $app_dir. Start Claude Code with Laneforge handoff: laneforge-cli claude"
+  echo "Open Laneforge from $app_dir. Start Claude Code with Laneforge handoff: laneforge-cli launch claude-code"
 }
 
 dirty_worktrees() {

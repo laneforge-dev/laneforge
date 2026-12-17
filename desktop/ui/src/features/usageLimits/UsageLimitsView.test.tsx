@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { UsageLimitsSnapshot } from "../../api/types/usageLimits";
 import { connectFakeHost } from "../../test/fakeHost";
+import { displayText } from "../../test/fixtures";
 import { limitWindow, limitsSnapshot } from "./usageLimitFixtures";
 import { initialUsageLimitsState, usageLimitsStore } from "./usageLimitsStore";
 import { UsageLimitsView } from "./UsageLimitsView";
@@ -9,10 +10,10 @@ import { UsageLimitsView } from "./UsageLimitsView";
 const toast = vi.hoisted(() => Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 
-function connect(providers: UsageLimitsSnapshot[], refresh?: { status?: number; body?: unknown }) {
+function connect(agents: UsageLimitsSnapshot[], refresh?: { status?: number; body?: unknown }) {
   return connectFakeHost({
-    "GET /api/usage-limits": { body: { providers } },
-    "POST /api/usage-limits/refresh": refresh ?? { body: { providers: [providers[0]] } }
+    "GET /api/usage-limits": { body: { agents } },
+    "POST /api/usage-limits/refresh": refresh ?? { body: { agents: [agents[0]] } }
   });
 }
 
@@ -32,8 +33,8 @@ describe("UsageLimitsView", () => {
     vi.useRealTimers();
   });
 
-  it("shows_a_card_per_provider_with_remaining_limits", async () => {
-    connect([limitsSnapshot(), limitsSnapshot({ provider: "Codex", plan: "plus", windows: [limitWindow({ label: "5-hour window" })] })]);
+  it("shows_a_card_per_agent_with_remaining_limits", async () => {
+    connect([limitsSnapshot(), limitsSnapshot({ agentId: "codex", plan: "plus", windows: [limitWindow({ label: "5-hour window" })] })]);
     render(<UsageLimitsView />);
 
     const claude = await card("Claude Code");
@@ -50,7 +51,7 @@ describe("UsageLimitsView", () => {
   });
 
   it("shows_stale_windows_with_the_message", async () => {
-    connect([limitsSnapshot({ state: "Stale", message: "The last refresh failed. Showing older data." })]);
+    connect([limitsSnapshot({ state: "Stale", message: displayText("The last refresh failed. Showing older data.") })]);
     render(<UsageLimitsView />);
 
     const claude = await card("Claude Code");
@@ -63,7 +64,7 @@ describe("UsageLimitsView", () => {
     ["SignedOut", "Signed out", "Sign in to Claude Code to see your limits."],
     ["ApiKey", "API key", "Claude Code uses an API key. Limits are only available for subscriptions."]
   ] as const)("shows_the_fix_hint_for_%s", async (state, label, message) => {
-    connect([limitsSnapshot({ state, windows: [], fetchedAt: null, message })]);
+    connect([limitsSnapshot({ state, windows: [], fetchedAt: null, message: displayText(message) })]);
     render(<UsageLimitsView />);
 
     const claude = await card("Claude Code");
@@ -96,20 +97,20 @@ describe("UsageLimitsView", () => {
   });
 
   it("shows_credits", async () => {
-    connect([limitsSnapshot({ provider: "Codex", credits: { hasCredits: true, unlimited: false, balance: "12.50" } })]);
+    connect([limitsSnapshot({ agentId: "codex", credits: { hasCredits: true, unlimited: false, balance: "12.50" } })]);
     render(<UsageLimitsView />);
 
     expect(await card("Codex")).toHaveTextContent("Credits: 12.50");
   });
 
-  it("refresh_should_post_the_provider", async () => {
+  it("refresh_should_post_the_agent", async () => {
     const fetcher = connect([limitsSnapshot()]);
     render(<UsageLimitsView />);
     await card("Claude Code");
 
     fireEvent.click(screen.getByRole("button", { name: "Refresh Claude Code limits" }));
 
-    await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/refresh?provider=ClaudeCode"))).toBe(true));
+    await waitFor(() => expect(fetcher.mock.calls.some(([url]) => String(url).endsWith("/refresh?agentId=claude-code"))).toBe(true));
     await waitFor(() => expect(screen.getByRole("button", { name: "Refresh Claude Code limits" })).toBeEnabled());
   });
 

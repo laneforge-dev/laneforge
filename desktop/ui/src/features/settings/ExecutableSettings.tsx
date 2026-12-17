@@ -1,33 +1,39 @@
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import type { AgentCatalogEntry } from "../../api/types/agentCatalog";
+import { checkAgent, useAgentCatalog, type AgentCatalogState } from "../agentCatalog/agentCatalogStore";
 import { useStore } from "../../state/createStore";
 import { settingsStore } from "../../state/stores";
-import { CodexAccountRow } from "./CodexAccountRow";
 import { EditorSettingsRow } from "./EditorSettingsRow";
 import { SettingsRow } from "./SettingsRow";
 import { ExecutablePathRow, type DetectedPath } from "./ExecutablePathRow";
 import { SettingsSection } from "./SettingsSection";
-import { persistSettings, type SettingsErrors } from "./persistSettings";
-import { useAgentTools, type AgentToolsState } from "./useAgentTools";
+import { persistAgentPath } from "./persistSettings";
 
-function detectedPath({ checking, tools }: AgentToolsState, tool: "claudePath" | "codexPath"): DetectedPath {
-  if (!tools) {
-    return checking ? { state: "checking" } : { state: "unavailable" };
+function detectedPath(state: AgentCatalogState, agent: AgentCatalogEntry): DetectedPath {
+  if (state.checking.includes(agent.agentId)) {
+    return { state: "checking" };
   }
 
-  const path = tools[tool];
+  const path = agent.readiness.executablePath;
   return path ? { state: "found", path } : { state: "missing" };
+}
+
+function versions(agents: AgentCatalogEntry[]): string {
+  return agents.map((agent) => `${agent.displayName} ${agent.readiness.version ?? "unknown"}`).join(" · ");
 }
 
 export function ExecutableSettings() {
   const settings = useStore(settingsStore);
-  const [errors, setErrors] = useState<SettingsErrors>({});
-  const agentTools = useAgentTools();
+  const catalog = useAgentCatalog();
+  const agents = catalog.catalog?.agents ?? [];
+  const tools = catalog.catalog?.tools ?? null;
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
 
-  const save = async (field: "claudePath" | "codexPath", path: string | null) => {
-    const result = await persistSettings({ [field]: path });
-    setErrors((current) => ({ ...current, [field]: result[field] }));
-    void agentTools.refresh();
+  const save = async (agentId: string, path: string | null) => {
+    const result = await persistAgentPath(agentId, path);
+    setErrors((current) => ({ ...current, [agentId]: result["agents[0].executablePath"] ?? result["agents[0].agentId"] }));
+    void checkAgent(agentId).catch(() => undefined);
   };
 
   return (
@@ -36,54 +42,52 @@ export function ExecutableSettings() {
       title="Tools"
       description="Executables available to local agents and the editor lanes open in. Leave a path empty to find the tool automatically."
     >
-      <ExecutablePathRow
-        id="settings-claude"
-        label="Claude Code executable"
-        executable="claude"
-        value={settings?.claudePath ?? null}
-        detected={detectedPath(agentTools, "claudePath")}
-        error={errors.claudePath}
-        onCommit={(path) => void save("claudePath", path)}
-      />
-      <ExecutablePathRow
-        id="settings-codex"
-        label="Codex executable"
-        executable="codex"
-        value={settings?.codexPath ?? null}
-        detected={detectedPath(agentTools, "codexPath")}
-        error={errors.codexPath}
-        onCommit={(path) => void save("codexPath", path)}
-      />
-      {agentTools.tools && (
+      {agents.map((agent) => (
+        <ExecutablePathRow
+          key={agent.agentId}
+          id={`settings-${agent.agentId}`}
+          label={`${agent.displayName} executable`}
+          executable={agent.displayName}
+          value={settings?.agents.find((path) => path.agentId === agent.agentId)?.executablePath ?? null}
+          detected={detectedPath(catalog, agent)}
+          error={errors[agent.agentId]}
+          onCommit={(path) => void save(agent.agentId, path)}
+        />
+      ))}
+      {agents.length > 0 && (
+        <SettingsRow label="Installed versions" description={<span className="font-mono">{versions(agents)}</span>} />
+      )}
+      {tools && (
         <SettingsRow
-          label="Installed versions"
+          label="Git"
           description={
             <span className="font-mono">
-              Claude Code {agentTools.tools.claudeVersion ?? "unknown"} · Codex {agentTools.tools.codexVersion ?? "unknown"}
+              {tools.git.executablePath
+                ? `${tools.git.executablePath}${tools.git.version ? ` · ${tools.git.version}` : ""}`
+                : tools.git.message.text}
             </span>
           }
-        />
+        >
+          <Badge variant={tools.git.readiness === "Ready" ? "good" : "destructive"}>
+            {tools.git.readiness === "Ready" ? "Ready" : tools.git.readiness === "TooOld" ? `Needs ${tools.git.minimumVersion}` : "Not found"}
+          </Badge>
+        </SettingsRow>
       )}
-      {agentTools.tools && (
+      {tools && (
         <SettingsRow
           label="GitHub CLI"
           description={
             <span className="font-mono">
-              {agentTools.tools.gitHubCliPath
-                ? `${agentTools.tools.gitHubCliPath}${agentTools.tools.gitHubCliVersion ? ` · ${agentTools.tools.gitHubCliVersion}` : ""}`
+              {tools.gitHub.found
+                ? `gh${tools.gitHub.version ? ` · ${tools.gitHub.version}` : ""}${tools.gitHub.account ? ` · ${tools.gitHub.account}` : ""}`
                 : "Not found. Install gh to create pull requests."}
             </span>
           }
         >
-          {agentTools.tools.gitHubCliPath && (
-            <Badge variant={agentTools.tools.gitHubAuthenticated ? "good" : "default"}>
-              {agentTools.tools.gitHubAuthenticated ? "Ready" : "Run gh auth login"}
-            </Badge>
+          {tools.gitHub.found && (
+            <Badge variant={tools.gitHub.signedIn ? "good" : "default"}>{tools.gitHub.signedIn ? "Ready" : "Run gh auth login"}</Badge>
           )}
         </SettingsRow>
-      )}
-      {agentTools.tools?.codexLogin === "NotLoggedIn" && (
-        <CodexAccountRow checking={agentTools.checking} onCheckAgain={() => void agentTools.refresh()} />
       )}
       <EditorSettingsRow />
     </SettingsSection>

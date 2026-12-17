@@ -2,9 +2,9 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp"/>
-        <PackageReference Include="Microsoft.Extensions.Configuration"/>
-        <PackageReference Include="Microsoft.Extensions.DependencyInjection"/>
-        <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions"/>
+        <PackageReference Include="SQLite.Framework.Bundled"/>
+        <PackageReference Include="Verify.SourceGenerators"/>
+        <PackageReference Include="Verify.XunitV3"/>
     </ItemGroup>
 
     <ItemGroup>
@@ -12,13 +12,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <Using Include="Laneforge.SourceGenerators.Generators"/>
-        <Using Include="Laneforge.SourceGenerators.UnitTests.Tests.Infrastructure"/>
+        <Using Include="Laneforge.SourceGenerators.ServiceRegistration"/>
+        <Using Include="Laneforge.SourceGenerators.UnitTests.Infrastructure"/>
         <Using Include="Microsoft.CodeAnalysis"/>
         <Using Include="Microsoft.CodeAnalysis.CSharp"/>
-        <Using Include="Microsoft.Extensions.Configuration"/>
         <Using Include="Microsoft.Extensions.DependencyInjection"/>
-        <Using Include="Microsoft.Extensions.Options"/>
+        <Using Include="System.Collections.Immutable"/>
     </ItemGroup>
 
 </Project>

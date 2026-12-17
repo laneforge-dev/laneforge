@@ -19,6 +19,9 @@ const approval = {
   toolUseId: "tool-1",
   toolInput: null,
   questions: [],
+  laneId: "lane-1",
+  action: "RunCommand",
+  workingDirectory: null,
   canAllowForSession: true,
   isSubagent: true,
   createdAt: "2026-11-23T10:00:00Z",
@@ -32,6 +35,9 @@ const question = {
   title: "Choose the checks",
   detail: null,
   toolName: "AskUserQuestion",
+  laneId: "lane-1",
+  action: "RunCommand",
+  workingDirectory: null,
   canAllowForSession: false,
   isSubagent: false,
   questions: [
@@ -45,13 +51,13 @@ const question = {
 };
 
 function publish(input: object): void {
-  act(() => handleServerEvent({ type: "pending-input.updated", data: JSON.stringify(input) }));
+  act(() => handleServerEvent({ id: null, type: "pending-input.updated", data: JSON.stringify({ laneId: "lane-1", input }) }));
 }
 
 describe("Needs you", () => {
   beforeEach(() => {
     window.location.hash = "#/needs-you";
-    repositoriesStore.set([{ id: "repo-1", name: "repo", path: "/code/repo", baseBranch: "main", registeredAt: "" }]);
+    repositoriesStore.set([{ id: "repo-1", name: "repo", path: "/code/repo", baseBranch: "main", mainLaneId: "main-repo-1", registeredAt: "" }]);
     radarStore.set({ "repo-1": snapshot({ repositoryId: "repo-1", lanes: [lane()] }) });
     agentsStore.set({ "agent-1": session() });
   });
@@ -90,7 +96,7 @@ describe("Needs you", () => {
 
   it("refreshes when another client has already answered the request", async () => {
     connectFakeHost({
-      "POST /api/pending-inputs/approval-1/answer": { status: 409, body: { title: "Already answered" } },
+      "POST /api/pending-inputs/approval-1/answer": { status: 409, body: { title: "Already answered", errorCode: "PendingInput.Resolved" } },
       "GET /api/pending-inputs": { body: [] }
     });
 
@@ -113,23 +119,23 @@ describe("Needs you", () => {
     publish(approval);
 
     expect(screen.getByRole("button", { name: /Needs you\s*2\s*waiting/ })).toBeInTheDocument();
-    const responses = screen.getByRole("list", { name: "Responses in lf/login" });
+    const responses = screen.getByRole("list", { name: "Responses in login" });
     expect(within(responses).getByText("Response ready")).toBeInTheDocument();
     expect(await within(responses).findByText("All tests pass now.")).toBeInTheDocument();
     expect(within(responses).getByRole("link", { name: "Open response" })).toHaveAttribute("href", "#/sessions/agent-1?event=7");
 
     fireEvent.click(screen.getByRole("radio", { name: "Replies" }));
-    expect(screen.queryByRole("list", { name: "Requests in lf/login" })).not.toBeInTheDocument();
-    expect(screen.getByRole("list", { name: "Responses in lf/login" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Requests in login" })).not.toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Responses in login" })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "Requests" }));
-    expect(screen.queryByRole("list", { name: "Responses in lf/login" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Responses in login" })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("radio", { name: "All" }));
     fireEvent.click(screen.getByRole("button", { name: "Mark as read" }));
 
     expect(await screen.findByRole("button", { name: /Needs you\s*1\s*waiting/ })).toBeInTheDocument();
-    expect(screen.queryByRole("list", { name: "Responses in lf/login" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Responses in login" })).not.toBeInTheDocument();
     expect(requests).toHaveBeenCalledWith(expect.stringContaining("/api/agents/agent-1/read"), expect.objectContaining({ method: "POST" }));
   });
 
@@ -137,18 +143,18 @@ describe("Needs you", () => {
     connectFakeHost({ "GET /api/agents/agent-1/events": { body: [] } });
     agentsStore.set({
       "agent-1": session({ lastResponseSequence: 7, reviewedSequence: 3 }),
-      "agent-2": session({ id: "agent-2", cwd: "/elsewhere", repositoryId: null })
+      "agent-2": session({ id: "agent-2", cwd: "/elsewhere", repositoryId: "repo-gone", laneId: "lane-gone" })
     });
 
     render(<App />);
     publish(approval);
     publish({ ...question, sessionId: "agent-2" });
 
-    const group = screen.getByRole("region", { name: "Lane lf/login" });
-    expect(within(group).getByRole("link", { name: "lf/login" })).toHaveAttribute("href", "#/repositories/repo-1/lanes/branch%3Alf%2Flogin");
+    const group = screen.getByRole("region", { name: "Lane login" });
+    expect(within(group).getByRole("link", { name: "login" })).toHaveAttribute("href", "#/repositories/repo-1/lanes/lane-1");
     expect(group).toHaveTextContent("repo · waits for approval");
     expect(within(group).getByRole("heading", { name: "Run a command" })).toBeInTheDocument();
-    expect(within(group).getByRole("list", { name: "Responses in lf/login" })).toBeInTheDocument();
+    expect(within(group).getByRole("list", { name: "Responses in login" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Choose the checks" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Needs you\s*2\s*waiting/ })).toBeInTheDocument();
   });
@@ -158,13 +164,14 @@ describe("Needs you", () => {
     agentsStore.set({ "agent-1": session({ lastResponseSequence: 4, reviewedSequence: 4, revision: 1 }) });
 
     render(<App />);
-    expect(screen.queryByRole("list", { name: "Responses in lf/login" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Responses in login" })).not.toBeInTheDocument();
 
     act(() => handleServerEvent({
+      id: null,
       type: "agent.updated",
-      data: JSON.stringify(session({ lastResponseSequence: 9, reviewedSequence: 4, revision: 2 }))
+      data: JSON.stringify({ sessionId: "agent-1", session: session({ lastResponseSequence: 9, reviewedSequence: 4, revision: 2 }) })
     }));
 
-    expect(screen.getByRole("list", { name: "Responses in lf/login" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Responses in login" })).toBeInTheDocument();
   });
 });

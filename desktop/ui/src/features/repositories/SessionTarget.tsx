@@ -74,7 +74,7 @@ export function SessionTarget({ id, event }: SessionTargetProps) {
     );
   }
 
-  const keys = session.externalSessionId ? [{ vendor: session.vendor, externalSessionId: session.externalSessionId }] : [];
+  const keys = session.externalSessionId ? [{ agentId: session.agentId, externalSessionId: session.externalSessionId }] : [];
   const adding = busyScreen !== null;
   const run = async (work: () => Promise<unknown>) => {
     setBusyScreen(target.kind);

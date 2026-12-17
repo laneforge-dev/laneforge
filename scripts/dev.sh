@@ -3,14 +3,33 @@ set -eu
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 timeout_seconds=180
+data_dir="$HOME/.laneforge-dev/data"
+clear_data=0
+
+for argument in "$@"; do
+  case "$argument" in
+    --clear) clear_data=1 ;;
+    *)
+      echo "Usage: $0 [--clear]" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [ "$clear_data" -eq 1 ]; then
+  echo "Clearing the development data in $data_dir..."
+  rm -rf "$data_dir"
+fi
+mkdir -p "$data_dir"
 
 token="$(openssl rand -hex 32)"
 workdir="$(mktemp -d)"
 stdin_pipe="$workdir/stdin"
 log="$workdir/host.log"
+log_pipe="$workdir/log"
 host_pid=""
 tail_pid=""
-mkfifo "$stdin_pipe"
+mkfifo "$stdin_pipe" "$log_pipe"
 touch "$log"
 
 cleanup() {
@@ -33,25 +52,25 @@ if [ ! -f "$root/desktop/shell/binaries/laneforge-host-$triple" ]; then
   sh "$root/scripts/build-sidecar.sh"
 fi
 
-echo "Starting Laneforge.Host..."
+echo "Starting Laneforge server..."
 cd "$root/backend"
-# Development data is disposable: a fresh database in the temp workdir, wiped with it on exit.
-StoreOptions__DatabasePath="$workdir/laneforge-dev.db" LANEFORGE_TOKEN="$token" dotnet run --project "$root/backend/src/Laneforge.Host/Laneforge.Host.csproj" <"$stdin_pipe" >"$log" 2>&1 &
+LANEFORGE_DATA_DIR="$data_dir" LANEFORGE_TOKEN="$token" dotnet run --project "$root/backend/src/Laneforge.Server/Laneforge.Server.csproj" <"$stdin_pipe" >"$log" 2>&1 &
 host_pid=$!
 exec 3>"$stdin_pipe"
 
-tail -n +1 -f "$log" | sed 's/^/[host] /' &
+sed 's/^/[host] /' <"$log_pipe" &
+tail -n +1 -f "$log" >"$log_pipe" &
 tail_pid=$!
 
 port=""
 elapsed=0
 while [ -z "$port" ]; do
   if ! kill -0 "$host_pid" 2>/dev/null; then
-    echo "Laneforge.Host exited before it was ready." >&2
+    echo "Laneforge server exited before it was ready." >&2
     exit 1
   fi
   if [ "$elapsed" -ge "$timeout_seconds" ]; then
-    echo "Laneforge.Host was not ready after ${timeout_seconds}s." >&2
+    echo "Laneforge server was not ready after ${timeout_seconds}s." >&2
     exit 1
   fi
   port="$(sed -n 's/^{"port":\([0-9][0-9]*\)}.*$/\1/p' "$log" | head -n 1)"
@@ -61,6 +80,6 @@ while [ -z "$port" ]; do
   fi
 done
 
-echo "Laneforge.Host ready on 127.0.0.1:$port, starting the Tauri app..."
+echo "Laneforge server ready on 127.0.0.1:$port, starting the Tauri app..."
 cd "$root/desktop/ui"
 LANEFORGE_DEV_HOST_PORT="$port" LANEFORGE_TOKEN="$token" pnpm tauri dev

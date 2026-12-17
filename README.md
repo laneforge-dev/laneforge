@@ -116,7 +116,8 @@ Laneforge early access runs on macOS 13 or later on Apple Silicon and Intel Macs
 | Rust and Cargo | Tauri desktop shell |
 | Node.js | UI toolchain |
 | pnpm | UI dependencies and builds |
-| Claude Code or Codex | Agent execution |
+| Claude Code | Claude agent execution |
+| Codex | Codex agent execution and shared terminal sessions |
 
 `./install.sh` on macOS and `.\install.ps1` on Windows check these tools and print the missing installation steps.
 
@@ -165,7 +166,19 @@ A release build ships as the per-user installer `Laneforge_<version>_x64-setup.e
 
 ### Command-line tool
 
-Start Claude Code with `laneforge-cli claude [args]` to hand an idle terminal session to Laneforge and bring it back with Enter.
+Start Claude Code with `laneforge-cli launch claude-code [args]` to hand an idle terminal session to Laneforge and bring it back with Enter.
+
+| Command | Purpose |
+|---|---|
+| `radar` | Show overlapping changes between the branches of a repository |
+| `agents`, `agents sessions` | List the supported agents and the known sessions |
+| `launch <agent-id> [args]` | Start an agent so its session can move to Laneforge and back |
+| `hooks install`, `hooks trust`, `hooks remove` `<agent-id>` | Manage the Laneforge plugin of an agent |
+| `hook <agent-id> <hook-kind>`, `mcp <agent-id>` | Called by the plugins, not by you |
+
+After updating from a version before 0.3.0 of the plugins, install the agent plugins again: run the installer, or `laneforge-cli hooks install <agent-id>`.
+
+Codex shared terminal sessions use the official app-server daemon and fall back to a per-session app-server for managed work. If Laneforge reports a daemon warning, run `codex app-server daemon restart`, then check again.
 
 ## How it works
 
@@ -191,7 +204,7 @@ Start the full development app:
 ./scripts/dev.sh
 ```
 
-On Windows, run `.\scripts\dev.ps1` in PowerShell.
+On Windows, run `.\scripts\dev.ps1` in PowerShell. Development data lives in `~/.laneforge-dev/data` and survives restarts; add `--clear` (Windows: `-Clear`) to start with an empty database.
 
 Run the main checks:
 

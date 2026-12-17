@@ -49,10 +49,6 @@ export function folderName(path: string): string {
   return baseName(path);
 }
 
-export function vendorLabel(vendor: "ClaudeCode" | "Codex"): string {
-  return vendor === "ClaudeCode" ? "Claude Code" : "Codex";
-}
-
 export function shortAge(iso: string, now: number): string {
   const minutes = Math.floor((now - Date.parse(iso)) / 60_000);
   if (minutes < 1) {
