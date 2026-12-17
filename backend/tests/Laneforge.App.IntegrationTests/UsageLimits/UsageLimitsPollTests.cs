@@ -86,10 +86,13 @@ public sealed class UsageLimitsPollTests
         await RefreshAsync(harness);
         agent.UsageLimits.Reads.Should().Be(0);
 
+        var release = new TaskCompletionSource();
+        agent.UsageLimits.HoldReads(release.Task);
         ui.Connected = true;
         var first = await harness.QueryAsync(new GetUsageLimitsQuery());
 
         first.Agents.Single().Plan.Should().BeNull();
+        release.SetResult();
         await Eventually.UntilAsync(() => State(harness).Get(agent.Descriptor.Id).LastGood is not null, cancellationToken: TestContext.Current.CancellationToken);
         await harness.QueryAsync(new GetUsageLimitsQuery());
         await RefreshAsync(harness);
