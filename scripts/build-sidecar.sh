@@ -21,6 +21,7 @@ fi
 
 out="$root/artifacts/sidecar/$rid"
 cd "$root/backend"
+unset NoDefaultCurrentDirectoryInExePath
 dotnet publish "$root/backend/src/Laneforge.Server/Laneforge.Server.csproj" -c Release -r "$rid" -o "$out"
 
 binaries="$root/desktop/shell/binaries"

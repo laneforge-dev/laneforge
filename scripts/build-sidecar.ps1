@@ -26,12 +26,15 @@ else {
 }
 
 $out = Join-Path $root "artifacts\sidecar\$Rid"
+$savedSearchPath = $env:NoDefaultCurrentDirectoryInExePath
 Push-Location (Join-Path $root 'backend')
 try {
+  Remove-Item Env:NoDefaultCurrentDirectoryInExePath -ErrorAction SilentlyContinue
   & dotnet publish (Join-Path $root 'backend\src\Laneforge.Server\Laneforge.Server.csproj') -c Release -r $Rid -o $out
   if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 finally {
+  if ($null -ne $savedSearchPath) { $env:NoDefaultCurrentDirectoryInExePath = $savedSearchPath }
   Pop-Location
 }
 
