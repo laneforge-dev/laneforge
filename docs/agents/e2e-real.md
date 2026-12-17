@@ -13,7 +13,7 @@ Run it:
 
 Each Playwright worker gets its own sandbox (`support/laneforgeEnvironment.ts`):
 
-- A temporary `HOME`, so `~/.claude/projects` and `~/.codex` are isolated. `LANEFORGE_DATA_DIR` points at `<home>/.laneforge` (SQLite DB, worktrees, `settings/*.json`).
+- A temporary `HOME` (and `USERPROFILE` on Windows), so `~/.claude/projects` and `~/.codex` are isolated. `LANEFORGE_DATA_DIR` points at `<home>/.laneforge` (SQLite DB, worktrees, `settings/*.json`).
 - `settings/agents.json` is seeded with agent paths that don't exist, so the server never falls back to a real `claude` or `codex` on the machine; the Settings step sets the fake paths.
 - A Git repository `demo-app` whose `origin` is `https://github.com/laneforge-e2e/demo-app.git`, rewritten by `url.<bare remote>.insteadOf` to a local bare repository that `main` is pushed to. Laneforge therefore sees a GitHub remote while every push stays local.
 - `Laneforge.Server` is started with `dotnet <dll>`, a random `LANEFORGE_TOKEN` and a minimal `PATH`. The port comes from the stdout handshake. Short intervals come from `Laneforge__App__*` keys (observed scan, lane deletion, radar); `Laneforge__Agents__Codex__UseDaemon=false` keeps Codex on stdio.

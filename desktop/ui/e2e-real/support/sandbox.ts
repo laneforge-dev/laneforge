@@ -78,7 +78,12 @@ export class Sandbox {
   private createToolsBin(): void {
     mkdirSync(this.toolsBin, { recursive: true });
     const gh = fakeTool("gh");
-    symlinkSync(gh, path.join(this.toolsBin, path.basename(gh)));
+    const launcher = path.join(this.toolsBin, path.basename(gh));
+    if (process.platform === "win32") {
+      writeFileSync(launcher, `@call "${gh}" %*\r\n`);
+    } else {
+      symlinkSync(gh, launcher);
+    }
   }
 
   private createRepository(): void {

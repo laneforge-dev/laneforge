@@ -31,9 +31,9 @@ internal sealed class CodexHarness : IDisposable
     }
 
     public string Root { get; } = Path.Combine(
-        OperatingSystem.IsWindows() ? Path.GetTempPath() : "/tmp", "lf-" + Guid.NewGuid().ToString("N"));
+        OperatingSystem.IsWindows() ? Path.GetTempPath() : "/tmp", "lf-" + Guid.NewGuid().ToString("N")[..8]);
 
-    public string Home => Path.Combine(Root, "codex-home");
+    public string Home => Path.Combine(Root, "home");
 
     public string WorkingDirectory => Path.Combine(Root, "work");
 
