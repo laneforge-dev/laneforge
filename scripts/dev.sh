@@ -20,6 +20,7 @@ if [ "$clear_data" -eq 1 ]; then
   echo "Clearing the development data in $data_dir..."
   rm -rf "$data_dir"
 fi
+sh "$root/scripts/update-pnpm.sh"
 mkdir -p "$data_dir"
 
 token="$(openssl rand -hex 32)"

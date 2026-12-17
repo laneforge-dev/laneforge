@@ -108,9 +108,9 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
-          version: 10.34.9
+          version: latest
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -161,9 +161,9 @@ jobs:
           path: ~/.nuget/packages
           key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
           restore-keys: nuget-${{ runner.os }}-
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
-          version: 10.34.9
+          version: latest
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -210,9 +210,9 @@ jobs:
         run: sh scripts/sync-design.sh --verify
       - name: Design snapshot uses the latest release tag
         run: sh scripts/sync-design.sh --check
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
-          version: 10.34.9
+          version: latest
       - uses: actions/setup-node@v4
         with:
           node-version: 24

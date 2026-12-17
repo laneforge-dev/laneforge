@@ -74,7 +74,7 @@ check_prerequisites() {
   fi
   command -v cargo >/dev/null 2>&1 || missing="$missing\n  Rust     https://rustup.rs"
   command -v node >/dev/null 2>&1 || missing="$missing\n  Node.js  https://nodejs.org (or nvm)"
-  command -v pnpm >/dev/null 2>&1 || missing="$missing\n  pnpm     corepack enable pnpm"
+  command -v pnpm >/dev/null 2>&1 || missing="$missing\n  pnpm     npm install --global pnpm@latest"
 
   if [ -n "$missing" ]; then
     printf 'Laneforge needs these tools first:%b\n' "$missing" >&2
@@ -206,6 +206,9 @@ install() {
   if [ -d "$data_dir" ]; then
     echo "Found existing data in $data_dir. Laneforge will keep using it."
   fi
+
+  echo "Updating pnpm..."
+  sh "$root/scripts/update-pnpm.sh"
 
   echo "Installing UI dependencies..."
   (cd "$root/desktop/ui" && pnpm install --frozen-lockfile)

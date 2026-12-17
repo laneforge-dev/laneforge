@@ -2,7 +2,7 @@
 
 Rules for `desktop/`. Root [`AGENTS.md`](../AGENTS.md) also applies.
 
-- Run `pnpm` from `ui/` so corepack picks the pinned version.
+- Run `pnpm` from `ui/` and use the latest pnpm; the version is not pinned.
 - UI dev server: `cd ui && rtk pnpm dev`
 - UI tests: `cd ui && rtk pnpm test`
 - UI build/typecheck: `cd ui && rtk pnpm build`

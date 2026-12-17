@@ -13,6 +13,8 @@ if ($Clear -and (Test-Path $dataDir)) {
 }
 New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
 
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'update-pnpm.ps1')
+
 if (-not ('LaneforgeDevHost' -as [type])) {
   Add-Type -TypeDefinition @'
 using System;
