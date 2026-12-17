@@ -10,6 +10,7 @@ public sealed class FakeAgentTranscripts(AgentId agent) : IAgentTranscripts
     private readonly Dictionary<string, AgentTranscriptFiles> _files = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _failures = new(StringComparer.Ordinal);
     private readonly List<AgentTranscriptFiles> _deleted = [];
+    private Func<Task>? _onFind;
 
     public IReadOnlyList<AgentTranscriptFiles> Deleted => _deleted;
 
@@ -33,6 +34,16 @@ public sealed class FakeAgentTranscripts(AgentId agent) : IAgentTranscripts
         return this;
     }
 
+    public FakeAgentTranscripts OnFind(Func<Task> action)
+    {
+        lock (_files)
+        {
+            _onFind = action;
+        }
+
+        return this;
+    }
+
     public FakeAgentTranscripts AllowDelete(string externalSessionId)
     {
         lock (_files)
@@ -43,13 +54,24 @@ public sealed class FakeAgentTranscripts(AgentId agent) : IAgentTranscripts
         return this;
     }
 
-    public Task<AgentTranscriptFiles> FindAsync(string? externalSessionId, IReadOnlyList<string> knownTranscripts, AgentSettings settings, CancellationToken cancellationToken)
+    public async Task<AgentTranscriptFiles> FindAsync(string? externalSessionId, IReadOnlyList<string> knownTranscripts, AgentSettings settings, CancellationToken cancellationToken)
     {
+        Func<Task>? action;
         lock (_files)
         {
-            return Task.FromResult(externalSessionId is not null && _files.TryGetValue(externalSessionId, out var files)
+            action = _onFind;
+        }
+
+        if (action is not null)
+        {
+            await action();
+        }
+
+        lock (_files)
+        {
+            return externalSessionId is not null && _files.TryGetValue(externalSessionId, out var files)
                 ? files
-                : new AgentTranscriptFiles(knownTranscripts, []));
+                : new AgentTranscriptFiles(knownTranscripts, []);
         }
     }
 

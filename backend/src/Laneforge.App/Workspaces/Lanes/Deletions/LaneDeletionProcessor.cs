@@ -55,8 +55,14 @@ internal sealed partial class LaneDeletionProcessor(
             return false;
         }
 
+        using (await locks.AcquireAsync(new LaneDeletionLock(lane.Id), cancellationToken))
         await using (var work = unitOfWork.Begin())
         {
+            if (await work.Store.LaneDeletions.ForLaneAsync(lane.Id, cancellationToken) is not { Status: LaneDeletionStatus.Waiting } current || current.Id != deletion.Id)
+            {
+                return false;
+            }
+
             var row = await work.Store.Lanes.GetAsync(lane.Id, cancellationToken);
             row.Status = LaneStatus.Deleting;
             work.Store.Lanes.Update(row);

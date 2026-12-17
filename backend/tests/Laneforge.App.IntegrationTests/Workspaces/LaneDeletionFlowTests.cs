@@ -6,6 +6,7 @@ using Laneforge.App.IntegrationTests.Workspaces.Support;
 using Laneforge.App.Persistence;
 using Laneforge.App.Sessions.Models;
 using Laneforge.App.Sessions.Start;
+using Laneforge.App.Workspaces.Lanes.Deletions.Cancel;
 using Laneforge.App.Workspaces.Lanes.Deletions.Request;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.Contracts.Events;
@@ -78,6 +79,44 @@ public sealed class LaneDeletionFlowTests
         await world.Harness.ProcessDeletionsAsync();
 
         (await LaneRowAsync(world, target.Lane.Id)).Status.Should().Be(LaneStatus.Deleted);
+    }
+
+    [Fact]
+    public async Task Cancelling_while_the_idle_check_runs_keeps_the_lane()
+    {
+        var agent = FakeAgent.Exclusive();
+        await using var world = await WorkspaceWorld.CreateAsync(builder => Configure(builder.WithFakeAgent(agent)));
+        var target = await LaneAsync(world);
+        var session = Seed.Session(target.Repository.Id, target.Lane.Id);
+        session.AgentId = agent.Descriptor.Id;
+        session.ExternalSessionId = "ext-idle";
+        await world.Harness.CommitAsync(work => work.Store.AgentSessions.Add(session));
+        var checking = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cancelled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        agent.Transcripts.OnFind(() =>
+        {
+            checking.TrySetResult();
+            return cancelled.Task;
+        });
+
+        await world.Harness.CommitAsync(work => work.Store.LaneDeletions.Add(new LaneDeletionRecord
+        {
+            Id = Guid.NewGuid(),
+            RepositoryId = target.Repository.Id,
+            LaneId = target.Lane.Id,
+            Mode = LaneDeletionMode.WhenIdle,
+            Status = LaneDeletionStatus.Waiting,
+            RemoveWorktree = true,
+            RequestedAt = Seed.Now
+        }));
+        var processing = world.Harness.ProcessDeletionsAsync();
+        await checking.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        await world.Harness.SendAsync(new CancelLaneDeletionCommand(target.Repository.Id, target.Lane.Id));
+        cancelled.SetResult();
+        await processing;
+
+        (await LaneRowAsync(world, target.Lane.Id)).Status.Should().Be(LaneStatus.Ready);
+        RemoveCalls(world).Should().Be(0);
     }
 
     [Fact]

@@ -1,10 +1,12 @@
 using Laneforge.App.Abstraction.Persistence;
 using Laneforge.App.Persistence;
+using Laneforge.App.Runtime.LockKeys;
 using Laneforge.App.Workspaces.Lanes.Deletions.Persistence;
 using Laneforge.App.Workspaces.Lanes.Deletions.Exceptions;
 using Laneforge.App.Workspaces.Lanes.Exceptions;
 using Laneforge.App.Workspaces.Lanes.Persistence;
 using Laneforge.App.Workspaces.Radar;
+using Laneforge.Common.Abstraction.Runtime;
 using Laneforge.Contracts.Workspaces.Models;
 using Mediator;
 
@@ -14,6 +16,7 @@ internal sealed class CancelLaneDeletionHandler(
     ILaneforgeStore store,
     IUnitOfWorkFactory unitOfWork,
     LaneDeletionSessions sessions,
+    IRuntimeLocks locks,
     RadarSignals radar) : ICommandHandler<CancelLaneDeletionCommand>
 {
     public async ValueTask<Unit> Handle(CancelLaneDeletionCommand command, CancellationToken cancellationToken)
@@ -24,6 +27,7 @@ internal sealed class CancelLaneDeletionHandler(
             throw new LaneNotFoundException(command.LaneId);
         }
 
+        using (await locks.AcquireAsync(new LaneDeletionLock(lane.Id), cancellationToken))
         await using (var work = unitOfWork.Begin())
         {
             var deletion = await work.Store.LaneDeletions.ForLaneAsync(lane.Id, cancellationToken)
