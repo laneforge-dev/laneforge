@@ -33,7 +33,7 @@ internal sealed class MetricsCollector : IDisposable
         _listener.RecordObservableInstruments();
         return
         [
-            .. _values
+            .. _values.ToArray()
                 .OrderBy(entry => entry.Key.Meter, StringComparer.Ordinal)
                 .ThenBy(entry => entry.Key.Name, StringComparer.Ordinal)
                 .ThenBy(entry => entry.Key.Tags, StringComparer.Ordinal)

@@ -18,8 +18,9 @@ internal sealed class AttachmentSweeper(IUnitOfWorkFactory units, ILaneforgeStor
     {
         var now = timeProvider.GetUtcNow();
         await RemoveStagedAsync(now - StagedRetention, cancellationToken);
-        await RemoveSessionFoldersAsync(cancellationToken);
-        RemoveUploads((now - BlobSweeper.UnreferencedRetention).UtcDateTime);
+        var unreferencedCutoff = (now - BlobSweeper.UnreferencedRetention).UtcDateTime;
+        await RemoveSessionFoldersAsync(unreferencedCutoff, cancellationToken);
+        RemoveUploads(unreferencedCutoff);
         await blobs.SweepAsync(cancellationToken);
     }
 
@@ -40,7 +41,7 @@ internal sealed class AttachmentSweeper(IUnitOfWorkFactory units, ILaneforgeStor
         await work.CommitAsync(cancellationToken);
     }
 
-    private async Task RemoveSessionFoldersAsync(CancellationToken cancellationToken)
+    private async Task RemoveSessionFoldersAsync(DateTime cutoff, CancellationToken cancellationToken)
     {
         if (!Directory.Exists(paths.Root))
         {
@@ -50,7 +51,7 @@ internal sealed class AttachmentSweeper(IUnitOfWorkFactory units, ILaneforgeStor
         var folders = new Dictionary<Guid, string>();
         foreach (var folder in Directory.EnumerateDirectories(paths.Root))
         {
-            if (Guid.TryParseExact(Path.GetFileName(folder), "N", out var sessionId))
+            if (Guid.TryParseExact(Path.GetFileName(folder), "N", out var sessionId) && Directory.GetLastWriteTimeUtc(folder) < cutoff)
             {
                 folders[sessionId] = folder;
             }

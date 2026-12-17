@@ -58,6 +58,10 @@ public sealed class AttachmentSweeperTests : IAsyncLifetime
         var deletedFolder = Directory.CreateDirectory(Paths.Session(deleted.Id)).FullName;
         var missingFolder = Directory.CreateDirectory(Paths.Session(Guid.NewGuid())).FullName;
         var foreignFolder = Directory.CreateDirectory(Path.Combine(Paths.Root, "keep-me")).FullName;
+        foreach (var folder in Directory.EnumerateDirectories(Paths.Root))
+        {
+            Directory.SetLastWriteTimeUtc(folder, (Now - TimeSpan.FromHours(2)).UtcDateTime);
+        }
 
         await SweepAsync();
 
@@ -65,6 +69,17 @@ public sealed class AttachmentSweeperTests : IAsyncLifetime
         Directory.Exists(deletedFolder).Should().BeFalse();
         Directory.Exists(missingFolder).Should().BeFalse();
         Directory.Exists(foreignFolder).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task Folder_of_a_session_that_is_still_being_started_is_kept()
+    {
+        var folder = Directory.CreateDirectory(Paths.Session(Guid.NewGuid())).FullName;
+        Directory.SetLastWriteTimeUtc(folder, (Now - TimeSpan.FromMinutes(5)).UtcDateTime);
+
+        await SweepAsync();
+
+        Directory.Exists(folder).Should().BeTrue();
     }
 
     [Fact]
