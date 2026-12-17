@@ -15,7 +15,7 @@ import { isNewUnreadResponse } from "../features/pendingInputs/unreadResponses";
 import { newOverlaps } from "../features/radar/overlapChanges";
 import { notifyOverlaps } from "../features/radar/overlapNotifier";
 import { loadUsageLimits, storeUsageLimitsSnapshot, usageLimitsStore } from "../features/usageLimits/usageLimitsStore";
-import { forgetAgent, forgetRepository, openAgentEvents, refreshAgents, refreshRepositories, refreshSettings, storeAgent, storeRadar } from "./actions";
+import { forgetAgent, forgetRepository, openAgentEvents, refreshAgents, refreshRepositories, refreshSettings, storeAgent, storeRadarUpdate } from "./actions";
 import { refreshPendingInputs, storePendingInput } from "./pendingInputs";
 import { mergeEvents } from "./mergeEvents";
 import { loadResponseEvent } from "./responseEvent";
@@ -158,7 +158,7 @@ function applyAgent(session: AgentSession): void {
 
 function applyRadar(snapshot: RadarSnapshot): void {
   const added = newOverlaps(radarStore.get()[snapshot.repositoryId], snapshot);
-  storeRadar(snapshot);
+  storeRadarUpdate(snapshot);
   const repository = repositoriesStore.get().find((candidate) => candidate.id === snapshot.repositoryId);
   if (repository && added.length > 0) {
     void notifyOverlaps(repository.name, added);
