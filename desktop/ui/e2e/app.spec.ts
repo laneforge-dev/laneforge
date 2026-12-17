@@ -485,6 +485,13 @@ test("groups costs by repository and lane and opens the lane", async ({ page }) 
   const row = page.getByRole("button", { name: /^release/ });
   await expect(row).toContainText("$1.25");
   await expect(page.getByText(agent.title)).toHaveCount(0);
+  for (const width of [720, 800, 900, 1000, 1280]) {
+    await page.setViewportSize({ width, height: 1000 });
+    const name = row.getByText("release", { exact: true });
+    expect(await name.evaluate((element) => element.scrollWidth - element.clientWidth), `lane name at ${width}px`).toBeLessThanOrEqual(0);
+    expect((await name.boundingBox())!.width, `lane column at ${width}px`).toBeGreaterThan(100);
+    await page.screenshot({ path: test.info().outputPath(`costs-${width}.png`), animations: "disabled" });
+  }
   await row.click();
   await expect(page).toHaveURL(/#\/repositories\/repo-1\/lanes\/lane-release$/);
 });
