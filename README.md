@@ -217,7 +217,7 @@ pnpm test
 pnpm build
 ```
 
-Run `pnpm` from `desktop/ui`, where corepack picks the pinned pnpm version. For browser tests, also from `desktop/ui`: `pnpm test:e2e` runs the UI E2E tests (run `pnpm test:e2e:install` once first), and `pnpm test:e2e:real` runs the real host against fake agents (see [real E2E tests](docs/agents/e2e-real.md)).
+Run `pnpm` from `desktop/ui` with the latest pnpm. The install and dev scripts update it; by hand, run `scripts/update-pnpm.sh` (Windows: `scripts\update-pnpm.ps1`). For browser tests, also from `desktop/ui`: `pnpm test:e2e` runs the UI E2E tests (run `pnpm test:e2e:install` once first), and `pnpm test:e2e:real` runs the real host against fake agents (see [real E2E tests](docs/agents/e2e-real.md)).
 
 Maintainer automation uses [RTK](https://github.com/rtk-ai/rtk) to compress command output for coding agents. Contributors can run every documented command directly; RTK is not required to develop, install, or run Laneforge.
 

@@ -115,7 +115,7 @@ function Test-Prerequisites {
   }
   if (-not (Test-Command cargo)) { $missing += '  Rust     https://rustup.rs' }
   if (-not (Test-Command node)) { $missing += '  Node.js  https://nodejs.org' }
-  if (-not (Test-Command pnpm)) { $missing += '  pnpm     corepack enable pnpm' }
+  if (-not (Test-Command pnpm)) { $missing += '  pnpm     npm install --global pnpm@latest' }
 
   $vswhere = Get-VsWhere
   $vcTools = if ($vswhere) {
@@ -264,6 +264,9 @@ function Install-Laneforge {
   }
 
   $ui = Join-Path $root 'desktop\ui'
+
+  Write-Output 'Updating pnpm...'
+  Invoke-Step 'Updating pnpm' { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'scripts\update-pnpm.ps1') }
 
   Write-Output 'Installing UI dependencies...'
   Invoke-Step 'Installing UI dependencies' { & pnpm --dir $ui install --frozen-lockfile }

@@ -26,7 +26,8 @@ internal static class FakeArguments
 
         if (args is ["--record-pid-sleep", var path, var duration] && int.TryParse(duration, out var recordedDelay))
         {
-            File.WriteAllText(path, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            File.WriteAllText(path + ".new", Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            File.Move(path + ".new", path, true);
             Thread.Sleep(recordedDelay);
             return 0;
         }

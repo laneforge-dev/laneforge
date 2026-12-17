@@ -21,6 +21,8 @@ export const EVENT_PAGE = 200;
 export const SESSION_PAGE = 100;
 const openLoads = new Map<string, Promise<void>>();
 const olderLoads = new Map<string, Promise<void>>();
+const deletedDuringRefresh = new Set<Set<string>>();
+const radarUpdates = new Map<string, number>();
 
 export async function loadInitialData(): Promise<void> {
   const results = await Promise.allSettled([
@@ -43,18 +45,37 @@ export async function refreshRepositories(): Promise<void> {
 }
 
 export async function refreshRadar(repositoryId: string): Promise<void> {
-  storeRadar(await requireClient().getRadar(repositoryId));
+  const updatesAtStart = radarUpdates.get(repositoryId);
+  const snapshot = await requireClient().getRadar(repositoryId);
+  if (radarUpdates.get(repositoryId) === updatesAtStart) {
+    storeRadar(snapshot);
+  }
 }
 
 export async function refreshRadars(): Promise<void> {
   await Promise.all(repositoriesStore.get().map((repository) => refreshRadar(repository.id)));
 }
 
-export function storeRadar(snapshot: RadarSnapshot): void {
+export function storeRadarUpdate(snapshot: RadarSnapshot): void {
+  radarUpdates.set(snapshot.repositoryId, (radarUpdates.get(snapshot.repositoryId) ?? 0) + 1);
+  storeRadar(snapshot);
+}
+
+function storeRadar(snapshot: RadarSnapshot): void {
   radarStore.set((current) => ({ ...current, [snapshot.repositoryId]: snapshot }));
 }
 
 export async function refreshAgents(): Promise<void> {
+  const deleted = new Set<string>();
+  deletedDuringRefresh.add(deleted);
+  try {
+    await loadAgents(deleted);
+  } finally {
+    deletedDuringRefresh.delete(deleted);
+  }
+}
+
+async function loadAgents(deleted: ReadonlySet<string>): Promise<void> {
   const client = requireClient();
   const knownAtStart = new Set(Object.keys(agentsStore.get()));
   const snapshotIds = new Set<string>();
@@ -65,7 +86,7 @@ export async function refreshAgents(): Promise<void> {
       snapshotIds.add(session.id);
     }
 
-    storeAgents(page.sessions);
+    storeAgents(page.sessions.filter((session) => !deleted.has(session.id)));
     after = page.next;
   } while (after);
 
@@ -190,6 +211,10 @@ export async function setEmptyLaneArchived(repositoryId: string, laneId: string,
 }
 
 export function forgetAgent(id: string): void {
+  for (const deleted of deletedDuringRefresh) {
+    deleted.add(id);
+  }
+
   const without = <T>(current: Record<string, T>): Record<string, T> => {
     if (!(id in current)) {
       return current;

@@ -21,7 +21,7 @@ Run the checks for the changed area after each change and before a requested com
 - Host and UI together: add real E2E
 - Rust shell: `cargo check`
 
-Run `pnpm` from `desktop/ui`: corepack reads the pinned version from the current folder, so `--dir` from the repository root can pick the wrong pnpm.
+Run `pnpm` from `desktop/ui`. The pnpm version is not pinned: use the latest one, as CI does. `scripts/update-pnpm.sh` and `scripts/update-pnpm.ps1` update it.
 
 - Backend build: `rtk dotnet build backend/Laneforge.slnx`
 - Backend tests: `rtk bypass dotnet test --solution backend/Laneforge.slnx`
