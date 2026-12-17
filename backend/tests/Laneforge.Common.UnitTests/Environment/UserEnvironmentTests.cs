@@ -47,7 +47,7 @@ public sealed class UserEnvironmentTests
     {
         var name = OperatingSystem.IsWindows() ? "USERPROFILE" : "HOME";
         var original = System.Environment.GetEnvironmentVariable(name);
-        var home = Path.Combine(Path.GetTempPath(), "laneforge-home");
+        var home = Directory.CreateTempSubdirectory("laneforge-home-").FullName;
         System.Environment.SetEnvironmentVariable(name, home);
         try
         {
@@ -56,6 +56,7 @@ public sealed class UserEnvironmentTests
         finally
         {
             System.Environment.SetEnvironmentVariable(name, original);
+            Directory.Delete(home);
         }
     }
 
