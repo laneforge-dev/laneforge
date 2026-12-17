@@ -4,7 +4,8 @@ using Laneforge.App.Workspaces.Radar.Get;
 using Laneforge.Contracts.Events;
 using Laneforge.Git.Models.Overlaps;
 using Laneforge.Git.Models.Status;
-using Laneforge.Testing.Assertions;
+using Laneforge.Testing.Async;
+using Laneforge.Testing.Events;
 using Laneforge.App.Workspaces.Radar;
 using Laneforge.App.Workspaces.Repositories.Remove;
 using Laneforge.App.Workspaces.Repositories.Exceptions;
@@ -33,7 +34,9 @@ public sealed class RadarTests
 
         snapshot.Overlaps.Should().ContainSingle().Which.Path.Should().Be("src/app.cs");
         snapshot.Overlaps[0].Lanes.Select(lane => lane.LaneId).Should().BeEquivalentTo([first.Id, second.Id]);
-        world.Harness.ClientEvents.Should().HavePublished<RadarUpdated>(updated => updated.RepositoryId == repository.Id);
+        await Eventually.UntilAsync(
+            () => world.Harness.ClientEvents.Published<RadarUpdated>().Any(updated => updated.RepositoryId == repository.Id),
+            cancellationToken: TestContext.Current.CancellationToken);
     }
 
     [Fact]

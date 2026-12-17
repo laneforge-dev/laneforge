@@ -4,6 +4,9 @@ namespace Laneforge.Testing.Store;
 
 public sealed class TestStore : IAsyncDisposable
 {
+    private const int DeleteAttempts = 40;
+    private static readonly TimeSpan DeleteRetryDelay = TimeSpan.FromMilliseconds(50);
+
     private TestStore(string dataRoot)
     {
         DataRoot = dataRoot;
@@ -24,9 +27,19 @@ public sealed class TestStore : IAsyncDisposable
         return store;
     }
 
-    public ValueTask DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
-        TestDirectory.Delete(DataRoot);
-        return ValueTask.CompletedTask;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                TestDirectory.Delete(DataRoot);
+                return;
+            }
+            catch (IOException) when (attempt < DeleteAttempts)
+            {
+                await Task.Delay(DeleteRetryDelay);
+            }
+        }
     }
 }

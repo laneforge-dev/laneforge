@@ -58,11 +58,9 @@ public sealed class RadarLoadingTests
     public async Task A_query_before_the_first_refresh_reports_a_missing_repository_folder()
     {
         await using var world = await WorkspaceWorld.CreateAsync();
-        var repository = await world.RegisterAsync();
-        var state = world.Harness.Services.GetRequiredService<RadarState>();
-        await Eventually.UntilAsync(() => state.Find(repository.Id) is not null, cancellationToken: TestContext.Current.CancellationToken);
-        state.Forget(repository.Id);
+        var repository = Seed.Repository(world.RepositoryPath);
         world.Git.FailNext(GitCommand.ForEachRef, new RepositoryFolderNotFoundException(world.RepositoryPath));
+        await world.Harness.CommitAsync(work => work.Store.Repositories.Add(repository));
 
         var snapshot = await world.Harness.QueryAsync(new GetRadarQuery(repository.Id));
 

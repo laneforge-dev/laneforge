@@ -6,6 +6,7 @@ using Laneforge.App.Workspaces.Lanes.Deletions.Exceptions;
 using Laneforge.App.Workspaces.Lanes.Deletions.Request;
 using Laneforge.App.Workspaces.Lanes.Models;
 using Laneforge.Contracts.Workspaces.Models;
+using Laneforge.Git.Models.Commands;
 
 namespace Laneforge.App.IntegrationTests.Workspaces;
 
@@ -47,7 +48,8 @@ public sealed class LaneDeletionTests
         await using var world = await WorkspaceWorld.CreateAsync();
         var repository = await world.RegisterAsync();
         var lane = await world.CreateLaneAsync(repository.Id, "feature");
-        await world.Harness.SendAsync(new RequestLaneDeletionCommand(repository.Id, lane.Id, LaneDeletionMode.Now, false, false));
+        world.Git.HoldNext(GitCommand.WorktreeRemove, new TaskCompletionSource().Task);
+        await world.Harness.SendAsync(new RequestLaneDeletionCommand(repository.Id, lane.Id, LaneDeletionMode.Now, true, false));
 
         var act = () => world.Harness.SendAsync(new CancelLaneDeletionCommand(repository.Id, lane.Id));
 
