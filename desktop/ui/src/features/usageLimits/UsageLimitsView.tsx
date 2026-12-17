@@ -11,7 +11,7 @@ export function UsageLimitsView() {
   return (
     <section className="flex h-full min-w-0 flex-col">
       <Topbar title="Limits" subtitle="Account-wide limits, shared by all sessions of each agent" />
-      <Page className="max-w-[720px]">
+      <Page>
         <div className="grid gap-4" aria-busy={loading}>
           {error && (
             <p role="alert" className="text-warn">

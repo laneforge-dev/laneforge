@@ -13,7 +13,7 @@ interface UsageTableProps {
 }
 
 const gridClass =
-  "grid grid-cols-[minmax(0,1fr)_96px_120px_64px_72px_92px] items-center gap-x-4 px-4 py-3 max-[780px]:grid-cols-[minmax(0,1fr)_auto]";
+  "grid grid-cols-[minmax(0,1fr)_96px_minmax(120px,.25fr)_64px_72px_92px] items-center gap-x-4 px-4 py-3 max-[780px]:grid-cols-[minmax(0,1fr)_auto]";
 
 export function UsageTable({ groups, total }: UsageTableProps) {
   const [closed, setClosed] = useState<Set<string>>(() => new Set(groups.slice(2).map((group) => group.id)));

@@ -10,13 +10,8 @@ interface TrendCardProps {
   bars: TrendBar[];
 }
 
-function axisLabels(bars: TrendBar[]): string[] {
-  if (bars.length <= 8) {
-    return bars.map((bar) => bar.label);
-  }
-
-  const step = Math.ceil((bars.length - 1) / 4);
-  return bars.filter((_, index) => index % step === 0 || index === bars.length - 1).map((bar) => bar.label);
+function hasAxisLabel(index: number, count: number): boolean {
+  return count <= 8 || index % Math.ceil((count - 1) / 4) === 0 || index === count - 1;
 }
 
 export function TrendCard({ title, bars }: TrendCardProps) {
@@ -52,9 +47,11 @@ export function TrendCard({ title, bars }: TrendCardProps) {
           />
         )}
       </div>
-      <div className="mt-2 flex justify-between text-muted-foreground">
-        {axisLabels(bars).map((label) => (
-          <small key={label}>{label}</small>
+      <div className="mt-2 flex gap-2 text-muted-foreground max-[780px]:gap-[3px]">
+        {bars.map((bar, index) => (
+          <span key={bar.label} className="flex min-w-0 flex-1 justify-center">
+            {hasAxisLabel(index, bars.length) && <small className="whitespace-nowrap">{bar.label}</small>}
+          </span>
         ))}
       </div>
     </section>

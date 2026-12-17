@@ -880,6 +880,22 @@ for (const width of [1280, 800]) {
   }
 }
 
+for (const width of [1920, 2560]) {
+  test(`fills every page at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    await mockHost(page);
+    await page.goto("/#/cockpit");
+    const rail = page.getByRole("navigation", { name: "Main" });
+    for (const name of ["Cockpit", "Needs you", "Costs", "Optimization", "Limits", "Settings"]) {
+      await rail.getByRole("button", { name }).click();
+      await expect(page.getByRole("heading", { name, level: 2 })).toBeVisible();
+      const gap = await page.locator("main .overflow-y-auto").last().evaluate((scroller) => scroller.clientWidth - scroller.firstElementChild!.getBoundingClientRect().width);
+      expect(gap, name).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: test.info().outputPath(`${name.toLowerCase().replace(" ", "-")}-${width}.png`), animations: "disabled" });
+    }
+  });
+}
+
 test("draws the limits icon as a full circle like the other rail icons", async ({ page }) => {
   await mockHost(page);
   await page.goto("/#/cockpit");

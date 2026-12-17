@@ -117,7 +117,7 @@ export function CockpitView() {
           New lane…
         </Button>
       </Topbar>
-      <Page wide>
+      <Page>
         {laneInputs.length > 0 && <AttentionStrip inputs={laneInputs} lanes={bySession} now={now} onJump={focusSession} />}
         {groups.length === 0 ? (
           <div className="grid justify-items-start gap-3 rounded-[var(--r-md)] border border-line bg-surface p-6">

@@ -81,7 +81,7 @@ export function SettingsView() {
           ))}
         </nav>
         <div className="min-h-0 overflow-y-auto">
-          <div className="w-full max-w-[1180px] p-[clamp(20px,3vw,32px)] max-[720px]:px-3.5 max-[720px]:py-[18px]">{panel(tab)}</div>
+          <div className="w-full p-[clamp(20px,3vw,32px)] max-[720px]:px-3.5 max-[720px]:py-[18px]">{panel(tab)}</div>
         </div>
       </div>
     </section>
