@@ -172,6 +172,18 @@ public sealed class LaneGitFlowTests
     }
 
     [Fact]
+    public async Task A_sign_out_found_while_viewing_the_pull_request_is_reported_as_the_status()
+    {
+        await using var world = await WorkspaceWorld.CreateAsync();
+        var target = await LaneAsync(world);
+        world.GitHub.FailNextView(new GitHubUnavailableException(new GitHubAccess(GitHubAvailability.SignedOut, "gh", null, "Run gh auth login.")));
+
+        var status = await world.Harness.QueryAsync(new GetLanePullRequestQuery(target.Repository.Id, target.Lane.Id));
+
+        status.Should().Be(new LanePullRequestStatusContract(GitHubAvailabilityContract.SignedOut, "Run gh auth login.", null));
+    }
+
+    [Fact]
     public async Task Viewing_a_merged_pull_request_records_the_merge_once_in_the_background()
     {
         await using var world = await WorkspaceWorld.CreateAsync();

@@ -31,7 +31,7 @@ internal sealed class GitHubAuth(GitHubProcess process, GitHubExecutable executa
             }
 
             using var status = await process.RunAsync(GhCommand.AuthStatus, gh, git.Path, StatusArguments, ReadOnlyMemory<byte>.Empty, cancellationToken);
-            return status.ExitCode == 0
+            return IsSignedInOrUnanswered(status)
                 ? new GitHubAccess(GitHubAvailability.Available, gh, version, null)
                 : new GitHubAccess(GitHubAvailability.SignedOut, gh, version, GitHubErrors.SignedOutMessage);
         }
@@ -40,6 +40,8 @@ internal sealed class GitHubAuth(GitHubProcess process, GitHubExecutable executa
             return exception.Access;
         }
     }
+
+    public static bool IsSignedInOrUnanswered(GitOutput status) => status.ExitCode == 0 || status.TimedOut;
 
     private async Task<string?> OriginAsync(CancellationToken cancellationToken)
     {

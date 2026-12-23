@@ -20,6 +20,17 @@ public sealed class GitHubAuthTests : GitHubTestBase
     }
 
     [Fact]
+    public async Task A_status_check_without_an_answer_is_not_signed_out()
+    {
+        State.HangingAuthStatus();
+
+        var access = await GitHubRepo.Auth.StatusAsync(Token);
+
+        access.Availability.Should().Be(GitHubAvailability.Available);
+        access.Message.Should().BeNull();
+    }
+
+    [Fact]
     public async Task No_github_remote()
     {
         Repository.Git(null, "remote", "set-url", "origin", "https://gitlab.com/x/y.git");

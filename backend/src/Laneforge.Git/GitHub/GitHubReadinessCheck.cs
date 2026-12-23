@@ -47,7 +47,7 @@ internal sealed class GitHubReadinessCheck(GitHubProcess process, GitHubExecutab
             }
 
             using var status = await process.RunAsync(GhCommand.AuthStatus, gh, home, GitHubAuth.StatusArguments, ReadOnlyMemory<byte>.Empty, cancellationToken);
-            var signedIn = status.ExitCode == 0;
+            var signedIn = GitHubAuth.IsSignedInOrUnanswered(status);
             var account = signedIn ? GitHubAccountParser.Find(GitText.Decode(status.Span)) ?? GitHubAccountParser.Find(status.StandardError) : null;
             return new GitHubInstallation(true, version, signedIn, account);
         }

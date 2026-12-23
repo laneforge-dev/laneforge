@@ -20,6 +20,12 @@ public sealed class FakeGitHubState : IDisposable
         return this;
     }
 
+    public FakeGitHubState HangingAuthStatus()
+    {
+        File.WriteAllText(System.IO.Path.Combine(Path, "auth-status-hangs"), string.Empty);
+        return this;
+    }
+
     public FakeGitHubState WithPullRequest(string branch, string json)
     {
         File.WriteAllText(System.IO.Path.Combine(Path, $"view-{branch}.json"), json);

@@ -3,6 +3,7 @@ using Laneforge.App.Mappers;
 using Laneforge.App.Workspaces.Lanes.Merged;
 using Laneforge.Contracts.Workspaces.Models;
 using Laneforge.Git.Abstraction.GitHub;
+using Laneforge.Git.Exceptions;
 using Laneforge.Git.Models.GitHub;
 using Mediator;
 
@@ -22,10 +23,19 @@ internal sealed class GetLanePullRequestHandler(
         var access = await github.Auth.StatusAsync(cancellationToken);
         if (!access.IsAvailable)
         {
-            return new LanePullRequestStatusContract(Mapper.Map(access.Availability), access.Message, null);
+            return Unavailable(access);
         }
 
-        var pullRequest = await github.Pr.ViewForBranchAsync(target.Branch, cancellationToken);
+        GitHubPullRequest? pullRequest;
+        try
+        {
+            pullRequest = await github.Pr.ViewForBranchAsync(target.Branch, cancellationToken);
+        }
+        catch (GitHubUnavailableException exception)
+        {
+            return Unavailable(exception.Access);
+        }
+
         if (pullRequest is { State: GitHubPullRequestState.Merged } && target.Lane.MergedAt is null)
         {
             observations.Add(new MergedLane(target.Lane.Id, time.GetUtcNow()));
@@ -37,4 +47,7 @@ internal sealed class GetLanePullRequestHandler(
             null,
             pullRequest is null ? null : Mapper.Map(pullRequest));
     }
+
+    private static LanePullRequestStatusContract Unavailable(GitHubAccess access) =>
+        new(Mapper.Map(access.Availability), access.Message, null);
 }
