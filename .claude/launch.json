@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "laneforge-ui",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "desktop/ui", "dev"],
+      "port": 1420
+    },
+    {
+      "name": "storybook",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--dir", "desktop/ui", "storybook"],
+      "port": 6006
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+*
+!.gitignore
+!targets.md
+!results/
+results/*
+!results/*.md

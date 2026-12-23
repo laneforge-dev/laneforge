@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>laneforge-cli</AssemblyName>
+        <RootNamespace>Laneforge.Cli</RootNamespace>
+        <PublishAot>true</PublishAot>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <IsAotCompatible>true</IsAotCompatible>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <NoWarn>$(NoWarn);CS1591</NoWarn>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ConsoleAppFramework" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.Extensions.Configuration" />
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+        <PackageReference Include="Microsoft.Extensions.Logging" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <EmbeddedResource Include="../../../locales/en/*.json" LogicalName="locales/en/%(Filename)%(Extension)" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.Cli.IntegrationTests" />
+        <InternalsVisibleTo Include="Laneforge.Testing" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Laneforge.Common/Laneforge.Common.csproj" />
+        <ProjectReference Include="../Laneforge.CommandLine/Laneforge.CommandLine.csproj" />
+        <ProjectReference Include="../Laneforge.Git/Laneforge.Git.csproj" />
+        <ProjectReference Include="../Laneforge.Agents/Laneforge.Agents.csproj" />
+        <ProjectReference Include="../Laneforge.App/Laneforge.App.csproj" />
+        <ProjectReference Include="../Laneforge.Contracts/Laneforge.Contracts.csproj" />
+        <ProjectReference Include="../Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj"
+                          OutputItemType="Analyzer"
+                          ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Cli.Abstraction.Output" />
+        <Using Include="Laneforge.Cli.Errors" />
+        <Using Include="Laneforge.Cli.Messages" />
+        <Using Include="Laneforge.Cli.Output" />
+        <Using Include="Laneforge.CommandLine.Errors" />
+        <Using Include="Laneforge.CommandLine.Output" />
+        <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.DependencyInjection" />
+        <Using Include="Laneforge.Generators" />
+        <Using Include="Microsoft.Extensions.DependencyInjection" />
+        <Using Include="ConsoleAppFramework" />
+        <Using Include="System.Text.Json" />
+    </ItemGroup>
+
+</Project>

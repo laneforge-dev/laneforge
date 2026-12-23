@@ -1,0 +1,40 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}/bin/laneforge-cli\" hook codex session-start",
+            "commandWindows": "\"${PLUGIN_ROOT}\\bin\\laneforge-cli.exe\" hook codex session-start",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}/bin/laneforge-cli\" hook codex stop",
+            "commandWindows": "\"${PLUGIN_ROOT}\\bin\\laneforge-cli.exe\" hook codex stop",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${PLUGIN_ROOT}/bin/laneforge-cli\" hook codex session-end",
+            "commandWindows": "\"${PLUGIN_ROOT}\\bin\\laneforge-cli.exe\" hook codex session-end",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

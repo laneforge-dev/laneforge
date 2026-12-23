@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.CommandLine/Laneforge.CommandLine.csproj" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.CommandLine.Errors" />
+        <Using Include="Laneforge.CommandLine.Output" />
+    </ItemGroup>
+</Project>

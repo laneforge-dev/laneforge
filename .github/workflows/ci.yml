@@ -1,0 +1,248 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '*.md'
+      - '**/AGENTS.md'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+      - 'docs/**'
+      - 'LICENSE'
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      os: '["windows-latest","macos-15"]'
+      backend: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' }}
+      ui: ${{ github.event_name == 'push' || steps.filter.outputs.ui == 'true' }}
+      e2e-real: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' || steps.filter.outputs.ui == 'true' }}
+      desktop: ${{ github.event_name == 'push' || steps.filter.outputs.desktop == 'true' }}
+    steps:
+      - uses: actions/checkout@v4
+      - if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
+        with:
+          filters: |
+            workflow: &workflow
+              - '.github/workflows/**'
+            backend:
+              - *workflow
+              - 'backend/**'
+              - 'global.json'
+              - 'plugins/**'
+            ui:
+              - *workflow
+              - 'desktop/ui/**'
+            desktop:
+              - *workflow
+              - 'desktop/ui/**'
+              - 'desktop/shell/**'
+      - name: Shell syntax
+        shell: bash
+        run: |
+          git ls-files '*.sh' | while read -r file; do
+            sh -n "$file" || exit 1
+          done
+      - name: PowerShell syntax
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in git ls-files '*.ps1') {
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file), [ref]$null, [ref]$parseErrors) | Out-Null
+            foreach ($parseError in $parseErrors) {
+              Write-Output "::error file=$file,line=$($parseError.Extent.StartLineNumber)::$($parseError.Message)"
+              $failed = $true
+            }
+          }
+          if ($failed) { exit 1 }
+
+  backend:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - run: dotnet build backend/Laneforge.slnx
+      - run: dotnet tool restore
+      - run: dotnet run --project backend/tools/Laneforge.Migrations --no-build -- check
+      - run: dotnet test --solution backend/Laneforge.slnx --no-build
+
+  ui:
+    needs: changes
+    if: needs.changes.outputs.ui == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v6
+        with:
+          version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/ui/pnpm-lock.yaml
+      - run: pnpm --dir desktop/ui install --frozen-lockfile
+      - run: pnpm --dir desktop/ui lint
+      - id: playwright
+        run: echo "version=$(sed -n "s/^  '@playwright\/test@\([0-9.]*\)':.*/\1/p" desktop/ui/pnpm-lock.yaml | head -n 1)" >> "$GITHUB_OUTPUT"
+      - id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/AppData/Local/ms-playwright
+            ~/Library/Caches/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install --with-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit != 'true' && runner.os != 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install chromium
+      - if: steps.playwright-cache.outputs.cache-hit == 'true' && runner.os == 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install-deps chromium
+      - if: ${{ !cancelled() }}
+        run: pnpm --dir desktop/ui test
+      - if: ${{ !cancelled() }}
+        run: pnpm --dir desktop/ui build
+      - if: ${{ !cancelled() }}
+        run: pnpm --dir desktop/ui build-storybook
+      - if: ${{ !cancelled() }}
+        run: pnpm --dir desktop/ui test:e2e
+
+  e2e-real:
+    needs: changes
+    if: needs.changes.outputs.e2e-real == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('backend/**/*.csproj', 'backend/**/Directory.*.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+      - uses: pnpm/action-setup@v6
+        with:
+          version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/ui/pnpm-lock.yaml
+      - run: pnpm --dir desktop/ui install --frozen-lockfile
+      - id: playwright
+        run: echo "version=$(sed -n "s/^  '@playwright\/test@\([0-9.]*\)':.*/\1/p" desktop/ui/pnpm-lock.yaml | head -n 1)" >> "$GITHUB_OUTPUT"
+      - id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/AppData/Local/ms-playwright
+            ~/Library/Caches/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.playwright-cache.outputs.cache-hit != 'true' && runner.os == 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install --with-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit != 'true' && runner.os != 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install chromium
+      - if: steps.playwright-cache.outputs.cache-hit == 'true' && runner.os == 'Linux'
+        run: pnpm --dir desktop/ui exec playwright install-deps chromium
+      - run: pnpm --dir desktop/ui test:e2e:real
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-real-results-${{ matrix.os }}
+          path: desktop/ui/test-results/e2e-real
+
+  desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.changes.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v6
+        with:
+          version: latest
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: desktop/ui/pnpm-lock.yaml
+      - run: pnpm --dir desktop/ui install --frozen-lockfile
+      - run: pnpm --dir desktop/ui build
+      - name: Stub sidecar binaries for cargo check
+        run: |
+          host="$(rustc -vV | sed -n 's/^host: //p')"
+          suffix=""
+          if [ "$RUNNER_OS" = "Windows" ]; then suffix=".exe"; fi
+          mkdir -p desktop/shell/binaries
+          touch "desktop/shell/binaries/laneforge-host-$host$suffix" desktop/shell/binaries/libe_sqlite3.dylib desktop/shell/binaries/e_sqlite3.dll
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: desktop/shell
+      - run: cargo check --manifest-path desktop/shell/Cargo.toml
+
+  ci:
+    if: ${{ !cancelled() }}
+    needs: [changes, backend, ui, e2e-real, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "job results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "::error::a required job ended with $result"; exit 1 ;;
+            esac
+          done

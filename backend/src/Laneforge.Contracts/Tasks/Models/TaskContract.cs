@@ -1,0 +1,26 @@
+namespace Laneforge.Contracts.Tasks.Models;
+
+public sealed record TaskContract(
+    Guid Id,
+    Guid RepositoryId,
+    int Number,
+    string? Key,
+    string Title,
+    string Description,
+    TaskStatusContract Status,
+    TaskPriorityContract Priority,
+    string Rank,
+    long Revision,
+    IReadOnlyList<TaskLabelContract> Labels,
+    IReadOnlyList<Guid> LaneIds,
+    IReadOnlyList<TaskAttachmentContract> Attachments,
+    TaskChecklistContract Checklist,
+    bool NeedsYou,
+    TaskIssueContract? Issue,
+    TaskProvenanceContract? CreatedBy,
+    TaskProvenanceContract? UpdatedBy,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt,
+    DateTimeOffset StatusChangedAt,
+    DateTimeOffset? ArchivedAt,
+    DateTimeOffset? DeletedAt);

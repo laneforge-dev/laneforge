@@ -1,0 +1,195 @@
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "2.1.0 (Claude Code)"
+  exit 0
+fi
+plugin_version() {
+  for manifest in "${LANEFORGE_DATA_DIR:+$LANEFORGE_DATA_DIR/plugins/claude-code/laneforge/.claude-plugin/plugin.json}" "$(dirname "$0")/../../../../../plugins/claude-code/laneforge/.claude-plugin/plugin.json"; do
+    if [ -n "$manifest" ] && [ -f "$manifest" ]; then
+      found=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$manifest" | head -n 1)
+      if [ -n "$found" ]; then
+        printf '%s' "$found"
+        return
+      fi
+    fi
+  done
+  printf '0.3.0'
+}
+if [ "$1" = "plugin" ] && [ "$2" = "list" ]; then
+  printf '%s\n' '[{"id":"laneforge@laneforge","version":"'"$(plugin_version)"'","scope":"user","enabled":true}]'
+  exit 0
+fi
+if [ "$1" = "plugin" ]; then
+  exit 0
+fi
+if [ "$1" = "auth" ] && [ "$2" = "status" ]; then
+  printf '%s\n' '{"loggedIn":true,"authMethod":"claude.ai","apiProvider":"firstParty","email":"e2e@laneforge.dev","apiKeySource":"none","subscriptionType":"max","planTier":"max_5x"}'
+  exit 0
+fi
+if [ "$1" = "agents" ] && [ "$2" = "--json" ]; then
+  printf '[]\n'
+  exit 0
+fi
+if [ "$1" = "-p" ] && [ "$2" = "/usage" ]; then
+  printf '%s\n' '{"type":"system","subtype":"init","apiKeySource":"none","session_id":"e2e-usage"}'
+  printf '%s\n' '{"type":"assistant","message":{"model":"<synthetic>","role":"assistant","content":[{"type":"text","text":"Current session: 25% used"}],"usage":{"input_tokens":0,"output_tokens":0}},"session_id":"e2e-usage","usage_report":{"rate_limits":{"limits":[{"kind":"session","group":"session","percent":25,"resets_at":"2030-01-01T10:00:00+00:00","scope":null},{"kind":"weekly_all","group":"weekly","percent":60,"resets_at":"2030-01-05T10:00:00+00:00","scope":null}],"extra_usage":{"is_enabled":false}}}}'
+  printf '%s\n' '{"type":"result","subtype":"success","is_error":false,"num_turns":0,"total_cost_usd":0,"usage":{"input_tokens":0,"output_tokens":0},"modelUsage":{},"result":"Current session: 25% used","session_id":"e2e-usage"}'
+  exit 0
+fi
+session="e2e-claude-$$"
+mode="default"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --resume) session="$2"; shift 2 ;;
+    --permission-mode) mode="$2"; shift 2 ;;
+    *) shift ;;
+  esac
+done
+model="claude-sonnet-4-5"
+turn=0
+cost="0.00"
+emit() {
+  printf '%s\n' "$1"
+}
+say() {
+  emit '{"type":"assistant","message":{"id":"msg_'"$turn"'_'"$2"'","model":"'"$model"'","role":"assistant","content":[{"type":"text","text":"'"$1"'"}],"usage":{"input_tokens":1200,"output_tokens":80,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}},"session_id":"'"$session"'"}'
+}
+tool_use() {
+  emit '{"type":"assistant","message":{"id":"msg_'"$turn"'_'"$1"'","model":"'"$model"'","role":"assistant","content":[{"type":"tool_use","id":"'"$1"'","name":"'"$2"'","input":'"$3"'}],"usage":{"input_tokens":1500,"output_tokens":40,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}},"session_id":"'"$session"'"}'
+}
+tool_result() {
+  emit '{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"'"$1"'","content":"'"$2"'","is_error":false}]},"session_id":"'"$session"'"'"${3:+,\"tool_use_result\":$3}"'}'
+}
+finish() {
+  cost=$(awk "BEGIN { printf \"%.2f\", $cost + 0.35 }")
+  emit '{"type":"result","subtype":"success","is_error":false,"duration_ms":1200,"num_turns":1,"total_cost_usd":'"$cost"',"usage":{"input_tokens":2700,"output_tokens":120,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},"result":"'"$1"'","session_id":"'"$session"'"}'
+}
+field() {
+  printf '%s' "$2" | sed -n 's/.*"'"$1"'":"\([^"]*\)".*/\1/p'
+}
+commit_all() {
+  git add --all >/dev/null 2>&1
+  git -c user.name="Laneforge E2E" -c user.email="e2e@laneforge.dev" -c commit.gpgsign=false commit --quiet --message "$1" >/dev/null 2>&1
+}
+long_pid=""
+stop_long() {
+  if [ -n "$long_pid" ]; then
+    kill "$long_pid" >/dev/null 2>&1
+    wait "$long_pid" 2>/dev/null
+    long_pid=""
+    say "Stopped the long run." z
+    finish "Stopped the long run."
+  fi
+}
+while IFS= read -r line; do
+  case "$line" in
+    *control_request*)
+      emit '{"type":"control_response","response":{"subtype":"success","request_id":"r"}}'
+      case "$line" in
+        *'"interrupt"'*) stop_long ;;
+      esac
+      continue
+      ;;
+  esac
+  stop_long
+  turn=$((turn + 1))
+  prompt=$(printf '%s' "$line" | sed -n 's/.*"content":"\([^"]*\)".*/\1/p')
+  if [ -z "$prompt" ]; then
+    prompt=$(printf '%s' "$line" | sed -n 's/.*"type":"text","text":"\([^"]*\)".*/\1/p')
+  fi
+  images=$(printf '%s' "$line" | grep -o '"type":"image"' | wc -l | tr -d ' ')
+  emit '{"type":"system","subtype":"init","cwd":"'"$(pwd)"'","session_id":"'"$session"'","model":"'"$model"'","permissionMode":"'"$mode"'","tools":["Bash","Edit","Write","Read"]}'
+  case "$prompt" in
+    EDIT\ *)
+      rest="${prompt#EDIT }"
+      file="${rest%% *}"
+      text="${rest#* }"
+      say "Updating $file." a
+      mkdir -p "$(dirname "$file")"
+      printf '%s\n' "$text" >> "$file"
+      tool_use "toolu_${turn}_edit" Edit '{"file_path":"'"$(pwd)/$file"'","old_string":"","new_string":"'"$text"'"}'
+      lines=$(wc -l < "$file" | tr -d ' ')
+      tool_result "toolu_${turn}_edit" "The file $file has been updated." '{"filePath":"'"$(pwd)/$file"'","structuredPatch":[{"oldStart":'"$lines"',"oldLines":0,"newStart":'"$lines"',"newLines":1,"lines":["+'"$text"'"]}]}'
+      commit_all "$text"
+      tool_use "toolu_${turn}_commit" Bash '{"command":"git commit -am \"'"$text"'\"","description":"Commit the change"}'
+      tool_result "toolu_${turn}_commit" "1 file changed"
+      say "Edited $file and committed: $text" b
+      finish "Edited $file and committed: $text"
+      ;;
+    ASK\ *)
+      command="${prompt#ASK }"
+      say "I need to run $command." a
+      emit '{"type":"control_request","request_id":"perm_'"$turn"'","request":{"subtype":"can_use_tool","tool_name":"Bash","input":{"command":"'"$command"'","description":"Run the check"},"permission_suggestions":[{"type":"addRules","rules":[{"toolName":"Bash","ruleContent":"'"$command"'"}],"behavior":"allow","destination":"localSettings"}],"tool_use_id":"toolu_'"$turn"'_ask"}}'
+      IFS= read -r answer
+      case "$answer" in
+        *'"behavior":"allow"'*)
+          tool_use "toolu_${turn}_ask" Bash '{"command":"'"$command"'","description":"Run the check"}'
+          tool_result "toolu_${turn}_ask" "All checks passed"
+          say "Approved and ran: $command" b
+          finish "Approved and ran: $command"
+          ;;
+        *)
+          say "Skipped $command: $(field message "$answer")" b
+          finish "Skipped $command"
+          ;;
+      esac
+      ;;
+    QUESTION\ *)
+      question="${prompt#QUESTION }"
+      say "I have a question." a
+      emit '{"type":"control_request","request_id":"ask_'"$turn"'","request":{"subtype":"can_use_tool","tool_name":"AskUserQuestion","input":{"questions":[{"question":"'"$question"'","header":"Choice","multiSelect":false,"options":[{"label":"Option A","description":"The first choice"},{"label":"Option B","description":"The second choice"}]}]},"tool_use_id":"toolu_'"$turn"'_question"}}'
+      IFS= read -r answer
+      case "$answer" in
+        *'"behavior":"allow"'*)
+          picked=$(printf '%s' "$answer" | sed -n 's/.*"answers":{"[^"]*":"\([^"]*\)".*/\1/p')
+          say "You picked: $picked" b
+          finish "You picked: $picked"
+          ;;
+        *)
+          say "No answer: $(field message "$answer")" b
+          finish "No answer"
+          ;;
+      esac
+      ;;
+    LONG*)
+      say "Starting a long run." a
+      (
+        step=0
+        while [ "$step" -lt 600 ]; do
+          step=$((step + 1))
+          say "Still working, step $step" "s$step"
+          sleep 0.2
+        done
+        say "Long run finished." b
+        finish "Long run finished."
+      ) &
+      long_pid=$!
+      ;;
+    FAIL*)
+      say "Something went wrong." a
+      emit '{"type":"result","subtype":"error_during_execution","is_error":true,"duration_ms":10,"num_turns":1,"total_cost_usd":'"$cost"',"usage":{"input_tokens":0,"output_tokens":0,"cache_read_input_tokens":0,"cache_creation_input_tokens":0},"result":"Simulated failure","errors":["Simulated failure"],"session_id":"'"$session"'"}'
+      ;;
+    CRASH*)
+      say "Crashing now." a
+      exit 3
+      ;;
+    VERIFY*)
+      output=$(awk 'BEGIN { for (i = 0; i < 160; i++) printf "PASS src/feature-%02d.test.ts (12 tests) 34ms\\n", i }')
+      for run in 1 2 3; do
+        tool_use "toolu_${turn}_test_$run" Bash '{"command":"pnpm test","description":"Run the test suite"}'
+        tool_result "toolu_${turn}_test_$run" "$output"
+      done
+      say "All 3 test runs passed." b
+      finish "All 3 test runs passed."
+      ;;
+    *)
+      if [ "$images" -gt 0 ]; then
+        say "I can see $images image(s)." i
+      fi
+      say "Reading the lane for: $prompt" a
+      say "Done thinking about: $prompt" b
+      finish "Done thinking about: $prompt"
+      ;;
+  esac
+done
+exit 0

@@ -1,0 +1,128 @@
+#!/bin/sh
+if [ "$1" = "--version" ]; then
+  echo "codex-cli 0.178.0"
+  exit 0
+fi
+plugin_version() {
+  for manifest in "${LANEFORGE_DATA_DIR:+$LANEFORGE_DATA_DIR/plugins/codex/laneforge/.codex-plugin/plugin.json}" "$(dirname "$0")/../../../../../plugins/codex/laneforge/.codex-plugin/plugin.json"; do
+    if [ -n "$manifest" ] && [ -f "$manifest" ]; then
+      found=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$manifest" | head -n 1)
+      if [ -n "$found" ]; then
+        printf '%s' "$found"
+        return
+      fi
+    fi
+  done
+  printf '0.3.0'
+}
+if [ "$1" = "plugin" ] && [ "$2" = "list" ]; then
+  printf '%s\n' '{"installed":[{"pluginId":"laneforge@laneforge","name":"laneforge","marketplaceName":"laneforge","version":"'"$(plugin_version)"'","installed":true,"enabled":true}],"available":[]}'
+  exit 0
+fi
+if [ "$1" = "plugin" ] || [ "$1" = "queue" ]; then
+  exit 0
+fi
+if [ "$1" != "app-server" ]; then
+  echo "expected app-server" >&2
+  exit 2
+fi
+thread="e2e-codex-$$"
+turn=0
+total_in=0
+total_out=0
+emit() {
+  printf '%s\n' "$1"
+}
+field() {
+  printf '%s' "$1" | sed -n "s/.*\"$2\":\"\([^\"]*\)\".*/\1/p"
+}
+record() {
+  if [ -n "$FAKE_AGENT_ARGS_FILE" ]; then
+    printf 'codex\trequest\t%s\n' "$1" >> "$FAKE_AGENT_ARGS_FILE"
+  fi
+}
+message() {
+  emit '{"method":"item/completed","params":{"threadId":"'"$thread"'","turnId":"'"$1"'","completedAtMs":1,"item":{"type":"agentMessage","id":"msg-'"$turn"'-'"$3"'","text":"'"$2"'"}}}'
+}
+while IFS= read -r line; do
+  id=$(printf '%s' "$line" | sed -n 's/^{"id":\([0-9]*\),.*/\1/p')
+  method=$(field "$line" method)
+  case "$method" in
+    initialize)
+      emit '{"id":'"$id"',"result":{"userAgent":"e2e","codexHome":"'"$HOME"'/.codex","platformFamily":"unix","platformOs":"macos"}}'
+      ;;
+    initialized)
+      ;;
+    hooks/list)
+      emit '{"id":'"$id"',"result":{"data":[{"cwd":"'"$HOME"'","hooks":[{"key":"laneforge@laneforge:hooks/hooks.json:session_start:0:0","pluginId":"laneforge@laneforge","currentHash":"sha256:e2e","trustStatus":"trusted"}],"warnings":[],"errors":[]}]}}'
+      ;;
+    account/read)
+      emit '{"id":'"$id"',"result":{"account":{"type":"chatgpt"},"requiresOpenaiAuth":true}}'
+      ;;
+    account/rateLimits/read)
+      emit '{"id":'"$id"',"result":{"ordinaryUsageAllowed":true,"rateLimits":{"limitId":"codex","primary":{"usedPercent":10,"windowDurationMins":300,"resetsAt":1893492000},"secondary":{"usedPercent":95,"windowDurationMins":10080,"resetsAt":1893837600},"credits":{"hasCredits":false,"unlimited":false,"balance":"0"},"planType":"plus","rateLimitReachedType":null},"rateLimitsByLimitId":null}}'
+      ;;
+    model/list)
+      emit '{"id":'"$id"',"result":{"data":[{"id":"gpt-6.3-astra","model":"gpt-6.3-astra","displayName":"GPT-6.3-Astra","hidden":false,"isDefault":true,"defaultReasoningEffort":"low","supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"medium"},{"reasoningEffort":"high"},{"reasoningEffort":"max"}]},{"id":"gpt-6-luna","model":"gpt-6-luna","displayName":"GPT-6-Luna","hidden":false,"isDefault":false,"defaultReasoningEffort":"medium","supportedReasoningEfforts":[{"reasoningEffort":"low"},{"reasoningEffort":"medium"},{"reasoningEffort":"high"},{"reasoningEffort":"xhigh"}]}],"nextCursor":null}}'
+      ;;
+    thread/start)
+      record "$line"
+      emit '{"id":'"$id"',"result":{"model":"gpt-5-codex","thread":{"id":"'"$thread"'","cwd":"'"$(pwd)"'"},"sandbox":"'"$(field "$line" sandbox)"'","approvalPolicy":"'"$(field "$line" approvalPolicy)"'"}}'
+      emit '{"method":"thread/started","params":{"thread":{"id":"'"$thread"'"}}}'
+      ;;
+    thread/resume|thread/fork)
+      thread=$(field "$line" threadId)
+      emit '{"id":'"$id"',"result":{"thread":{"id":"'"$thread"'","cwd":"'"$(pwd)"'"}}}'
+      ;;
+    turn/interrupt|thread/delete|config/batchWrite)
+      emit '{"id":'"$id"',"result":{}}'
+      ;;
+    turn/start)
+      record "$line"
+      turn=$((turn + 1))
+      turn_id="turn-$turn"
+      text=$(field "$line" text)
+      emit '{"id":'"$id"',"result":{"turn":{"id":"'"$turn_id"'","items":[],"status":"inProgress"}}}'
+      emit '{"method":"turn/started","params":{"threadId":"'"$thread"'","turn":{"id":"'"$turn_id"'","items":[],"status":"inProgress"}}}'
+      case "$text" in
+        EDIT\ *)
+          rest="${text#EDIT }"
+          file="${rest%% *}"
+          content="${rest#* }"
+          message "$turn_id" "Updating $file." a
+          mkdir -p "$(dirname "$file")"
+          printf '%s\n' "$content" >> "$file"
+          emit '{"method":"item/completed","params":{"threadId":"'"$thread"'","turnId":"'"$turn_id"'","completedAtMs":1,"item":{"type":"fileChange","id":"patch-'"$turn"'","status":"completed","changes":[{"path":"'"$(pwd)/$file"'","kind":{"type":"update"},"diff":"+'"$content"'"}]}}}'
+          git add --all >/dev/null 2>&1
+          git -c user.name="Laneforge E2E" -c user.email="e2e@laneforge.dev" -c commit.gpgsign=false commit --quiet --message "$content" >/dev/null 2>&1
+          message "$turn_id" "Edited $file and committed: $content" b
+          ;;
+        ASK\ *)
+          command="${text#ASK }"
+          emit '{"id":900,"method":"item/commandExecution/requestApproval","params":{"threadId":"'"$thread"'","turnId":"'"$turn_id"'","itemId":"cmd-'"$turn"'","startedAtMs":1,"command":"'"$command"'","cwd":"'"$(pwd)"'","reason":"run the linter"}}'
+          IFS= read -r reply
+          decision=$(field "$reply" decision)
+          if [ "$decision" = "accept" ] || [ "$decision" = "acceptForSession" ]; then
+            emit '{"method":"item/completed","params":{"threadId":"'"$thread"'","turnId":"'"$turn_id"'","completedAtMs":1,"item":{"type":"commandExecution","id":"cmd-'"$turn"'","command":"'"$command"'","commandActions":[],"cwd":"'"$(pwd)"'","status":"completed","aggregatedOutput":"ok","exitCode":0}}}'
+            message "$turn_id" "Approved and ran: $command" b
+          else
+            message "$turn_id" "Not allowed to run: $command" b
+          fi
+          ;;
+        *)
+          message "$turn_id" "Looked into: $text" b
+          ;;
+      esac
+      total_in=$((total_in + 2400))
+      total_out=$((total_out + 300))
+      emit '{"method":"thread/tokenUsage/updated","params":{"threadId":"'"$thread"'","turnId":"'"$turn_id"'","tokenUsage":{"total":{"inputTokens":'"$total_in"',"outputTokens":'"$total_out"',"cachedInputTokens":0,"reasoningOutputTokens":0,"totalTokens":0},"last":{"inputTokens":2400,"outputTokens":300,"cachedInputTokens":0,"reasoningOutputTokens":0,"totalTokens":0}}}}'
+      emit '{"method":"turn/completed","params":{"threadId":"'"$thread"'","turn":{"id":"'"$turn_id"'","items":[],"status":"completed"}}}'
+      ;;
+    *)
+      if [ -n "$id" ]; then
+        emit '{"id":'"$id"',"error":{"code":-32601,"message":"unknown method"}}'
+      fi
+      ;;
+  esac
+done
+exit 0

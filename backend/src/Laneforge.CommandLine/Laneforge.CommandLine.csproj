@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <IsAotCompatible>true</IsAotCompatible>
+        <RootNamespace>Laneforge.CommandLine</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../Laneforge.Common/Laneforge.Common.csproj" />
+        <ProjectReference Include="../Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj"
+                          OutputItemType="Analyzer"
+                          ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.CommandLine.UnitTests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.DependencyInjection" />
+    </ItemGroup>
+
+</Project>

@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <AssemblyName>Laneforge.Server</AssemblyName>
+        <PublishAot>true</PublishAot>
+        <EnableRequestDelegateGenerator>true</EnableRequestDelegateGenerator>
+        <InvariantGlobalization>true</InvariantGlobalization>
+        <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+        <Version>0.1.0</Version>
+        <RootNamespace>Laneforge.Server</RootNamespace>
+    </PropertyGroup>
+    <ItemGroup>
+        <ProjectReference Include="../Laneforge.Agents/Laneforge.Agents.csproj" />
+        <ProjectReference Include="../Laneforge.App/Laneforge.App.csproj" />
+        <ProjectReference Include="../Laneforge.Contracts/Laneforge.Contracts.csproj" />
+        <ProjectReference Include="../Laneforge.Common/Laneforge.Common.csproj" />
+        <ProjectReference Include="../Laneforge.Git/Laneforge.Git.csproj" />
+        <ProjectReference Include="../Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.Server.IntegrationTests" />
+        <InternalsVisibleTo Include="Laneforge.Testing" />
+        <InternalsVisibleTo Include="Laneforge.Benchmarks" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.Contracts.Common" />
+        <Using Include="Laneforge.DependencyInjection" />
+        <Using Include="Laneforge.Generators" />
+        <Using Include="Microsoft.Extensions.DependencyInjection" />
+        <Using Include="Microsoft.Extensions.Options" />
+    </ItemGroup>
+</Project>

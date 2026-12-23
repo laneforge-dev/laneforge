@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <IsPackable>false</IsPackable>
+        <UseAppHost>true</UseAppHost>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <None Include="../Laneforge.Testing/Fixtures/ClaudeCode/**" Link="ClaudeCode/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+        <None Include="../Laneforge.Testing/Fixtures/Codex/**" Link="Codex/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Persona Include="claude;fake-claude;fake-claude-no-plugin;fake-claude-usage-hang;fake-claude-auth-broken;fake-codex;fake-codex-old;fake-codex-ready;fake-codex-no-plugin;fake-codex-trusted;fake-codex-logged-in;fake-gh;fake-args;fake-editor"/>
+    </ItemGroup>
+
+    <Target Name="CopyPersonas" AfterTargets="Build">
+        <Copy SourceFiles="$(TargetDir)$(AssemblyName)$(_NativeExecutableExtension)"
+              DestinationFiles="$(TargetDir)%(Persona.Identity)$(_NativeExecutableExtension)"
+              SkipUnchangedFiles="true"/>
+    </Target>
+
+</Project>

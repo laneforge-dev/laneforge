@@ -1,0 +1,1 @@
+export const migratedFolders = ["src/i18n", "src/components", "src/features/settings", "src/features/diff", "src/features/home", "src/features/tasks", "src/features/agent", "src/features/repositories"];

@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <OutputType>Exe</OutputType>
+        <RootNamespace>Laneforge.Migrations</RootNamespace>
+        <IsPackable>false</IsPackable>
+        <IsPublishable>false</IsPublishable>
+        <InvariantGlobalization>true</InvariantGlobalization>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="ConsoleAppFramework" PrivateAssets="all" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" PrivateAssets="all" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.Migrations.IntegrationTests" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.App/Laneforge.App.csproj" />
+        <ProjectReference Include="../../src/Laneforge.CommandLine/Laneforge.CommandLine.csproj" />
+        <ProjectReference Include="../../src/Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj"
+                          OutputItemType="Analyzer"
+                          ReferenceOutputAssembly="false" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.CommandLine.Abstraction.Repository" />
+        <Using Include="Laneforge.CommandLine.Errors" />
+        <Using Include="Laneforge.CommandLine.Output" />
+        <Using Include="Laneforge.DependencyInjection" />
+        <Using Include="Laneforge.Migrations.Errors" />
+        <Using Include="Microsoft.Extensions.DependencyInjection" />
+        <Using Include="ConsoleAppFramework" />
+    </ItemGroup>
+
+</Project>

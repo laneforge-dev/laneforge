@@ -1,0 +1,366 @@
+:root {
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-slow: 260ms;
+  --motion-ease: cubic-bezier(0.32, 0.72, 0, 1);
+  --motion-ease-exit: cubic-bezier(0.32, 0, 0.67, 0);
+  --motion-shift: 4px;
+  --motion-slide: 8px;
+  --motion-nudge: 3px;
+  --motion-pulse: 1.8s;
+  --motion-indeterminate: 1.4s;
+}
+
+@theme {
+  --default-transition-duration: var(--motion-fast);
+  --default-transition-timing-function: var(--motion-ease);
+  --default-animation-duration: var(--motion-base);
+  --default-animation-timing-function: var(--motion-ease);
+  --ease-quiet: var(--motion-ease);
+  --ease-exit: var(--motion-ease-exit);
+
+  --animate-fade-in: lf-fade-in var(--motion-base) var(--motion-ease);
+  --animate-fade-out: lf-fade-out var(--motion-fast) var(--motion-ease-exit) forwards;
+  --animate-rise-in: lf-rise-in var(--motion-base) var(--motion-ease);
+  --animate-rise-out: lf-rise-out var(--motion-fast) var(--motion-ease-exit) forwards;
+  --animate-panel-in: lf-panel-in var(--motion-slow) var(--motion-ease);
+  --animate-panel-out: lf-panel-out var(--motion-fast) var(--motion-ease-exit) forwards;
+  --animate-pop-in: lf-pop-in var(--motion-base) var(--motion-ease);
+  --animate-pop-out: lf-pop-out var(--motion-fast) var(--motion-ease-exit) forwards;
+  --animate-tip-in: lf-fade-in var(--motion-fast) var(--motion-ease);
+  --animate-tip-out: lf-fade-out var(--motion-fast) var(--motion-ease-exit) forwards;
+  --animate-collapse-open: lf-collapse-open var(--motion-base) var(--motion-ease);
+  --animate-collapse-close: lf-collapse-close var(--motion-fast) var(--motion-ease-exit) forwards;
+  --animate-skeleton-pulse: lf-skeleton-pulse var(--motion-pulse) ease-in-out infinite;
+  --animate-status-pulse: status-pulse var(--motion-pulse) ease-in-out infinite;
+  --animate-indeterminate: lf-indeterminate var(--motion-indeterminate) var(--motion-ease) infinite;
+}
+
+@keyframes lf-skeleton-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes lf-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lf-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes lf-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+}
+
+@keyframes lf-rise-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-shift) / 2));
+  }
+}
+
+@keyframes lf-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift)) scale(0.96);
+  }
+}
+
+@keyframes lf-panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--motion-shift) / 2)) scale(0.98);
+  }
+}
+
+@keyframes lf-pop-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--pop-x, 0), var(--pop-y, 0)) scale(0.98);
+  }
+}
+
+@keyframes lf-pop-out {
+  to {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+@keyframes lf-collapse-open {
+  from {
+    height: 0;
+    opacity: 0;
+    overflow: hidden;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+    overflow: hidden;
+  }
+}
+
+@keyframes lf-collapse-close {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+    overflow: hidden;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+    overflow: hidden;
+  }
+}
+
+@utility duration-fast {
+  transition-duration: var(--motion-fast);
+}
+
+@utility duration-base {
+  transition-duration: var(--motion-base);
+}
+
+@utility duration-slow {
+  transition-duration: var(--motion-slow);
+}
+
+@utility pop-from-side {
+  &[data-side="bottom"] {
+    --pop-y: calc(var(--motion-nudge) * -1);
+  }
+  &[data-side="top"] {
+    --pop-y: var(--motion-nudge);
+  }
+  &[data-side="right"] {
+    --pop-x: calc(var(--motion-nudge) * -1);
+  }
+  &[data-side="left"] {
+    --pop-x: var(--motion-nudge);
+  }
+}
+
+[data-slot="sheet-overlay"][data-vaul-overlay] {
+  animation-duration: var(--motion-base);
+}
+
+[data-slot="sheet-content"][data-vaul-drawer] {
+  transition-duration: var(--motion-slow);
+  animation-duration: var(--motion-slow);
+}
+
+[data-slot="sheet-overlay"][data-vaul-overlay][data-state="closed"],
+[data-slot="sheet-content"][data-vaul-drawer][data-state="closed"] {
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--motion-ease-exit);
+}
+
+@keyframes status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@keyframes status-pulse-compact {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@layer components {
+  .status-pulse {
+    position: relative;
+  }
+
+  .status-pulse::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: 0 0 0 4px var(--good-soft);
+    pointer-events: none;
+    animation: status-pulse var(--motion-pulse) ease-in-out infinite;
+  }
+
+  .status-pulse[data-compact]::after {
+    box-shadow: 0 0 0 2.5px var(--good-soft);
+    opacity: 0;
+    animation-name: status-pulse-compact;
+  }
+}
+
+@keyframes lf-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+
+.loading-overlay {
+  animation: lf-fade-in var(--motion-base) var(--motion-ease) var(--motion-fast) both;
+}
+
+@keyframes chat-message-sent {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift)) scale(0.98);
+  }
+}
+
+@keyframes chat-message-received {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+}
+
+@keyframes lf-text-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .text-shimmer {
+    --shimmer-base: var(--muted);
+    --shimmer-glint: var(--text);
+    background-image: linear-gradient(90deg, var(--shimmer-base) 0%, var(--shimmer-base) 40%, var(--shimmer-glint) 50%, var(--shimmer-base) 60%, var(--shimmer-base) 100%);
+    background-size: 300% 100%;
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: lf-text-shimmer calc(var(--motion-pulse) * 1.2) linear infinite;
+  }
+
+  .chat-enter-user {
+    animation: chat-message-sent var(--motion-slow) var(--motion-ease) both;
+    transform-origin: bottom right;
+  }
+
+  .chat-enter-agent {
+    animation: chat-message-received var(--motion-slow) var(--motion-ease) both;
+  }
+}
+
+@keyframes lf-page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes lf-page-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-shift));
+  }
+}
+
+@keyframes lf-page-out-forward {
+  to {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-slide) * -1));
+  }
+}
+
+@keyframes lf-page-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(var(--motion-slide));
+  }
+}
+
+@keyframes lf-page-out-back {
+  to {
+    opacity: 0;
+    transform: translateX(var(--motion-slide));
+  }
+}
+
+@keyframes lf-page-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--motion-slide) * -1));
+  }
+}
+
+:root {
+  view-transition-name: none;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*) {
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--motion-ease);
+}
+
+::view-transition-group(lf-page),
+::view-transition-group(lf-header) {
+  animation: none;
+  overflow: clip;
+}
+
+::view-transition-old(lf-page),
+::view-transition-old(lf-header) {
+  animation: lf-page-out var(--motion-fast) var(--motion-ease-exit) both;
+}
+
+::view-transition-new(lf-page),
+::view-transition-new(lf-header) {
+  animation: lf-page-in var(--motion-base) var(--motion-ease) both;
+}
+
+:root[data-nav-direction="forward"]::view-transition-old(lf-page) {
+  animation-name: lf-page-out-forward;
+}
+
+:root[data-nav-direction="forward"]::view-transition-new(lf-page) {
+  animation-name: lf-page-in-forward;
+}
+
+:root[data-nav-direction="back"]::view-transition-old(lf-page) {
+  animation-name: lf-page-out-back;
+}
+
+:root[data-nav-direction="back"]::view-transition-new(lf-page) {
+  animation-name: lf-page-in-back;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

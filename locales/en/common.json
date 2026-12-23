@@ -1,0 +1,17 @@
+{
+  "Authorization.Unauthorized": "A valid bearer token is required.",
+  "Cli.AppNotRunning": "Laneforge is not running. Start the app, then try again.",
+  "Cli.AppRequestFailed": "Laneforge did not answer in time. Try again.",
+  "CommandLine.RepositoryNotFound": "No Laneforge repository found above {start}.",
+  "Process.LineTooLong": "''{executable}'' wrote a line longer than {maxLineBytes} bytes.",
+  "Process.StartFailed": "''{executable}'' could not be started: {detail}",
+  "Request.Invalid": "The request is invalid.",
+  "Request.InvalidHost": "Requests must be sent to the local Laneforge host address.",
+  "Server.UnexpectedError": "Something went wrong. Try again, or restart Laneforge.",
+  "Store.Busy": "The database is busy. Try again.",
+  "Store.Conflict": "The item already exists.",
+  "Store.Failed": "A database error occurred. Restart Laneforge. If it keeps happening, check the logs.",
+  "Store.InvalidReference": "The item refers to something that does not exist.",
+  "Store.SchemaPending": "Migration ''{migration}'' has not run yet. Start the Laneforge app, then try again.",
+  "Store.SchemaUnknown": "The database contains migration ''{migration}'', which this Laneforge version does not know."
+}

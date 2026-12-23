@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<title>Laneforge</title>
+<rect x="100" y="100" width="824" height="824" rx="185" ry="185" fill="#1C1917"/>
+<g transform="translate(100 100) scale(0.8046875)">
+<polygon points="245.76,308.07 778.24,308.07 778.24,376.05 370.38,376.05" fill="#F5F0E6"/>
+<rect x="427.03" y="421.37" width="283.23" height="67.98" fill="#E5484D"/>
+<rect x="483.68" y="534.66" width="169.94" height="67.98" fill="#F5F0E6"/>
+<rect x="359.05" y="647.95" width="419.19" height="67.98" fill="#F5F0E6"/>
+</g>
+</svg>

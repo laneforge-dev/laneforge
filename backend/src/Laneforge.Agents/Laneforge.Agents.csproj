@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <IsAotCompatible>true</IsAotCompatible>
+        <RootNamespace>Laneforge.Agents</RootNamespace>
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    </PropertyGroup>
+    <ItemGroup>
+        <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+        <PackageReference Include="Microsoft.Extensions.Options" />
+        <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" />
+    </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../Laneforge.Common/Laneforge.Common.csproj" />
+        <ProjectReference Include="../Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    </ItemGroup>
+    <ItemGroup>
+        <InternalsVisibleTo Include="Laneforge.Agents.UnitTests" />
+        <InternalsVisibleTo Include="Laneforge.Agents.IntegrationTests" />
+        <InternalsVisibleTo Include="Laneforge.Benchmarks" />
+    </ItemGroup>
+    <ItemGroup>
+        <Using Include="Laneforge.DependencyInjection" />
+        <Using Include="Laneforge.Generators" />
+        <Using Include="Microsoft.Extensions.DependencyInjection" />
+        <Using Include="Microsoft.Extensions.Options" />
+        <Using Include="Laneforge.Common.Abstraction.Memory" />
+        <Using Include="Laneforge.Common.Abstraction.Processes" />
+        <Using Include="Laneforge.Common.Processes" />
+        <Using Include="Laneforge.Common.Json" />
+        <Using Include="Laneforge.Agents.Metrics" />
+        <Using Include="Laneforge.Common.Errors" />
+        <Using Include="Laneforge.Common.Texts" />
+        <Using Include="Laneforge.Agents.Abstraction" />
+        <Using Include="Laneforge.Agents.Abstraction.Parts" />
+        <Using Include="Laneforge.Agents.Exceptions" />
+        <Using Include="Laneforge.Agents.Models.Attachments" />
+        <Using Include="Laneforge.Agents.Models.Catalog" />
+        <Using Include="Laneforge.Agents.Models.Events" />
+        <Using Include="Laneforge.Agents.Models.Hooks" />
+        <Using Include="Laneforge.Agents.Models.Identity" />
+        <Using Include="Laneforge.Agents.Models.Installation" />
+        <Using Include="Laneforge.Agents.Models.Launcher" />
+        <Using Include="Laneforge.Agents.Models.Observed" />
+        <Using Include="Laneforge.Agents.Models.PendingInputs" />
+        <Using Include="Laneforge.Agents.Models.Sessions" />
+        <Using Include="Laneforge.Agents.Models.Transcripts" />
+        <Using Include="Laneforge.Agents.Models.UsageLimits" />
+    </ItemGroup>
+</Project>

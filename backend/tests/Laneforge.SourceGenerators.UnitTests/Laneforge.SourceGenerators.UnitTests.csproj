@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.CSharp"/>
+        <PackageReference Include="SQLite.Framework.Bundled"/>
+        <PackageReference Include="Verify.SourceGenerators"/>
+        <PackageReference Include="Verify.XunitV3"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../../src/Laneforge.SourceGenerators/Laneforge.SourceGenerators.csproj"/>
+    </ItemGroup>
+
+    <ItemGroup>
+        <Using Include="Laneforge.SourceGenerators.ServiceRegistration"/>
+        <Using Include="Laneforge.SourceGenerators.UnitTests.Infrastructure"/>
+        <Using Include="Microsoft.CodeAnalysis"/>
+        <Using Include="Microsoft.CodeAnalysis.CSharp"/>
+        <Using Include="Microsoft.Extensions.DependencyInjection"/>
+        <Using Include="System.Collections.Immutable"/>
+    </ItemGroup>
+
+</Project>
