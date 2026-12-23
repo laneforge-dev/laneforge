@@ -38,6 +38,11 @@ internal static class FakeGitHubCli
 
     private static int AuthStatus(string? state)
     {
+        if (state is not null && File.Exists(Path.Combine(state, "auth-status-hangs")))
+        {
+            Thread.Sleep(Timeout.Infinite);
+        }
+
         if (state is not null && File.Exists(Path.Combine(state, "signed-out")))
         {
             Console.Error.WriteLine("You are not logged into any GitHub hosts. To log in, run: gh auth login");

@@ -17,6 +17,7 @@ Inside, `GitContext` runs every command through the same rule: journal, accepted
 
 - Every call names a member of `GitCommand` or `GhCommand`. Its attribute declares the command words and how to undo and finalize it.
 - Git failures are typed exceptions with codes from `GitErrorCodes`. Callers never read stderr.
+- A `gh auth status` that times out does not count as signed out. The next `gh` command reports a real sign-out.
 - Git runs with raw output, because NUL-separated output must stay intact.
 - App holds the repository lock until its unit of work commits. Git locks only per command.
 

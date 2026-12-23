@@ -22,6 +22,18 @@ public sealed class GitHubReadinessTests : GitHubTestBase
     }
 
     [Fact]
+    public async Task A_status_check_without_an_answer_is_not_signed_out()
+    {
+        State.HangingAuthStatus();
+        _ = GitHubRepo;
+
+        var installation = await Harness.GitHub.InspectAsync(Token);
+
+        installation.SignedIn.Should().BeTrue();
+        installation.Account.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Second_call_is_served_from_cache()
     {
         _ = GitHubRepo;
