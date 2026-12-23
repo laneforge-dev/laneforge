@@ -1,0 +1,60 @@
+name: Task
+description: Refactoring, performance, CI, documentation or maintenance.
+type: Task
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        State the result in the title, without a prefix. Write only what was decided or verified in the code.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Goal and scope
+      value: |
+        In scope:
+
+        Out of scope:
+    validations:
+      required: true
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Decisions
+      description: Decisions and their reasons. List open questions here too.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Architecture and impact
+      value: |
+        - **Hooks in at:**
+        - **Also affected:**
+        - **Integration:**
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: "- [ ] An observable result"
+    validations:
+      required: true
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      value: |
+        - **Tests to write:**
+        - **Checks to run:**
+        - **Manual verification:**
+        - **Benchmark:** required or not, and why
+    validations:
+      required: true

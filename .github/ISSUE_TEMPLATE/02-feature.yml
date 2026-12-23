@@ -1,0 +1,72 @@
+name: Feature request
+description: Propose new or changed behavior.
+type: Feature
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        State the result in the title, without a prefix. Remove private repository or session data from examples.
+  - type: checkboxes
+    id: existing
+    attributes:
+      label: Existing proposals
+      options:
+        - label: I searched existing issues and did not find the same proposal.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is difficult today? Describe the need before the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Goal and scope
+      description: What should Laneforge do, and what is not part of this proposal?
+      value: |
+        In scope:
+
+        Out of scope:
+    validations:
+      required: true
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Decisions
+      description: What is already decided, which alternatives did you consider, and which questions are open?
+  - type: textarea
+    id: impact
+    attributes:
+      label: Architecture and impact
+      description: Optional for external contributors. Name modules and files only if you checked them in the code.
+      placeholder: |
+        - **Hooks in at:**
+        - **Also affected:**
+        - **Integration:**
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Results a user or a test can observe.
+      placeholder: "- [ ] An observable result"
+  - type: textarea
+    id: verification
+    attributes:
+      label: Verification
+      description: Optional for external contributors.
+      placeholder: |
+        - **Tests to write:**
+        - **Checks to run:**
+        - **Manual verification:**
+        - **Benchmark:** required or not, and why
+  - type: checkboxes
+    id: principles
+    attributes:
+      label: Project fit
+      options:
+        - label: This proposal preserves Laneforge's local-only privacy model.
+          required: true
+        - label: I am willing to help implement this feature.

@@ -1,0 +1,89 @@
+name: Bug report
+description: Report reproducible behavior that is not working as expected.
+type: Bug
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. State the result you expect in the title, without a prefix. Remove credentials, private source code, prompts, and other sensitive data from screenshots and logs.
+  - type: checkboxes
+    id: existing
+    attributes:
+      label: Existing reports
+      options:
+        - label: I searched existing issues and did not find the same problem.
+          required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What happens, and how does it affect your work?
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Start …
+        3. Observe …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Home
+        - Tasks
+        - Repositories and lanes
+        - Lane chat, approvals and questions
+        - Overlap or diffs
+        - Lane Git and pull requests
+        - Terminal sessions and import
+        - Usage and limits
+        - Settings or appearance
+        - Installation or startup
+        - Claude Code integration
+        - Codex integration
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Laneforge version or commit
+      placeholder: v0.1.0 or commit SHA
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Operating system and hardware
+      placeholder: macOS 15.1 on Apple M3, or Windows 11 x64
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Agent and version
+      placeholder: Claude Code or Codex, with its version
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Relevant logs or screenshots
+      description: Redact secrets, prompts, repository content, user names, and local paths before posting.
+  - type: checkboxes
+    id: contribution
+    attributes:
+      label: Contribution
+      options:
+        - label: I am willing to submit a pull request for this issue.

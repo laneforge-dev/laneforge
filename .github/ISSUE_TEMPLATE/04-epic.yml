@@ -1,0 +1,50 @@
+name: Epic
+description: A topic with several sub-issues. It contains no code itself.
+type: Epic
+labels: ["needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        State the result in the title, without a prefix. Add the work packages as sub-issues after creating the epic.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Goal and scope
+      value: |
+        In scope:
+
+        Out of scope:
+    validations:
+      required: true
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Decisions
+      description: Decisions that hold for every sub-issue, with their reasons. List open questions here too.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Architecture and impact
+      value: |
+        - **Hooks in at:**
+        - **Also affected:**
+        - **Integration:**
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Results that hold when every sub-issue is closed.
+      placeholder: "- [ ] An observable result"
+    validations:
+      required: true
