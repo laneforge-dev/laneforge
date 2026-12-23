@@ -65,3 +65,19 @@ A new shared component needs a story. Stories sit in a `stories/` folder next to
 ## Rust shell
 
 Tests are `#[cfg(test)]` modules in the file they test. Run them with `cargo test`.
+
+## CI
+
+The jobs, their paths and their systems are defined in `.github/workflows/ci.yml`. `ci` is the required check on `main`; it accepts skipped jobs.
+
+| Job | On a pull request | Runs when a pull request changes |
+|---|---|---|
+| `backend` | Windows | Backend, plugins, `locales/` |
+| `ui` | Ubuntu | UI source, mocked E2E, UI configuration, `locales/`, and the files UI tests read: backend code classes and `desktop/shell/src/menu.rs` |
+| `e2e-real` | Windows | Backend source, plugins, the real suite, and the UI code that talks to the host: `src/api`, `src/state`, `src/app/serverEvents` |
+| `desktop` | Windows | `desktop/shell/` |
+
+- A workflow change runs every job on its pull request system. A push to `main` runs every job on Windows and macOS, unless it changed only docs.
+- The label `ci:full` runs that full matrix on a pull request. Set it when a change to processes, paths, Git or the shell was not checked on a Mac. Adding any label restarts CI.
+- When a test starts to read files outside its own area, add them to the filter of its job.
+- GitHub cancels macOS jobs that get no runner. Rerun them with `gh run rerun <run> --failed`; an untested system does not count as green.

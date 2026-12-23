@@ -8,6 +8,8 @@ Run everything here from `desktop/ui`, after `rtk pnpm test:e2e:install` once.
 | Real | `e2e-real/` | Real `Laneforge.Server`, fake agents | `rtk pnpm test:e2e:real` |
 | Real agents | `e2e-real/realAgents.spec.ts` | Real server, real `claude` and `codex` | `rtk pnpm test:e2e:real:agents` |
 
+On a pull request, CI runs the mocked suite on Ubuntu and the real suite on Windows, each only for [the paths that affect it](testing.md#ci). The real suite cannot run on Ubuntu, because the host starts only on macOS and Windows.
+
 Use the mocked suite for what the UI does alone: layout, focus, keyboard, tooltips, transitions. Use the real suite when the result depends on the host: Git, sessions, events, stored state.
 
 ## Mocked suite

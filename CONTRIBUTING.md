@@ -132,6 +132,8 @@ If a check cannot run in your environment, explain why in the pull request. Do n
 
 Keep each pull request focused and fill in every section of the template. Changes by maintainers and coding agents also follow the [change workflow](docs/agents/workflow.md#change-workflow) and need an issue.
 
+CI runs only the jobs your changes can affect, on Ubuntu and Windows. The full Windows and macOS matrix runs on `main` after the merge. Maintainers can run it on a pull request with the label `ci:full`.
+
 Maintainers may ask for a change to be split when unrelated work is bundled together.
 
 ## Release checklist
