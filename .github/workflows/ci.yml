@@ -10,6 +10,7 @@ on:
       - 'docs/**'
       - 'LICENSE'
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
 
 permissions:
   contents: read
@@ -25,14 +26,30 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      os: '["windows-latest","macos-15"]'
-      backend: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' }}
-      ui: ${{ github.event_name == 'push' || steps.filter.outputs.ui == 'true' }}
-      e2e-real: ${{ github.event_name == 'push' || steps.filter.outputs.backend == 'true' || steps.filter.outputs.ui == 'true' }}
-      desktop: ${{ github.event_name == 'push' || steps.filter.outputs.desktop == 'true' }}
+      os: ${{ steps.scope.outputs.os }}
+      ui-os: ${{ steps.scope.outputs.ui-os }}
+      backend: ${{ steps.scope.outputs.full == 'true' || steps.filter.outputs.backend == 'true' }}
+      ui: ${{ steps.scope.outputs.full == 'true' || steps.filter.outputs.ui == 'true' }}
+      e2e-real: ${{ steps.scope.outputs.full == 'true' || steps.filter.outputs.e2e-real == 'true' }}
+      desktop: ${{ steps.scope.outputs.full == 'true' || steps.filter.outputs.desktop == 'true' }}
     steps:
       - uses: actions/checkout@v4
-      - if: github.event_name == 'pull_request'
+      - id: scope
+        env:
+          FULL: ${{ github.event_name == 'push' || contains(github.event.pull_request.labels.*.name, 'ci:full') }}
+        run: |
+          os='["windows-latest"]'
+          ui_os='["ubuntu-latest"]'
+          if [ "$FULL" = "true" ]; then
+            os='["windows-latest","macos-15"]'
+            ui_os="$os"
+          fi
+          {
+            echo "full=$FULL"
+            echo "os=$os"
+            echo "ui-os=$ui_os"
+          } >> "$GITHUB_OUTPUT"
+      - if: steps.scope.outputs.full != 'true'
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
         with:
@@ -41,15 +58,30 @@ jobs:
               - '.github/workflows/**'
             backend:
               - *workflow
-              - 'backend/**'
+              - 'backend/**/!(*.md)'
               - 'global.json'
+              - '.config/dotnet-tools.json'
               - 'plugins/**'
+              - 'locales/**'
             ui:
               - *workflow
-              - 'desktop/ui/**'
+              - 'desktop/ui/*'
+              - 'desktop/ui/{src,e2e,eslint,.storybook}/**'
+              - 'desktop/shell/src/menu.rs'
+              - 'backend/src/**/*{ErrorCodes,TextCodes}.cs'
+              - 'locales/**'
+            e2e-real:
+              - *workflow
+              - 'backend/!(*.md)'
+              - 'backend/src/**'
+              - 'global.json'
+              - 'plugins/**'
+              - 'desktop/ui/e2e-real/**'
+              - 'desktop/ui/playwright.real.config.ts'
+              - 'desktop/ui/src/{api,state}/**'
+              - 'desktop/ui/src/app/serverEvents/**'
             desktop:
               - *workflow
-              - 'desktop/ui/**'
               - 'desktop/shell/**'
       - name: Shell syntax
         shell: bash
@@ -100,7 +132,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(needs.changes.outputs.os) }}
+        os: ${{ fromJSON(needs.changes.outputs.ui-os) }}
     runs-on: ${{ matrix.os }}
     defaults:
       run:

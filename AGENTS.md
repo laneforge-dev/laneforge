@@ -34,7 +34,7 @@ Before a commit or push, run the checks of every area the change touches. Run al
 
 Browser tests, including the Storybook project of `pnpm test`, need `rtk pnpm test:e2e:install` once.
 
-CI runs the areas a pull request touches on macOS and Windows. It does not run `cargo test`.
+On a pull request, CI runs only the jobs its files can affect, each on one system and none on macOS. After a merge, `main` runs everything on Windows and macOS. See [CI](docs/agents/testing.md#ci). CI does not run `cargo test`.
 
 Run the full development app with `rtk sh scripts/dev.sh` (Windows: `rtk pwsh -File scripts/dev.ps1`). Its data persists in `~/.laneforge-dev/data`; `--clear` (Windows: `-Clear`) starts with an empty database.
 

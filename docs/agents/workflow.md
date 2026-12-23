@@ -54,4 +54,5 @@ Which tests a change needs is defined in [testing](testing.md#required-tests). W
 - Commits are named `type(scope): result (#issue)`. The issue number is required. If it is missing, add it before the first push.
 - Preserve unrelated user changes in a dirty worktree.
 - Before pushing, confirm that every other session working on the same branch or checkout is idle.
+- After a merge, check the CI run on `main`. It is the first full run on Windows and macOS. Fix or revert a failure before the next merge.
 - Never rewrite or discard user history without explicit approval.
