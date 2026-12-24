@@ -306,9 +306,10 @@ export class Seeder {
 
   codexRollout(cwd: string, threadId: string, messages: TerminalMessage[]): string {
     const now = new Date().toISOString();
-    const folder = path.join(this.sandbox.codexSessions, "2026", "11", "22");
+    const [year, month, day] = now.slice(0, 10).split("-");
+    const folder = path.join(this.sandbox.codexSessions, year, month, day);
     mkdirSync(folder, { recursive: true });
-    const file = path.join(folder, `rollout-2026-11-22T10-00-00-${threadId}.jsonl`);
+    const file = path.join(folder, `rollout-${now.slice(0, 19).replaceAll(":", "-")}-${threadId}.jsonl`);
     const lines = [
       JSON.stringify({ timestamp: now, type: "session_meta", payload: { id: threadId, cwd, cli_version: "0.171.0", git: { branch: "main" } } }),
       ...messages.map((message) =>
